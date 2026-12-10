@@ -35,8 +35,7 @@ a { color: var(--accent); text-decoration: none; }
 /* Top bar */
 .bar {
   position: sticky; top: 0; z-index: 50;
-  padding: calc(10px + env(safe-area-inset-top)) max(var(--side), env(safe-area-inset-right)) 10px max(var(--side), env(safe-area-inset-left));
-  transition: padding .28s var(--ease);
+  padding: calc(10px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); /* same edges in every view, so the Map/List switch never moves */
   background: color-mix(in srgb, var(--bg) 72%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
   border-bottom: 1px solid var(--line);
