@@ -735,7 +735,7 @@ function placePopup(pop, pan) {
   if (!el || !src || !map) return;
   const wrap = $('.leaflet-popup-content-wrapper', el), pin = src.getElement();
   if (!wrap || !pin) return;
-  const PAD = 8, TIP = 20, base = pop._base ||= L.point(pop.options.offset), box = () => { const c = map.getContainer().getBoundingClientRect(), t = sheetTop(); return t < c.bottom ? { top: c.top, left: c.left, right: c.right, bottom: Math.max(c.top, t) } : c; }; // on phones the bottom sheet covers the map's lower edge
+  const PAD = 8, TIP = 20, base = pop._base ||= L.point(pop.options.offset), box = () => { const c = map.getContainer().getBoundingClientRect(), t = sheetTop(); return t < c.bottom ? { top: c.top + 50, left: c.left, right: c.right, bottom: Math.max(c.top + 50, t) } : c; }; // on phones the bottom sheet covers the map's lower edge, and the Mine/Bot/Both bar the top 50px
   const set = (x, y) => { pop.options.offset = base.add([x, y]); pop._updatePosition(); }; // not update(): that would rebuild the content and lose the carousel wiring
   set(0, 0);
   let r = wrap.getBoundingClientRect(), c = box();
