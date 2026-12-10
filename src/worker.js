@@ -2,11 +2,35 @@ import { addedListing } from '../public/listing-source.js';
 
 // Apartment Hunt worker: serves the static site, adds sync.js to the page, and stores listings and edits.
 // GET /api/state  -> { data, ts } (anyone with the link can read; the site is public anyway)
-// PUT /api/state  -> needs header X-Edit-Key matching the EDIT_KEY secret
+// PUT /api/state  -> saves shared listing edits and places
 // GET /api/bot    -> the daily scan's listings (KV key "bot"), [] if none
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const listingsPrefix = 'listing:';
-const canEdit = (req, env) => !!env.EDIT_KEY && req.headers.get('x-edit-key') === env.EDIT_KEY;
+const hasJson = (req) => req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() === 'application/json';
+const isText = (value) => typeof value === 'string';
+const record = (value, validValue) => value != null && typeof value === 'object' && !Array.isArray(value)
+  && Object.entries(value).every(([name, item]) => !['__proto__', 'constructor', 'prototype'].includes(name) && validValue(item, name));
+const choices = {
+  yard: ['', 'Yes', 'No', 'Maybe'], basement: ['', 'Yes', 'No', 'Maybe'],
+  pri: ['', 'P1', 'P2', 'P3', 'P4'],
+  ysize: ['', 'Big', 'Med', 'Mid', 'Small', 'N/A'],
+  bsize: ['', 'Big', 'Med', 'Mid', 'Small', 'N/A'],
+  lsize: ['', 'Big', 'Med', 'Mid', 'Small', 'N/A'],
+};
+const editValue = (value, field) => {
+  if (value === null) return true;
+  if (Object.hasOwn(choices, field)) return choices[field].includes(value);
+  if (['reviewed', 'mine', 'dismissed'].includes(field)) return typeof value === 'boolean';
+  return isText(value);
+};
+const mapPlace = (p) => record(p, () => true) && (p.gone === true
+  || (isText(p.name) && isText(p.addr) && ['friend', 'bar', 'food', 'other'].includes(p.type)
+    && Number.isFinite(p.lat) && Math.abs(p.lat) <= 90 && Number.isFinite(p.lng) && Math.abs(p.lng) <= 180));
+const checks = {
+  edits: (edits) => record(edits, (fields) => record(fields, editValue)),
+  board: (board) => record(board, (columns) => record(columns, (ids) => Array.isArray(ids) && ids.every(isText))),
+  places: (places) => record(places, mapPlace),
+};
 
 async function listings(req, env) {
   if (req.method === 'GET') {
@@ -23,7 +47,7 @@ async function listings(req, env) {
     return json(result);
   }
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
-  if (!canEdit(req, env)) return json({ error: 'Unlock this device to add a listing.' }, 403);
+  if (!hasJson(req)) return json({ error: 'Send a JSON listing.' }, 415);
   let listing;
   try { listing = addedListing(await req.json()); } catch { /* invalid JSON */ }
   if (!listing) return json({ error: 'Enter a supported listing link and address.' }, 400);
@@ -47,10 +71,12 @@ export default {
     if (url.pathname === '/api/state') {
       if (req.method === 'GET') return json((await env.STATE.get('state', 'json')) || { data: null, ts: 0 });
       if (req.method === 'PUT') {
-        if (!canEdit(req, env)) return json({ error: 'locked' }, 403);
+        if (!hasJson(req)) return json({ error: 'Send JSON edits.' }, 415);
         let body;
         try { body = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
-        if (!body || !body.data || typeof body.data !== 'object' || Array.isArray(body.data) || !Number.isFinite(body.ts)) return json({ error: 'bad shape' }, 400);
+        if (!Number.isFinite(body?.ts) || !record(body.data, (value, name) => Object.hasOwn(checks, name) && checks[name](value))) {
+          return json({ error: 'bad shape' }, 400);
+        }
         if (JSON.stringify(body).length > 1_000_000) return json({ error: 'too big' }, 413);
         // Keep the previous copy so a bad write can be undone by hand.
         try {

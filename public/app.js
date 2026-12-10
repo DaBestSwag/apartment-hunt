@@ -525,7 +525,6 @@ function renderBoard() {
   $$('#board .cards').forEach((el) => {
     sortables.push(Sortable.create(el, {
       group: prefs.group === 'progress' || prefs.group === 'pri' ? prefs.group : { name: 'g-' + el.dataset.col, pull: false, put: false },
-      disabled: !ownerKey(),
       handle: '.handle', animation: 240, easing: 'cubic-bezier(.2,.9,.3,1.2)',
       ghostClass: 'ghost', chosenClass: 'chosen', dragClass: 'drag', fallbackOnBody: true,
       forceFallback: matchMedia('(pointer: coarse)').matches, // touch: pointer-event drag straight from the handle (native drag needs a long-press, and iOS is flaky)
@@ -890,6 +889,18 @@ function selectMini(id) {
   selected = id;
   $$('#maplist .mini').forEach((m) => m.classList.toggle('sel', m.dataset.id === id));
 }
+function previewPopup(marker) {
+  if (!marker || marker.isPopupOpen()) return;
+  hoverOpen = true;
+  try { marker.openPopup(); } finally { hoverOpen = false; }
+}
+function openListingPopup(marker) {
+  if (!marker.isPopupOpen()) marker.openPopup();
+  else {
+    marker.getPopup()._hover = false;
+    placePopup(marker.getPopup(), true);
+  }
+}
 function addMarker(l) {
   const p = posOf(l);
   if (!p || markers.has(l.id)) return false;
@@ -898,13 +909,12 @@ function addMarker(l) {
   // Hover opens the popup (mouse only); it stays open so you can move into it, and closes when another opens or you click the map.
   // No auto-pan on hover, or the map would slide under the cursor onto other pins.
   m.on('mouseover', () => {
-    if (!matchMedia('(hover: hover)').matches || m.isPopupOpen()) return;
-    hoverOpen = true; m.openPopup(); hoverOpen = false;
+    if (matchMedia('(hover: hover)').matches) previewPopup(m);
   });
   // Leaflet's own marker click toggles the popup, so a click right after a hover would close it. A click only ever opens or keeps it open;
   // it closes via the popup's ×, Esc, a map click, or another pin.
   m.off('click', m._openPopup);
-  m.on('click', () => { if (!m.isPopupOpen()) m.openPopup(); else { m.getPopup()._hover = false; placePopup(m.getPopup(), true); } });
+  m.on('click', () => openListingPopup(m));
   m.addTo(markerLayer);
   markers.set(l.id, m);
   return true;
@@ -988,18 +998,44 @@ function fitMap() {
   map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [40, 40], paddingBottomRight: [40, 40 + cover], maxZoom: 16, animate: fitted });
   fitted = true; userMoved = false;
 }
-$('#maplist').addEventListener('click', (e) => {
+const mapList = $('#maplist');
+let miniHoverTimer, cancelMiniClick;
+mapList.addEventListener('pointerover', (e) => {
+  const row = e.target.closest('.mini');
+  if (e.pointerType !== 'mouse' || phoneMQ.matches || !row || row.contains(e.relatedTarget)) return;
+  clearTimeout(miniHoverTimer);
+  miniHoverTimer = setTimeout(() => {
+    if (!row.isConnected || prefs.view !== 'map' || phoneMQ.matches) return;
+    const marker = markers.get(row.dataset.id);
+    if (!marker) return;
+    cancelMiniClick?.();
+    previewPopup(marker);
+  }, 180);
+});
+mapList.addEventListener('pointerout', (e) => {
+  const row = e.target.closest('.mini');
+  if (e.pointerType === 'mouse' && row && !row.contains(e.relatedTarget)) clearTimeout(miniHoverTimer);
+});
+mapList.addEventListener('click', (e) => {
   const b = e.target.closest('.mini');
   if (!b) return;
   const m = markers.get(b.dataset.id);
   if (!m) return;
+  clearTimeout(miniHoverTimer);
+  cancelMiniClick?.();
   if (phoneMQ.matches) sheetGo('peek');
   map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 16), { duration: 0.8 });
   // Open once the fly-to settles, so Leaflet can pan the whole popup into view (opening mid-flight left its top cut off).
-  let opened = false;
-  const open = () => { if (!opened) { opened = true; m.openPopup(); } };
+  const open = () => {
+    cancelMiniClick();
+    if (markers.get(b.dataset.id) === m && prefs.view === 'map') openListingPopup(m);
+  };
+  const timer = setTimeout(open, 1000);
+  cancelMiniClick = () => {
+    clearTimeout(timer); map.off('moveend', open);
+    cancelMiniClick = null;
+  };
   map.once('moveend', open);
-  setTimeout(open, 1000);
   selectMini(b.dataset.id);
 });
 
@@ -1144,7 +1180,6 @@ function applyEdit(l, mutate) {
   updateListing(l, SNAP_F.every((f, i) => l[f] === before[i] || CHIP_F.has(f)));
 }
 function saveEdits(l, vals) {
-  if (!needOwner()) return;
   applyEdit(l, () => {
     const ed = { ...edits[l.id] };
     // Back to the sheet's value = null, not a removed field: sync never deletes, so a removed field would come back from the other device.
@@ -1154,7 +1189,6 @@ function saveEdits(l, vals) {
   });
 }
 function resetEdits(l) {
-  if (!needOwner()) return;
   applyEdit(l, () => { // every edit goes back to the sheet's value (null, see saveEdits); "on my list" stays
     if (edits[l.id]) edits[l.id] = Object.fromEntries(Object.entries(edits[l.id]).map(([k, v]) => [k, FLAGS.includes(k) ? v : null]));
     store.set('edits', edits);
@@ -1216,7 +1250,7 @@ const ck = '<svg class="ck" width="14" height="14" viewBox="0 0 24 24" fill="non
 let cpopFor = null;
 function openChipPop(chip) {
   const l = byId(chip.dataset.lid), k = chip.dataset.f;
-  if (!l || !needOwner()) return;
+  if (!l) return;
   if (cpopFor?.chip === chip) return closeChipPop();
   const sz = SZ.includes(k), pri = k === 'pri';
   const opts = (sz ? ['Big', 'Med', 'Small', 'N/A'] : pri ? PRI : ['Yes', 'Maybe', 'No']).map((v) => [v, v]);
@@ -1268,7 +1302,7 @@ const priceOk = (v) => !v || /\d/.test(v) || /^(off market|no price|n\/?a|tbd|ca
 let inl = null;
 function startInline(el) {
   const f = el.dataset.ed, host = el.closest('[data-id], .pop[data-lid]'), l = host && byId(host.dataset.id || host.dataset.lid);
-  if (!l || inl || !INL_NAME[f] || !needOwner()) return;
+  if (!l || inl || !INL_NAME[f]) return;
   closeChipPop(); closeCmenu();
   const multi = f === 'notes', cur = f === 'address' ? (l.address === '(no address)' ? '' : l.address) : f === 'price' ? l.priceRaw : l.notes;
   const ed = document.createElement(multi ? 'textarea' : 'input');
@@ -1426,7 +1460,7 @@ const segVal = (k) => $(`#seg-${k} .on`)?.dataset.y ?? '';
 let editing = null, initSz = {}, dlgClosing = false;
 function openEdit(id) {
   const l = byId(id);
-  if (!l || !needOwner()) return;
+  if (!l) return;
   closeChipPop();
   editing = l;
   const raw = (k) => l[RAW[k]];
@@ -1570,7 +1604,7 @@ function botListing(b) {
 // Add a Cloudflare bot find to your list (or put it back).
 function setMine(id, on) {
   const l = anyById(id);
-  if (!l?.bot || isMine(l) === on || !needOwner()) return;
+  if (!l?.bot || isMine(l) === on) return;
   edits[id] = { ...edits[id], mine: on }; store.set('edits', edits);
   listings = on ? [...listings, l] : listings.filter((x) => x !== l);
   bots = on ? bots.filter((x) => x !== l) : [...bots, l];
@@ -1589,7 +1623,7 @@ function setMine(id, on) {
 // Reviewed clears a StreetEasy flag on every device; Undo in the toast puts it back.
 function markReviewed(id, on) {
   const l = [...listings, ...bots].find((x) => x.id === id);
-  if (!l || !needOwner()) return;
+  if (!l) return;
   edits[id] = { ...edits[id], reviewed: on }; store.set('edits', edits);
   const html = seNote(l);
   $$(`.senote[data-sid="${CSS.escape(id)}"]`).forEach((p) => { p.outerHTML = html; }); // in place, so an open popup keeps its photo
@@ -1609,7 +1643,7 @@ document.addEventListener('click', (e) => {
 let dismissedL = null;
 function dismiss(id, on) {
   const l = on ? bots.find((x) => x.id === id) : dismissedL;
-  if (!l || !needOwner()) return;
+  if (!l) return;
   edits[id] = { ...edits[id], dismissed: on }; store.set('edits', edits);
   const m = markers.get(id);
   if (on) {
@@ -1740,7 +1774,6 @@ for (const f of ['name', 'addr']) {
 }
 let pGen = 0; // bumps whenever the dialog opens or closes
 function openPlace(id) {
-  if (!needOwner()) return;
   pGen++;
   const p = id ? places[id] : null;
   placeFor = id;
@@ -1798,13 +1831,6 @@ function renderAll() {
 const addDialog = $('#add-dlg'), addForm = $('form', addDialog), addFields = addForm.elements;
 const addDetails = $('.add-details', addDialog), addSave = $('#add-save'), addError = $('#add-error');
 let pendingSource = null, savingListing = false;
-const ownerKey = () => store.get('key', '') || '';
-const unlockMessage = 'Open your private edit link to unlock this device.';
-const needOwner = () => {
-  if (ownerKey()) return true;
-  toast(unlockMessage);
-  return false;
-};
 const sameSource = (listing, source) => listing.id === source.id
   || listingSource(listing.link)?.id === source.id
   || (source.site === 'StreetEasy' && `se:${streetEasyPath(listing)}` === source.id);
@@ -1823,8 +1849,7 @@ $('#add').addEventListener('click', () => {
   pendingSource = null;
   addDetails.hidden = true;
   addSave.textContent = 'Review details';
-  addSave.disabled = !ownerKey();
-  addError.textContent = ownerKey() ? '' : unlockMessage;
+  addError.textContent = '';
   addDialog.showModal();
   addFields.url.focus();
 });
@@ -1836,11 +1861,11 @@ addFields.url.addEventListener('input', () => {
   addDetails.hidden = true;
   addSave.textContent = 'Review details';
   addFields.url.removeAttribute('aria-invalid');
-  if (ownerKey()) addError.textContent = '';
+  addError.textContent = '';
 });
 addForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (savingListing || !ownerKey()) return;
+  if (savingListing) return;
   const showError = (message, field) => {
     addError.textContent = message;
     if (field) { field.setAttribute('aria-invalid', 'true'); field.focus(); }
@@ -1883,7 +1908,7 @@ addForm.addEventListener('submit', async (event) => {
   let saved;
   try {
     const response = await fetch('/api/listings', {
-      method: 'POST', headers: { 'content-type': 'application/json', 'x-edit-key': ownerKey() }, body: JSON.stringify(data),
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data),
     });
     const result = await response.json();
     if (!response.ok) return showError(result.error || 'Cloudflare could not save this listing.');

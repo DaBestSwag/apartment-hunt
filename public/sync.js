@@ -8,10 +8,9 @@
   const rawSet = Storage.prototype.setItem;
   const write = (k, v) => rawSet.call(LS, P + k, JSON.stringify(v));
 
-  // Unlock link: ...workers.dev/?key=XXXX  -> remembered on this device, then removed from the address bar.
-  const u = new URL(location.href), qk = u.searchParams.get('key');
-  if (qk) { write('key', qk); u.searchParams.delete('key'); history.replaceState(null, '', u); }
-  const key = () => read('key', '');
+  // Remove obsolete key parameters from old bookmarks.
+  const u = new URL(location.href);
+  if (u.searchParams.has('key')) { u.searchParams.delete('key'); history.replaceState(null, '', u); }
 
   const local = () => Object.fromEntries(KEYS.map((k) => [k, read(k, {})]));
   const localTs = () => read('syncTs', 0);   // when this device last changed or received synced data
@@ -40,16 +39,15 @@
   };
   let pushT = null, pulling = false, pushing = false, revision = 0;
   async function push() {
-    if (!key() || pushing) return;
+    if (pushing) return;
     pushing = true;
     const sentRevision = revision;
     const ts = Date.now();
     try {
-      const r = await fetch('/api/state', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-edit-key': key() }, body: JSON.stringify({ data: local(), ts }) });
+      const r = await fetch('/api/state', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ data: local(), ts }) });
       if (r.ok && sentRevision === revision) {
         write('pendingSync', false); write('syncTs', ts); status('');
-      } else if (r.status === 403) status('Edits are waiting to sync. Open your private edit link to unlock this device.');
-      else if (!r.ok) status('Edits are waiting to sync. Cloudflare did not accept the save yet.');
+      } else if (!r.ok) status('Edits are waiting to sync. Cloudflare did not accept the save yet.');
     } catch {
       status('Edits are waiting to sync. Check your connection.');
     } finally {
@@ -73,7 +71,7 @@
   const busy = () => document.querySelector('dialog[open], .inl, .editing, .sortable-chosen, #lb:not([hidden]), .cpop:not([hidden]), .cmenu:not([hidden]), .leaflet-popup');
   async function pull(first) {
     if (pushing) return;
-    if (!first && key() && read('pendingSync', false)) return push();
+    if (!first && read('pendingSync', false)) return push();
     let remote;
     try { const r = await fetch('/api/state', { cache: 'no-store' }); if (!r.ok) return; remote = await r.json(); } catch { return; }
     const mine = local();
@@ -81,7 +79,7 @@
     if (!remote.data) { if (hasLocal) push(); return; }            // shared copy empty: seed it from this device, never the reverse
     const rNewer = remote.ts > localTs();
     const merged = Object.fromEntries(KEYS.map((k) => [k, merge(mine[k] || {}, remote.data[k] || {}, rNewer)]));
-    // Things only this device has (made before it was unlocked) get uploaded too.
+    // Upload edits that were saved locally but have not reached Cloudflare.
     const remoteMissing = KEYS.some((k) => !same(merged[k], remote.data[k] || {}));
     if (!KEYS.some((k) => !same(merged[k], mine[k] || {}))) { if (remoteMissing) push(); return; }
     if (!first && busy()) return;                                   // don't yank the page while you're editing; try next time

@@ -3,7 +3,7 @@
 Personal dashboard for rentals near Maria Hernandez Park in Bushwick, Brooklyn.
 
 ## How data works
-- **Listings** load from Cloudflare. The original list is served as `data/listings.csv`. Use **+ Add listing** on an unlocked device to paste a Zillow or StreetEasy link, review the details, and save to KV.
+- **Listings** load from Cloudflare. Everyone with the site link can make shared edits. Use **+ Add listing** to paste a Zillow or StreetEasy link, review the details, and save to KV.
 - **Photos and map coordinates** come from `public/data/extra.json` or the bot data. Listings without prebuilt coordinates are geocoded using Nominatim.
 - **Listing edits, reviewed flags, adopted finds, board state, and places** sync through Cloudflare. View preferences stay on each device.
 
@@ -16,6 +16,5 @@ npm run deploy
 
 ## Local preview
 ```
-npx.cmd wrangler dev --port 8799 --ip 127.0.0.1 --var EDIT_KEY:localtest
+npx.cmd wrangler dev --port 8799 --ip 127.0.0.1
 ```
-Use `http://127.0.0.1:8799/?key=localtest` to enable edits against local KV.
