@@ -491,20 +491,28 @@ function popPhotos(l) {
   const p = photosOf(l);
   if (p.length < 2) return photoHtml(l, mid);
   const id = esc(l.id);
-  return `<div class="pcar"><div class="pcar-track">${p.map((h, i) => `<div class="ph" data-lb="${id}" data-i="${i}" role="button" tabindex="0" aria-label="Open photo ${i + 1} of ${esc(l.address)}"><img src="${mid(h)}" alt="" loading="lazy" decoding="async" draggable="false"></div>`).join('')}</div>
-    <button class="pcar-btn prev" aria-label="Previous photo" disabled>${chev('M15 5l-7 7 7 7')}</button><button class="pcar-btn next" aria-label="Next photo">${chev('M9 5l7 7-7 7')}</button><span class="pcar-n">1 / ${p.length}</span></div>`;
+  const slide = (h, i, clone) => `<div class="ph" data-lb="${id}" data-i="${i}" role="button" tabindex="${clone ? -1 : 0}"${clone ? ' aria-hidden="true"' : ''} aria-label="Open photo ${i + 1} of ${esc(l.address)}"><img src="${mid(h)}" alt="" loading="${clone ? 'eager' : 'lazy'}" decoding="async" draggable="false"></div>`;
+  // Loops forever: a copy of the last photo sits before the first and a copy of the first after the last; wireCarousel jumps off them.
+  const last = p.length - 1;
+  return `<div class="pcar"><div class="pcar-track">${slide(p[last], last, true)}${p.map((h, i) => slide(h, i)).join('')}${slide(p[0], 0, true)}</div>
+    <button class="pcar-btn prev" aria-label="Previous photo">${chev('M15 5l-7 7 7 7')}</button><button class="pcar-btn next" aria-label="Next photo">${chev('M9 5l7 7-7 7')}</button><span class="pcar-n">1 / ${p.length}</span></div>`;
 }
 function wireCarousel(car) {
-  const track = $('.pcar-track', car), n = track.children.length;
+  const track = $('.pcar-track', car), n = track.children.length - 2; // minus the two loop copies
   const prev = $('.prev', car), next = $('.next', car), count = $('.pcar-n', car);
-  const cur = () => Math.round(track.scrollLeft / track.clientWidth);
-  const go = (d) => track.scrollTo({ left: (cur() + d) * track.clientWidth, behavior: 'smooth' });
+  const w = () => track.clientWidth;
+  const pos = () => Math.round(track.scrollLeft / w()); // 0 = copy of last, 1..n = real, n+1 = copy of first
+  const jump = (p) => { track.style.scrollSnapType = 'none'; track.scrollLeft = p * w(); track.offsetWidth; track.style.scrollSnapType = ''; };
+  jump(1);
+  const settle = () => { const p = pos(); if (p === 0) jump(n); else if (p === n + 1) jump(1); };
+  const go = (d) => { settle(); track.scrollTo({ left: (pos() + d) * w(), behavior: 'smooth' }); };
   prev.addEventListener('click', (e) => { e.stopPropagation(); go(-1); });
   next.addEventListener('click', (e) => { e.stopPropagation(); go(1); });
+  let t;
   track.addEventListener('scroll', () => {
-    const i = Math.min(n - 1, Math.max(0, cur()));
-    count.textContent = `${i + 1} / ${n}`;
-    prev.disabled = i === 0; next.disabled = i === n - 1;
+    const p = pos();
+    count.textContent = `${p === 0 ? n : p === n + 1 ? 1 : p} / ${n}`;
+    clearTimeout(t); t = setTimeout(settle, 140); // works where 'scrollend' isn't supported (older Safari)
   }, { passive: true });
 }
 function popupHtml(l) {
@@ -543,6 +551,12 @@ function addMarker(l) {
   const p = posOf(l);
   if (!p || markers.has(l.id)) return false;
   const m = L.marker(p, { icon: pinIcon(l), title: l.address }).bindPopup(popupHtml(l), { maxWidth: 240 });
+  // Hover opens the popup (mouse only); it stays open so you can move into it, and closes when another opens or you click the map.
+  // No auto-pan on hover, or the map would slide under the cursor onto other pins.
+  m.on('mouseover', () => {
+    if (!matchMedia('(hover: hover)').matches || m.isPopupOpen()) return;
+    const o = m.getPopup().options; o.autoPan = false; m.openPopup(); o.autoPan = true;
+  });
   m.addTo(markerLayer);
   markers.set(l.id, m);
   return true;
@@ -676,7 +690,7 @@ function openChipPop(chip) {
   const opts = (sz ? ['Big', 'Mid', 'Small', 'N/A'] : ['Yes', 'Maybe', 'No']).map((v) => [v, v]);
   if (!sz) opts.push(['', 'Clear']);
   cpop.innerHTML = opts.map(([v, t]) => `<button type="button" role="menuitem" data-v="${v}" class="${v && v === l[k] ? 'on' : ''}"${!v && !l[k] ? ' disabled' : ''}>`
-    + `<span class="dotc" style="--c:${sz ? (v === 'N/A' ? 'var(--unk)' : 'var(--accent)') : v ? colorVar(v) : 'transparent'}"></span>${t}${ck}</button>`).join('');
+    + `<span class="dotc" style="--c:${sz ? ({ Big: 'var(--yes)', Mid: 'var(--maybe)', Small: 'var(--no)' })[v] || 'var(--unk)' : v ? colorVar(v) : 'transparent'}"></span>${t}${ck}</button>`).join('');
   cpopFor = { l, k, chip };
   cpop.hidden = false;
   const r = chip.getBoundingClientRect(), w = cpop.offsetWidth, h = cpop.offsetHeight;
