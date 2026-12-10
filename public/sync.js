@@ -11,6 +11,7 @@
   // Remove obsolete key parameters from old bookmarks.
   const u = new URL(location.href);
   if (u.searchParams.has('key')) { u.searchParams.delete('key'); history.replaceState(null, '', u); }
+  const reloadKey = window.parent !== window && u.searchParams.has('mobile-preview') ? 'ah.preview.syncReload' : 'ah.syncReload';
 
   const local = () => Object.fromEntries(KEYS.map((k) => [k, read(k, {})]));
   const localTs = () => read('syncTs', 0);   // when this device last changed or received synced data
@@ -89,7 +90,7 @@
     pulling = false;
     // Reload straight away (no waiting on an upload, during which a tap could overwrite what was just merged).
     // The fresh page's first pull uploads anything the shared copy is still missing, and the app puts the map back where it was.
-    try { sessionStorage.setItem('ah.syncReload', '1'); } catch { /* private mode */ }
+    try { sessionStorage.setItem(reloadKey, '1'); } catch { /* private mode */ }
     location.reload();
   }
 

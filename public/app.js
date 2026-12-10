@@ -9,9 +9,12 @@ const phoneMQ = matchMedia('(max-width: 860px)'), narrowMQ = matchMedia('(max-wi
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const inMobilePreview = window.parent !== window && new URLSearchParams(location.search).has('mobile-preview');
+const sharedCache = new Set(['edits', 'board', 'places', 'geo']);
+const storageKey = (key) => (inMobilePreview && !sharedCache.has(key) ? 'ah.preview.' : 'ah.') + key;
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('ah.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('ah.' + k, JSON.stringify(v)); } catch {} },
+  get(k, d) { try { const v = localStorage.getItem(storageKey(k)); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(storageKey(k), JSON.stringify(v)); } catch {} },
 };
 
 /* ---------- State ---------- */
@@ -629,7 +632,7 @@ document.addEventListener('keydown', (e) => {
 /* ---------- Map view ---------- */
 let map = null, tiles = null, markers = new Map(), markerLayer = null, fitted = false, selected = null;
 let syncReloaded = false; // true only on the page load that sync itself triggered
-try { syncReloaded = !!sessionStorage.getItem('ah.syncReload'); sessionStorage.removeItem('ah.syncReload'); } catch { /* private mode */ }
+try { syncReloaded = !!sessionStorage.getItem(storageKey('syncReload')); sessionStorage.removeItem(storageKey('syncReload')); } catch { /* private mode */ }
 let keepView = null, userMoved = false, fitting = false; // userMoved: has anything other than fitMap moved the map since the last fit?
 // The view restored after a sync reload. The page is still widening to full size at that moment, which would slide the map sideways,
 // so the same centre is re-applied on each resize until you move the map yourself.
@@ -817,6 +820,10 @@ function ensureMap() {
   map.on('click', () => { if (phoneMQ.matches && snap !== 'peek') sheetGo('peek'); });
   map.on('popupclose', (e) => { e.popup._ro?.disconnect(); selectMini(null); });
   map.on('zoomend resize', () => map._popup && placePopup(map._popup, false));
+  const controlsResize = new ResizeObserver(() => {
+    if (phoneMQ.matches && map._popup) placePopup(map._popup, false);
+  });
+  $$('.leaflet-top', map.getContainer()).forEach((controls) => controlsResize.observe(controls));
   // A new pin pops in once ("in"); dropping the class afterwards stops it replaying every time the map tab is shown again.
   map.getContainer().addEventListener('animationend', (e) => { if (e.animationName === 'pinIn') e.target.classList.remove('in'); });
   const zoomCls = () => map.getContainer().classList.toggle('far', map.getZoom() < 13.75); // zoomed out: pills hide (hover shows one)
@@ -825,7 +832,7 @@ function ensureMap() {
   new MutationObserver(layoutPills).observe(map.getContainer(), { attributes: true, attributeFilter: ['class'] }); // subway labels switch on/off through a class here
   map.on('movestart', () => { if (!fitting) userMoved = true; });
   // Remember the view for a sync reload. A hidden map reports a meaningless centre, so only save while it's showing.
-  map.on('moveend', () => { if (prefs.view !== 'map' || !map.getSize().x) return; try { const c = map.getCenter(); sessionStorage.setItem('ah.mapview', JSON.stringify([c.lat, c.lng, map.getZoom()])); } catch { /* private mode */ } });
+  map.on('moveend', () => { if (prefs.view !== 'map' || !map.getSize().x) return; try { const c = map.getCenter(); sessionStorage.setItem(storageKey('mapview'), JSON.stringify([c.lat, c.lng, map.getZoom()])); } catch { /* private mode */ } });
   map.attributionControl.setPrefix(false); // just the required map credits: one line instead of two on a phone
 }
 /* Keep a popup inside the map: show it below the pin when it would run off the top, slide it sideways when it would run off an edge
@@ -836,13 +843,26 @@ function placePopup(pop, pan) {
   if (!el || !src || !map) return;
   const wrap = $('.leaflet-popup-content-wrapper', el), pin = src.getElement();
   if (!wrap || !pin) return;
-  const PAD = 8, TIP = 20, base = pop._base ||= L.point(pop.options.offset), box = () => { const c = map.getContainer().getBoundingClientRect(), t = sheetTop(); return t < c.bottom ? { top: c.top + 50, left: c.left, right: c.right, bottom: Math.max(c.top + 50, t) } : c; }; // on phones the bottom sheet covers the map's lower edge, and the Mine/Bot/Both bar the top 50px
+  const PAD = 8, TIP = 20, base = pop._base ||= L.point(pop.options.offset);
+  const mapEl = map.getContainer(), c = mapEl.getBoundingClientRect();
+  const content = $('.leaflet-popup-content', wrap);
+  const phoneCard = phoneMQ.matches && !!$('.pop', content);
+  let topEdge = c.top, bottomEdge = c.bottom;
+  if (phoneMQ.matches) {
+    const controls = $$('.leaflet-top .leaflet-control', mapEl);
+    topEdge = Math.max(topEdge, ...controls.map((control) => control.getBoundingClientRect().bottom));
+    bottomEdge = Math.min(bottomEdge, sheetTop());
+  }
+  if (phoneCard) {
+    const chrome = wrap.offsetHeight - content.offsetHeight;
+    el.style.setProperty('--popup-scroll-height', Math.max(0, bottomEdge - topEdge - 2 * PAD - chrome - 1) + 'px');
+  } else el.style.removeProperty('--popup-scroll-height');
   const set = (x, y) => { pop.options.offset = base.add([x, y]); pop._updatePosition(); }; // not update(): that would rebuild the content and lose the carousel wiring
   set(0, 0);
-  let r = wrap.getBoundingClientRect(), c = box();
+  let r = wrap.getBoundingClientRect();
   const pr = pin.getBoundingClientRect();
-  const overTop = r.top - TIP - c.top < PAD; // the tip is part of the popup's height on whichever side it sits
-  const roomAbove = pr.top - c.top - PAD, roomBelow = c.bottom - pr.bottom - PAD;
+  const overTop = r.top - TIP - topEdge < PAD; // the tip is part of the popup's height on whichever side it sits
+  const roomAbove = pr.top - topEdge - PAD, roomBelow = bottomEdge - pr.bottom - PAD;
   const below = overTop && roomBelow > roomAbove;
   const oy = below ? pr.bottom + TIP - r.top : 0;
   let ox = 0;
@@ -850,8 +870,13 @@ function placePopup(pop, pan) {
   set(ox, oy);
   // Neither side has room: a click pans the map (below); a hover must not move the map, so slide the popup over the pin instead.
   let slid = false;
-  if (!pan && pop._hover) {
-    const q = wrap.getBoundingClientRect(), top = q.top - (below ? TIP : 0) - c.top, bot = q.bottom + (below ? 0 : TIP) - c.bottom;
+  if (phoneCard) {
+    const q = wrap.getBoundingClientRect();
+    const dy = Math.max(topEdge + PAD, Math.min(q.top, bottomEdge - PAD - q.height)) - q.top;
+    if (dy) set(ox, oy + dy);
+    slid = Math.abs(dy) > 1 || (below ? q.top - TIP < topEdge : q.bottom + TIP > bottomEdge);
+  } else if (!pan && pop._hover) {
+    const q = wrap.getBoundingClientRect(), top = q.top - (below ? TIP : 0) - topEdge, bot = q.bottom + (below ? 0 : TIP) - bottomEdge;
     const dy = top < PAD ? PAD - top : bot > -PAD ? -PAD - bot : 0;
     if (dy) { set(ox, oy + dy); slid = true; }
   }
@@ -860,10 +885,10 @@ function placePopup(pop, pan) {
   el.classList.toggle('notip', slid || Math.abs(tipx) > half - TIP);
   el.style.setProperty('--tipx', tipx + 'px');
   pop._ph = wrap.offsetHeight; pop._pw = wrap.offsetWidth;
-  if (!pan) return;
-  r = wrap.getBoundingClientRect(); c = box();
+  if (!pan || phoneCard) return;
+  r = wrap.getBoundingClientRect();
   const top = r.top - (below ? TIP : 0), bottom = r.bottom + (below ? 0 : TIP);
-  if (top - c.top < PAD) map.panBy([0, top - c.top - PAD]); else if (bottom > c.bottom - PAD) map.panBy([0, bottom - c.bottom + PAD]);
+  if (top - topEdge < PAD) map.panBy([0, top - topEdge - PAD]); else if (bottom > bottomEdge - PAD) map.panBy([0, bottom - bottomEdge + PAD]);
 }
 /* ---------- Nearest subway station (the map overlay itself lives in subway.js, which sets window.subwayData) ---------- */
 const bullet = (r, colors) => {
@@ -986,7 +1011,7 @@ function fitMap() {
   if (keepView) return; // restored after a sync reload: the fresh data arriving a moment later must not zoom back out
   if (!fitted) { // sync just reloaded the page for another device's edit: put the map back where you had it, don't zoom out to everything
     let v = null;
-    try { if (syncReloaded) v = JSON.parse(sessionStorage.getItem('ah.mapview')); } catch { /* private mode */ }
+    try { if (syncReloaded) v = JSON.parse(sessionStorage.getItem(storageKey('mapview'))); } catch { /* private mode */ }
     if (Array.isArray(v) && v.every(Number.isFinite)) { map.invalidateSize(); keepView = v; holdView(); fitted = true; return; }
   }
   if (fitted && !shownOnMap().length) return;
@@ -1929,6 +1954,7 @@ addForm.addEventListener('submit', async (event) => {
   renderAll();
   closeAdd();
   toast('Listing saved to Cloudflare');
+  if (inMobilePreview) window.parent.postMessage('apartment-listing-saved', location.origin);
 });
 
 async function load() {
@@ -1978,6 +2004,54 @@ $('#refresh').addEventListener('click', load);
 $('#retry').addEventListener('click', load);
 
 /* ---------- Init ---------- */
+{
+  const dialog = $('#mobile-preview'), frame = $('#mobile-preview-frame'), rotate = $('#rotate-mobile-preview');
+  let refreshAfterPreview = false;
+  const setOrientation = (landscape) => {
+    dialog.classList.toggle('landscape', landscape);
+    rotate.setAttribute('aria-pressed', String(landscape));
+  };
+  setOrientation(store.get('previewLandscape', false));
+  $('#open-mobile-preview').addEventListener('click', () => {
+    if (!frame.hasAttribute('src')) {
+      const url = new URL(location.href);
+      url.searchParams.set('mobile-preview', '1');
+      frame.src = url;
+    }
+    dialog.showModal();
+  });
+  rotate.addEventListener('click', () => {
+    const next = !dialog.classList.contains('landscape');
+    setOrientation(next);
+    store.set('previewLandscape', next);
+  });
+  const close = () => {
+    if (dialog.classList.contains('closing')) return;
+    dialog.classList.add('closing');
+    const finish = () => { dialog.close(); dialog.classList.remove('closing'); };
+    const animation = dialog.getAnimations().find((item) => item.animationName === 'dlg-out');
+    if (animation) animation.finished.then(finish, finish);
+    else finish();
+  };
+  $('#close-mobile-preview').addEventListener('click', close);
+  dialog.addEventListener('cancel', (event) => { event.preventDefault(); close(); });
+  dialog.addEventListener('click', (event) => { if (event.target === dialog) close(); });
+  addEventListener('storage', (event) => {
+    if (dialog.open && ['ah.edits', 'ah.board', 'ah.places'].includes(event.key)) refreshAfterPreview = true;
+  });
+  addEventListener('message', (event) => {
+    if (event.origin === location.origin && event.source === frame.contentWindow && event.data === 'apartment-listing-saved') refreshAfterPreview = true;
+  });
+  dialog.addEventListener('close', () => {
+    if (!refreshAfterPreview) return;
+    refreshAfterPreview = false;
+    edits = store.get('edits', {});
+    board = store.get('board', {});
+    places = store.get('places', {});
+    renderPlaces();
+    load();
+  });
+}
 new ResizeObserver(() => document.documentElement.style.setProperty('--bar-h', $('.bar').offsetHeight + 'px')).observe($('.bar'));
 /* Drag the gap between the map and the list to resize the list (wide screens; phones use the bottom sheet). Saved per device.
    Double-click the gap to go back to the default; arrow keys work when it has focus. */
