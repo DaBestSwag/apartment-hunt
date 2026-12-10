@@ -203,7 +203,7 @@ const pencil = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stro
 const editBtn = (l) => `<button type="button" class="edit-btn" data-edit="${esc(l.id)}" aria-label="Edit listing">${pencil}</button>`;
 const fpIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 10h7M14 3v6h7M10 21v-6M14 15h7"/></svg>';
 const fpBtn = (l) => (planOf(l) ? `<button type="button" class="fp-btn" data-fp="${esc(l.id)}" aria-label="Floor plan: ${esc(l.address)}" title="Floor plan">${fpIcon}</button>` : '');
-const FLAGS = ['mine', 'dismissed']; // not edits to the listing itself
+const FLAGS = ['mine', 'dismissed', 'reviewed']; // not edits to the listing itself
 const isEdited = (l) => Object.entries(edits[l.id] || {}).some(([k, v]) => v != null && !FLAGS.includes(k));
 const edMark = (l) => (isEdited(l) ? '<span class="edmark" title="Changed on this device — Reset in Edit" role="img" aria-label="Edited on this device"></span>' : '');
 const aiChip = (l) => { const w = aiWhy(l); return w ? `<span class="aichip" title="${esc(w)}" role="img" aria-label="AI warning: ${esc(w)}">⚠ AI</span>` : ''; };
@@ -215,7 +215,17 @@ const bedbath = (l) => {
   return [r, b].filter(Boolean).join(' · ');
 };
 const miHtml = (l) => (l.mi != null ? `${l.mi} mi to park` : '');
-const zlink = (l) => !/^https?:\/\//i.test(l.link || '') ? '' : `<a class="zlink" href="${esc(l.link)}" target="_blank" rel="noopener">View on Zillow ↗</a>`;
+const streetEasyPath = (l) => {
+  const path = extra[l.zpid]?.se?.path;
+  return /^\/building\/[a-z0-9\-\/]+$/.test(path || '') ? path : '';
+};
+const listingLinks = (l) => {
+  const link = (url, site) => `<a href="${esc(url)}" target="_blank" rel="noopener">View on ${site} ↗</a>`;
+  const zillow = /^https?:\/\//i.test(l.link || '') ? link(l.link, 'Zillow') : '';
+  const path = streetEasyPath(l);
+  const streetEasy = path ? link(`https://streeteasy.com${path}`, 'StreetEasy') : '';
+  return zillow || streetEasy ? `<div class="listing-links">${zillow}${streetEasy}</div>` : '';
+};
 const photoHtml = (l, size = thumb) => {
   const p = photosOf(l);
   if (!p.length) return `<div class="ph none"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9H3z"/></svg><span>No photos</span></div>`;
@@ -226,13 +236,16 @@ const photoHtml = (l, size = thumb) => {
 // (the reason is right there), when you set Shared yourself, or when the tag is off.
 const sharedWhyHtml = (l) => (l.sharedOn && l.yard !== 'No' && l.sharedAuto && !l.sharedAuto.startsWith('Your notes') ? `${peopleSvg}<span>Shared yard · ${esc(l.sharedAuto)}</span>` : '');
 const sharedNote = (l) => { const s = sharedWhyHtml(l); return `<p class="autonote${s ? '' : ' hid'}">${s}</p>`; };
+// Flagged where StreetEasy disagrees with the site, until you press Reviewed (edits[id].reviewed, synced like Dismiss).
+const needsCheck = (l) => { const r = extra[l.zpid]?.se?.review; return typeof r === 'string' && !!r && edits[l.id]?.reviewed !== true; };
 // What StreetEasy's own outdoor-space field says for this listing (data/streeteasy.json): a second source for private vs shared.
 const seNote = (l) => {
   const s = extra[l.zpid]?.se, list = (a) => (Array.isArray(a) ? a.map((x) => String(x).toLowerCase()).join(', ') : '');
-  if (!s || !/^\/building\/[a-z0-9\-\/]+$/.test(s.path || '')) return '';
+  if (!streetEasyPath(l)) return '';
   const parts = [s.private && `private outdoor space (${list(s.private)})`, s.shared && `shared outdoor space (${list(s.shared)})`].filter(Boolean);
-  const rv = typeof s.review === 'string' && s.review ? `<b class="rv">⚠ Check: ${esc(s.review)}.</b> ` : '';
-  return parts.length ? `<p class="autonote senote${rv ? ' review' : ''}"><span>${rv}StreetEasy lists: ${esc(parts.join(' · '))} <a href="https://streeteasy.com${s.path}" target="_blank" rel="noopener" aria-label="Open on StreetEasy">↗</a></span></p>` : '';
+  const flag = needsCheck(l), rv = flag ? `<b class="rv">⚠ Check: ${esc(s.review)}.</b> ` : '';
+  const btn = flag ? ` <button type="button" class="rv-btn" data-reviewed="${esc(l.id)}">Reviewed</button>` : '';
+  return parts.length ? `<p class="autonote senote${rv ? ' review' : ''}" data-sid="${esc(l.id)}"><span>${rv}StreetEasy lists: ${esc(parts.join(' · '))}${btn}</span></p>` : '';
 };
 const notesHtml = (l) => `<p class="notes${l.notes ? '' : ' empty'}" data-ed="notes">${l.notes ? esc(l.notes) : 'Add note'}</p>${sharedNote(l)}${seNote(l)}`; // empty = faint placeholder, double-click to add
 const rowCache = new Map(), cardCache = new Map(), miniCache = new Map();
@@ -245,7 +258,7 @@ function rowEl(l) {
   e.innerHTML = `${photoHtml(l)}<div class="info"><h3 data-ed="address">${title(l)}</h3>
     <div class="line">${priChip(l)}${priceHtml(l)}<span class="sub">${bedbath(l)}</span><span class="sub">${miHtml(l)}</span></div>
     ${chipsRow(l)}
-    ${notesHtml(l)}${zlink(l)}</div>${editBtn(l)}${fpBtn(l)}`;
+    ${notesHtml(l)}${listingLinks(l)}</div>${editBtn(l)}${fpBtn(l)}`;
   rowCache.set(l.id, e);
   return e;
 }
@@ -359,7 +372,7 @@ function passes(l) {
   const f = prefs.filters;
   return (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement)) && (!f.pri.length || f.pri.includes(l.pri || 'Untagged'))
     && (!f.ai?.length || !!aiWhy(l) === (f.ai[0] === 'only')) && (!f.ys?.length || l.sharedOn === (f.ys[0] === 'shared'))
-    && (!f.rv?.length || !!extra[l.zpid]?.se?.review);
+    && (!f.rv?.length || needsCheck(l));
 }
 const sortedFiltered = () => sortItems(listings.filter(passes));
 // Shared by the List view and the map's list.
@@ -658,10 +671,10 @@ function popupHtml(l) {
     const ro = (k, name) => `<span class="chip ${l[k] ? l[k].toLowerCase() : 'unknown'}">${name}: ${l[k] || '?'}</span>`;
     return `<div class="pop bot" data-lid="${esc(l.id)}">${popPhotos(l)}<h4>${esc(l.address)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
     <div class="sub miline"><span class="botlbl">Found by daily scan</span>${miHtml(l)}</div><div class="sub near"></div><div class="chips-row">${ro('yard', 'Yard')}${ro('basement', 'Basement')}</div>${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}
-    <div class="pfoot">${zlink(l)}${fpBtn(l)}<button type="button" class="unadopt" data-dismiss="${esc(l.id)}" title="Hide this find">Dismiss</button><button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button></div></div>`;
+    <div class="pfoot">${listingLinks(l)}${fpBtn(l)}<button type="button" class="unadopt" data-dismiss="${esc(l.id)}" title="Hide this find">Dismiss</button><button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button></div></div>`;
   }
   return `<div class="pop" data-lid="${esc(l.id)}">${popPhotos(l)}<h4 data-ed="address">${title(l)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
-    <div class="sub miline">${priChip(l)}${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${notesHtml(l)}<div class="pfoot">${zlink(l)}${l.bot ? `<button type="button" class="unadopt" data-unadopt="${esc(l.id)}" title="Move back to the bot finds">Remove</button>` : ''}${fpBtn(l)}${editBtn(l)}</div></div>`;
+    <div class="sub miline">${priChip(l)}${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${notesHtml(l)}<div class="pfoot">${listingLinks(l)}${l.bot ? `<button type="button" class="unadopt" data-unadopt="${esc(l.id)}" title="Move back to the bot finds">Remove</button>` : ''}${fpBtn(l)}${editBtn(l)}</div></div>`;
 }
 function wirePopup(el) {
   $$('.ph[data-lb]', el).forEach((p) => p.addEventListener('click', (ev) => { ev.stopPropagation(); wireLb(p); }));
@@ -1559,6 +1572,25 @@ function setMine(id, on) {
   }
   renderHeader(); renderList(); renderBoard(); renderMini(); syncMarkers(); // syncMarkers: the Mine/Bot switch or a filter may now hide it
 }
+// Reviewed clears a StreetEasy flag on every device; Undo in the toast puts it back.
+function markReviewed(id, on) {
+  const l = [...listings, ...bots].find((x) => x.id === id);
+  if (!l) return;
+  edits[id] = { ...edits[id], reviewed: on }; store.set('edits', edits);
+  const html = seNote(l);
+  $$(`.senote[data-sid="${CSS.escape(id)}"]`).forEach((p) => { p.outerHTML = html; }); // in place, so an open popup keeps its photo
+  const m = markers.get(id);
+  if (m) { if (m.isPopupOpen()) m.once('popupclose', () => m.setPopupContent(popupHtml(l))); else m.setPopupContent(popupHtml(l)); }
+  rowCache.delete(id); cardCache.delete(id); miniCache.delete(id);
+  if (prefs.filters.rv?.length) { renderHeader(); renderList(); renderBoard(); renderMini(); syncMarkers(); } // drops out of (or back into) To check
+  if (on) toast('Marked reviewed', () => markReviewed(id, false));
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-reviewed]');
+  if (!b) return;
+  e.stopPropagation();
+  markReviewed(b.dataset.reviewed, true);
+}, true);
 // Dismiss hides a bot find on every device (edits[id].dismissed, synced); Undo in the toast brings it back.
 let dismissedL = null;
 function dismiss(id, on) {
@@ -1810,12 +1842,12 @@ new ResizeObserver(() => document.documentElement.style.setProperty('--bar-h', $
     from = { x: e.clientX, w: $('.maplist').offsetWidth };
     wrap.classList.add('sizing'); // no easing while the pointer is driving
   });
-  split.addEventListener('pointermove', (e) => { if (from) setW(from.w + from.x - e.clientX); });
+  split.addEventListener('pointermove', (e) => { if (from) setW(from.w + e.clientX - from.x); });
   const end = () => { if (!from) return; from = null; wrap.classList.remove('sizing'); setW($('.maplist').offsetWidth, true); };
   split.addEventListener('pointerup', end); split.addEventListener('pointercancel', end);
   split.addEventListener('dblclick', () => setW(DEF, true));
   split.addEventListener('keydown', (e) => {
-    const d = e.key === 'ArrowLeft' ? 24 : e.key === 'ArrowRight' ? -24 : 0;
+    const d = e.key === 'ArrowLeft' ? -24 : e.key === 'ArrowRight' ? 24 : 0;
     if (d) { e.preventDefault(); setW($('.maplist').offsetWidth + d, true); }
   });
   split.setAttribute('aria-valuemin', MIN); split.setAttribute('aria-valuemax', MAX);
