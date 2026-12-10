@@ -1,286 +1,284 @@
 {
- "zpid": "2122897208",
- "source": "ai",
- "confidence": 0.4,
- "note": "Rear unit (1R) of a 25x64, 8-unit building, drawn as a 24x31 ft duplex footprint (front/rear split inferred because the living room and bedroom windows look onto trees and the yard). Which level the entry is on, the front lower room, bath/stair positions and exact room splits are guesses. Photo 6 shows a second steel entry door on the lower level, matching the description.",
- "confidenceWhy": [
-  "outline from city lot data (25x64 ft building, 8 units / 4 floors = 2 per floor)",
-  "rear position only inferred from tree/yard views in photos 0,2,9 (no +0.25 given)",
-  "both bedrooms (upper photos 0,1 and lower room 7) and both baths photographed (+0.1)",
-  "stair and doorways visible in photos 5,6,7 (+0.1); outline from lot data (+0.05 only, position inferred)",
-  "no size agreement bonus"
- ],
- "anchors": {
-  "bldg": "25x64",
-  "lot": "25x100",
-  "yard": "25x36"
- },
- "floors": [
-  {
-   "level": 0,
-   "label": "Upper level",
-   "rooms": [
-    {
-     "name": "Living room",
-     "kind": "living",
-     "x": 0,
-     "y": 32,
-     "w": 14,
-     "d": 14,
-     "seen": true,
-     "photos": [
-      2,
-      3
-     ]
-    },
-    {
-     "name": "Kitchen",
-     "kind": "kitchen",
-     "x": 14,
-     "y": 32,
-     "w": 10,
-     "d": 14,
-     "seen": true,
-     "photos": [
-      4
-     ]
-    },
-    {
-     "name": "Bath (tub)",
-     "kind": "bath",
-     "x": 0,
-     "y": 46,
-     "w": 6,
-     "d": 8,
-     "seen": true,
-     "photos": [
-      8
-     ]
-    },
-    {
-     "name": "Hall",
-     "kind": "hall",
-     "x": 6,
-     "y": 46,
-     "w": 4,
-     "d": 8,
-     "seen": false,
-     "photos": []
-    },
-    {
-     "name": "Hall / spiral stair",
-     "kind": "hall",
-     "x": 0,
-     "y": 54,
-     "w": 10,
-     "d": 9,
-     "seen": false,
-     "photos": []
-    },
-    {
-     "name": "Bedroom",
-     "kind": "bedroom",
-     "x": 10,
-     "y": 46,
-     "w": 14,
-     "d": 17,
-     "seen": true,
-     "photos": [
-      0,
-      1
-     ]
-    },
-    {
-     "name": "Front unit 1F and stair hall (not this listing)",
-     "kind": "other",
-     "x": 0,
-     "y": 0,
-     "w": 25,
-     "d": 32,
-     "seen": false,
-     "photos": []
-    }
-   ],
-   "doors": [
-    {
-     "x": 14,
-     "y": 36,
-     "len": 6,
-     "dir": "v"
-    },
-    {
-     "x": 6.5,
-     "y": 46,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 6,
-     "y": 48.8,
-     "len": 2.5,
-     "dir": "v"
-    },
-    {
-     "x": 6.5,
-     "y": 54,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 10,
-     "y": 46.3,
-     "len": 2.7,
-     "dir": "v"
-    },
-    {
-     "x": 10,
-     "y": 57.2,
-     "len": 2.7,
-     "dir": "v"
-    },
-    {
-     "x": 1.3,
-     "y": 32,
-     "len": 3,
-     "dir": "h"
-    }
-   ],
-   "windows": [
-    {
-     "x": 0,
-     "y": 37,
-     "len": 4,
-     "dir": "v"
-    },
-    {
-     "x": 13,
-     "y": 63,
-     "len": 8,
-     "dir": "h"
-    }
-   ]
+  "zpid": "2122897208",
+  "source": "ai",
+  "confidence": 0.5,
+  "note": "Redrawn as the right-hand half of the building running front to back (\"1R\" read as right, not rear): the entry door sits beside the street window (photo 2), living room, kitchen and hall run in one long line (photo 3), and the upper bedroom and the lower room's glass door face the yard (photos 0, 6). Biggest guess: the unit's width (about 12 ft, from the window walls) and how far each level really runs; the 13 ft stretch between the upper bath and bedroom and the front of the lower level are not photographed. The yard in photo 9 looks about 12 ft wide, so it is drawn as this unit's half of the 25x36 ft lot yard.",
+  "confidenceWhy": [
+    "start 0.15",
+    "+0.25 outline from city lot data (25x64 ft building, 8 units on 4 floors = 2 per floor); ground-floor right-hand floor-through confirmed by the street-side living room window next to the entry door (photo 2) and the lower room's glass door and upper bedroom window facing the yard (photos 6, 0)",
+    "+0.1 both bedrooms (upper 0, 1; lower 7), the full bath (8) and the half bath (seen through its door in 5, 7) are photographed",
+    "+0.1 adjacency visible: living to kitchen to hall with stair railing (3), lower hall with spiral stair, half bath, 2nd entrance and door to the lower room (5, 6, 7)",
+    "-0.1 very wide lens, blown-out photos",
+    "no size bonus: room depths have one reference each"
+  ],
+  "anchors": {
+    "bldg": "25x64",
+    "lot": "25x100",
+    "yard": "25x36 (this unit's half drawn: 12.5x36)"
   },
-  {
-   "level": -1,
-   "label": "Lower level",
-   "rooms": [
+  "floors": [
     {
-     "name": "Lower front room (unseen)",
-     "kind": "basement",
-     "x": 0,
-     "y": 32,
-     "w": 24,
-     "d": 14,
-     "seen": false,
-     "photos": []
+      "level": 0,
+      "label": "Upper level (ground floor)",
+      "rooms": [
+        {
+          "name": "Living room",
+          "kind": "living",
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "d": 17,
+          "seen": true,
+          "photos": [
+            2,
+            3
+          ]
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 0,
+          "y": 17,
+          "w": 12,
+          "d": 10,
+          "seen": true,
+          "photos": [
+            3,
+            4
+          ]
+        },
+        {
+          "name": "Bath (tub, position guessed)",
+          "kind": "bath",
+          "x": 0,
+          "y": 27,
+          "w": 5.5,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            8
+          ]
+        },
+        {
+          "name": "Hall / spiral stair down",
+          "kind": "hall",
+          "x": 5.5,
+          "y": 27,
+          "w": 6.5,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            3
+          ]
+        },
+        {
+          "name": "Hall / closets (not photographed)",
+          "kind": "hall",
+          "x": 0,
+          "y": 35,
+          "w": 12,
+          "d": 13,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Bedroom 1",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 48,
+          "w": 12,
+          "d": 16,
+          "seen": true,
+          "photos": [
+            0,
+            1
+          ]
+        },
+        {
+          "name": "Unit 1L and shared stair hall (not this listing)",
+          "kind": "other",
+          "x": 12,
+          "y": 0,
+          "w": 13,
+          "d": 64,
+          "seen": false,
+          "photos": []
+        }
+      ],
+      "doors": [
+        {
+          "x": 12,
+          "y": 7,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 1,
+          "y": 17,
+          "len": 8,
+          "dir": "h"
+        },
+        {
+          "x": 6.5,
+          "y": 27,
+          "len": 4,
+          "dir": "h"
+        },
+        {
+          "x": 5.5,
+          "y": 29,
+          "len": 2.4,
+          "dir": "v"
+        },
+        {
+          "x": 7,
+          "y": 35,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 7,
+          "y": 48,
+          "len": 2.7,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 3,
+          "y": 0,
+          "len": 5.5,
+          "dir": "h"
+        },
+        {
+          "x": 2.5,
+          "y": 64,
+          "len": 8,
+          "dir": "h"
+        }
+      ]
     },
     {
-     "name": "Half bath",
-     "kind": "bath",
-     "x": 0,
-     "y": 46,
-     "w": 4,
-     "d": 8,
-     "seen": true,
-     "photos": [
-      5
-     ]
-    },
-    {
-     "name": "Lower hall",
-     "kind": "hall",
-     "x": 4,
-     "y": 46,
-     "w": 6,
-     "d": 8,
-     "seen": false,
-     "photos": []
-    },
-    {
-     "name": "Entry 2 / stair hall",
-     "kind": "hall",
-     "x": 0,
-     "y": 54,
-     "w": 10,
-     "d": 9,
-     "seen": true,
-     "photos": [
-      5,
-      6
-     ]
-    },
-    {
-     "name": "Lower room",
-     "kind": "basement",
-     "x": 10,
-     "y": 46,
-     "w": 14,
-     "d": 17,
-     "seen": true,
-     "photos": [
-      7
-     ]
+      "level": -1,
+      "label": "Lower level",
+      "rooms": [
+        {
+          "name": "Front of lower level (not photographed; may not belong to the unit)",
+          "kind": "other",
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "d": 22,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Half bath",
+          "kind": "bath",
+          "x": 0,
+          "y": 22,
+          "w": 5,
+          "d": 6,
+          "seen": true,
+          "photos": [
+            5,
+            7
+          ]
+        },
+        {
+          "name": "2nd entrance",
+          "kind": "hall",
+          "x": 5,
+          "y": 22,
+          "w": 7,
+          "d": 6,
+          "seen": true,
+          "photos": [
+            5,
+            6
+          ]
+        },
+        {
+          "name": "Lower common space / spiral stair",
+          "kind": "hall",
+          "x": 0,
+          "y": 28,
+          "w": 12,
+          "d": 16,
+          "seen": true,
+          "photos": [
+            5,
+            6
+          ]
+        },
+        {
+          "name": "Bedroom 2 (lower room, door to yard)",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 44,
+          "w": 12,
+          "d": 20,
+          "seen": true,
+          "photos": [
+            6,
+            7
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 12,
+          "y": 23.5,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 5,
+          "y": 24,
+          "len": 2.4,
+          "dir": "v"
+        },
+        {
+          "x": 6,
+          "y": 28,
+          "len": 5,
+          "dir": "h"
+        },
+        {
+          "x": 2,
+          "y": 44,
+          "len": 2.8,
+          "dir": "h"
+        },
+        {
+          "x": 1.5,
+          "y": 64,
+          "len": 5,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 7.5,
+          "y": 64,
+          "len": 2.5,
+          "dir": "h"
+        }
+      ]
     }
-   ],
-   "doors": [
+  ],
+  "outdoor": [
     {
-     "x": 5.5,
-     "y": 46,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 4,
-     "y": 48.8,
-     "len": 2.5,
-     "dir": "v"
-    },
-    {
-     "x": 5.5,
-     "y": 54,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 10,
-     "y": 48.5,
-     "len": 3,
-     "dir": "v"
-    },
-    {
-     "x": 10,
-     "y": 57,
-     "len": 3,
-     "dir": "v"
-    },
-    {
-     "x": 0,
-     "y": 57,
-     "len": 3,
-     "dir": "v"
-    },
-    {
-     "x": 16.7,
-     "y": 63,
-     "len": 3.5,
-     "dir": "h"
+      "name": "Backyard (this unit's half)",
+      "kind": "yard",
+      "x": 0,
+      "y": 64,
+      "w": 12.5,
+      "d": 36,
+      "seen": true,
+      "photos": [
+        9
+      ]
     }
-   ],
-   "windows": []
-  }
- ],
- "outdoor": [
-  {
-   "name": "Backyard",
-   "kind": "yard",
-   "x": 0,
-   "y": 63,
-   "w": 25,
-   "d": 36,
-   "seen": true,
-   "photos": [
-    9
-   ]
-  }
- ]
+  ]
 }

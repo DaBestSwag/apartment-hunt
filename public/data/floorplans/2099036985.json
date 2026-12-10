@@ -1,231 +1,264 @@
 {
- "zpid": "2099036985",
- "source": "ai",
- "confidence": 0.4,
- "note": "Side-by-side floor-through (about 11.5 ft wide). Half bath and the en-suite are not photographed and only 1.5 baths are listed, so they are placed by guess near the rear bedroom. Basement: the description says it doubles the square footage, but the sheet says \"small basement\"; photos show long tiled halls, so I drew the full footprint and the extent is a guess. Photo 6 vs 3 may be one room.",
- "confidenceWhy": [
-  "outline from city lot data (25x55 ft building, 2 units/floor, side-by-side floor-through unit 1R)",
-  "unit position confirmed by description (garden level, shared back yard, rear bedroom) and photos 3,4,5",
-  "bedrooms photographed, baths not (no +0.1)",
-  "doorway sightlines show order front bedroom > living > kitchen > rear (photos 0,1,2,8) (+0.1)",
-  "wide-angle lens hides edges (-0.1)"
- ],
- "anchors": {
-  "bldg": "25x55",
-  "lot": "25x100",
-  "yard": "25x45"
- },
- "floors": [
-  {
-   "level": 0,
-   "label": "Garden level",
-   "rooms": [
-    {
-     "name": "Front bedroom",
-     "kind": "bedroom",
-     "x": 0,
-     "y": 0,
-     "w": 11.5,
-     "d": 12,
-     "seen": true,
-     "photos": [
-      5,
-      6
-     ]
-    },
-    {
-     "name": "Living / entry",
-     "kind": "living",
-     "x": 0,
-     "y": 12,
-     "w": 11.5,
-     "d": 18,
-     "seen": true,
-     "photos": [
-      0,
-      1,
-      7
-     ]
-    },
-    {
-     "name": "Kitchen",
-     "kind": "kitchen",
-     "x": 0,
-     "y": 30,
-     "w": 11.5,
-     "d": 8,
-     "seen": true,
-     "photos": [
-      2
-     ]
-    },
-    {
-     "name": "Hall / closet",
-     "kind": "hall",
-     "x": 0,
-     "y": 38,
-     "w": 6.5,
-     "d": 6,
-     "seen": false,
-     "photos": []
-    },
-    {
-     "name": "Bath (en suite)",
-     "kind": "bath",
-     "x": 6.5,
-     "y": 38,
-     "w": 5,
-     "d": 6,
-     "seen": false,
-     "photos": []
-    },
-    {
-     "name": "Rear bedroom",
-     "kind": "bedroom",
-     "x": 0,
-     "y": 44,
-     "w": 11.5,
-     "d": 10,
-     "seen": true,
-     "photos": [
-      3,
-      8
-     ]
-    },
-    {
-     "name": "Rest of building (other unit + stair hall)",
-     "kind": "other",
-     "x": 11.5,
-     "y": 0,
-     "w": 13.5,
-     "d": 54,
-     "seen": false,
-     "photos": []
-    }
-   ],
-   "doors": [
-    {
-     "x": 3.8,
-     "y": 12,
-     "len": 4,
-     "dir": "h"
-    },
-    {
-     "x": 3.3,
-     "y": 30,
-     "len": 5,
-     "dir": "h"
-    },
-    {
-     "x": 1.8,
-     "y": 38,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 6.5,
-     "y": 39.8,
-     "len": 2.5,
-     "dir": "v"
-    },
-    {
-     "x": 1.1,
-     "y": 44,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 7.8,
-     "y": 44,
-     "len": 2.5,
-     "dir": "h"
-    },
-    {
-     "x": 0,
-     "y": 13.2,
-     "len": 3,
-     "dir": "v"
-    },
-    {
-     "x": 1.9,
-     "y": 54,
-     "len": 3,
-     "dir": "h"
-    }
-   ],
-   "windows": [
-    {
-     "x": 2.8,
-     "y": 0,
-     "len": 6,
-     "dir": "h"
-    },
-    {
-     "x": 6.5,
-     "y": 54,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 0,
-     "y": 19.5,
-     "len": 3,
-     "dir": "v"
-    }
-   ]
+  "zpid": "2099036985",
+  "source": "ai",
+  "confidence": 0.4,
+  "note": "Biggest unknown: the 1.5 baths. Neither the half bath nor the en-suite is photographed, so both are placed by guess next to the rear bedroom. Side-by-side floor-through, about 11.5 ft wide. The unit is drawn on the side where its entry door faces the middle of the building and its living room windows face the lot line (photos 0, 1, 8 show the door and the windows on opposite walls); which side of the building that is from the street is not confirmed. Basement: the description says it doubles the square footage, the sheet says \"small basement\"; photos 9-10 show long tiled halls, so most of the footprint is drawn and its extent is a guess. The stair down is beside the kitchen (photo 8). The backyard is shared with one neighbour.",
+  "confidenceWhy": [
+    "start 0.15",
+    "+0.25 outline from city lot data (25x55 ft building, 3 floors, 6 units = 2 per floor, side by side); garden level and rear position confirmed by the description (direct backyard access) and the yard door in the rear bedroom (photo 3)",
+    "no +0.1: both bedrooms photographed (5, 6 front; 3, 7 rear) but neither bath",
+    "+0.1 room order visible through doorways: front bedroom > living/entry > kitchen and basement stair > rear bedroom door (photos 0, 1, 8)",
+    "-0.1 wide-angle lens stretches the rooms",
+    "no +0.1 for sizes: only radiators and doors as references"
+  ],
+  "anchors": {
+    "bldg": "25x55",
+    "lot": "25x100",
+    "yard": "25x45"
   },
-  {
-   "level": -1,
-   "label": "Basement",
-   "rooms": [
+  "floors": [
     {
-     "name": "Basement lounge",
-     "kind": "basement",
-     "x": 0,
-     "y": 12,
-     "w": 11.5,
-     "d": 18,
-     "seen": true,
-     "photos": [
-      9
-     ]
+      "level": 0,
+      "label": "Garden level",
+      "rooms": [
+        {
+          "name": "Front bedroom",
+          "kind": "bedroom",
+          "x": 13.5,
+          "y": 0,
+          "w": 11.5,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            5,
+            6
+          ]
+        },
+        {
+          "name": "Living / entry",
+          "kind": "living",
+          "x": 13.5,
+          "y": 12,
+          "w": 11.5,
+          "d": 18,
+          "seen": true,
+          "photos": [
+            0,
+            1,
+            8
+          ]
+        },
+        {
+          "name": "Basement stair",
+          "kind": "hall",
+          "x": 13.5,
+          "y": 30,
+          "w": 4,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            8
+          ]
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 17.5,
+          "y": 30,
+          "w": 7.5,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            0,
+            2,
+            8
+          ]
+        },
+        {
+          "name": "Bath (en suite)",
+          "kind": "bath",
+          "x": 13.5,
+          "y": 38,
+          "w": 5,
+          "d": 6,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Hall / half bath",
+          "kind": "hall",
+          "x": 18.5,
+          "y": 38,
+          "w": 6.5,
+          "d": 6,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Rear bedroom",
+          "kind": "bedroom",
+          "x": 13.5,
+          "y": 44,
+          "w": 11.5,
+          "d": 10,
+          "seen": true,
+          "photos": [
+            3,
+            7
+          ]
+        },
+        {
+          "name": "Rest of building (other unit + stair hall)",
+          "kind": "other",
+          "x": 0,
+          "y": 0,
+          "w": 13.5,
+          "d": 54,
+          "seen": false,
+          "photos": []
+        }
+      ],
+      "doors": [
+        {
+          "x": 17.2,
+          "y": 12,
+          "len": 4,
+          "dir": "h"
+        },
+        {
+          "x": 13.5,
+          "y": 13.2,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 14,
+          "y": 30,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 18,
+          "y": 30,
+          "len": 5,
+          "dir": "h"
+        },
+        {
+          "x": 19.5,
+          "y": 38,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 18.5,
+          "y": 39.8,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 19.5,
+          "y": 44,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 14.7,
+          "y": 44,
+          "len": 2.5,
+          "dir": "h"
+        },
+        {
+          "x": 20.5,
+          "y": 54,
+          "len": 3,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 15,
+          "y": 0,
+          "len": 2.5,
+          "dir": "h"
+        },
+        {
+          "x": 20,
+          "y": 0,
+          "len": 2.5,
+          "dir": "h"
+        },
+        {
+          "x": 25,
+          "y": 19.5,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 25,
+          "y": 28.5,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 15,
+          "y": 54,
+          "len": 4,
+          "dir": "h"
+        }
+      ]
     },
     {
-     "name": "Basement hall / rear",
-     "kind": "basement",
-     "x": 0,
-     "y": 30,
-     "w": 11.5,
-     "d": 24,
-     "seen": true,
-     "photos": [
-      10
-     ]
+      "level": -1,
+      "label": "Basement",
+      "rooms": [
+        {
+          "name": "Basement lounge",
+          "kind": "basement",
+          "x": 13.5,
+          "y": 12,
+          "w": 11.5,
+          "d": 18,
+          "seen": true,
+          "photos": [
+            9
+          ]
+        },
+        {
+          "name": "Basement hall / rear",
+          "kind": "basement",
+          "x": 13.5,
+          "y": 30,
+          "w": 11.5,
+          "d": 24,
+          "seen": true,
+          "photos": [
+            10
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 17.5,
+          "y": 30,
+          "len": 3.5,
+          "dir": "h"
+        }
+      ],
+      "windows": []
     }
-   ],
-   "doors": [
+  ],
+  "outdoor": [
     {
-     "x": 4,
-     "y": 30,
-     "len": 3.5,
-     "dir": "h"
+      "name": "Shared backyard",
+      "kind": "yard",
+      "x": 0,
+      "y": 54,
+      "w": 25,
+      "d": 45,
+      "seen": true,
+      "photos": [
+        4
+      ]
     }
-   ],
-   "windows": []
-  }
- ],
- "outdoor": [
-  {
-   "name": "Shared backyard",
-   "kind": "yard",
-   "x": 0,
-   "y": 54,
-   "w": 25,
-   "d": 45,
-   "seen": true,
-   "photos": [
-    4
-   ]
-  }
- ]
+  ]
 }

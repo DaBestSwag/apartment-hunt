@@ -1,215 +1,238 @@
 {
- "zpid": "466482005",
- "source": "ai",
- "confidence": 0.4,
- "note": "Garden floor-through; unit assumed to span front to back (street windows in the living room, two bedrooms with patio sliders at the rear). Middle section (bath order, laundry, hall) is inferred; nothing photographed shows how rooms connect. Photos are virtually staged.",
- "confidenceWhy": [
-  "outline from city lot data (20x58 ft building, 4 floors, 6 units; unit 1A on the ground floor)",
-  "unit position confirmed: front living room windows (photo 1), both bedrooms open to the rear patio through sliders (photos 3, 4)",
-  "+0.1 both bedrooms and both baths photographed",
-  "-0.1 virtual staging; adjacency and middle layout not visible"
- ],
- "anchors": {
-  "bldg": "20x58",
-  "lot": "20x100",
-  "yard": "20x42"
- },
- "floors": [
-  {
-   "level": 0,
-   "label": "Garden apartment",
-   "rooms": [
+  "zpid": "466482005",
+  "source": "ai",
+  "confidence": 0.4,
+  "note": "Middle section (bath order, laundry, hall, where the unit's own door is) is inferred; nothing photographed shows how rooms connect. Garden floor-through: living room with two street windows at the front beside the building's entry hall (photos 1, 7), two bedrooms with patio sliders at the rear. Photos 0, 1, 3 and 4 are virtually staged, so room sizes lean on the lot data. Photo 7 is the building front (not a room).",
+  "confidenceWhy": [
+    "start 0.15",
+    "+0.25 outline from city lot data (20x58 ft building, 4 floors, 6 units; unit 1A on the ground floor, front to back); position confirmed by the two front living room windows beside the entry door (photos 1, 7) and both bedrooms opening to the rear patio through sliders (photos 3, 4)",
+    "+0.1 both bedrooms and both baths photographed (3, 4, 5, 6)",
+    "no size bonus and no adjacency bonus: staged photos, no doorway between rooms visible",
+    "-0.1 virtual staging"
+  ],
+  "anchors": {
+    "bldg": "20x58",
+    "lot": "20x100",
+    "yard": "20x42"
+  },
+  "floors": [
     {
-     "name": "Living room",
-     "kind": "living",
-     "x": 1,
-     "y": 1,
-     "w": 18,
-     "d": 17,
-     "seen": true,
-     "photos": [
-      1
-     ]
-    },
-    {
-     "name": "Kitchen",
-     "kind": "kitchen",
-     "x": 1,
-     "y": 18,
-     "w": 18,
-     "d": 11,
-     "seen": true,
-     "photos": [
-      2
-     ]
-    },
-    {
-     "name": "Bathroom 1 (shower)",
-     "kind": "bath",
-     "x": 1,
-     "y": 29,
-     "w": 6,
-     "d": 7,
-     "seen": true,
-     "photos": [
-      5
-     ]
-    },
-    {
-     "name": "Laundry closet",
-     "kind": "laundry",
-     "x": 1,
-     "y": 36,
-     "w": 6,
-     "d": 4,
-     "seen": false,
-     "photos": []
-    },
-    {
-     "name": "Closet",
-     "kind": "closet",
-     "x": 1,
-     "y": 40,
-     "w": 6,
-     "d": 3,
-     "seen": false,
-     "photos": []
-    },
-    {
-     "name": "Hall / entry",
-     "kind": "hall",
-     "x": 7,
-     "y": 29,
-     "w": 5,
-     "d": 14,
-     "seen": false,
-     "photos": []
-    },
-    {
-     "name": "Bathroom 2 (tub)",
-     "kind": "bath",
-     "x": 12,
-     "y": 29,
-     "w": 7,
-     "d": 8,
-     "seen": true,
-     "photos": [
-      6
-     ]
-    },
-    {
-     "name": "Storage / utility",
-     "kind": "closet",
-     "x": 12,
-     "y": 37,
-     "w": 7,
-     "d": 6,
-     "seen": false,
-     "photos": []
-    },
-    {
-     "name": "Bedroom 1",
-     "kind": "bedroom",
-     "x": 1,
-     "y": 43,
-     "w": 9,
-     "d": 14,
-     "seen": true,
-     "photos": [
-      3
-     ]
-    },
-    {
-     "name": "Bedroom 2",
-     "kind": "bedroom",
-     "x": 10,
-     "y": 43,
-     "w": 9,
-     "d": 14,
-     "seen": true,
-     "photos": [
-      4
-     ]
+      "level": 0,
+      "label": "Garden apartment",
+      "rooms": [
+        {
+          "name": "Building entry hall / stairs (shared)",
+          "kind": "other",
+          "x": 1,
+          "y": 1,
+          "w": 5,
+          "d": 17,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Living room",
+          "kind": "living",
+          "x": 6,
+          "y": 1,
+          "w": 13,
+          "d": 17,
+          "seen": true,
+          "photos": [
+            1
+          ]
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 1,
+          "y": 18,
+          "w": 18,
+          "d": 11,
+          "seen": true,
+          "photos": [
+            2
+          ]
+        },
+        {
+          "name": "Bathroom 1 (shower)",
+          "kind": "bath",
+          "x": 1,
+          "y": 29,
+          "w": 6,
+          "d": 7,
+          "seen": true,
+          "photos": [
+            5
+          ]
+        },
+        {
+          "name": "Laundry closet",
+          "kind": "laundry",
+          "x": 1,
+          "y": 36,
+          "w": 6,
+          "d": 4,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Closet",
+          "kind": "closet",
+          "x": 1,
+          "y": 40,
+          "w": 6,
+          "d": 3,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Hall",
+          "kind": "hall",
+          "x": 7,
+          "y": 29,
+          "w": 5,
+          "d": 14,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Bathroom 2 (tub)",
+          "kind": "bath",
+          "x": 12,
+          "y": 29,
+          "w": 7,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            6
+          ]
+        },
+        {
+          "name": "Storage / utility",
+          "kind": "closet",
+          "x": 12,
+          "y": 37,
+          "w": 7,
+          "d": 6,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Bedroom 1",
+          "kind": "bedroom",
+          "x": 1,
+          "y": 43,
+          "w": 9,
+          "d": 14,
+          "seen": true,
+          "photos": [
+            3
+          ]
+        },
+        {
+          "name": "Bedroom 2",
+          "kind": "bedroom",
+          "x": 10,
+          "y": 43,
+          "w": 9,
+          "d": 14,
+          "seen": true,
+          "photos": [
+            4
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 2,
+          "y": 1,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 6,
+          "y": 13,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 8,
+          "y": 18,
+          "len": 9,
+          "dir": "h"
+        },
+        {
+          "x": 8,
+          "y": 29,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 7,
+          "y": 31,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 12,
+          "y": 31,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 7.5,
+          "y": 43,
+          "len": 2.5,
+          "dir": "h"
+        },
+        {
+          "x": 10.2,
+          "y": 43,
+          "len": 1.8,
+          "dir": "h"
+        },
+        {
+          "x": 5,
+          "y": 57,
+          "len": 4.5,
+          "dir": "h"
+        },
+        {
+          "x": 10.5,
+          "y": 57,
+          "len": 4.5,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 8,
+          "y": 1,
+          "len": 3.5,
+          "dir": "h"
+        },
+        {
+          "x": 13.5,
+          "y": 1,
+          "len": 3.5,
+          "dir": "h"
+        }
+      ]
     }
-   ],
-   "doors": [
+  ],
+  "outdoor": [
     {
-     "x": 2,
-     "y": 1,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 7,
-     "y": 31,
-     "len": 2.5,
-     "dir": "v"
-    },
-    {
-     "x": 12,
-     "y": 31,
-     "len": 2.5,
-     "dir": "v"
-    },
-    {
-     "x": 7.5,
-     "y": 43,
-     "len": 2.5,
-     "dir": "h"
-    },
-    {
-     "x": 10.2,
-     "y": 43,
-     "len": 2.5,
-     "dir": "h"
-    },
-    {
-     "x": 8,
-     "y": 29,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 3,
-     "y": 57,
-     "len": 6,
-     "dir": "h"
-    },
-    {
-     "x": 12,
-     "y": 57,
-     "len": 6,
-     "dir": "h"
+      "name": "Backyard patio (raised area at rear)",
+      "kind": "patio",
+      "x": 0,
+      "y": 58,
+      "w": 20,
+      "d": 42,
+      "seen": true,
+      "photos": [
+        0
+      ]
     }
-   ],
-   "windows": [
-    {
-     "x": 3,
-     "y": 1,
-     "len": 4,
-     "dir": "h"
-    },
-    {
-     "x": 11,
-     "y": 1,
-     "len": 4,
-     "dir": "h"
-    }
-   ]
-  }
- ],
- "outdoor": [
-  {
-   "name": "Backyard patio (raised area at rear)",
-   "kind": "patio",
-   "x": 0,
-   "y": 58,
-   "w": 20,
-   "d": 42,
-   "seen": true,
-   "photos": [
-    0
-   ]
-  }
- ]
+  ]
 }

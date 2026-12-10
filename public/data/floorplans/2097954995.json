@@ -1,321 +1,300 @@
 {
- "zpid": "2097954995",
- "source": "ai",
- "confidence": 0.55,
- "note": "Unit about 12.5 ft wide with a 4 ft side hall (hall-and-rooms layout seen in photo 2), fitted to the 25x58 lot. Room order front-to-rear is partly inferred; the den vs kitchen order and exact room depths are guesses. Basement extent (about 12.5x39) and where the stair lands are guessed; photo 11 half bath is placed in the basement because its mirror shows the wooden stair. Bath is 4 ft wide here, narrower than the photo suggests.",
- "confidenceWhy": [
-  "outline from city lot data (25x58 ft building, 2 units/floor, side-by-side unit 1R, ground floor)",
-  "unit position confirmed by photo 0 (rear door to enclosed patio) and photo 5 (street windows)",
-  "every bedroom and bathroom photographed (+0.1)",
-  "hall and doorways visible in photos 1, 2 (+0.1)",
-  "no size agreement bonus; no staging penalty (photos are real, wide-angle phone shots, a minor risk)"
- ],
- "anchors": {
-  "bldg": "25x58",
-  "lot": "25x100",
-  "yard": "25x42"
- },
- "floors": [
-  {
-   "level": 0,
-   "label": "Apartment",
-   "rooms": [
-    {
-     "name": "Front bedroom",
-     "kind": "bedroom",
-     "x": 0,
-     "y": 0,
-     "w": 8.5,
-     "d": 12,
-     "seen": true,
-     "photos": [
-      5,
-      6
-     ]
-    },
-    {
-     "name": "Living room (wallpaper)",
-     "kind": "living",
-     "x": 0,
-     "y": 12,
-     "w": 8.5,
-     "d": 11,
-     "seen": true,
-     "photos": [
-      1,
-      2
-     ]
-    },
-    {
-     "name": "Kitchen",
-     "kind": "kitchen",
-     "x": 0,
-     "y": 23,
-     "w": 8.5,
-     "d": 8,
-     "seen": true,
-     "photos": [
-      3
-     ]
-    },
-    {
-     "name": "Bathroom",
-     "kind": "bath",
-     "x": 0,
-     "y": 31,
-     "w": 5.5,
-     "d": 7,
-     "seen": true,
-     "photos": [
-      10
-     ]
-    },
-    {
-     "name": "Closet / utility",
-     "kind": "closet",
-     "x": 5.5,
-     "y": 31,
-     "w": 3,
-     "d": 7,
-     "seen": false,
-     "photos": []
-    },
-    {
-     "name": "Den (french doors)",
-     "kind": "other",
-     "x": 0,
-     "y": 38,
-     "w": 8.5,
-     "d": 9,
-     "seen": true,
-     "photos": [
-      4
-     ]
-    },
-    {
-     "name": "Rear bedroom",
-     "kind": "bedroom",
-     "x": 0,
-     "y": 47,
-     "w": 8.5,
-     "d": 10,
-     "seen": true,
-     "photos": [
-      0
-     ]
-    },
-    {
-     "name": "Hall",
-     "kind": "hall",
-     "x": 8.5,
-     "y": 0,
-     "w": 4,
-     "d": 57,
-     "seen": true,
-     "photos": [
-      2
-     ]
-    },
-    {
-     "name": "Rest of building (other unit)",
-     "kind": "other",
-     "x": 12.5,
-     "y": 0,
-     "w": 12.5,
-     "d": 57,
-     "seen": false,
-     "photos": []
-    }
-   ],
-   "doors": [
-    {
-     "x": 8.5,
-     "y": 3.3,
-     "len": 3,
-     "dir": "v"
-    },
-    {
-     "x": 8.5,
-     "y": 16.9,
-     "len": 3.5,
-     "dir": "v"
-    },
-    {
-     "x": 1.8,
-     "y": 23,
-     "len": 5,
-     "dir": "h"
-    },
-    {
-     "x": 8.5,
-     "y": 25.5,
-     "len": 3,
-     "dir": "v"
-    },
-    {
-     "x": 8.5,
-     "y": 33.3,
-     "len": 2.5,
-     "dir": "v"
-    },
-    {
-     "x": 8.5,
-     "y": 40.5,
-     "len": 4,
-     "dir": "v"
-    },
-    {
-     "x": 8.5,
-     "y": 50.5,
-     "len": 3,
-     "dir": "v"
-    },
-    {
-     "x": 0.4,
-     "y": 31,
-     "len": 2.5,
-     "dir": "h"
-    },
-    {
-     "x": 1,
-     "y": 57,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 9,
-     "y": 0,
-     "len": 3,
-     "dir": "h"
-    }
-   ],
-   "windows": [
-    {
-     "x": 1.8,
-     "y": 0,
-     "len": 5,
-     "dir": "h"
-    },
-    {
-     "x": 4.9,
-     "y": 57,
-     "len": 3,
-     "dir": "h"
-    }
-   ]
+  "zpid": "2097954995",
+  "source": "ai",
+  "confidence": 0.5,
+  "note": "Kitchen position is a guess: photo 3 looks re-rendered and no other photo shows where it sits; it is placed between the front room and the bathroom because photo 2 shows the bathroom right beside the wallpaper room and photo 1 shows the wallpaper room opening into the den through the french doors. Front room drawn full width because photo 2 shows both street windows from the hall, but photo 6 suggests it may be about 8.5 ft wide. Unit entry door (side wall of the front room) is only glimpsed in photo 2. Basement extent (about 12.5x39), where its stair lands upstairs, and the half bath being in the basement (photo 11, mirror shows a sloped stair) are guesses.",
+  "confidenceWhy": [
+    "start 0.15",
+    "+0.25 outline from city lot data (25x58 ft building, 3 floors, 6 units = 2 per floor side by side); ground-floor unit running front to back confirmed by street windows (photo 5) and the rear door to the fenced patio (photos 0, 9)",
+    "+0.1 both bedrooms and both baths photographed (5, 6, 0, 10, 11)",
+    "+0.1 room order seen through openings: hall, bathroom door and front windows in photo 2; french doors between wallpaper room and den in photos 1 and 4",
+    "no size bonus: most rooms have a single reference",
+    "-0.1 ultra-wide phone lens throughout and a re-rendered kitchen photo (3)"
+  ],
+  "anchors": {
+    "bldg": "25x58",
+    "lot": "25x100",
+    "yard": "25x42"
   },
-  {
-   "level": -1,
-   "label": "Basement (finished)",
-   "rooms": [
+  "floors": [
     {
-     "name": "Basement lounge",
-     "kind": "basement",
-     "x": 0,
-     "y": 0,
-     "w": 12.5,
-     "d": 28,
-     "seen": true,
-     "photos": [
-      7
-     ]
+      "level": 0,
+      "label": "Apartment",
+      "rooms": [
+        {
+          "name": "Front bedroom",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 0,
+          "w": 12.5,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            5,
+            6
+          ]
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 0,
+          "y": 12,
+          "w": 8.5,
+          "d": 11,
+          "seen": true,
+          "photos": [
+            3
+          ]
+        },
+        {
+          "name": "Bathroom",
+          "kind": "bath",
+          "x": 0,
+          "y": 23,
+          "w": 8.5,
+          "d": 6,
+          "seen": true,
+          "photos": [
+            10
+          ]
+        },
+        {
+          "name": "Living room (wallpaper)",
+          "kind": "living",
+          "x": 0,
+          "y": 29,
+          "w": 8.5,
+          "d": 10,
+          "seen": true,
+          "photos": [
+            1,
+            2
+          ]
+        },
+        {
+          "name": "Den (french doors)",
+          "kind": "other",
+          "x": 0,
+          "y": 39,
+          "w": 8.5,
+          "d": 9,
+          "seen": true,
+          "photos": [
+            4
+          ]
+        },
+        {
+          "name": "Rear bedroom",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 48,
+          "w": 8.5,
+          "d": 9,
+          "seen": true,
+          "photos": [
+            0
+          ]
+        },
+        {
+          "name": "Hall",
+          "kind": "hall",
+          "x": 8.5,
+          "y": 12,
+          "w": 4,
+          "d": 45,
+          "seen": true,
+          "photos": [
+            2
+          ]
+        },
+        {
+          "name": "Rest of building (other unit)",
+          "kind": "other",
+          "x": 12.5,
+          "y": 0,
+          "w": 12.5,
+          "d": 57,
+          "seen": false,
+          "photos": []
+        }
+      ],
+      "doors": [
+        {
+          "x": 12.5,
+          "y": 8.5,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 8.8,
+          "y": 12,
+          "len": 3.2,
+          "dir": "h"
+        },
+        {
+          "x": 8.5,
+          "y": 12.5,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 8.5,
+          "y": 26.3,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 8.5,
+          "y": 30,
+          "len": 8,
+          "dir": "v"
+        },
+        {
+          "x": 3.5,
+          "y": 39,
+          "len": 4,
+          "dir": "h"
+        },
+        {
+          "x": 8.5,
+          "y": 50.5,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 5.2,
+          "y": 57,
+          "len": 3,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 2.5,
+          "y": 0,
+          "len": 2.5,
+          "dir": "h"
+        },
+        {
+          "x": 6.5,
+          "y": 0,
+          "len": 2.5,
+          "dir": "h"
+        },
+        {
+          "x": 1,
+          "y": 57,
+          "len": 3.5,
+          "dir": "h"
+        }
+      ]
     },
     {
-     "name": "Basement room",
-     "kind": "basement",
-     "x": 0,
-     "y": 28,
-     "w": 9,
-     "d": 11,
-     "seen": true,
-     "photos": [
-      8
-     ]
-    },
-    {
-     "name": "Half bath",
-     "kind": "bath",
-     "x": 9,
-     "y": 28,
-     "w": 3.5,
-     "d": 6,
-     "seen": true,
-     "photos": [
-      11
-     ]
-    },
-    {
-     "name": "Stair / storage",
-     "kind": "other",
-     "x": 9,
-     "y": 34,
-     "w": 3.5,
-     "d": 5,
-     "seen": false,
-     "photos": []
+      "level": -1,
+      "label": "Basement (finished)",
+      "rooms": [
+        {
+          "name": "Basement lounge",
+          "kind": "basement",
+          "x": 0,
+          "y": 0,
+          "w": 12.5,
+          "d": 28,
+          "seen": true,
+          "photos": [
+            7
+          ]
+        },
+        {
+          "name": "Basement room",
+          "kind": "basement",
+          "x": 0,
+          "y": 28,
+          "w": 9,
+          "d": 11,
+          "seen": true,
+          "photos": [
+            8
+          ]
+        },
+        {
+          "name": "Half bath",
+          "kind": "bath",
+          "x": 9,
+          "y": 28,
+          "w": 3.5,
+          "d": 6,
+          "seen": true,
+          "photos": [
+            11
+          ]
+        },
+        {
+          "name": "Stair / storage",
+          "kind": "other",
+          "x": 9,
+          "y": 34,
+          "w": 3.5,
+          "d": 5,
+          "seen": false,
+          "photos": []
+        }
+      ],
+      "doors": [
+        {
+          "x": 1.2,
+          "y": 28,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 9.8,
+          "y": 28,
+          "len": 2.5,
+          "dir": "h"
+        },
+        {
+          "x": 9,
+          "y": 35.3,
+          "len": 2.5,
+          "dir": "v"
+        }
+      ],
+      "windows": []
     }
-   ],
-   "doors": [
+  ],
+  "outdoor": [
     {
-     "x": 1.2,
-     "y": 28,
-     "len": 3,
-     "dir": "h"
+      "name": "Private patio (fenced)",
+      "kind": "patio",
+      "x": 0,
+      "y": 57,
+      "w": 12.5,
+      "d": 14,
+      "seen": true,
+      "photos": [
+        9
+      ]
     },
     {
-     "x": 10.6,
-     "y": 28,
-     "len": 2.5,
-     "dir": "h"
+      "name": "Yard (other unit / shared)",
+      "kind": "yard",
+      "x": 12.5,
+      "y": 57,
+      "w": 12.5,
+      "d": 14,
+      "seen": false,
+      "photos": []
     },
     {
-     "x": 9,
-     "y": 29.8,
-     "len": 2.5,
-     "dir": "v"
-    },
-    {
-     "x": 9,
-     "y": 35.3,
-     "len": 2.5,
-     "dir": "v"
+      "name": "Rear yard (beyond the patio fence, not the unit's)",
+      "kind": "yard",
+      "x": 0,
+      "y": 71,
+      "w": 25,
+      "d": 28,
+      "seen": false,
+      "photos": []
     }
-   ],
-   "windows": []
-  }
- ],
- "outdoor": [
-  {
-   "name": "Private patio (fenced)",
-   "kind": "patio",
-   "x": 0,
-   "y": 57,
-   "w": 12.5,
-   "d": 14,
-   "seen": true,
-   "photos": [
-    9
-   ]
-  },
-  {
-   "name": "Yard (other unit / shared)",
-   "kind": "yard",
-   "x": 12.5,
-   "y": 57,
-   "w": 12.5,
-   "d": 14,
-   "seen": false,
-   "photos": []
-  },
-  {
-   "name": "Rear yard",
-   "kind": "yard",
-   "x": 0,
-   "y": 71,
-   "w": 25,
-   "d": 28,
-   "seen": false,
-   "photos": []
-  }
- ]
+  ]
 }

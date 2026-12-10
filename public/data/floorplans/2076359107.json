@@ -2,12 +2,13 @@
   "zpid": "2076359107",
   "source": "ai",
   "confidence": 0.3,
-  "note": "Listing says photos are of a similar unit, so room order is inferred. Narrow railroad (~11 ft wide, two units per floor side by side; R1 = right, floor 1 assumed). Which of photos 4/6 is bedroom 3 is uncertain.",
+  "note": "Listing says the photos are of a similar unit, and they come from at least two units (different stoves and cabinets in photos 0 and 5; street-level view in photo 1, upper-floor views in photos 4 and 6), so room order is inferred. Narrow railroad (~11 ft wide, two units per floor side by side; R1 = right, floor 1 assumed). Photo 4 (two windows) is linked to the front bedroom and photo 6 (one window) to bedroom 3, but that match is a guess. Yard (photo 2) is the lot's backyard; whether this unit has it to itself is not stated.",
   "confidenceWhy": [
     "start 0.15",
-    "+0.1 PLUTO outline (25x60, 2 floors, 4 units) fits narrow rooms in photos, but unit position unconfirmed (photos are of a similar unit)",
-    "+0.1 adjacency (French-door room opens to next room, photo 3)",
-    "no bonus for bed/bath photos: they may belong to a different unit"
+    "+0.25 PLUTO outline (25x60, 2 floors, 4 units = 2 per floor side by side) fits the narrow rooms in the photos; position (right side, floor 1) from the unit name R1",
+    "+0.1 adjacency (French-door bedroom opens to the next room, photo 3)",
+    "-0.2 photos are of other units in the building, on more than one floor, so position and room order are not confirmed for this unit",
+    "no bonus for bed/bath photos: they belong to other units"
   ],
   "anchors": {
     "bldg": "25x60",
@@ -28,7 +29,8 @@
           "d": 12,
           "seen": true,
           "photos": [
-            1
+            1,
+            4
           ]
         },
         {
@@ -87,7 +89,6 @@
           "d": 9,
           "seen": true,
           "photos": [
-            4,
             6
           ]
         },
@@ -164,7 +165,7 @@
   ],
   "outdoor": [
     {
-      "name": "Backyard",
+      "name": "Backyard (not stated as private)",
       "kind": "yard",
       "x": 0,
       "y": 59,

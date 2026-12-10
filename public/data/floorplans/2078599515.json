@@ -1,14 +1,15 @@
 {
   "zpid": "2078599515",
   "source": "ai",
-  "confidence": 0.45,
-  "note": "Narrow railroad ~11 ft wide, ground floor (two units per floor side by side; side unknown). Order living, bedroom 1, kitchen, bath, bedroom 2 follows photo 3 (kitchen seen through bedroom 1 door); bedroom 2 and bath position guessed. Wide-angle lens exaggerates room size.",
+  "confidence": 0.25,
+  "note": "Biggest uncertainty: whether 1B is a narrow ~11 ft railroad running front to back (drawn here, the usual layout for a 25 ft six-family) or the rear half of the ground floor; the photos fit both. Photos 2 and 3 are the same rear bedroom, so bedroom 2 is not photographed and is placed at the street end by guess. Seen: kitchen straight through the rear bedroom's door (photo 3), kitchen cabinets reflected in the living room mirror (photo 0), a wooden door to the yard in the rear bedroom's window wall (photo 2). Bath position and which side of the building the unit is on are guesses. Photo 6 is the street front of the building (no room).",
   "confidenceWhy": [
     "start 0.15",
-    "+0.25 PLUTO outline (25x55, 3 floors, 6 units) and ground-floor position confirmed by barred street windows and the garden view",
-    "+0.1 every bedroom and the bath photographed",
-    "+0.1 adjacency visible through the bedroom door (photo 3)",
-    "-0.1 wide-angle lens and AI-looking staging"
+    "no +0.25: lot data gives 25x55 ft, 3 floors, 6 units, and ground floor rear is confirmed (yard door and yard-facing windows in photo 2, steps to the yard in photo 4), but side-by-side versus front/rear split is not confirmed",
+    "no +0.1: only one bedroom is photographed (photos 2 and 3 are the same room)",
+    "+0.1 sizes cross-checked: rear bedroom about 11 ft wide (queen bed 60 in + desk + door), bath 5 ft wide (60 in tub, toilet), living room TV wall about 12 ft (30 in door, TV console)",
+    "+0.1 adjacency visible: rear bedroom door opens straight onto the kitchen (photo 3); kitchen reflected in the living room mirror (photo 0)",
+    "-0.1 very wide lens and AI-enhanced photos"
   ],
   "anchors": {
     "bldg": "25x55",
@@ -21,10 +22,20 @@
       "label": "Garden apartment 1B",
       "rooms": [
         {
+          "name": "Bedroom 2 (unseen, street end guessed)",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 0,
+          "w": 11,
+          "d": 12,
+          "seen": false,
+          "photos": []
+        },
+        {
           "name": "Living room",
           "kind": "living",
           "x": 0,
-          "y": 0,
+          "y": 12,
           "w": 11,
           "d": 12,
           "seen": true,
@@ -33,22 +44,32 @@
           ]
         },
         {
-          "name": "Bedroom 1",
-          "kind": "bedroom",
+          "name": "Bathroom",
+          "kind": "bath",
           "x": 0,
-          "y": 12,
-          "w": 11,
-          "d": 11,
+          "y": 24,
+          "w": 5,
+          "d": 7,
           "seen": true,
           "photos": [
-            3
+            5
           ]
+        },
+        {
+          "name": "Hall / entry",
+          "kind": "hall",
+          "x": 5,
+          "y": 24,
+          "w": 6,
+          "d": 7,
+          "seen": false,
+          "photos": []
         },
         {
           "name": "Kitchen",
           "kind": "kitchen",
           "x": 0,
-          "y": 23,
+          "y": 31,
           "w": 11,
           "d": 11,
           "seen": true,
@@ -57,37 +78,16 @@
           ]
         },
         {
-          "name": "Bathroom",
-          "kind": "bath",
-          "x": 0,
-          "y": 34,
-          "w": 5,
-          "d": 8,
-          "seen": true,
-          "photos": [
-            5
-          ]
-        },
-        {
-          "name": "Hall",
-          "kind": "hall",
-          "x": 5,
-          "y": 34,
-          "w": 6,
-          "d": 8,
-          "seen": false,
-          "photos": []
-        },
-        {
-          "name": "Bedroom 2",
+          "name": "Bedroom 1 (rear)",
           "kind": "bedroom",
           "x": 0,
           "y": 42,
           "w": 11,
-          "d": 11,
+          "d": 12,
           "seen": true,
           "photos": [
-            2
+            2,
+            3
           ]
         },
         {
@@ -103,38 +103,44 @@
       ],
       "doors": [
         {
-          "x": 4.15,
+          "x": 6.65,
           "y": 12,
           "len": 2.7,
           "dir": "h"
         },
         {
-          "x": 4.15,
-          "y": 23,
-          "len": 2.7,
-          "dir": "h"
-        },
-        {
           "x": 6.65,
-          "y": 34,
+          "y": 24,
           "len": 2.7,
           "dir": "h"
         },
         {
           "x": 5,
-          "y": 36.65,
+          "y": 26.65,
           "len": 2.7,
           "dir": "v"
         },
         {
+          "x": 11,
+          "y": 26,
+          "len": 3,
+          "dir": "v"
+        },
+        {
           "x": 6.65,
+          "y": 31,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 7.5,
           "y": 42,
           "len": 2.7,
           "dir": "h"
         },
         {
-          "x": 1,
-          "y": 53,
+          "x": 0.5,
+          "y": 54,
           "len": 3,
           "dir": "h"
         }
@@ -147,10 +153,16 @@
           "dir": "h"
         },
         {
-          "x": 0,
-          "y": 45,
-          "len": 3,
-          "dir": "v"
+          "x": 4.5,
+          "y": 54,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 7.8,
+          "y": 54,
+          "len": 2.7,
+          "dir": "h"
         }
       ]
     }

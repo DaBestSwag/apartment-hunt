@@ -1,218 +1,271 @@
 {
- "zpid": "2082818907",
- "source": "ai",
- "confidence": 0.5,
- "note": "Side-by-side floor-through (about 11.5 ft wide) fitted to the 25x55 lot. Biggest uncertainty: both baths are drawn on the main floor, but the full bath tile matches the lower-level lounge floor and its mirror shows a white room, so they could be downstairs. Lower lounge is not in the sheet (no basement noted); shown tentatively, extent guessed. Photos 0,2,3,5,6 are AI-staged.",
- "confidenceWhy": [
-  "outline from city lot data (25x55 ft building, 6 units / 3 floors = 2 per floor, side-by-side floor-through unit 1B)",
-  "every bedroom and bathroom photographed (+0.1)",
-  "room order visible through the pocket doors and long sightlines (photos 0, 1, 5) (+0.1)",
-  "AI staging on photos 0,2,3,5,6 (-0.1)",
-  "room sizes only roughly checked against doors/bed (no 2-reference agreement), no points for that"
- ],
- "anchors": {
-  "bldg": "25x55",
-  "lot": "25x100",
-  "yard": "25x45"
- },
- "floors": [
-  {
-   "level": 0,
-   "label": "Main floor",
-   "rooms": [
-    {
-     "name": "Front bedroom",
-     "kind": "bedroom",
-     "x": 0,
-     "y": 0,
-     "w": 11.5,
-     "d": 12,
-     "seen": true,
-     "photos": [
-      2
-     ]
-    },
-    {
-     "name": "Kitchen",
-     "kind": "kitchen",
-     "x": 0,
-     "y": 12,
-     "w": 8.5,
-     "d": 9,
-     "seen": true,
-     "photos": [
-      1
-     ]
-    },
-    {
-     "name": "Hall",
-     "kind": "hall",
-     "x": 8.5,
-     "y": 12,
-     "w": 3,
-     "d": 15,
-     "seen": false,
-     "photos": []
-    },
-    {
-     "name": "Bath (tub)",
-     "kind": "bath",
-     "x": 0,
-     "y": 21,
-     "w": 5,
-     "d": 6,
-     "seen": true,
-     "photos": [
-      7
-     ]
-    },
-    {
-     "name": "Half bath",
-     "kind": "bath",
-     "x": 5,
-     "y": 21,
-     "w": 3.5,
-     "d": 6,
-     "seen": true,
-     "photos": [
-      8
-     ]
-    },
-    {
-     "name": "Living room",
-     "kind": "living",
-     "x": 0,
-     "y": 27,
-     "w": 11.5,
-     "d": 14,
-     "seen": true,
-     "photos": [
-      0,
-      5
-     ]
-    },
-    {
-     "name": "Rear bedroom",
-     "kind": "bedroom",
-     "x": 0,
-     "y": 41,
-     "w": 11.5,
-     "d": 13,
-     "seen": true,
-     "photos": [
-      3
-     ]
-    },
-    {
-     "name": "Rest of building (other unit + stair hall)",
-     "kind": "other",
-     "x": 11.5,
-     "y": 0,
-     "w": 13.5,
-     "d": 54,
-     "seen": false,
-     "photos": []
-    }
-   ],
-   "doors": [
-    {
-     "x": 8.7,
-     "y": 12,
-     "len": 2.6,
-     "dir": "h"
-    },
-    {
-     "x": 8.5,
-     "y": 15,
-     "len": 3,
-     "dir": "v"
-    },
-    {
-     "x": 1.2,
-     "y": 21,
-     "len": 2.7,
-     "dir": "h"
-    },
-    {
-     "x": 8.5,
-     "y": 22.8,
-     "len": 2.5,
-     "dir": "v"
-    },
-    {
-     "x": 8.7,
-     "y": 27,
-     "len": 2.6,
-     "dir": "h"
-    },
-    {
-     "x": 3.8,
-     "y": 41,
-     "len": 4,
-     "dir": "h"
-    },
-    {
-     "x": 1.9,
-     "y": 54,
-     "len": 3,
-     "dir": "h"
-    }
-   ],
-   "windows": [
-    {
-     "x": 3.3,
-     "y": 0,
-     "len": 5,
-     "dir": "h"
-    },
-    {
-     "x": 7.1,
-     "y": 54,
-     "len": 3,
-     "dir": "h"
-    }
-   ]
+  "zpid": "2082818907",
+  "source": "ai",
+  "confidence": 0.5,
+  "note": "Side-by-side floor-through (about 11.5 ft wide) fitted to the 25x55 lot, with a lower level; the backyard is probably shared (not stated in the listing). Biggest uncertainty: where the two baths are. Both are drawn on the main floor in guessed spots; the tub bath's mirror (photo 7) shows a low white room with a dropped soffit and its tile matches the lounge, so it may be downstairs. The sheet lists no basement, but photos 1 and 5 show a gated opening behind the kitchen that reads as the stair down to the lounge in photo 6. Which half of the building the unit is in is inferred from the sloped stair soffit. Photos 0, 2, 3, 5, 6 are AI-staged.",
+  "confidenceWhy": [
+    "outline from city lot data (25x55 ft building, 6 units / 3 floors = 2 per floor); floor-through position confirmed by the street-facing front bedroom (photo 2), the rear bedroom's yard door (photo 3) and the long sightlines front to back (photos 0, 1, 5)",
+    "+0.1 both bedrooms and both bathrooms are photographed (photos 2, 3, 7, 8)",
+    "+0.1 room order visible through the French doors and along the hall: front bedroom, galley kitchen, living room, rear bedroom, yard door (photos 0, 1, 5)",
+    "-0.1 AI staging on photos 0, 2, 3, 5, 6",
+    "no size bonus: widths roughly checked against door and window widths (rear bedroom about 11 ft, front bedroom about 10 ft, kitchen run about 11.5 ft), not two agreeing references per room"
+  ],
+  "anchors": {
+    "bldg": "25x55",
+    "lot": "25x100",
+    "yard": "25x45"
   },
-  {
-   "level": -1,
-   "label": "Lower level (unconfirmed)",
-   "rooms": [
+  "floors": [
     {
-     "name": "Lower lounge",
-     "kind": "basement",
-     "x": 0,
-     "y": 14,
-     "w": 11.5,
-     "d": 26,
-     "seen": true,
-     "photos": [
-      6
-     ]
-    }
-   ],
-   "doors": [],
-   "windows": [
+      "level": 0,
+      "label": "Main floor",
+      "rooms": [
+        {
+          "name": "Rest of building (other unit + stair hall)",
+          "kind": "other",
+          "x": 0,
+          "y": 0,
+          "w": 13.5,
+          "d": 54,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Front bedroom",
+          "kind": "bedroom",
+          "x": 13.5,
+          "y": 0,
+          "w": 11.5,
+          "d": 11,
+          "seen": true,
+          "photos": [
+            2
+          ]
+        },
+        {
+          "name": "Bath with tub (level and spot guessed)",
+          "kind": "bath",
+          "x": 13.5,
+          "y": 11,
+          "w": 5.5,
+          "d": 6,
+          "seen": true,
+          "photos": [
+            7
+          ]
+        },
+        {
+          "name": "Hall",
+          "kind": "hall",
+          "x": 19,
+          "y": 11,
+          "w": 3.25,
+          "d": 6,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Half bath (spot guessed)",
+          "kind": "bath",
+          "x": 13.5,
+          "y": 17,
+          "w": 3.5,
+          "d": 5,
+          "seen": true,
+          "photos": [
+            8
+          ]
+        },
+        {
+          "name": "Nook under building stair (electric panel)",
+          "kind": "other",
+          "x": 13.5,
+          "y": 22,
+          "w": 3.5,
+          "d": 5,
+          "seen": true,
+          "photos": [
+            1
+          ]
+        },
+        {
+          "name": "Kitchen (galley along hall)",
+          "kind": "kitchen",
+          "x": 17,
+          "y": 17,
+          "w": 5.25,
+          "d": 10,
+          "seen": true,
+          "photos": [
+            1
+          ]
+        },
+        {
+          "name": "Stair down (behind kitchen wall)",
+          "kind": "hall",
+          "x": 22.25,
+          "y": 11,
+          "w": 2.75,
+          "d": 16,
+          "seen": true,
+          "photos": [
+            5
+          ]
+        },
+        {
+          "name": "Living room",
+          "kind": "living",
+          "x": 13.5,
+          "y": 27,
+          "w": 11.5,
+          "d": 14,
+          "seen": true,
+          "photos": [
+            0,
+            5
+          ]
+        },
+        {
+          "name": "Rear bedroom",
+          "kind": "bedroom",
+          "x": 13.5,
+          "y": 41,
+          "w": 11.5,
+          "d": 13,
+          "seen": true,
+          "photos": [
+            3
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 19.3,
+          "y": 11,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 19,
+          "y": 12.5,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 19.3,
+          "y": 17,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 17,
+          "y": 18.2,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 17,
+          "y": 23,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 17.3,
+          "y": 27,
+          "len": 4,
+          "dir": "h"
+        },
+        {
+          "x": 22.4,
+          "y": 27,
+          "len": 2.5,
+          "dir": "h"
+        },
+        {
+          "x": 16,
+          "y": 41,
+          "len": 5,
+          "dir": "h"
+        },
+        {
+          "x": 16.1,
+          "y": 54,
+          "len": 3,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 16,
+          "y": 0,
+          "len": 7,
+          "dir": "h"
+        },
+        {
+          "x": 21.8,
+          "y": 54,
+          "len": 2.3,
+          "dir": "h"
+        }
+      ]
+    },
     {
-     "x": 4.8,
-     "y": 40,
-     "len": 2,
-     "dir": "h"
+      "level": -1,
+      "label": "Lower level (layout guessed)",
+      "rooms": [
+        {
+          "name": "Stair landing (not shown)",
+          "kind": "hall",
+          "x": 20.5,
+          "y": 12,
+          "w": 4.5,
+          "d": 14,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Lower lounge",
+          "kind": "basement",
+          "x": 13.5,
+          "y": 26,
+          "w": 11.5,
+          "d": 28,
+          "seen": true,
+          "photos": [
+            6
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 21.2,
+          "y": 26,
+          "len": 3,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 18.5,
+          "y": 54,
+          "len": 2,
+          "dir": "h"
+        }
+      ]
     }
-   ]
-  }
- ],
- "outdoor": [
-  {
-   "name": "Backyard (likely shared)",
-   "kind": "yard",
-   "x": 0,
-   "y": 54,
-   "w": 25,
-   "d": 45,
-   "seen": true,
-   "photos": [
-    4
-   ]
-  }
- ]
+  ],
+  "outdoor": [
+    {
+      "name": "Backyard (likely shared)",
+      "kind": "yard",
+      "x": 0,
+      "y": 54,
+      "w": 25,
+      "d": 45,
+      "seen": true,
+      "photos": [
+        4
+      ]
+    }
+  ]
 }

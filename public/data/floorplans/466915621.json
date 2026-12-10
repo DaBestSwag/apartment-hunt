@@ -1,185 +1,195 @@
 {
- "zpid": "466915621",
- "source": "ai",
- "confidence": 0.3,
- "note": "Lot data NOT used (it matched the corner lot at 187 Irving, so building size and unit count are unknown): outline comes from photos only. Unit 4D in an elevator building (off market). Bedroom 2 not photographed, placed by guess. Walk-in closet (photo 12) has a window and could itself be the second bedroom. Shared roof deck (photos 5, 6) and basement laundry (photo 11) are building amenities; photo 13 is a map.",
- "confidenceWhy": [
-  "no usable outline: lot data rejected, so no +0.25",
-  "+0.1 adjacency visible: entry/kitchen room shows doors to living and bedroom on one wall and bath + walk-in closet on the other (photo 0)",
-  "+0.1 sizes cross-checked (queen bed 60 in and door 30 in widths in photos 3/9; sofa + coffee table in photos 1/2), bedroom 1, bath and closet photographed",
-  "bedroom 2 unseen; building width unknown"
- ],
- "anchors": {
-  "note": "lot data not used (wrong lot)"
- },
- "floors": [
-  {
-   "level": 0,
-   "label": "Apartment (4D)",
-   "rooms": [
-    {
-     "name": "Living room",
-     "kind": "living",
-     "x": 4,
-     "y": 0,
-     "w": 14,
-     "d": 14,
-     "seen": true,
-     "photos": [
-      1,
-      2
-     ]
-    },
-    {
-     "name": "Bedroom 1",
-     "kind": "bedroom",
-     "x": 4,
-     "y": 14,
-     "w": 14,
-     "d": 14,
-     "seen": true,
-     "photos": [
-      3,
-      7,
-      9
-     ]
-    },
-    {
-     "name": "Entry / kitchen / dining",
-     "kind": "dining",
-     "x": 18,
-     "y": 0,
-     "w": 10,
-     "d": 20,
-     "seen": true,
-     "photos": [
-      0,
-      4,
-      8
-     ]
-    },
-    {
-     "name": "Bath",
-     "kind": "bath",
-     "x": 28,
-     "y": 0,
-     "w": 6,
-     "d": 7,
-     "seen": true,
-     "photos": [
-      10
-     ]
-    },
-    {
-     "name": "Walk-in closet",
-     "kind": "closet",
-     "x": 28,
-     "y": 7,
-     "w": 6,
-     "d": 7,
-     "seen": true,
-     "photos": [
-      12
-     ]
-    },
-    {
-     "name": "Linen / hall",
-     "kind": "hall",
-     "x": 28,
-     "y": 14,
-     "w": 6,
-     "d": 6,
-     "seen": false,
-     "photos": []
-    },
-    {
-     "name": "Bedroom 2 (unseen)",
-     "kind": "bedroom",
-     "x": 18,
-     "y": 20,
-     "w": 16,
-     "d": 8,
-     "seen": false,
-     "photos": []
-    }
-   ],
-   "doors": [
-    {
-     "x": 18,
-     "y": 9,
-     "len": 3,
-     "dir": "v"
-    },
-    {
-     "x": 18,
-     "y": 15,
-     "len": 3,
-     "dir": "v"
-    },
-    {
-     "x": 28,
-     "y": 2,
-     "len": 2.5,
-     "dir": "v"
-    },
-    {
-     "x": 28,
-     "y": 9,
-     "len": 2.5,
-     "dir": "v"
-    },
-    {
-     "x": 23,
-     "y": 20,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 22,
-     "y": 0,
-     "len": 3,
-     "dir": "h"
-    }
-   ],
-   "windows": [
-    {
-     "x": 4,
-     "y": 2,
-     "len": 10,
-     "dir": "v"
-    },
-    {
-     "x": 4,
-     "y": 17,
-     "len": 9,
-     "dir": "v"
-    }
-   ]
-  }
- ],
- "outdoor": [
-  {
-   "name": "Balcony (assumed off living room)",
-   "kind": "patio",
-   "x": 0,
-   "y": 2,
-   "w": 4,
-   "d": 10,
-   "seen": false,
-   "photos": []
+  "zpid": "466915621",
+  "source": "ai",
+  "confidence": 0.25,
+  "note": "Lot data NOT used (it matched the corner lot at 187 Irving): outline comes from photos only. Biggest uncertainty: the 'living room' in photos 1-2 has a swing door with a lever handle and is one of only two windowed rooms, so it is drawn as bedroom 2 staged as a living room; if the wide door beside the stove (photos 0, 8) leads to another room instead of a closet, there is an unseen bedroom and this plan is short one room. The kitchen/dining room has no window. Balcony is in the description but in no photo, so its position is a guess. Photos are virtually staged (furniture differs between shots), so furniture is not a size reference. Not unit rooms: photos 5-6 shared roof deck, photo 11 shared basement laundry, photo 13 a map.",
+  "confidenceWhy": [
+    "start 0.15",
+    "no +0.25: lot data rejected (wrong lot), building width and unit position unknown",
+    "+0.1 both windowed rooms (bedroom in photos 3/7/9, second bedroom staged as living room in photos 1-2) and the bath (photo 10) are photographed",
+    "+0.1 adjacency visible: photo 0 shows both bedroom doors side by side (the right one set back in a recess) and the closet and bath doors on the next wall; photos 2 and 7 look back out of each bedroom door to the kitchen; the high interior window in the bedroom (photo 7) matches the one in the walk-in closet (photo 12)",
+    "no size bonus: beds and sofas are virtual staging, only doors and the kitchen run are real references",
+    "-0.1 heavy virtual staging and a very wide lens"
+  ],
+  "anchors": {
+    "note": "lot data not used (wrong lot)"
   },
-  {
-   "name": "Shared roof deck (building amenity)",
-   "kind": "patio",
-   "x": 40,
-   "y": 0,
-   "w": 20,
-   "d": 14,
-   "seen": true,
-   "photos": [
-    5,
-    6
-   ]
-  }
- ]
+  "floors": [
+    {
+      "level": 0,
+      "label": "Apartment (4D)",
+      "rooms": [
+        {
+          "name": "Bedroom 2 (staged as living room)",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "d": 14,
+          "seen": true,
+          "photos": [
+            1,
+            2
+          ]
+        },
+        {
+          "name": "Bedroom 1",
+          "kind": "bedroom",
+          "x": 12,
+          "y": 0,
+          "w": 12,
+          "d": 11,
+          "seen": true,
+          "photos": [
+            3,
+            7,
+            9
+          ]
+        },
+        {
+          "name": "Door recess",
+          "kind": "hall",
+          "x": 12,
+          "y": 11,
+          "w": 3,
+          "d": 3,
+          "seen": true,
+          "photos": [
+            0
+          ]
+        },
+        {
+          "name": "Walk-in closet",
+          "kind": "closet",
+          "x": 15,
+          "y": 11,
+          "w": 7,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            12
+          ]
+        },
+        {
+          "name": "Bath",
+          "kind": "bath",
+          "x": 15,
+          "y": 19,
+          "w": 5,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            10
+          ]
+        },
+        {
+          "name": "Kitchen / dining / entry",
+          "kind": "kitchen",
+          "x": 0,
+          "y": 14,
+          "w": 15,
+          "d": 16,
+          "seen": true,
+          "photos": [
+            0,
+            4,
+            8
+          ]
+        },
+        {
+          "name": "Closet by stove (only its door seen)",
+          "kind": "closet",
+          "x": 0,
+          "y": 30,
+          "w": 4,
+          "d": 3,
+          "seen": false,
+          "photos": []
+        }
+      ],
+      "doors": [
+        {
+          "x": 9,
+          "y": 14,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 12,
+          "y": 14,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 12.2,
+          "y": 11,
+          "len": 2.6,
+          "dir": "h"
+        },
+        {
+          "x": 15,
+          "y": 15,
+          "len": 2.7,
+          "dir": "v"
+        },
+        {
+          "x": 15,
+          "y": 20,
+          "len": 2.7,
+          "dir": "v"
+        },
+        {
+          "x": 11,
+          "y": 30,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 0.5,
+          "y": 30,
+          "len": 3,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 1,
+          "y": 0,
+          "len": 10,
+          "dir": "h"
+        },
+        {
+          "x": 13,
+          "y": 0,
+          "len": 10,
+          "dir": "h"
+        }
+      ]
+    }
+  ],
+  "outdoor": [
+    {
+      "name": "Balcony (not photographed, position assumed)",
+      "kind": "patio",
+      "x": 1,
+      "y": -4,
+      "w": 10,
+      "d": 4,
+      "seen": false,
+      "photos": []
+    },
+    {
+      "name": "Shared roof deck (building amenity, on the roof)",
+      "kind": "patio",
+      "x": 30,
+      "y": 0,
+      "w": 20,
+      "d": 14,
+      "seen": true,
+      "photos": [
+        5,
+        6
+      ]
+    }
+  ]
 }

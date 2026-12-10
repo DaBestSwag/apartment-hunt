@@ -1,13 +1,15 @@
 {
   "zpid": "2078903058",
   "source": "ai",
-  "confidence": 0.6,
-  "note": "Corridor-like railroad ~10 ft wide, right-hand unit of a 2-per-floor ground level (R = right assumed). Rear bedroom has a door out to steps down to the yard (photos 5, 0). Stair visible in hall (photo 3) is placed in the hall beside the baths; exact stair position guessed.",
+  "confidence": 0.5,
+  "note": "Biggest unknown: which bathroom is where. Photo 3 shows one door on the entry-side wall before the stair rail and photo 1 shows another door past the kitchen on the kitchen side, so one bath is drawn at each, but which is the shower bath (6) and which the tub bath (7) is a guess. Corridor-like railroad about 10 ft wide, one of two side-by-side units on a raised first floor. Entry door is beside the front bedroom door (photo 2). The railing in photo 3 guards steps going down; where they lead (cellar or building exit) is not shown. Rear bedroom has a window and a door to steps down to the yard (photos 5, 0); the listing only says backyard access, so the yard may be shared.",
   "confidenceWhy": [
     "start 0.15",
-    "+0.25 PLUTO outline (25x65, 3 floors, 6 units) and position confirmed: entry door, street bedroom, rear door to yard",
-    "+0.1 both bedrooms and both baths photographed",
-    "+0.1 room order visible straight down the corridor (photos 2, 3)"
+    "+0.25 outline from city lot data (25x65, 3 floors, 6 units = 2 per floor) and position confirmed: street-facing front bedroom (photo 4), rear bedroom door to the yard (photos 5, 0), unit 1R on the first floor",
+    "+0.1 both bedrooms (4, 5) and both baths (6, 7) photographed",
+    "+0.1 room order visible straight down the unit: front bedroom door and entry (photo 2), living > kitchen > steps > rear room (photo 3)",
+    "-0.1 very wide lens in photos 2, 3, 5 stretches lengths",
+    "no +0.1 for sizes: only the kitchen run (fridge, 30 in range, dishwasher, sink base) has two agreeing references"
   ],
   "anchors": {
     "bldg": "25x65",
@@ -37,7 +39,7 @@
           "x": 0,
           "y": 11,
           "w": 10,
-          "d": 16,
+          "d": 19,
           "seen": true,
           "photos": [
             2,
@@ -48,33 +50,34 @@
           "name": "Kitchen",
           "kind": "kitchen",
           "x": 0,
-          "y": 27,
-          "w": 10,
-          "d": 10,
+          "y": 30,
+          "w": 6,
+          "d": 11,
           "seen": true,
           "photos": [
-            1
+            1,
+            3
           ]
         },
         {
           "name": "Bathroom 1 (shower)",
           "kind": "bath",
-          "x": 0,
-          "y": 37,
-          "w": 5,
-          "d": 8,
+          "x": 6,
+          "y": 30,
+          "w": 4,
+          "d": 7,
           "seen": true,
           "photos": [
             6
           ]
         },
         {
-          "name": "Hall",
+          "name": "Steps down",
           "kind": "hall",
-          "x": 5,
+          "x": 6,
           "y": 37,
-          "w": 5,
-          "d": 8,
+          "w": 4,
+          "d": 4,
           "seen": true,
           "photos": [
             3
@@ -84,9 +87,9 @@
           "name": "Bathroom 2 (tub)",
           "kind": "bath",
           "x": 0,
-          "y": 45,
+          "y": 41,
           "w": 5,
-          "d": 7,
+          "d": 8,
           "seen": true,
           "photos": [
             7
@@ -96,19 +99,21 @@
           "name": "Hall (rear)",
           "kind": "hall",
           "x": 5,
-          "y": 45,
+          "y": 41,
           "w": 5,
-          "d": 7,
-          "seen": false,
-          "photos": []
+          "d": 8,
+          "seen": true,
+          "photos": [
+            1
+          ]
         },
         {
           "name": "Rear bedroom",
           "kind": "bedroom",
           "x": 0,
-          "y": 52,
+          "y": 49,
           "w": 10,
-          "d": 11,
+          "d": 14,
           "seen": true,
           "photos": [
             5
@@ -133,38 +138,44 @@
           "dir": "h"
         },
         {
-          "x": 3.65,
-          "y": 27,
-          "len": 2.7,
+          "x": 10,
+          "y": 12,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 2.5,
+          "y": 30,
+          "len": 3.5,
           "dir": "h"
         },
         {
-          "x": 6.15,
-          "y": 37,
-          "len": 2.7,
+          "x": 6,
+          "y": 31,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 6,
+          "y": 37.5,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 2.8,
+          "y": 41,
+          "len": 3,
           "dir": "h"
         },
         {
           "x": 5,
-          "y": 39.65,
-          "len": 2.7,
+          "y": 43,
+          "len": 2.5,
           "dir": "v"
         },
         {
           "x": 6.15,
-          "y": 45,
-          "len": 2.7,
-          "dir": "h"
-        },
-        {
-          "x": 5,
-          "y": 47.15,
-          "len": 2.7,
-          "dir": "v"
-        },
-        {
-          "x": 6.15,
-          "y": 52,
+          "y": 49,
           "len": 2.7,
           "dir": "h"
         },
@@ -179,20 +190,20 @@
         {
           "x": 2,
           "y": 0,
-          "len": 3,
+          "len": 2.5,
           "dir": "h"
         },
         {
           "x": 6,
           "y": 0,
-          "len": 3,
+          "len": 2.5,
           "dir": "h"
         },
         {
-          "x": 0,
-          "y": 55,
-          "len": 3,
-          "dir": "v"
+          "x": 6.8,
+          "y": 63,
+          "len": 2.5,
+          "dir": "h"
         }
       ]
     }

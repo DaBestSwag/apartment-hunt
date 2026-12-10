@@ -2,184 +2,155 @@
   "zpid": "2058236607",
   "source": "ai",
   "confidence": 0.35,
-  "note": "PLUTO lot rejected (581 m from pin); width ~25 ft taken from facade photo 15. Unit assumed rear ground-level duplex; widths and stair core position guessed. Photo 15 = facade only (assigned to no room).",
+  "note": "Rebuilt from photos: rear ground-level duplex (unit 1B) behind the garage/lobby. Main level is one open living/kitchen room (kitchen along the side wall, sliding door to the rear) with the bath, laundry closet and bedroom off the opposite wall; the bedroom is at the rear, not the front. Biggest uncertainty: depths and the lower-level width are estimates (lower room drawn about 16 ft wide with an east part; could be the full 23 ft), and the bedroom window could not be found on the rear wall in photo 14. PLUTO lot rejected (581 m from pin; photos show a 2022 building and a yard only about 28 ft deep, not 60); the ~25 ft width is from photos 14-15. Patio is this unit's fenced strip; the rest of the yard is reached by the upstairs unit's exterior stair. Photo 15 = street front only (no room).",
   "confidenceWhy": [
     "start 0.15",
-    "+0.1 both bedrooms and both baths photographed",
-    "+0.1 adjacency seen through doorways (photos 5, 7, 12)",
-    "no +0.25: lot data rejected, outline from photos only"
+    "+0.1 the bedroom, the lower-level room, the bath and the half bath are all photographed (4, 5, 6, 9, 10, 11)",
+    "+0.1 room order seen through doorways: stair, bath, laundry closet, bedroom door in a row (photo 12), kitchen seen through the bedroom door (photo 5), entry door and stair corner (photos 3, 7), lower hall, closet and half bath (photo 10)",
+    "no +0.25: lot data rejected, outline from photos only (about 25 ft wide from photos 14-15, depth estimated from the kitchen run)",
+    "no size bonus: only the living/kitchen length has two references (appliance run in photo 1, door widths in photo 12)"
   ],
   "anchors": {
-    "bldg": "unknown (PLUTO 25x40 rejected)",
-    "lot": "unknown",
-    "yard": "17x12 patio from photos 13-14"
+    "bldg": "about 25 ft wide from photos 14-15; depth unknown (PLUTO 25x40 rejected)",
+    "lot": "unknown (PLUTO rejected)",
+    "yard": "about 13x28 patio strip from photos 13-14"
   },
   "floors": [
     {
       "level": 0,
-      "label": "Upper level (entry)",
+      "label": "Main level (entry, rear of ground floor)",
       "rooms": [
         {
-          "name": "Bedroom 1",
-          "kind": "bedroom",
+          "name": "Living room / kitchen (open)",
+          "kind": "living",
           "x": 0,
           "y": 0,
-          "w": 11,
-          "d": 12,
+          "w": 12.5,
+          "d": 22,
           "seen": true,
           "photos": [
-            4,
-            5
+            0,
+            1,
+            2,
+            3,
+            7,
+            12
           ]
         },
         {
-          "name": "Entry / stair hall",
+          "name": "Stair down",
           "kind": "hall",
-          "x": 11,
+          "x": 12.5,
           "y": 0,
-          "w": 6,
-          "d": 14,
+          "w": 10.5,
+          "d": 4,
           "seen": true,
           "photos": [
-            7
+            7,
+            12
           ]
         },
         {
           "name": "Bathroom",
           "kind": "bath",
-          "x": 0,
-          "y": 12,
-          "w": 6,
-          "d": 8,
+          "x": 12.5,
+          "y": 4,
+          "w": 8,
+          "d": 5.5,
           "seen": true,
           "photos": [
-            6
+            6,
+            7,
+            12
           ]
         },
         {
-          "name": "Laundry room",
+          "name": "Laundry closet",
           "kind": "laundry",
-          "x": 6,
-          "y": 12,
-          "w": 5,
-          "d": 3,
+          "x": 12.5,
+          "y": 9.5,
+          "w": 3,
+          "d": 2.5,
           "seen": true,
           "photos": [
             12
           ]
         },
         {
-          "name": "Hall",
-          "kind": "hall",
-          "x": 6,
-          "y": 15,
-          "w": 5,
-          "d": 5,
-          "seen": false,
-          "photos": []
-        },
-        {
-          "name": "Dining area",
-          "kind": "dining",
-          "x": 11,
-          "y": 14,
-          "w": 6,
-          "d": 6,
-          "seen": false,
-          "photos": []
-        },
-        {
-          "name": "Living room",
-          "kind": "living",
-          "x": 0,
-          "y": 20,
-          "w": 17,
-          "d": 8,
+          "name": "Bedroom closet",
+          "kind": "closet",
+          "x": 15.5,
+          "y": 9.5,
+          "w": 7.5,
+          "d": 2.5,
           "seen": true,
           "photos": [
-            2,
-            3
+            5
           ]
         },
         {
-          "name": "Kitchen",
-          "kind": "kitchen",
-          "x": 0,
-          "y": 28,
-          "w": 17,
-          "d": 8,
+          "name": "Bedroom 1",
+          "kind": "bedroom",
+          "x": 12.5,
+          "y": 12,
+          "w": 10.5,
+          "d": 10,
           "seen": true,
           "photos": [
-            0,
-            1
+            4,
+            5
           ]
-        },
-        {
-          "name": "Rest of building (other units / stair hall)",
-          "kind": "other",
-          "x": 17,
-          "y": 0,
-          "w": 8,
-          "d": 36,
-          "seen": false,
-          "photos": []
         }
       ],
       "doors": [
         {
-          "x": 11,
-          "y": 4.65,
+          "x": 2.5,
+          "y": 0,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 12.5,
+          "y": 0.5,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 12.5,
+          "y": 6.7,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 12.5,
+          "y": 9.6,
+          "len": 2.3,
+          "dir": "v"
+        },
+        {
+          "x": 12.5,
+          "y": 12.3,
           "len": 2.7,
           "dir": "v"
         },
         {
-          "x": 11,
-          "y": 12.2,
-          "len": 1.6,
-          "dir": "v"
-        },
-        {
-          "x": 6,
-          "y": 16.15,
-          "len": 2.7,
-          "dir": "v"
-        },
-        {
-          "x": 7.15,
-          "y": 20,
-          "len": 2.7,
+          "x": 16.5,
+          "y": 12,
+          "len": 5,
           "dir": "h"
         },
         {
-          "x": 12.65,
-          "y": 14,
-          "len": 2.7,
-          "dir": "h"
-        },
-        {
-          "x": 12.65,
-          "y": 20,
-          "len": 2.7,
-          "dir": "h"
-        },
-        {
-          "x": 7.15,
-          "y": 28,
-          "len": 2.7,
-          "dir": "h"
-        },
-        {
-          "x": 5,
-          "y": 36,
+          "x": 2.5,
+          "y": 22,
           "len": 6,
           "dir": "h"
         }
       ],
       "windows": [
         {
-          "x": 3,
-          "y": 0,
-          "len": 4,
+          "x": 13.5,
+          "y": 22,
+          "len": 4.5,
           "dir": "h"
         }
       ]
@@ -189,12 +160,37 @@
       "label": "Lower level",
       "rooms": [
         {
-          "name": "Lower bedroom / den",
-          "kind": "bedroom",
-          "x": 0,
+          "name": "Stair landing",
+          "kind": "hall",
+          "x": 16,
           "y": 0,
-          "w": 11,
-          "d": 14,
+          "w": 7,
+          "d": 6,
+          "seen": true,
+          "photos": [
+            8
+          ]
+        },
+        {
+          "name": "Hall",
+          "kind": "hall",
+          "x": 12,
+          "y": 0,
+          "w": 4,
+          "d": 6,
+          "seen": true,
+          "photos": [
+            8,
+            10
+          ]
+        },
+        {
+          "name": "Closet",
+          "kind": "closet",
+          "x": 6,
+          "y": 3,
+          "w": 6,
+          "d": 3,
           "seen": true,
           "photos": [
             10
@@ -203,71 +199,86 @@
         {
           "name": "Half bath",
           "kind": "bath",
-          "x": 11,
-          "y": 0,
-          "w": 6,
+          "x": 16,
+          "y": 6,
+          "w": 7,
           "d": 6,
           "seen": true,
           "photos": [
+            10,
             11
           ]
         },
         {
-          "name": "Stair landing",
-          "kind": "hall",
-          "x": 11,
+          "name": "Bedroom 2 / rec room",
+          "kind": "bedroom",
+          "x": 0,
           "y": 6,
-          "w": 6,
-          "d": 8,
+          "w": 16,
+          "d": 16,
           "seen": true,
           "photos": [
-            8
+            9,
+            10
           ]
         },
         {
-          "name": "Lower family room",
+          "name": "Rec room, east part (same room)",
           "kind": "basement",
-          "x": 0,
-          "y": 14,
-          "w": 17,
-          "d": 22,
+          "x": 16,
+          "y": 12,
+          "w": 7,
+          "d": 10,
           "seen": true,
           "photos": [
+            8,
             9
           ]
         }
       ],
       "doors": [
         {
-          "x": 11,
-          "y": 8.65,
-          "len": 2.7,
+          "x": 16,
+          "y": 1.5,
+          "len": 3,
           "dir": "v"
         },
         {
-          "x": 12.65,
+          "x": 12.5,
           "y": 6,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 6.5,
+          "y": 6,
+          "len": 5,
+          "dir": "h"
+        },
+        {
+          "x": 18,
+          "y": 12,
           "len": 2.7,
           "dir": "h"
         },
         {
-          "x": 12.65,
-          "y": 14,
-          "len": 2.7,
-          "dir": "h"
+          "x": 16,
+          "y": 13,
+          "len": 8,
+          "dir": "v"
         }
       ],
       "windows": [
         {
-          "x": 2,
-          "y": 0,
-          "len": 3,
+          "x": 3,
+          "y": 22,
+          "len": 3.5,
           "dir": "h"
         },
         {
-          "x": 6,
-          "y": 36,
-          "len": 3,
+          "x": 11,
+          "y": 22,
+          "len": 3.5,
           "dir": "h"
         }
       ]
@@ -275,12 +286,12 @@
   ],
   "outdoor": [
     {
-      "name": "Backyard patio",
+      "name": "Private patio (fenced strip)",
       "kind": "patio",
       "x": 0,
-      "y": 36,
-      "w": 17,
-      "d": 12,
+      "y": 22,
+      "w": 13,
+      "d": 28,
       "seen": true,
       "photos": [
         13,

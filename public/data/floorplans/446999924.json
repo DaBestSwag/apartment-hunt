@@ -1,294 +1,278 @@
 {
- "zpid": "446999924",
- "source": "ai",
- "confidence": 0.5,
- "note": "Duplex (entry/garden level + lower level opening to the yard). Photos are labeled AI generated (heavy staging). Bedroom/bath order at the rear and the lower-level split are inferred; stairs between levels sit inside the entry hall/hall (not drawn separately) and their exact spot is unknown.",
- "confidenceWhy": [
-  "outline from city lot data (18.75x60 ft building, 2 floors, 3 units; duplex #1A)",
-  "unit position confirmed: street-level entry hall (photo 6), long front-to-back living/kitchen (photos 0, 1), lower level opens to the yard (photo 11)",
-  "+0.1 both beds and both baths photographed",
-  "+0.1 adjacency visible through doorways (hall into living photo 6, far rear door photo 1, storage corridor photo 9)",
-  "-0.1 AI-generated staging and wide-angle lens"
- ],
- "anchors": {
-  "bldg": "18.75x60",
-  "lot": "18.75x100",
-  "yard": "18.75x40"
- },
- "floors": [
-  {
-   "level": 0,
-   "label": "Entry level",
-   "rooms": [
-    {
-     "name": "Entry hall",
-     "kind": "hall",
-     "x": 1,
-     "y": 1,
-     "w": 4,
-     "d": 12,
-     "seen": true,
-     "photos": [
-      6,
-      7
-     ]
-    },
-    {
-     "name": "Living room",
-     "kind": "living",
-     "x": 5,
-     "y": 1,
-     "w": 12.75,
-     "d": 13,
-     "seen": true,
-     "photos": [
-      6
-     ]
-    },
-    {
-     "name": "Kitchen / dining",
-     "kind": "kitchen",
-     "x": 1,
-     "y": 14,
-     "w": 16.75,
-     "d": 20,
-     "seen": true,
-     "photos": [
-      0,
-      1
-     ]
-    },
-    {
-     "name": "Hall",
-     "kind": "hall",
-     "x": 1,
-     "y": 34,
-     "w": 3,
-     "d": 25,
-     "seen": false,
-     "photos": []
-    },
-    {
-     "name": "Bedroom 1",
-     "kind": "bedroom",
-     "x": 4,
-     "y": 34,
-     "w": 13.75,
-     "d": 12,
-     "seen": true,
-     "photos": [
-      3
-     ]
-    },
-    {
-     "name": "Bathroom 1 (tub)",
-     "kind": "bath",
-     "x": 4,
-     "y": 46,
-     "w": 5,
-     "d": 7,
-     "seen": true,
-     "photos": [
-      4
-     ]
-    },
-    {
-     "name": "Bathroom 2 (shower)",
-     "kind": "bath",
-     "x": 4,
-     "y": 53,
-     "w": 5,
-     "d": 6,
-     "seen": true,
-     "photos": [
-      5
-     ]
-    },
-    {
-     "name": "Bedroom 2",
-     "kind": "bedroom",
-     "x": 9,
-     "y": 46,
-     "w": 8.75,
-     "d": 13,
-     "seen": true,
-     "photos": [
-      2
-     ]
-    }
-   ],
-   "doors": [
-    {
-     "x": 2,
-     "y": 1,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 5,
-     "y": 5,
-     "len": 3,
-     "dir": "v"
-    },
-    {
-     "x": 1,
-     "y": 13,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 5,
-     "y": 34,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 4,
-     "y": 36,
-     "len": 2.7,
-     "dir": "v"
-    },
-    {
-     "x": 4,
-     "y": 47,
-     "len": 2.3,
-     "dir": "v"
-    },
-    {
-     "x": 4,
-     "y": 54,
-     "len": 2.3,
-     "dir": "v"
-    },
-    {
-     "x": 9,
-     "y": 50,
-     "len": 2.7,
-     "dir": "v"
-    },
-    {
-     "x": 1.5,
-     "y": 59,
-     "len": 3,
-     "dir": "h"
-    }
-   ],
-   "windows": [
-    {
-     "x": 6,
-     "y": 1,
-     "len": 4,
-     "dir": "h"
-    },
-    {
-     "x": 7,
-     "y": 34,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 12,
-     "y": 59,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 17.75,
-     "y": 38,
-     "len": 3,
-     "dir": "v"
-    }
-   ]
+  "zpid": "446999924",
+  "source": "ai",
+  "confidence": 0.5,
+  "note": "Duplex: garden level (street entry at the front, yard door at the rear) plus a windowless lower level. Biggest guess: the middle of the main level. No photo shows where the two baths sit or exactly where the stairs go down, so they are placed between the front bedroom and the open kitchen/living room. All interior photos are labeled AI generated, so sizes are rough. Photo 6 shows the front bedroom staged as a living room (same brick wall as photo 3). The lower level does not open to the yard in any photo (photo 11 shows one door, on the main level); its utility room position and rear part are guesses.",
+  "confidenceWhy": [
+    "start 0.15",
+    "+0.25 outline from city lot data (18.75x60 ft building, 2 floors plus garden level, 3 units = one per floor); floor-through garden level confirmed by barred street windows (photo 3), the front door (photo 6) and the yard door and windows at the far end of the main room (photos 1, 2, 11)",
+    "+0.1 both bedrooms and both baths photographed (2, 3, 4, 5)",
+    "+0.1 adjacency visible through doorways: hall to front bedroom (6), stairs up to the front hall (7), open room to rear passage, bedroom 2 door and yard door (0, 1), rec room to utility room (9)",
+    "-0.1 interior photos are AI generated with a wide lens",
+    "no size bonus: references are AI-drawn furniture"
+  ],
+  "anchors": {
+    "bldg": "18.75x60",
+    "lot": "18.75x100",
+    "yard": "18.75x40"
   },
-  {
-   "level": -1,
-   "label": "Lower level",
-   "rooms": [
+  "floors": [
     {
-     "name": "Shared storage / utility corridor",
-     "kind": "other",
-     "x": 1,
-     "y": 1,
-     "w": 16.75,
-     "d": 8,
-     "seen": true,
-     "photos": [
-      9
-     ]
+      "level": 0,
+      "label": "Garden level (entry)",
+      "rooms": [
+        {
+          "name": "Entry hall",
+          "kind": "hall",
+          "x": 1,
+          "y": 1,
+          "w": 4,
+          "d": 13,
+          "seen": true,
+          "photos": [
+            6
+          ]
+        },
+        {
+          "name": "Bedroom 1 (front)",
+          "kind": "bedroom",
+          "x": 5,
+          "y": 1,
+          "w": 12.75,
+          "d": 13,
+          "seen": true,
+          "photos": [
+            3,
+            6
+          ]
+        },
+        {
+          "name": "Hall with stairs down (position guessed)",
+          "kind": "hall",
+          "x": 1,
+          "y": 14,
+          "w": 6.5,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            7
+          ]
+        },
+        {
+          "name": "Bathroom 2 (shower, position guessed)",
+          "kind": "bath",
+          "x": 7.5,
+          "y": 14,
+          "w": 5,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            5
+          ]
+        },
+        {
+          "name": "Bathroom 1 (tub, position guessed)",
+          "kind": "bath",
+          "x": 12.5,
+          "y": 14,
+          "w": 5.25,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            4
+          ]
+        },
+        {
+          "name": "Kitchen / dining / living",
+          "kind": "kitchen",
+          "x": 1,
+          "y": 22,
+          "w": 16.75,
+          "d": 23,
+          "seen": true,
+          "photos": [
+            0,
+            1
+          ]
+        },
+        {
+          "name": "Rear passage to yard",
+          "kind": "hall",
+          "x": 1,
+          "y": 45,
+          "w": 8,
+          "d": 14,
+          "seen": true,
+          "photos": [
+            1
+          ]
+        },
+        {
+          "name": "Bedroom 2 (rear)",
+          "kind": "bedroom",
+          "x": 9,
+          "y": 45,
+          "w": 8.75,
+          "d": 14,
+          "seen": true,
+          "photos": [
+            2
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 2,
+          "y": 1,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 5,
+          "y": 10.5,
+          "len": 2.7,
+          "dir": "v"
+        },
+        {
+          "x": 1.5,
+          "y": 14,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 7.5,
+          "y": 16,
+          "len": 2.4,
+          "dir": "v"
+        },
+        {
+          "x": 14,
+          "y": 14,
+          "len": 2.4,
+          "dir": "h"
+        },
+        {
+          "x": 3.5,
+          "y": 22,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 2.5,
+          "y": 45,
+          "len": 5,
+          "dir": "h"
+        },
+        {
+          "x": 9,
+          "y": 45.8,
+          "len": 2.7,
+          "dir": "v"
+        },
+        {
+          "x": 1.5,
+          "y": 59,
+          "len": 3,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 6.5,
+          "y": 1,
+          "len": 3.5,
+          "dir": "h"
+        },
+        {
+          "x": 13,
+          "y": 1,
+          "len": 3.5,
+          "dir": "h"
+        },
+        {
+          "x": 5,
+          "y": 59,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 12,
+          "y": 59,
+          "len": 3,
+          "dir": "h"
+        }
+      ]
     },
     {
-     "name": "Basement rec room",
-     "kind": "basement",
-     "x": 1,
-     "y": 9,
-     "w": 16.75,
-     "d": 31,
-     "seen": true,
-     "photos": [
-      8,
-      9
-     ]
-    },
-    {
-     "name": "Rear lower room (yard side)",
-     "kind": "basement",
-     "x": 1,
-     "y": 40,
-     "w": 16.75,
-     "d": 19,
-     "seen": false,
-     "photos": []
+      "level": -1,
+      "label": "Lower level",
+      "rooms": [
+        {
+          "name": "Utility / meter room (seen through doorway)",
+          "kind": "other",
+          "x": 1,
+          "y": 1,
+          "w": 16.75,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            9
+          ]
+        },
+        {
+          "name": "Lower-level rec room",
+          "kind": "basement",
+          "x": 1,
+          "y": 9,
+          "w": 16.75,
+          "d": 31,
+          "seen": true,
+          "photos": [
+            8,
+            9
+          ]
+        },
+        {
+          "name": "Rest of lower level (not photographed)",
+          "kind": "basement",
+          "x": 1,
+          "y": 40,
+          "w": 16.75,
+          "d": 19,
+          "seen": false,
+          "photos": []
+        }
+      ],
+      "doors": [
+        {
+          "x": 2,
+          "y": 9,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 8,
+          "y": 40,
+          "len": 3,
+          "dir": "h"
+        }
+      ],
+      "windows": []
     }
-   ],
-   "doors": [
+  ],
+  "outdoor": [
     {
-     "x": 8,
-     "y": 9,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 2,
-     "y": 59,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 8,
-     "y": 40,
-     "len": 3,
-     "dir": "h"
+      "name": "Private backyard (two levels, steps at rear)",
+      "kind": "yard",
+      "x": 0,
+      "y": 60,
+      "w": 18.75,
+      "d": 40,
+      "seen": true,
+      "photos": [
+        10,
+        11
+      ]
     }
-   ],
-   "windows": [
-    {
-     "x": 6,
-     "y": 59,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 11,
-     "y": 59,
-     "len": 3,
-     "dir": "h"
-    }
-   ]
-  }
- ],
- "outdoor": [
-  {
-   "name": "Backyard (two levels, steps at rear)",
-   "kind": "yard",
-   "x": 0,
-   "y": 60,
-   "w": 18.75,
-   "d": 40,
-   "seen": true,
-   "photos": [
-    10,
-    11
-   ]
-  }
- ]
+  ]
 }

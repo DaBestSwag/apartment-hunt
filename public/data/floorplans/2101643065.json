@@ -1,177 +1,185 @@
 {
- "zpid": "2101643065",
- "source": "ai",
- "confidence": 0.5,
- "note": "Whole ground floor of a 20x40 two-unit house (full building width). Bedrooms are shown about 9x10 ft each because the lot leaves only about 38 ft of depth after the open living/kitchen; staged photos make bedrooms look bigger. Bath/hall split and laundry spot are guesses; front yard not drawn. Photos 0,1,3,5 are AI-staged.",
- "confidenceWhy": [
-  "outline from city lot data (20x40 ft building, 2 units on 2 floors, so unit #1 = ground floor, whole footprint)",
-  "ground-floor position and yard access confirmed by photos 2,3,5 (rear window and rear door) (+0.25)",
-  "every bedroom and the bathroom photographed (+0.1)",
-  "order visible through doorways in photo 0/1 (+0.1)",
-  "heavy AI staging (-0.1)"
- ],
- "anchors": {
-  "bldg": "20x40",
-  "lot": "20x100",
-  "yard": "20x60"
- },
- "floors": [
-  {
-   "level": 0,
-   "label": "Ground floor",
-   "rooms": [
+  "zpid": "2101643065",
+  "source": "ai",
+  "confidence": 0.5,
+  "note": "Room sizes are soft: photos 0, 1, 2, 3 and 5 are AI-staged, so depths lean on the 20x40 ft lot footprint (bedrooms drawn 9x12, open living/kitchen 26 ft deep). Bath and laundry closet sizes on the side wall are guesses. Front yard and the entry vestibule in the front corner are not drawn.",
+  "confidenceWhy": [
+    "start 0.15",
+    "+0.25 outline from city lot data (20x40 ft building, 2 floors, 2 units, so unit #1 = whole ground floor); position confirmed by two front windows (photo 1) and the rear bedroom door and windows to the garden (photos 3, 5)",
+    "+0.1 both bedrooms and the bathroom photographed (3, 5, 4)",
+    "+0.1 order seen in photos 0 and 1: open living, kitchen on one side wall, laundry and bath doors on the other, two bedroom doors side by side at the rear; bath mirror (photo 4) reflects the kitchen",
+    "no size bonus: staged photos",
+    "-0.1 heavy AI staging"
+  ],
+  "anchors": {
+    "bldg": "20x40",
+    "lot": "20x100",
+    "yard": "20x60"
+  },
+  "floors": [
     {
-     "name": "Living room",
-     "kind": "living",
-     "x": 1,
-     "y": 1,
-     "w": 18,
-     "d": 11,
-     "seen": true,
-     "photos": [
-      0
-     ]
-    },
-    {
-     "name": "Kitchen / dining",
-     "kind": "kitchen",
-     "x": 1,
-     "y": 12,
-     "w": 18,
-     "d": 11,
-     "seen": true,
-     "photos": [
-      0,
-      1
-     ]
-    },
-    {
-     "name": "Bath",
-     "kind": "bath",
-     "x": 1,
-     "y": 23,
-     "w": 7,
-     "d": 6,
-     "seen": true,
-     "photos": [
-      4
-     ]
-    },
-    {
-     "name": "Hall / laundry",
-     "kind": "hall",
-     "x": 8,
-     "y": 23,
-     "w": 11,
-     "d": 6,
-     "seen": true,
-     "photos": [
-      0
-     ]
-    },
-    {
-     "name": "Bedroom 1",
-     "kind": "bedroom",
-     "x": 1,
-     "y": 29,
-     "w": 9,
-     "d": 10,
-     "seen": true,
-     "photos": [
-      3
-     ]
-    },
-    {
-     "name": "Bedroom 2",
-     "kind": "bedroom",
-     "x": 10,
-     "y": 29,
-     "w": 9,
-     "d": 10,
-     "seen": true,
-     "photos": [
-      5
-     ]
+      "level": 0,
+      "label": "Ground floor",
+      "rooms": [
+        {
+          "name": "Living / dining",
+          "kind": "living",
+          "x": 1,
+          "y": 1,
+          "w": 18,
+          "d": 16,
+          "seen": true,
+          "photos": [
+            0,
+            1
+          ]
+        },
+        {
+          "name": "Laundry closet",
+          "kind": "laundry",
+          "x": 1,
+          "y": 17,
+          "w": 6,
+          "d": 3,
+          "seen": true,
+          "photos": [
+            0
+          ]
+        },
+        {
+          "name": "Bath",
+          "kind": "bath",
+          "x": 1,
+          "y": 20,
+          "w": 6,
+          "d": 7,
+          "seen": true,
+          "photos": [
+            4
+          ]
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 7,
+          "y": 17,
+          "w": 12,
+          "d": 10,
+          "seen": true,
+          "photos": [
+            0,
+            1
+          ]
+        },
+        {
+          "name": "Bedroom 2 (door to garden)",
+          "kind": "bedroom",
+          "x": 1,
+          "y": 27,
+          "w": 9,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            5
+          ]
+        },
+        {
+          "name": "Bedroom 1",
+          "kind": "bedroom",
+          "x": 10,
+          "y": 27,
+          "w": 9,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            3
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 2.2,
+          "y": 1,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 8,
+          "y": 17,
+          "len": 10,
+          "dir": "h"
+        },
+        {
+          "x": 7,
+          "y": 17.3,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 7,
+          "y": 22,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 7.4,
+          "y": 27,
+          "len": 2.5,
+          "dir": "h"
+        },
+        {
+          "x": 10.2,
+          "y": 27,
+          "len": 2.5,
+          "dir": "h"
+        },
+        {
+          "x": 3,
+          "y": 39,
+          "len": 3,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 7,
+          "y": 1,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 13,
+          "y": 1,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 6.5,
+          "y": 39,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 13,
+          "y": 39,
+          "len": 3,
+          "dir": "h"
+        }
+      ]
     }
-   ],
-   "doors": [
+  ],
+  "outdoor": [
     {
-     "x": 6,
-     "y": 12,
-     "len": 8,
-     "dir": "h"
-    },
-    {
-     "x": 9.8,
-     "y": 23,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 8,
-     "y": 24.7,
-     "len": 2.7,
-     "dir": "v"
-    },
-    {
-     "x": 7.4,
-     "y": 29,
-     "len": 1.6,
-     "dir": "h"
-    },
-    {
-     "x": 16,
-     "y": 29,
-     "len": 2.5,
-     "dir": "h"
-    },
-    {
-     "x": 2.2,
-     "y": 1,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 11.7,
-     "y": 39,
-     "len": 3,
-     "dir": "h"
+      "name": "Private garden",
+      "kind": "yard",
+      "x": 0,
+      "y": 40,
+      "w": 20,
+      "d": 60,
+      "seen": true,
+      "photos": [
+        2
+      ]
     }
-   ],
-   "windows": [
-    {
-     "x": 9.8,
-     "y": 1,
-     "len": 4,
-     "dir": "h"
-    },
-    {
-     "x": 4,
-     "y": 39,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 15.7,
-     "y": 39,
-     "len": 3,
-     "dir": "h"
-    }
-   ]
-  }
- ],
- "outdoor": [
-  {
-   "name": "Private garden",
-   "kind": "yard",
-   "x": 0,
-   "y": 40,
-   "w": 20,
-   "d": 60,
-   "seen": true,
-   "photos": [
-    2
-   ]
-  }
- ]
+  ]
 }

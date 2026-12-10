@@ -1,13 +1,14 @@
 {
   "zpid": "2082455378",
   "source": "ai",
-  "confidence": 0.3,
-  "note": "Second-floor unit in a 7-floor elevator building (lot data: 20 ft front, ~4 units per floor), so the unit width (~18 ft) and depth (~36 ft) are guesses from room proportions. Two juliet balconies on the street side (photos 0, 5). No private yard; the ground-level yard behind the building is not this unit's. Photo 4 is the facade (assigned to no room).",
+  "confidence": 0.25,
+  "note": "Biggest uncertainty: the photos may not all be unit 2D. Photo 1 shows a high-floor skyline view and a different floor, so it is another apartment and is linked to no room. The street front (photo 4, linked to no room) has no balconies on the second floor, yet photos 0 and 5 show balcony railings, so they may be from a higher unit in the same line or from the rear. Lot data says a 20 ft building front but the facade in photo 4 looks about 40 ft wide; unit width (~18 ft) and depth (~36 ft) are guesses from room proportions with ~4 units per floor. No private yard; the yard behind the building is not this unit's.",
   "confidenceWhy": [
     "start 0.15",
-    "+0.1 both bedrooms and the bath photographed",
-    "+0.1 adjacency (bedroom visible through doorway from living room, photo 1)",
-    "no +0.25: unit position within the floor is unconfirmed and building footprint is shared with ~4 units per floor"
+    "no +0.25: 7-floor, 27-unit building; the unit's position on the floor is unconfirmed and the lot data's 20 ft front does not match the facade",
+    "+0.1 both bedrooms (photos 2, 5) and the bath (photo 3) are photographed, assuming those photos are this unit",
+    "no adjacency bonus: only the kitchen and living area are seen as one open room with a door beside the balcony (photo 0); photo 1 is a different apartment",
+    "no size bonus: empty rooms, only the kitchen run (24 in appliances) and the 60 in tub as references"
   ],
   "anchors": {
     "bldg": "20x61",
@@ -28,7 +29,7 @@
           "d": 16,
           "seen": true,
           "photos": [
-            1
+            0
           ]
         },
         {
@@ -103,6 +104,12 @@
       "doors": [
         {
           "x": 11,
+          "y": 3,
+          "len": 2.7,
+          "dir": "v"
+        },
+        {
+          "x": 11,
           "y": 12.65,
           "len": 2.7,
           "dir": "v"
@@ -135,14 +142,14 @@
       "windows": [
         {
           "x": 0,
-          "y": 25,
+          "y": 28,
           "len": 4,
           "dir": "v"
         },
         {
-          "x": 4,
+          "x": 2,
           "y": 0,
-          "len": 4,
+          "len": 7,
           "dir": "h"
         },
         {
@@ -158,9 +165,9 @@
     {
       "name": "Juliet balcony (living)",
       "kind": "patio",
-      "x": 4,
+      "x": 2,
       "y": -1,
-      "w": 5,
+      "w": 7,
       "d": 1,
       "seen": true,
       "photos": [

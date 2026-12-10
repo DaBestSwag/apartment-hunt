@@ -1,203 +1,203 @@
 {
- "zpid": "2111954012",
- "source": "ai",
- "confidence": 0.55,
- "note": "Front half (unit 1F) of a 22x55 two-floor building: unit fitted to about 21x27 ft, which is much wider and shallower than the old long-railroad guess. Photos 3 and 5 are plain rooms; one of them (5) has a door and small window and may be the entry or a side door, so Bedroom 2 and the entry are uncertain. The yard (photo 7) lies behind the rear unit; this unit probably has shared access only, not a direct door.",
- "confidenceWhy": [
-  "outline from city lot data (22x55 ft building, 4 units / 2 floors = 2 per floor)",
-  "front position confirmed by name 1F and street windows with bars in photo 2 (+0.25)",
-  "both bedrooms and the bathroom photographed (+0.1)",
-  "doorway views link living, bedroom 1 and hall (photos 0,3) (+0.1)",
-  "no size agreement bonus; no staging"
- ],
- "anchors": {
-  "bldg": "22x55",
-  "lot": "22x95",
-  "yard": "22x40"
- },
- "floors": [
-  {
-   "level": 0,
-   "label": "Apartment (front unit)",
-   "rooms": [
+  "zpid": "2111954012",
+  "source": "ai",
+  "confidence": 0.25,
+  "note": "Biggest unknown: front or rear half. Zillow's address says 1F but the description says 'Apartment 1R', photo 5 shows an outside door with a window beside it, and the yard is in the set (photo 7), so it is now drawn as the rear half with that door opening to the yard. If it is really the front unit, the plan flips and the yard is not directly reachable. Photos 3 and 5 are taken as the same narrow room (Bedroom 2) seen from both ends; kitchen, bath and laundry positions in the middle are estimated.",
+  "confidenceWhy": [
+    "outline from city lot data (22x55 ft building, 4 units / 2 floors = 2 per floor, each half about 21x27 ft)",
+    "no position bonus: ground floor is clear (window bars, photos 0, 2) but front vs rear conflicts between the address (1F) and the description (1R) plus the outside door in photo 5",
+    "both bedrooms and the bathroom photographed (+0.1)",
+    "doorway views link the living room to bedroom 1 (photo 0) and bedroom 2 to the hall and kitchen (photo 3) (+0.1)",
+    "no size bonus; very wide-angle lens stretches every room (-0.1)"
+  ],
+  "anchors": {
+    "bldg": "22x55",
+    "lot": "22x95",
+    "yard": "22x40"
+  },
+  "floors": [
     {
-     "name": "Living room",
-     "kind": "living",
-     "x": 0,
-     "y": 0,
-     "w": 11,
-     "d": 13,
-     "seen": true,
-     "photos": [
-      0
-     ]
-    },
-    {
-     "name": "Bedroom 1 (street)",
-     "kind": "bedroom",
-     "x": 11,
-     "y": 0,
-     "w": 10,
-     "d": 13,
-     "seen": true,
-     "photos": [
-      2
-     ]
-    },
-    {
-     "name": "Kitchen",
-     "kind": "kitchen",
-     "x": 0,
-     "y": 13,
-     "w": 8,
-     "d": 9,
-     "seen": true,
-     "photos": [
-      1
-     ]
-    },
-    {
-     "name": "Entry hall",
-     "kind": "hall",
-     "x": 0,
-     "y": 22,
-     "w": 8,
-     "d": 5,
-     "seen": false,
-     "photos": []
-    },
-    {
-     "name": "Bathroom",
-     "kind": "bath",
-     "x": 8,
-     "y": 13,
-     "w": 5,
-     "d": 8,
-     "seen": true,
-     "photos": [
-      6
-     ]
-    },
-    {
-     "name": "Hall / laundry closet",
-     "kind": "hall",
-     "x": 8,
-     "y": 21,
-     "w": 5,
-     "d": 6,
-     "seen": true,
-     "photos": [
-      4
-     ]
-    },
-    {
-     "name": "Bedroom 2",
-     "kind": "bedroom",
-     "x": 13,
-     "y": 13,
-     "w": 8,
-     "d": 14,
-     "seen": true,
-     "photos": [
-      3,
-      5
-     ]
-    },
-    {
-     "name": "Rear unit 1R (not this listing)",
-     "kind": "other",
-     "x": 0,
-     "y": 27,
-     "w": 21,
-     "d": 27,
-     "seen": false,
-     "photos": []
+      "level": 0,
+      "label": "Apartment (rear half, see note)",
+      "rooms": [
+        {
+          "name": "Front unit (not this listing)",
+          "kind": "other",
+          "x": 0,
+          "y": 0,
+          "w": 21,
+          "d": 27,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Living room",
+          "kind": "living",
+          "x": 0,
+          "y": 27,
+          "w": 10,
+          "d": 14,
+          "seen": true,
+          "photos": [
+            0
+          ]
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 10,
+          "y": 27,
+          "w": 8,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            1
+          ]
+        },
+        {
+          "name": "Entry hall",
+          "kind": "hall",
+          "x": 18,
+          "y": 27,
+          "w": 3,
+          "d": 8,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Hall / laundry closet",
+          "kind": "hall",
+          "x": 10,
+          "y": 35,
+          "w": 5.5,
+          "d": 6,
+          "seen": true,
+          "photos": [
+            4
+          ]
+        },
+        {
+          "name": "Bathroom",
+          "kind": "bath",
+          "x": 15.5,
+          "y": 35,
+          "w": 5.5,
+          "d": 6,
+          "seen": true,
+          "photos": [
+            6
+          ]
+        },
+        {
+          "name": "Bedroom 1",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 41,
+          "w": 12.5,
+          "d": 13,
+          "seen": true,
+          "photos": [
+            2
+          ]
+        },
+        {
+          "name": "Bedroom 2",
+          "kind": "bedroom",
+          "x": 12.5,
+          "y": 41,
+          "w": 8.5,
+          "d": 13,
+          "seen": true,
+          "photos": [
+            3,
+            5
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 6,
+          "y": 41,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 10,
+          "y": 29,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 10,
+          "y": 36.5,
+          "len": 2.7,
+          "dir": "v"
+        },
+        {
+          "x": 18,
+          "y": 29,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 15.5,
+          "y": 36.7,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 12.7,
+          "y": 41,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 17,
+          "y": 54,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 10.5,
+          "y": 35,
+          "len": 3,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 1.5,
+          "y": 54,
+          "len": 3.5,
+          "dir": "h"
+        },
+        {
+          "x": 7,
+          "y": 54,
+          "len": 2.5,
+          "dir": "h"
+        },
+        {
+          "x": 13.7,
+          "y": 54,
+          "len": 2.5,
+          "dir": "h"
+        }
+      ]
     }
-   ],
-   "doors": [
+  ],
+  "outdoor": [
     {
-     "x": 11,
-     "y": 5,
-     "len": 3,
-     "dir": "v"
-    },
-    {
-     "x": 2.5,
-     "y": 13,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 2.5,
-     "y": 22,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 8,
-     "y": 15.8,
-     "len": 2.5,
-     "dir": "v"
-    },
-    {
-     "x": 8,
-     "y": 23.3,
-     "len": 2.5,
-     "dir": "v"
-    },
-    {
-     "x": 9.3,
-     "y": 21,
-     "len": 2.5,
-     "dir": "h"
-    },
-    {
-     "x": 13,
-     "y": 22.5,
-     "len": 3,
-     "dir": "v"
-    },
-    {
-     "x": 0,
-     "y": 23,
-     "len": 3,
-     "dir": "v"
+      "name": "Backyard",
+      "kind": "yard",
+      "x": 0,
+      "y": 54,
+      "w": 22,
+      "d": 40,
+      "seen": true,
+      "photos": [
+        7
+      ]
     }
-   ],
-   "windows": [
-    {
-     "x": 3.5,
-     "y": 0,
-     "len": 4,
-     "dir": "h"
-    },
-    {
-     "x": 13.5,
-     "y": 0,
-     "len": 5,
-     "dir": "h"
-    },
-    {
-     "x": 21,
-     "y": 18.5,
-     "len": 3,
-     "dir": "v"
-    }
-   ]
-  }
- ],
- "outdoor": [
-  {
-   "name": "Backyard (behind rear unit)",
-   "kind": "yard",
-   "x": 0,
-   "y": 54,
-   "w": 22,
-   "d": 40,
-   "seen": true,
-   "photos": [
-    7
-   ]
-  }
- ]
+  ]
 }

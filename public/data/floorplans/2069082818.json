@@ -2,13 +2,14 @@
   "zpid": "2069082818",
   "source": "ai",
   "confidence": 0.5,
-  "note": "Railroad floor-through, ~11 ft wide (front window pair, two units per floor side by side). Which side (left or right) is unknown, so the neighbour half is drawn as unseen. Photos look AI-enhanced; hall widths and bath order guessed. Photo 8 is the facade (assigned to no room). Parlor-level stoop in photo 8 suggests the yard may sit a half-floor below.",
+  "note": "Biggest unknown: the 9 ft between the front bedroom and the living room is not in any photo; the shower bath (photo 6), a hall and closets are placed there by elimination. Photos 1 and 2 show the rear bedroom sits right behind the kitchen with only one door (drawn as the tub bath) in between. The unit is the left half seen from the street (brick outer wall in photos 2, 3, 5). The yard is split by a new wood fence, so this unit's part is about half the lot width (photo 7); it is a few steps below the unit. Photo 0 is photo 7 with AI furniture; photos 2, 3, 5 are AI-staged. Photo 8 is the building front (no room).",
   "confidenceWhy": [
-    "start 0.15",
-    "+0.25 PLUTO outline (25x65, 3 floors, 6 units = 2 per floor) and ground-floor position confirmed by photos (street windows front, yard rear)",
-    "+0.1 every bedroom and bath photographed",
-    "+0.1 adjacency visible down the corridor (photos 1, 2)",
-    "-0.1 heavy AI staging"
+    "outline from city lot data (25x65 ft building, 3 floors, 6 units = 2 per floor side by side)",
+    "first floor, street windows at the front (photo 5) and yard door at the rear (photo 3) seen (+0.25)",
+    "both bedrooms and both bathrooms photographed (+0.1)",
+    "living room > kitchen > rear bedroom visible in one line through doorways (photos 1, 2) (+0.1)",
+    "AI staging on photos 0, 2, 3, 5 (-0.1)",
+    "no bonus for sizes: front bedroom, living room and both baths have one size reference or none"
   ],
   "anchors": {
     "bldg": "25x65",
@@ -18,12 +19,22 @@
   "floors": [
     {
       "level": 0,
-      "label": "Ground floor (1A)",
+      "label": "First floor (1A)",
       "rooms": [
+        {
+          "name": "Rest of building (other unit / stair hall)",
+          "kind": "other",
+          "x": 0,
+          "y": 0,
+          "w": 14,
+          "d": 63,
+          "seen": false,
+          "photos": []
+        },
         {
           "name": "Front bedroom",
           "kind": "bedroom",
-          "x": 0,
+          "x": 14,
           "y": 0,
           "w": 11,
           "d": 13,
@@ -33,12 +44,44 @@
           ]
         },
         {
+          "name": "Hall (not photographed)",
+          "kind": "hall",
+          "x": 14,
+          "y": 13,
+          "w": 3.5,
+          "d": 9,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Bath (shower) - position guessed",
+          "kind": "bath",
+          "x": 17.5,
+          "y": 13,
+          "w": 7.5,
+          "d": 5,
+          "seen": true,
+          "photos": [
+            6
+          ]
+        },
+        {
+          "name": "Closets (guessed)",
+          "kind": "closet",
+          "x": 17.5,
+          "y": 18,
+          "w": 7.5,
+          "d": 4,
+          "seen": false,
+          "photos": []
+        },
+        {
           "name": "Living room",
           "kind": "living",
-          "x": 0,
-          "y": 13,
+          "x": 14,
+          "y": 22,
           "w": 11,
-          "d": 10,
+          "d": 11,
           "seen": true,
           "photos": [
             2
@@ -47,9 +90,9 @@
         {
           "name": "Kitchen",
           "kind": "kitchen",
-          "x": 0,
-          "y": 23,
-          "w": 11,
+          "x": 14,
+          "y": 33,
+          "w": 7,
           "d": 13,
           "seen": true,
           "photos": [
@@ -57,53 +100,41 @@
           ]
         },
         {
+          "name": "Air shaft (open)",
+          "kind": "other",
+          "x": 21,
+          "y": 33,
+          "w": 4,
+          "d": 13,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Hall",
+          "kind": "hall",
+          "x": 14,
+          "y": 46,
+          "w": 4.5,
+          "d": 5,
+          "seen": false,
+          "photos": []
+        },
+        {
           "name": "Bath (tub)",
           "kind": "bath",
-          "x": 0,
-          "y": 36,
-          "w": 6,
-          "d": 8,
+          "x": 18.5,
+          "y": 46,
+          "w": 6.5,
+          "d": 5,
           "seen": true,
           "photos": [
             4
           ]
         },
         {
-          "name": "Hall",
-          "kind": "hall",
-          "x": 6,
-          "y": 36,
-          "w": 5,
-          "d": 8,
-          "seen": false,
-          "photos": []
-        },
-        {
-          "name": "Bath (shower)",
-          "kind": "bath",
-          "x": 0,
-          "y": 44,
-          "w": 6,
-          "d": 7,
-          "seen": true,
-          "photos": [
-            6
-          ]
-        },
-        {
-          "name": "Hall (rear)",
-          "kind": "hall",
-          "x": 6,
-          "y": 44,
-          "w": 5,
-          "d": 7,
-          "seen": false,
-          "photos": []
-        },
-        {
           "name": "Rear bedroom",
           "kind": "bedroom",
-          "x": 0,
+          "x": 14,
           "y": 51,
           "w": 11,
           "d": 12,
@@ -111,91 +142,99 @@
           "photos": [
             3
           ]
-        },
-        {
-          "name": "Rest of building (other units / stair hall)",
-          "kind": "other",
-          "x": 11,
-          "y": 0,
-          "w": 14,
-          "d": 64,
-          "seen": false,
-          "photos": []
         }
       ],
       "doors": [
         {
-          "x": 4.15,
+          "x": 14.4,
           "y": 13,
           "len": 2.7,
           "dir": "h"
         },
         {
-          "x": 4.15,
-          "y": 23,
-          "len": 2.7,
-          "dir": "h"
-        },
-        {
-          "x": 7.15,
-          "y": 36,
-          "len": 2.7,
-          "dir": "h"
-        },
-        {
-          "x": 6,
-          "y": 38.65,
-          "len": 2.7,
+          "x": 17.5,
+          "y": 14.2,
+          "len": 2.5,
           "dir": "v"
         },
         {
-          "x": 7.15,
-          "y": 44,
+          "x": 17.5,
+          "y": 18.8,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 14.4,
+          "y": 22,
           "len": 2.7,
           "dir": "h"
         },
         {
-          "x": 6,
-          "y": 46.15,
-          "len": 2.7,
+          "x": 15,
+          "y": 33,
+          "len": 4.5,
+          "dir": "h"
+        },
+        {
+          "x": 14.6,
+          "y": 46,
+          "len": 3.3,
+          "dir": "h"
+        },
+        {
+          "x": 18.5,
+          "y": 47.3,
+          "len": 2.5,
           "dir": "v"
         },
         {
-          "x": 7.15,
+          "x": 14.8,
           "y": 51,
-          "len": 2.7,
+          "len": 3,
           "dir": "h"
         },
         {
-          "x": 4,
+          "x": 21.6,
           "y": 63,
-          "len": 3,
+          "len": 2.7,
           "dir": "h"
         }
       ],
       "windows": [
         {
-          "x": 2,
+          "x": 16.7,
           "y": 0,
-          "len": 3,
+          "len": 2.7,
           "dir": "h"
         },
         {
-          "x": 6,
+          "x": 20,
           "y": 0,
-          "len": 3,
+          "len": 2.7,
           "dir": "h"
         },
         {
-          "x": 0,
-          "y": 15,
-          "len": 3,
+          "x": 21.7,
+          "y": 33,
+          "len": 2.5,
+          "dir": "h"
+        },
+        {
+          "x": 21,
+          "y": 40,
+          "len": 2.5,
           "dir": "v"
         },
         {
-          "x": 4,
+          "x": 22,
+          "y": 46,
+          "len": 1.5,
+          "dir": "h"
+        },
+        {
+          "x": 16.7,
           "y": 63,
-          "len": 3,
+          "len": 2.7,
           "dir": "h"
         }
       ]
@@ -203,11 +242,11 @@
   ],
   "outdoor": [
     {
-      "name": "Paved backyard",
+      "name": "Paved backyard (this unit's fenced half)",
       "kind": "yard",
-      "x": 0,
-      "y": 64,
-      "w": 25,
+      "x": 12.5,
+      "y": 63,
+      "w": 12.5,
       "d": 35,
       "seen": true,
       "photos": [

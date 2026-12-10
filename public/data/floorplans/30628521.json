@@ -1,228 +1,257 @@
 {
- "zpid": "30628521",
- "source": "ai",
- "confidence": 0.3,
- "note": "Garden-level floor-through under the stoop. Outline from city lot data; room order past the kitchen (hall, bath 2 position, closet) is inferred, bath 2 not photographed. Photos are virtually staged.",
- "confidenceWhy": [
-  "outline from city lot data (20x55 ft building, 3 floors, 5 units; garden floor-through)",
-  "unit position confirmed: front bay windows (photo 1), rear bedroom door to sunken court with stairs up to the yard (photos 2, 7)",
-  "-0.1 for virtual staging; bath 2 and room adjacency not photographed"
- ],
- "anchors": {
-  "bldg": "20x55",
-  "lot": "20x95",
-  "yard": "20x40"
- },
- "floors": [
-  {
-   "level": 0,
-   "label": "Garden apartment",
-   "rooms": [
-    {
-     "name": "Living room",
-     "kind": "living",
-     "x": 1,
-     "y": 1,
-     "w": 18,
-     "d": 14,
-     "seen": true,
-     "photos": [
-      1
-     ]
-    },
-    {
-     "name": "Kitchen",
-     "kind": "kitchen",
-     "x": 1,
-     "y": 15,
-     "w": 18,
-     "d": 11,
-     "seen": true,
-     "photos": [
-      0
-     ]
-    },
-    {
-     "name": "Bedroom 2",
-     "kind": "bedroom",
-     "x": 1,
-     "y": 26,
-     "w": 11,
-     "d": 13,
-     "seen": true,
-     "photos": [
-      4
-     ]
-    },
-    {
-     "name": "Bedroom 1",
-     "kind": "bedroom",
-     "x": 1,
-     "y": 39,
-     "w": 11,
-     "d": 15,
-     "seen": true,
-     "photos": [
-      2
-     ]
-    },
-    {
-     "name": "Hall",
-     "kind": "hall",
-     "x": 12,
-     "y": 26,
-     "w": 3,
-     "d": 28,
-     "seen": false,
-     "photos": []
-    },
-    {
-     "name": "Bathroom 1",
-     "kind": "bath",
-     "x": 15,
-     "y": 26,
-     "w": 4,
-     "d": 8,
-     "seen": true,
-     "photos": [
-      3
-     ]
-    },
-    {
-     "name": "Laundry closet",
-     "kind": "laundry",
-     "x": 15,
-     "y": 34,
-     "w": 4,
-     "d": 4,
-     "seen": true,
-     "photos": [
-      6
-     ]
-    },
-    {
-     "name": "Bathroom 2",
-     "kind": "bath",
-     "x": 15,
-     "y": 38,
-     "w": 4,
-     "d": 8,
-     "seen": false,
-     "photos": []
-    },
-    {
-     "name": "Closet",
-     "kind": "closet",
-     "x": 15,
-     "y": 46,
-     "w": 4,
-     "d": 8,
-     "seen": false,
-     "photos": []
-    }
-   ],
-   "doors": [
-    {
-     "x": 2,
-     "y": 1,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 12,
-     "y": 28,
-     "len": 2.7,
-     "dir": "v"
-    },
-    {
-     "x": 12,
-     "y": 41,
-     "len": 2.7,
-     "dir": "v"
-    },
-    {
-     "x": 12,
-     "y": 26,
-     "len": 3,
-     "dir": "h"
-    },
-    {
-     "x": 15,
-     "y": 28,
-     "len": 2.5,
-     "dir": "v"
-    },
-    {
-     "x": 15,
-     "y": 35,
-     "len": 2.5,
-     "dir": "v"
-    },
-    {
-     "x": 15,
-     "y": 40,
-     "len": 2.5,
-     "dir": "v"
-    },
-    {
-     "x": 15,
-     "y": 48,
-     "len": 2.5,
-     "dir": "v"
-    },
-    {
-     "x": 2,
-     "y": 54,
-     "len": 3,
-     "dir": "h"
-    }
-   ],
-   "windows": [
-    {
-     "x": 4,
-     "y": 1,
-     "len": 11,
-     "dir": "h"
-    },
-    {
-     "x": 1,
-     "y": 31,
-     "len": 3,
-     "dir": "v"
-    },
-    {
-     "x": 1,
-     "y": 46,
-     "len": 3,
-     "dir": "v"
-    }
-   ]
-  }
- ],
- "outdoor": [
-  {
-   "name": "Sunken patio",
-   "kind": "patio",
-   "x": 1,
-   "y": 55,
-   "w": 18,
-   "d": 12,
-   "seen": true,
-   "photos": [
-    7
-   ]
+  "zpid": "30628521",
+  "source": "ai",
+  "confidence": 0.3,
+  "note": "Middle of the unit is a guess: bathroom 2 is not photographed and no photo shows how the kitchen, baths, laundry closet and bedrooms connect, or where the unit's own door is. Both bedrooms sit side by side at the rear (each has a rear window onto the sunken court, photos 2 and 4). Living room is about 13 ft wide because the building's entry and stair hall takes the rest of the front (photo 8). Photos are virtually staged. Photo 8 is the building front (not a room).",
+  "confidenceWhy": [
+    "start 0.15",
+    "+0.25 outline from city lot data (20x55 ft building, 3 floors, 5 units; ground floor front to back); position confirmed by the front bay windows (photos 1, 8) and by both bedrooms facing the rear sunken court with stairs up to the yard (photos 2, 4, 7)",
+    "no bedroom/bath bonus: bathroom 2 not photographed",
+    "no size bonus: only the two bedroom widths have two references (door and window widths, and together they fill the 18 ft interior)",
+    "no adjacency bonus: no doorway between rooms is visible",
+    "-0.1 virtual staging (photos 1, 2, 4, 5)"
+  ],
+  "anchors": {
+    "bldg": "20x55",
+    "lot": "20x95",
+    "yard": "20x40"
   },
-  {
-   "name": "Backyard (upper level)",
-   "kind": "yard",
-   "x": 0,
-   "y": 67,
-   "w": 20,
-   "d": 28,
-   "seen": true,
-   "photos": [
-    5
-   ]
-  }
- ]
+  "floors": [
+    {
+      "level": 0,
+      "label": "Garden apartment",
+      "rooms": [
+        {
+          "name": "Living room",
+          "kind": "living",
+          "x": 1,
+          "y": 1,
+          "w": 13,
+          "d": 14,
+          "seen": true,
+          "photos": [
+            1
+          ]
+        },
+        {
+          "name": "Building entry / stair hall (shared)",
+          "kind": "other",
+          "x": 14,
+          "y": 1,
+          "w": 5,
+          "d": 25,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 1,
+          "y": 15,
+          "w": 13,
+          "d": 11,
+          "seen": true,
+          "photos": [
+            0
+          ]
+        },
+        {
+          "name": "Bathroom 1",
+          "kind": "bath",
+          "x": 1,
+          "y": 26,
+          "w": 6.5,
+          "d": 7,
+          "seen": true,
+          "photos": [
+            3
+          ]
+        },
+        {
+          "name": "Closets",
+          "kind": "closet",
+          "x": 1,
+          "y": 33,
+          "w": 6.5,
+          "d": 7,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Hall",
+          "kind": "hall",
+          "x": 7.5,
+          "y": 26,
+          "w": 5,
+          "d": 14,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Laundry closet",
+          "kind": "laundry",
+          "x": 12.5,
+          "y": 26,
+          "w": 6.5,
+          "d": 4,
+          "seen": true,
+          "photos": [
+            6
+          ]
+        },
+        {
+          "name": "Bathroom 2",
+          "kind": "bath",
+          "x": 12.5,
+          "y": 30,
+          "w": 6.5,
+          "d": 7,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Closet",
+          "kind": "closet",
+          "x": 12.5,
+          "y": 37,
+          "w": 6.5,
+          "d": 3,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Bedroom 1 (door to court)",
+          "kind": "bedroom",
+          "x": 1,
+          "y": 40,
+          "w": 9,
+          "d": 14,
+          "seen": true,
+          "photos": [
+            2
+          ]
+        },
+        {
+          "name": "Bedroom 2",
+          "kind": "bedroom",
+          "x": 10,
+          "y": 40,
+          "w": 9,
+          "d": 14,
+          "seen": true,
+          "photos": [
+            4
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 15,
+          "y": 1,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 14,
+          "y": 11,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 3,
+          "y": 15,
+          "len": 9,
+          "dir": "h"
+        },
+        {
+          "x": 8.5,
+          "y": 26,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 7.5,
+          "y": 28,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 12.5,
+          "y": 27,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 12.5,
+          "y": 32,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 7.6,
+          "y": 40,
+          "len": 2.4,
+          "dir": "h"
+        },
+        {
+          "x": 10.1,
+          "y": 40,
+          "len": 2.4,
+          "dir": "h"
+        },
+        {
+          "x": 6.8,
+          "y": 54,
+          "len": 3,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 2,
+          "y": 1,
+          "len": 10,
+          "dir": "h"
+        },
+        {
+          "x": 3.5,
+          "y": 54,
+          "len": 2.5,
+          "dir": "h"
+        },
+        {
+          "x": 10.8,
+          "y": 54,
+          "len": 3,
+          "dir": "h"
+        }
+      ]
+    }
+  ],
+  "outdoor": [
+    {
+      "name": "Sunken patio (stairs up to yard)",
+      "kind": "patio",
+      "x": 1,
+      "y": 55,
+      "w": 18,
+      "d": 12,
+      "seen": true,
+      "photos": [
+        7
+      ]
+    },
+    {
+      "name": "Backyard (upper level)",
+      "kind": "yard",
+      "x": 0,
+      "y": 67,
+      "w": 20,
+      "d": 28,
+      "seen": true,
+      "photos": [
+        5
+      ]
+    }
+  ]
 }
