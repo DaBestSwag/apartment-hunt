@@ -161,7 +161,7 @@ body.mapmode main { padding-bottom: 16px; }
 @media (pointer: coarse) { .chip.edit::before { content: ""; position: absolute; inset: -11px -2px; } }
 .chip.size { --c: var(--accent); --t: var(--accent); justify-content: center; }
 .chip.size.na { --c: var(--unk); --t: var(--unk-t); }
-.chip.size.big { --c: var(--yes); --t: var(--yes-t); } .chip.size.mid { --c: var(--maybe); --t: var(--maybe-t); } .chip.size.small { --c: var(--no); --t: var(--no-t); }
+.chip.size.big { --c: var(--yes); --t: var(--yes-t); } .chip.size.med { --c: var(--maybe); --t: var(--maybe-t); } .chip.size.small { --c: var(--no); --t: var(--no-t); }
 .chip.size.guess { font-style: italic; background: color-mix(in srgb, var(--c) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 35%, transparent); }
 .sv { display: inline-grid; justify-items: center; }
 .sv > span, .sv::after { grid-area: 1 / 1; }
@@ -288,7 +288,7 @@ body.mapmode main { padding-bottom: 16px; }
   .maplist { overflow: visible; }
   .maplist .collapsible { flex: none; }
 }
-.pin { display: block; width: 22px; height: 22px; border-radius: 50%; background: var(--c); border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.4); transition: transform .2s var(--ease); }
+.pin { display: block; width: 18px; height: 18px; margin: 2px; border-radius: 50%; background: var(--c); box-shadow: 0 2px 6px rgba(0,0,0,.45); transition: transform .2s var(--ease); }
 .pin:hover { transform: scale(1.15); }
 .parkpin { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: #1f8f4e; border: 3px solid #fff; box-shadow: 0 3px 10px rgba(0,0,0,.4); }
 .leaflet-popup-content-wrapper { background: var(--card); color: var(--text); border-radius: 16px; box-shadow: var(--shadow-lift); }
@@ -336,7 +336,6 @@ body.mapmode main { padding-bottom: 16px; }
 .pin.blk { --c: var(--p0); }
 @media (prefers-color-scheme: dark) {
   .dotc.blk { box-shadow: 0 0 0 1.5px rgba(255,255,255,.55); }
-  .pin.blk { box-shadow: 0 0 0 1.5px rgba(255,255,255,.55), 0 2px 8px rgba(0,0,0,.4); }
 }
 .pin { transition: transform .2s var(--ease), background-color .2s; }
 /* Size chip hidden while Yard/Basement is "No" (collapsed so neighbours reflow smoothly; app.js animates the switch) */
