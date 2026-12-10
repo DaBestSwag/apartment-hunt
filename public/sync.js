@@ -49,7 +49,7 @@
     if (this === LS && KEYS.some((s) => k === P + s) && !pulling) { rawSet.call(LS, P + 'syncTs', JSON.stringify(Date.now())); schedulePush(); }
   };
 
-  const busy = () => document.querySelector('dialog[open], .inl, .editing, .sortable-chosen');
+  const busy = () => document.querySelector('dialog[open], .inl, .editing, .sortable-chosen, #lb:not([hidden]), .cpop:not([hidden]), .cmenu:not([hidden])');
   async function pull(first) {
     let remote;
     try { const r = await fetch('/api/state', { cache: 'no-store' }); if (!r.ok) return; remote = await r.json(); } catch { return; }

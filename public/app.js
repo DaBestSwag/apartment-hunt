@@ -136,9 +136,9 @@ const mid = (h) => `https://photos.zillowstatic.com/fp/${h}-cc_ft_768.webp`;
 const full = (h) => `https://photos.zillowstatic.com/fp/${h}-uncropped_scaled_within_1536_1152.webp`;
 /* Floor plans: public/data/floorplans/<zpid>.json, all fetched at load. plans[zpid] is the plan, or null when the listing has none. */
 let plans = {};
-const loadPlan = (zpid) => fetch(`data/floorplans/${zpid}.json`, { cache: 'no-cache' })
+const loadPlan = (zpid, nPhotos) => fetch(`data/floorplans/${zpid}.json`, { cache: 'no-cache' })
   .then((r) => (r.ok ? r.json() : null)).catch(() => null)
-  .then((p) => { plans[zpid] = p && (p.source === 'ai' ? (p.floors?.length || p.outdoor?.length ? p : null) : p.source === 'listing' && Number.isInteger(p.photoIndex) ? p : null); });
+  .then((p) => { plans[zpid] = p && (p.source === 'ai' ? (p.floors?.length || p.outdoor?.length ? p : null) : p.source === 'listing' && Number.isInteger(p.photoIndex) && p.photoIndex >= 0 && p.photoIndex < nPhotos ? p : null); });
 const planOf = (l) => (l.zpid && plans[l.zpid]) || null;
 // A listing-source plan is one of the listing's own photos: it's moved to the end so the floor plan is always the last photo.
 const photosOf = (l) => {
@@ -1058,7 +1058,8 @@ function startInline(el) {
   ed.addEventListener('blur', () => finish(true, true));
   inl = ed;
   el.classList.add('editing'); el.replaceChildren(ed);
-  grow(); ed.focus({ preventScroll: !matchMedia('(pointer: coarse)').matches || !!el.closest('.leaflet-popup') }); // touch: let the browser scroll the field above the keyboard (not inside the map, where it would shift the panes) ed.setSelectionRange(ed.value.length, ed.value.length);
+  grow(); ed.focus({ preventScroll: !matchMedia('(pointer: coarse)').matches || !!el.closest('.leaflet-popup') }); // touch: let the browser scroll the field above the keyboard (not inside the map, where it would shift the panes)
+  ed.setSelectionRange(ed.value.length, ed.value.length);
 }
 // Capture phase, so it still runs inside map popups (Leaflet stops dblclick there) and stops the map's double-click zoom.
 document.addEventListener('dblclick', (e) => {
@@ -1325,7 +1326,7 @@ async function load() {
     const [res, ex] = await Promise.all([
       fetch(SHEET_CSV, { cache: 'no-store' }),
       fetch('data/extra.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
-        .then(async (j) => { await Promise.all(Object.keys(j).map(loadPlan)); return j; }),
+        .then(async (j) => { await Promise.all(Object.keys(j).filter((z) => /^\d+$/.test(z)).map((z) => loadPlan(z, j[z]?.photos?.length || 0))); return j; }),
     ]);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const next = toListings(await res.text());

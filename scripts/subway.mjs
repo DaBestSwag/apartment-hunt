@@ -121,7 +121,7 @@ function buildStations(rows) {
   const merged = [];
   for (const s of items) {
     // merge by complex id, or same name within ~150 m
-    const m = merged.find((x) => x.complex === s.complex || (x.name === s.name && haversine(x, s) < 150));
+    const m = merged.find((x) => (s.complex != null && x.complex === s.complex) || (x.name === s.name && haversine(x, s) < 150));
     if (!m) { merged.push({ ...s, n: 1, names: [s.name] }); continue; }
     m.routes = [...new Set([...m.routes, ...s.routes])];
     m.lat = (m.lat * m.n + s.lat) / (m.n + 1); m.lng = (m.lng * m.n + s.lng) / (m.n + 1); m.n++;

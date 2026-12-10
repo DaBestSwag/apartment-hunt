@@ -12,7 +12,7 @@ export default {
         if (!env.EDIT_KEY || req.headers.get('x-edit-key') !== env.EDIT_KEY) return json({ error: 'locked' }, 403);
         let body;
         try { body = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
-        if (!body || typeof body.data !== 'object' || !Number.isFinite(body.ts)) return json({ error: 'bad shape' }, 400);
+        if (!body || !body.data || typeof body.data !== 'object' || Array.isArray(body.data) || !Number.isFinite(body.ts)) return json({ error: 'bad shape' }, 400);
         if (JSON.stringify(body).length > 1_000_000) return json({ error: 'too big' }, 413);
         // Keep the previous copy so a bad write can be undone by hand.
         const prev = await env.STATE.get('state');
