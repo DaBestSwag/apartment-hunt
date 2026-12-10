@@ -325,6 +325,7 @@ body.mapmode main { padding-bottom: 16px; }
   .leaflet-popup-content { width: min(270px, calc(100vw - 64px)) !important; }
   .leaflet-popup-content .chips-row { row-gap: 5px; }
   /* Map buttons and credits always paint above popups (Leaflet stacks them that way), so while a popup is open the credits line fades out instead of covering its buttons. */
+  .leaflet-left { left: env(safe-area-inset-left); } .leaflet-right { right: env(safe-area-inset-right); } /* phone on its side: clear of the notch */
   .leaflet-bottom { transition: opacity .2s var(--ease); }
   .leaflet-container:has(.leaflet-popup) .leaflet-bottom { opacity: 0; pointer-events: none; }
   .leaflet-control-attribution { max-width: 100vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10px; }
@@ -348,7 +349,7 @@ body.mapmode main { padding-bottom: 16px; }
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); transition: transform .12s var(--ease), background-color .2s; }
 .lb-btn:hover { background: rgba(255,255,255,.28); }
 .lb-close { top: calc(14px + env(safe-area-inset-top)); right: 14px; }
-.lb-prev { left: 14px; top: 50%; margin-top: -24px; } .lb-next { right: 14px; top: 50%; margin-top: -24px; }
+.lb-prev { left: max(14px, env(safe-area-inset-left)); top: 50%; margin-top: -24px; } .lb-next { right: max(14px, env(safe-area-inset-right)); top: 50%; margin-top: -24px; }
 .lb-count { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); color: #fff; font-weight: 600; font-size: 14px; padding: 6px 14px; border-radius: 999px; background: rgba(255,255,255,.16); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 
 @media (max-width: 560px) {
@@ -541,7 +542,7 @@ body.mapmode main { padding-bottom: 16px; }
 .srcctl .seg { min-width: 0; width: 210px; background: color-mix(in srgb, var(--card) 72%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); box-shadow: 0 2px 10px rgba(0,0,0,.18), 0 0 0 1px var(--line); }
 .srcctl .seg button { min-height: 30px; font-size: 13px; }
-@media (pointer: coarse) { .srcctl .seg button { min-height: 40px; } }
+@media (pointer: coarse) { .srcctl .seg button { min-height: 44px; } }
 .botlbl { font-weight: 600; color: var(--muted); }
 .adopt { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--accent); color: #fff;
   font: 600 13px var(--font); cursor: pointer; transition: transform .12s var(--ease), filter .2s; }
@@ -582,6 +583,7 @@ body.mapmode main { padding-bottom: 16px; }
   padding: 10px 12px 10px 16px; border-radius: 14px; color: var(--text); font: 600 14px var(--font);
   background: color-mix(in srgb, var(--card) 80%, transparent); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); box-shadow: var(--shadow-lift), 0 0 0 1px var(--line); }
 .toast button { border: 0; background: none; color: var(--accent); font: 700 14px var(--font); cursor: pointer; padding: 4px 6px; min-height: 32px; }
+@media (pointer: coarse) { .toast button { min-height: 44px; min-width: 44px; } .placepin { position: relative; } .placepin::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; } }
 #place-dlg, #place-dlg form, #place-dlg .edit-body { overflow: visible; } /* the short Place dialog never scrolls, so suggestions can hang past its edge */
 
 /* Feature pill beside map pins: yard / shared / basement / living room, tinted by size */
