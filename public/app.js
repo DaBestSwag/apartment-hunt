@@ -146,7 +146,10 @@ const full = (h) => `https://photos.zillowstatic.com/fp/${h}-uncropped_scaled_wi
 let plans = {};
 const loadPlan = (zpid, nPhotos, url = `data/floorplans/${zpid}.json`) => fetch(url, { cache: 'no-cache' }) // bot finds: url = api/fp/<zpid> (KV)
   .then((r) => (r.ok ? r.json() : null)).catch(() => null)
-  .then((p) => { plans[zpid] = p && (p.source === 'ai' ? (p.floors?.length || p.outdoor?.length ? p : null) : p.source === 'listing' && Number.isInteger(p.photoIndex) && p.photoIndex >= 0 && p.photoIndex < nPhotos ? p : null); });
+  .then((p) => {
+    plans[zpid] = p && (p.source === 'ai' ? (p.floors?.length || p.outdoor?.length ? p : null) : p.source === 'listing' && Number.isInteger(p.photoIndex) && p.photoIndex >= 0 && p.photoIndex < nPhotos ? p : null);
+    try { if (plans[zpid]?.source === 'ai') renderPlan(plans[zpid]); } catch { plans[zpid] = null; } // a badly shaped plan is dropped here, so it can't break a popup (and every pin after it) later
+  });
 const planOf = (l) => (l.zpid && plans[l.zpid]) || null;
 // A listing-source plan is one of the listing's own photos: it's moved to the end so the floor plan is always the last photo.
 const photosOf = (l) => {
@@ -212,7 +215,7 @@ const bedbath = (l) => {
   return [r, b].filter(Boolean).join(' · ');
 };
 const miHtml = (l) => (l.mi != null ? `${l.mi} mi to park` : '');
-const zlink = (l) => !l.link ? '' : `<a class="zlink" href="${esc(l.link)}" target="_blank" rel="noopener">View on Zillow ↗</a>`;
+const zlink = (l) => !/^https?:\/\//i.test(l.link || '') ? '' : `<a class="zlink" href="${esc(l.link)}" target="_blank" rel="noopener">View on Zillow ↗</a>`;
 const photoHtml = (l, size = thumb) => {
   const p = photosOf(l);
   if (!p.length) return `<div class="ph none"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9H3z"/></svg><span>No photos</span></div>`;
@@ -370,7 +373,7 @@ function renderList() {
   const empty = $('#list-empty');
   empty.hidden = items.length > 0 || (loading && !listings.length);
   if (!empty.hidden) empty.innerHTML = emptyText(listings.length > 0);
-  $$('#sort-chips .chip-btn').forEach((b) => b.classList.toggle('on', b.dataset.k === prefs.sort.key));
+  $$('#sort-chips .chip-btn').forEach((b) => { const on = b.dataset.k === prefs.sort.key; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $('#sort-dir').classList.toggle('desc', prefs.sort.dir === 'desc');
 }
 function buildFilters() {
@@ -388,7 +391,7 @@ function buildFilters() {
 }
 prefs.filters.ai ||= []; prefs.filters.ys ||= []; prefs.filters.pri ||= [];
 const syncFilters = () => {
-  $$('.filters .chip-btn').forEach((b) => b.classList.toggle('on', prefs.filters[b.dataset.f].includes(b.dataset.v)));
+  $$('.filters .chip-btn').forEach((b) => { const on = prefs.filters[b.dataset.f].includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   const n = Object.values(prefs.filters).reduce((a, v) => a + (v?.length || 0), 0), c = $('#mapf-n');
   c.textContent = n || ''; c.classList.toggle('on', n > 0);
 };
@@ -441,6 +444,7 @@ function saveBoard() {
   $$('#board .col').forEach((c) => { $('.cnt', c).textContent = $$(':scope .card', c).length; });
 }
 function renderBoard() {
+  if (prefs.view !== 'board') return; // hidden: showView builds it if it's ever opened
   const root = $('#board');
   sortables.forEach((s) => s.destroy());
   sortables = [];
@@ -518,10 +522,11 @@ function originTransform() {
   const sc = Math.max(o.width / s.width, 0.05);
   return `translate(${o.left + o.width / 2 - (s.left + s.width / 2)}px, ${o.top + o.height / 2 - (s.top + s.height / 2)}px) scale(${sc})`;
 }
+const lbBehind = (on) => $$('body > header, body > main, body > .bar, body > nav').forEach((el) => { el.inert = on; }); // Tab stays inside the photo viewer
 function openLightbox(photos, idx, origin, ret = null) {
   if (!photos.length) return;
   lbPhotos = photos; lbOrigin = origin; lbReturn = ret;
-  lb.hidden = false;
+  lb.hidden = false; lbBehind(true);
   lbShow(idx);
   const t = originTransform() || 'scale(.9)';
   lbStage.animate([{ transform: t, opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: EASE });
@@ -537,7 +542,7 @@ function closeLightbox() {
   const a = lbStage.animate([{ transform: 'none', opacity: 1 }, { transform: t, opacity: 0 }], { duration: 240, easing: EASE, fill: 'forwards' });
   $('.lb-bg', lb).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: EASE, fill: 'forwards' });
   $$('.lb-btn, .lb-count', lb).forEach((b) => b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: EASE, fill: 'forwards' }));
-  a.onfinish = () => { lb.hidden = true; lbClosing = false; lb.getAnimations({ subtree: true }).forEach((x) => x.cancel());
+  a.onfinish = () => { lb.hidden = true; lbBehind(false); lbClosing = false; lb.getAnimations({ subtree: true }).forEach((x) => x.cancel());
     if (lbReturn) { const r = lbReturn; lbReturn = null; openFloorplan(r.id, r.tab); } else lbOrigin?.focus?.({ preventScroll: true }); };
 }
 $('.lb-close', lb).addEventListener('click', closeLightbox);
@@ -570,6 +575,9 @@ document.addEventListener('keydown', (e) => {
 
 /* ---------- Map view ---------- */
 let map = null, tiles = null, markers = new Map(), markerLayer = null, fitted = false, selected = null;
+let syncReloaded = false; // true only on the page load that sync itself triggered
+try { syncReloaded = !!sessionStorage.getItem('ah.syncReload'); sessionStorage.removeItem('ah.syncReload'); } catch { /* private mode */ }
+let userMoved = false, fitting = false; // has the map been moved by anything other than fitMap since the last fit?
 // CARTO's free basemap URLs now return an "API KEY REQUIRED" watermark, so use OSM tiles;
 // dark mode is done with a CSS filter on the tile pane (see styles.css).
 function tileLayer() {
@@ -727,7 +735,9 @@ function ensureMap() {
   const zoomCls = () => map.getContainer().classList.toggle('far', map.getZoom() < 15); // zoomed out: pills hide (hover shows one)
   map.on('zoomend', zoomCls); zoomCls();
   map.on('zoomend', layoutPills);
-  map.on('moveend', () => { try { const c = map.getCenter(); sessionStorage.setItem('ah.mapview', JSON.stringify([c.lat, c.lng, map.getZoom()])); } catch { /* private mode */ } });
+  map.on('movestart', () => { if (!fitting) userMoved = true; });
+  // Remember the view for a sync reload. A hidden map reports a meaningless centre, so only save while it's showing.
+  map.on('moveend', () => { if (prefs.view !== 'map' || !map.getSize().x) return; try { const c = map.getCenter(); sessionStorage.setItem('ah.mapview', JSON.stringify([c.lat, c.lng, map.getZoom()])); } catch { /* private mode */ } });
   map.attributionControl.setPrefix(false); // just the required map credits: one line instead of two on a phone
 }
 /* Keep a popup inside the map: show it below the pin when it would run off the top, slide it sideways when it would run off an edge
@@ -871,11 +881,12 @@ function syncMarkers() {
   const want = new Map(shownOnMap().map((l) => [l.id, l]));
   [...markers].forEach(([id, m]) => { if (!want.has(id)) { markerLayer.removeLayer(m); markers.delete(id); } });
   want.forEach((l) => addMarker(l));
+  geocodeMissing(); // a filter change or an address edited on the List tab can reveal listings whose address was never looked up
 }
 function fitMap() {
   if (!fitted) { // sync just reloaded the page for another device's edit: put the map back where you had it, don't zoom out to everything
     let v = null;
-    try { if (sessionStorage.getItem('ah.syncReload')) v = JSON.parse(sessionStorage.getItem('ah.mapview')); sessionStorage.removeItem('ah.syncReload'); } catch { /* private mode */ }
+    try { if (syncReloaded) v = JSON.parse(sessionStorage.getItem('ah.mapview')); } catch { /* private mode */ }
     if (Array.isArray(v) && v.every(Number.isFinite)) { map.invalidateSize(); map.setView([v[0], v[1]], v[2], { animate: false }); fitted = true; return; }
   }
   if (fitted && !shownOnMap().length) return;
@@ -883,8 +894,9 @@ function fitMap() {
   map.invalidateSize();
   // On a phone the sheet covers the bottom of the map: fit the pins into the part you can see (at most 60% covered, so a full sheet doesn't zoom to nothing).
   const box = map.getContainer().getBoundingClientRect(), cover = Math.max(0, Math.min(box.bottom - sheetTop(), box.height * 0.6));
+  fitting = true; map.once('moveend', () => { fitting = false; });
   map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [40, 40], paddingBottomRight: [40, 40 + cover], maxZoom: 16, animate: fitted });
-  fitted = true;
+  fitted = true; userMoved = false;
 }
 $('#maplist').addEventListener('click', (e) => {
   const b = e.target.closest('.mini');
@@ -915,7 +927,7 @@ async function geocodeMissing() {
         const j = await r.json();
         geoCache[l.address] = j[0] ? { lat: +j[0].lat, lng: +j[0].lon } : null;
         store.set('geo', geoCache);
-        if (map && addMarker(l)) fitMap();
+        if (map && addMarker(l) && !userMoved) fitMap(); // once you've moved the map yourself, a late-found pin doesn't yank it back
       } catch { break; }
       await new Promise((r) => setTimeout(r, 1100));
     }
@@ -970,7 +982,8 @@ function sheetGo(next, opts = {}) {
 }
 const sheetOpenSnap = () => (store.get('sheet', 'half') === 'full' ? 'full' : 'half');
 function sheetToggle() { sheetGo(snap === 'peek' ? sheetOpenSnap() : 'peek'); }
-const sheetTop = () => (phoneMQ.matches && !sheet.closest('[hidden]') ? sheet.getBoundingClientRect().top : Infinity);
+// Where the sheet's top edge will be once it settles (it may still be sliding there).
+const sheetTop = () => { if (!phoneMQ.matches || sheet.closest('[hidden]')) return Infinity; const top = sheet.getBoundingClientRect().top; return sheetPts ? top - sheetY + sheetPts[snap] : top; };
 function sheetInit() {
   snap = sheetNew && !store.get('sheet', null) || collapsed.maplist ? 'peek' : sheetOpenSnap();
   if (phoneMQ.matches) sheetGo(snap, { instant: true });
@@ -1020,6 +1033,7 @@ function showView(v, first = false) {
     next.hidden = false;
     // Map work first, then the fade, so the fade never starts on a busy frame. Pins are rebuilt only if something changed while the map was hidden
     // (rebuilding all of them on every switch made them pop in again and re-zoomed the map).
+    if (v === 'board') renderBoard();
     if (v === 'map') { const fresh = !map; ensureMap(); sheetInit(); if (fresh || mapStale) renderMap(); else { renderMini(); syncMarkers(); } layoutPills(); setTimeout(() => map.invalidateSize(), 0); }
     if (!first) next.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
   };
@@ -1114,7 +1128,7 @@ function openChipPop(chip) {
   const sz = SZ.includes(k), pri = k === 'pri';
   const opts = (sz ? ['Big', 'Med', 'Small', 'N/A'] : pri ? PRI : ['Yes', 'Maybe', 'No']).map((v) => [v, v]);
   if (pri) opts.push(['', 'Untagged']); else if (!sz) opts.push(['', 'Clear']);
-  cpop.innerHTML = opts.map(([v, t]) => `<button type="button" role="menuitem" data-v="${v}" class="${pri ? v === l.pri : v && v === l[k] ? 'on' : ''}"${!pri && !v && !l[k] ? ' disabled' : ''}>`
+  cpop.innerHTML = opts.map(([v, t]) => `<button type="button" role="menuitem" data-v="${v}" class="${(pri ? v === l.pri : v && v === l[k]) ? 'on' : ''}"${!pri && !v && !l[k] ? ' disabled' : ''}>`
     + (pri ? priDot(v) : `<span class="dotc" style="--c:${sz ? ({ Big: 'var(--yes)', Med: 'var(--maybe)', Small: 'var(--no)' })[v] || 'var(--unk)' : v ? colorVar(v) : 'transparent'}"></span>`) + `${t}${ck}</button>`).join('');
   cpopFor = { l, k, chip };
   cpop.hidden = false;
@@ -1477,7 +1491,7 @@ function setMine(id, on) {
     pin?.animate([{ transform: 'scale(.4)', opacity: 0.4 }, { transform: 'scale(1.25)', offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: EASE });
     if (open) m.openPopup();
   }
-  renderHeader(); renderList(); renderBoard(); renderMini();
+  renderHeader(); renderList(); renderBoard(); renderMini(); syncMarkers(); // syncMarkers: the Mine/Bot switch or a filter may now hide it
 }
 // Dismiss hides a bot find on every device (edits[id].dismissed, synced); Undo in the toast brings it back.
 let dismissedL = null;
@@ -1501,7 +1515,7 @@ function dismiss(id, on) {
     const pin = m && $('.pin', m.getElement());
     if (pin) pin.getAnimations().forEach((x) => x.cancel());
     if (pin) pin.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: EASE }); // still fading out: grow it back
-    else if (prefs.src !== 'mine') addMarker(l);
+    else syncMarkers(); // back on the map only if the Mine/Bot switch and filters show it
   }
   miniCache.delete(id); renderMini();
 }
@@ -1520,11 +1534,12 @@ function toast(msg, undo) {
 }
 document.addEventListener('click', (e) => {
   const d = e.target.closest('[data-dismiss]');
+  if (d && Date.now() - lpAt < 900) return; // a long-press just opened the menu: that release isn't a tap
   if (d) { e.stopPropagation(); dismiss(d.dataset.dismiss, true); }
 }, true);
 document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-adopt], [data-unadopt]');
-  if (!a) return;
+  if (!a || Date.now() - lpAt < 900) return;
   e.stopPropagation();
   setMine(a.dataset.adopt || a.dataset.unadopt, !!a.dataset.adopt);
 }, true);
@@ -1574,13 +1589,15 @@ const SUGG = {
 };
 for (const f of ['name', 'addr']) {
   const inp = pform[f], box = document.createElement('div');
-  box.className = 'sugg'; box.hidden = true; box.setAttribute('role', 'listbox');
+  box.className = 'sugg'; box.hidden = true; box.setAttribute('role', 'listbox'); box.id = 'sugg-' + f;
   inp.closest('.fld').appendChild(box);
-  inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-autocomplete', 'list');
+  inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-autocomplete', 'list'); inp.setAttribute('aria-controls', box.id); inp.setAttribute('aria-expanded', 'false');
   let items = [], hi = -1, ctl = null, t = null;
   const show = () => {
     box.hidden = !items.length;
-    box.innerHTML = items.map((it, i) => `<button type="button" role="option" class="${i === hi ? 'hi' : ''}" data-i="${i}"><b>${esc(it.main)}</b><span>${esc(it.sub || '')}</span></button>`).join('');
+    inp.setAttribute('aria-expanded', String(!box.hidden));
+    if (hi >= 0) inp.setAttribute('aria-activedescendant', `${box.id}-${hi}`); else inp.removeAttribute('aria-activedescendant');
+    box.innerHTML = items.map((it, i) => `<button type="button" role="option" id="${box.id}-${i}" aria-selected="${i === hi}" class="${i === hi ? 'hi' : ''}" data-i="${i}"><b>${esc(it.main)}</b><span>${esc(it.sub || '')}</span></button>`).join('');
   };
   const hide = () => { items = []; hi = -1; show(); };
   const pick = (it) => {
@@ -1609,7 +1626,9 @@ for (const f of ['name', 'addr']) {
   box.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) pick(items[+b.dataset.i]); });
   inp.addEventListener('blur', () => setTimeout(hide, 120));
 }
+let pGen = 0; // bumps whenever the dialog opens or closes
 function openPlace(id) {
+  pGen++;
   const p = id ? places[id] : null;
   placeFor = id;
   $('#pl-title').textContent = p ? 'Edit place' : 'Add a place';
@@ -1624,7 +1643,7 @@ function openPlace(id) {
 }
 function closePlace() {
   if (pClosing || !pdlg.open) return;
-  pClosing = true; pdlg.classList.add('closing');
+  pClosing = true; pGen++; pdlg.classList.add('closing');
   pdlg.addEventListener('animationend', () => { pdlg.close(); pdlg.classList.remove('closing'); pClosing = false; }, { once: true });
 }
 const savePlaces = () => { store.set('places', places); renderPlaces(); };
@@ -1635,6 +1654,7 @@ pdlg.addEventListener('click', (e) => { if (e.target === pdlg) closePlace(); });
 $('#pl-del').addEventListener('click', () => { if (placeFor) { places[placeFor] = { gone: true }; savePlaces(); } closePlace(); });
 pform.addEventListener('submit', async (e) => {
   e.preventDefault();
+  const gen = pGen;
   const name = pform.name.value.trim(), addr = pform.addr.value.trim(), old = placeFor && places[placeFor], err = $('[data-err="addr"]', pdlg);
   const bad = (m) => { err.textContent = m; pform.addr.setAttribute('aria-invalid', 'true'); pform.addr.focus(); };
   if (!addr) return bad('Type an address');
@@ -1648,6 +1668,7 @@ pform.addEventListener('submit', async (e) => {
       } catch { break; }
     }
     $('#pl-save').disabled = false; $('#pl-save').textContent = 'Save';
+    if (gen !== pGen) return; // cancelled, or another place opened, while the address was being looked up
     if (!pos) return bad("Couldn't find that address. Try adding the city.");
   }
   const id = placeFor || 'p' + Date.now().toString(36);
@@ -1681,7 +1702,7 @@ async function load() {
     for (const b of Array.isArray(botRaw) ? botRaw : []) {
       const l = botListing(b);
       if (!l) continue;
-      if (!extra[l.zpid]?.photos?.length) extra[l.zpid] = { ...extra[l.zpid], photos: Array.isArray(b.photos) ? b.photos.filter((h) => /^[a-f0-9]{32}$/.test(h)) : [], lat: +b.lat, lng: +b.lng };
+      if (!extra[l.zpid]?.photos?.length) extra[l.zpid] = { ...extra[l.zpid], photos: Array.isArray(b.photos) ? b.photos.filter((h) => /^[a-f0-9]{32}$/.test(h)) : [], lat: parseFloat(b.lat), lng: parseFloat(b.lng) };
       if (!plans[l.zpid]) withPlan.push(l.zpid);
       if (have.has(l.id)) continue;
       have.add(l.id);
