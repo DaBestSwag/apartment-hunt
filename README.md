@@ -12,7 +12,7 @@ Personal dashboard for saved Zillow rentals near Maria Hernandez Park (Bushwick,
 npm run enrich
 npm run deploy
 ```
-`enrich` reads the sheet, fetches each Zillow page (about 1 per second), and merges the results into `public/data/extra.json` (failed listings keep their old entry). `deploy` publishes `public/` to Cloudflare Pages (project `apartment-hunt`).
+`enrich` reads the sheet, fetches each Zillow page (about 1 per second), and merges the results into `public/data/extra.json` (failed listings keep their old entry). `deploy` publishes `public/` to Cloudflare (Worker `apartment-hunt`, static assets via `wrangler.jsonc`): https://apartment-hunt.evanhaacke.workers.dev
 
 ## Local preview
 ```
