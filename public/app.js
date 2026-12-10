@@ -105,6 +105,7 @@ const photoHtml = (l, size = thumb) => {
   return `<div class="ph" data-lb="${esc(l.id)}" role="button" tabindex="0" aria-label="Open photos of ${esc(l.address)}"><img src="${size(p[0])}" alt="" loading="lazy" decoding="async"><span class="n">${p.length}</span></div>`;
 };
 
+const notesHtml = (l) => (l.notes ? `<p class="notes">${esc(l.notes)}</p>` : '');
 const rowCache = new Map(), cardCache = new Map(), miniCache = new Map();
 function rowEl(l) {
   let e = rowCache.get(l.id);
@@ -115,7 +116,7 @@ function rowEl(l) {
   e.innerHTML = `${photoHtml(l)}<div class="info"><h3>${esc(l.address)}</h3>
     <div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span><span class="sub">${miHtml(l)}</span></div>
     <div class="chips-row">${chip('Yard', l.yard)}${chip('Basement', l.basement)}</div>
-    ${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}${zlink(l)}</div>`;
+    ${notesHtml(l)}${zlink(l)}</div>`;
   rowCache.set(l.id, e);
   return e;
 }
@@ -129,7 +130,7 @@ function cardEl(l) {
   e.innerHTML = `${photoHtml(l, mid)}<span class="handle" aria-label="Drag to move">${gripSvg}</span>
     <div class="body"><h4>${esc(l.address)}</h4>
     <div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span><span class="sub">${miHtml(l)}</span></div>
-    <div class="chips-row">${chip('Yard', l.yard)}${chip('Basement', l.basement)}</div></div>`;
+    <div class="chips-row">${chip('Yard', l.yard)}${chip('Basement', l.basement)}</div>${notesHtml(l)}</div>`;
   cardCache.set(l.id, e);
   return e;
 }
@@ -407,7 +408,7 @@ lbStage.addEventListener('pointerup', (e) => {
 lbStage.addEventListener('pointercancel', () => { sx = null; });
 function wireLb(el) {
   const l = listings.find((x) => x.id === el.dataset.lb);
-  if (l) openLightbox(photosOf(l), 0, el);
+  if (l) openLightbox(photosOf(l), +el.dataset.i || 0, el);
 }
 document.addEventListener('click', (e) => { const p = e.target.closest('.ph[data-lb]'); if (p) wireLb(p); });
 document.addEventListener('keydown', (e) => {
@@ -425,13 +426,36 @@ function tileLayer() {
   });
 }
 const pinColor = (v) => colorVar(v);
+const chev = (d) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+// Popup photo strip: swipe/trackpad-scroll natively (scroll-snap), arrows for mouse, tap opens the gallery at that photo.
+function popPhotos(l) {
+  const p = photosOf(l);
+  if (p.length < 2) return photoHtml(l, mid);
+  const id = esc(l.id);
+  return `<div class="pcar"><div class="pcar-track">${p.map((h, i) => `<div class="ph" data-lb="${id}" data-i="${i}" role="button" tabindex="0" aria-label="Open photo ${i + 1} of ${esc(l.address)}"><img src="${mid(h)}" alt="" loading="lazy" decoding="async" draggable="false"></div>`).join('')}</div>
+    <button class="pcar-btn prev" aria-label="Previous photo" disabled>${chev('M15 5l-7 7 7 7')}</button><button class="pcar-btn next" aria-label="Next photo">${chev('M9 5l7 7-7 7')}</button><span class="pcar-n">1 / ${p.length}</span></div>`;
+}
+function wireCarousel(car) {
+  const track = $('.pcar-track', car), n = track.children.length;
+  const prev = $('.prev', car), next = $('.next', car), count = $('.pcar-n', car);
+  const cur = () => Math.round(track.scrollLeft / track.clientWidth);
+  const go = (d) => track.scrollTo({ left: (cur() + d) * track.clientWidth, behavior: 'smooth' });
+  prev.addEventListener('click', (e) => { e.stopPropagation(); go(-1); });
+  next.addEventListener('click', (e) => { e.stopPropagation(); go(1); });
+  track.addEventListener('scroll', () => {
+    const i = Math.min(n - 1, Math.max(0, cur()));
+    count.textContent = `${i + 1} / ${n}`;
+    prev.disabled = i === 0; next.disabled = i === n - 1;
+  }, { passive: true });
+}
 function popupHtml(l) {
-  return `<div class="pop">${photoHtml(l, mid)}<h4>${esc(l.address)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
-    <div class="sub">${miHtml(l)}</div><div class="chips-row">${chip('Yard', l.yard)}${chip('Basement', l.basement)}</div>${zlink(l)}</div>`;
+  return `<div class="pop">${popPhotos(l)}<h4>${esc(l.address)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
+    <div class="sub">${miHtml(l)}</div><div class="chips-row">${chip('Yard', l.yard)}${chip('Basement', l.basement)}</div>${notesHtml(l)}${zlink(l)}</div>`;
 }
 function ensureMap() {
   if (map) return;
-  map = L.map('map', { zoomControl: true }).setView(PARK, 15);
+  // Slower, finer zoom: default wheel is 60px per level, which jumps too fast on trackpads/mice.
+  map = L.map('map', { zoomControl: true, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 200, wheelDebounceTime: 60 }).setView(PARK, 15);
   tiles = tileLayer().addTo(map);
   const parkIcon = L.divIcon({ className: '', iconSize: [32, 32], iconAnchor: [16, 16],
     html: '<span class="parkpin"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M12 2 6 10h3l-4 6h5v6h4v-6h5l-4-6h3z"/></svg></span>' });
@@ -440,6 +464,7 @@ function ensureMap() {
   map.on('popupopen', (e) => {
     const el = e.popup.getElement();
     $$('.ph[data-lb]', el).forEach((p) => p.addEventListener('click', (ev) => { ev.stopPropagation(); wireLb(p); }));
+    $$('.pcar', el).forEach(wireCarousel);
     const id = [...markers].find(([, m]) => m === e.popup._source)?.[0];
     if (id) selectMini(id);
   });
@@ -489,7 +514,11 @@ $('#maplist').addEventListener('click', (e) => {
   if (!m) return;
   if (innerWidth <= 860) $('#map').scrollIntoView({ behavior: 'smooth', block: 'start' });
   map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 16), { duration: 0.8 });
-  setTimeout(() => m.openPopup(), 300);
+  // Open once the fly-to settles, so Leaflet can pan the whole popup into view (opening mid-flight left its top cut off).
+  let opened = false;
+  const open = () => { if (!opened) { opened = true; m.openPopup(); } };
+  map.once('moveend', open);
+  setTimeout(open, 1000);
   selectMini(b.dataset.id);
 });
 
