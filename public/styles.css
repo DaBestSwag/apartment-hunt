@@ -578,3 +578,12 @@ body.mapmode main { padding-bottom: 16px; }
   background: color-mix(in srgb, var(--card) 80%, transparent); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); box-shadow: var(--shadow-lift), 0 0 0 1px var(--line); }
 .toast button { border: 0; background: none; color: var(--accent); font: 700 14px var(--font); cursor: pointer; padding: 4px 6px; min-height: 32px; }
 #place-dlg, #place-dlg form, #place-dlg .edit-body { overflow: visible; } /* the short Place dialog never scrolls, so suggestions can hang past its edge */
+
+/* Feature pill beside map pins: yard / shared / basement / living room, tinted by size */
+.leaflet-marker-icon .pinpill { position: absolute; left: 24px; top: 50%; transform: translateY(-50%); display: flex; gap: 2px; padding: 2px 4px; border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 82%, transparent); box-shadow: 0 1px 4px rgba(0,0,0,.35); pointer-events: none; white-space: nowrap;
+  transition: opacity .2s var(--ease), transform .2s var(--ease); }
+.pinpill .fi { width: 15px; height: 15px; fill: none; stroke: var(--c); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.pinpill .fi.mb { stroke-dasharray: 2.5 2.5; stroke-width: 2; opacity: .85; }
+.map.far .leaflet-marker-icon .pinpill { opacity: 0; transform: translate(-6px, -50%) scale(.9); }
+.map.far .leaflet-marker-icon:hover .pinpill { opacity: 1; transform: translateY(-50%); }

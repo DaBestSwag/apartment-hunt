@@ -141,7 +141,7 @@ const mid = (h) => `https://photos.zillowstatic.com/fp/${h}-cc_ft_768.webp`;
 const full = (h) => `https://photos.zillowstatic.com/fp/${h}-uncropped_scaled_within_1536_1152.webp`;
 /* Floor plans: public/data/floorplans/<zpid>.json, all fetched at load. plans[zpid] is the plan, or null when the listing has none. */
 let plans = {};
-const loadPlan = (zpid, nPhotos) => fetch(`data/floorplans/${zpid}.json`, { cache: 'no-cache' })
+const loadPlan = (zpid, nPhotos, url = `data/floorplans/${zpid}.json`) => fetch(url, { cache: 'no-cache' }) // bot finds: url = api/fp/<zpid> (KV)
   .then((r) => (r.ok ? r.json() : null)).catch(() => null)
   .then((p) => { plans[zpid] = p && (p.source === 'ai' ? (p.floors?.length || p.outdoor?.length ? p : null) : p.source === 'listing' && Number.isInteger(p.photoIndex) && p.photoIndex >= 0 && p.photoIndex < nPhotos ? p : null); });
 const planOf = (l) => (l.zpid && plans[l.zpid]) || null;
@@ -602,7 +602,7 @@ function popupHtml(l) {
     const ro = (k, name) => `<span class="chip ${l[k] ? l[k].toLowerCase() : 'unknown'}">${name}: ${l[k] || '?'}</span>`;
     return `<div class="pop bot" data-lid="${esc(l.id)}">${popPhotos(l)}<h4>${esc(l.address)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
     <div class="sub miline"><span class="botlbl">Found by daily scan</span>${miHtml(l)}</div><div class="sub near"></div><div class="chips-row">${ro('yard', 'Yard')}${ro('basement', 'Basement')}</div>${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}
-    <div class="pfoot">${zlink(l)}<button type="button" class="unadopt" data-dismiss="${esc(l.id)}" title="Hide this find">Dismiss</button><button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button></div></div>`;
+    <div class="pfoot">${zlink(l)}${fpBtn(l)}<button type="button" class="unadopt" data-dismiss="${esc(l.id)}" title="Hide this find">Dismiss</button><button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button></div></div>`;
   }
   return `<div class="pop" data-lid="${esc(l.id)}">${popPhotos(l)}<h4 data-ed="address">${title(l)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
     <div class="sub miline">${priChip(l)}${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${notesHtml(l)}<div class="pfoot">${zlink(l)}${l.bot ? `<button type="button" class="unadopt" data-unadopt="${esc(l.id)}" title="Move back to the bot finds">Remove</button>` : ''}${fpBtn(l)}${editBtn(l)}</div></div>`;
@@ -611,9 +611,24 @@ function wirePopup(el) {
   $$('.ph[data-lb]', el).forEach((p) => p.addEventListener('click', (ev) => { ev.stopPropagation(); wireLb(p); }));
   $$('.pcar', el).forEach(wireCarousel);
 }
-const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: isMine(l)
+/* Feature pill beside each pin: yard (+ shared), basement, living room, each tinted by its size (Big green, Med yellow, Small red, not set gray).
+   Yes = solid icon, Maybe = dashed outline, No = left out; the living room always shows. Hidden when zoomed out unless you hover the pin. */
+const ICO = {
+  yard: '<path d="M12 3 6.5 11h3L6 16h12l-3.5-5h3z"/><path d="M12 16v5"/>',
+  base: '<path d="M3 5h5v5h5v5h5v5"/><path d="M3 5v15h18"/>',
+  living: '<path d="M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/><path d="M2 13a2 2 0 0 1 4 0v2h12v-2a2 2 0 0 1 4 0v5H2z"/><path d="M5 18v2M19 18v2"/>',
+  shared: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20v-1.5A4.5 4.5 0 0 1 7.5 14h3A4.5 4.5 0 0 1 15 18.5V20"/><path d="M16 4.6a3.2 3.2 0 0 1 0 6.3M21 20v-1.5a4.5 4.5 0 0 0-3-4.2"/>',
+};
+const SZC = { Big: 'var(--yes)', Med: 'var(--maybe)', Small: 'var(--no)' };
+const fico = (k, size, maybe, name) => `<svg class="fi${maybe ? ' mb' : ''}" style="--c:${SZC[size] || 'var(--unk)'}" viewBox="0 0 24 24" aria-hidden="true"><title>${name}</title>${ICO[k]}</svg>`;
+function pillHtml(l) {
+  const yard = l.yard === 'Yes' || l.yard === 'Maybe', base = l.basement === 'Yes' || l.basement === 'Maybe';
+  return `<span class="pinpill">${yard ? fico('yard', l.ysize, l.yard === 'Maybe', 'Yard') + (l.sharedOn ? fico('shared', l.ysize, false, 'Shared yard') : '') : ''}`
+    + `${base ? fico('base', l.bsize, l.basement === 'Maybe', 'Basement') : ''}${fico('living', l.lsize, false, 'Living room')}</span>`;
+}
+const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: (isMine(l)
   ? `<span class="pin${l.pri ? '' : ' blk'}" style="--c:${priColor(l.pri)}"></span>`
-  : '<span class="pin sq"></span>' }); // bot find: a blue square
+  : '<span class="pin sq"></span>') + pillHtml(l) }); // bot find: a blue square
 // What the map shows, per the Mine / Bot / Both switch. Things you added from the bot count as yours.
 const shownOnMap = () => (prefs.src === 'mine' ? listings : prefs.src === 'bot' ? bots : [...listings, ...bots]);
 function ensureMap() {
@@ -662,6 +677,8 @@ function ensureMap() {
   map.on('click', () => { if (phoneMQ.matches && snap !== 'peek') sheetGo('peek'); });
   map.on('popupclose', (e) => { e.popup._ro?.disconnect(); selectMini(null); });
   map.on('zoomend resize', () => map._popup && placePopup(map._popup, false));
+  const zoomCls = () => map.getContainer().classList.toggle('far', map.getZoom() < 15); // zoomed out: pills hide (hover shows one)
+  map.on('zoomend', zoomCls); zoomCls();
 }
 /* Keep a popup inside the map: show it below the pin when it would run off the top, slide it sideways when it would run off an edge
    (the tip keeps pointing at the pin). A click or side-list open may also pan the map for a popup taller than the room; hover never moves the map. */
@@ -763,7 +780,11 @@ function updateMarker(l, chipOnly) {
   if (m && p) {
     m.setLatLng(p);
     const pin = $('.pin', m.getElement() || document.createElement('i'));
-    if (pin) { pin.style.setProperty('--c', priColor(l.pri)); pin.classList.toggle('blk', !l.pri); } else m.setIcon(pinIcon(l));
+    if (pin) {
+      pin.style.setProperty('--c', priColor(l.pri)); pin.classList.toggle('blk', !l.pri);
+      const pill = $('.pinpill', m.getElement()), t = document.createElement('template'); t.innerHTML = pillHtml(l);
+      if (pill && pill.innerHTML !== t.content.firstElementChild.innerHTML) pill.replaceWith(t.content.firstElementChild); // a size/yard edit recolours its icon
+    } else m.setIcon(pinIcon(l));
     const html = popupHtml(l), pop = m.isPopupOpen() && $('.pop', m.getPopup().getElement());
     if (!pop) { m.setPopupContent(html); return; }
     // Open popup: never rebuild it (that would reset the photo carousel). Patch the text parts in place, keep the photo node.
@@ -1296,7 +1317,7 @@ form.addEventListener('submit', (e) => {
 const fpd = $('#fp-dlg'), fpStage = $('#fp-stage'), fpTabs = $('#fp-tabs');
 let fpFor = null, fpTab = null, fpClosing = false;
 function fpShow(tab, animate) {
-  const l = byId(fpFor), plan = planOf(l);
+  const l = anyById(fpFor), plan = planOf(l);
   fpTab = tab;
   if (plan.source === 'listing') {
     const p = photosOf(l);
@@ -1306,7 +1327,7 @@ function fpShow(tab, animate) {
   if (animate) fpStage.firstElementChild?.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE });
 }
 function openFloorplan(id, tab) {
-  const l = byId(id), plan = l && planOf(l);
+  const l = anyById(id), plan = l && planOf(l);
   if (!plan || fpd.open) return;
   closeChipPop(); closeCmenu();
   fpFor = l.id;
@@ -1338,7 +1359,7 @@ fpd.addEventListener('click', (e) => { if (e.target === fpd) closeFp(); });
 $('#fp-close').addEventListener('click', () => closeFp());
 fpTabs.addEventListener('click', (e) => { const b = e.target.closest('button[data-t]'); if (b && b.dataset.t !== fpTab) fpShow(b.dataset.t, true); });
 function fpPick(e) {
-  const l = byId(fpFor), img = e.target.closest('.fp-img'), room = e.target.closest('[data-ph]');
+  const l = anyById(fpFor), img = e.target.closest('.fp-img'), room = e.target.closest('[data-ph]');
   if (img) {
     const z = img.classList.toggle('zoom');
     if (z) img.addEventListener('transitionend', () => fpStage.scrollTo({ left: (fpStage.scrollWidth - fpStage.clientWidth) / 2, top: (fpStage.scrollHeight - fpStage.clientHeight) / 2, behavior: 'smooth' }), { once: true });
@@ -1578,14 +1599,19 @@ async function load() {
     extra = ex;
     next.forEach(initListing);
     // Bot finds already in your sheet are skipped: the sheet row wins. Each one brings its own photos and coordinates.
-    const have = new Set(next.map((l) => l.id)), found = [];
+    // A find already moved into your sheet still lends it its photos, map position and floor plan.
+    const have = new Set(next.map((l) => l.id)), found = [], withPlan = [];
     for (const b of Array.isArray(botRaw) ? botRaw : []) {
       const l = botListing(b);
-      if (!l || have.has(l.id)) continue;
+      if (!l) continue;
+      if (!extra[l.zpid]?.photos?.length) extra[l.zpid] = { ...extra[l.zpid], photos: Array.isArray(b.photos) ? b.photos.filter((h) => /^[a-f0-9]{32}$/.test(h)) : [], lat: +b.lat, lng: +b.lng };
+      if (!plans[l.zpid]) withPlan.push(l.zpid);
+      if (have.has(l.id)) continue;
       have.add(l.id);
-      extra[l.zpid] ||= { photos: Array.isArray(b.photos) ? b.photos.filter((h) => /^[a-f0-9]{32}$/.test(h)) : [], lat: +b.lat, lng: +b.lng };
       initListing(l); found.push(l);
     }
+    await Promise.all(withPlan.map((z) => loadPlan(z, extra[z].photos.length, `api/fp/${z}`)));
+    next.forEach(refresh); // sheet rows that just borrowed bot photos
     listings = [...next, ...found.filter(isMine)];
     bots = found.filter((l) => !isMine(l) && edits[l.id]?.dismissed !== true); // dismissed finds stay hidden (synced)
     rowCache.clear(); cardCache.clear(); miniCache.clear();

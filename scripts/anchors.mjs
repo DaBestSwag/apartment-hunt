@@ -134,6 +134,26 @@ async function fetchZillow(zpid, photoHashes) {
   return { zillow, bigPhotos };
 }
 
+// Bot mode: node scripts/anchors.mjs --bot <out.json>  -> lot data for the daily scan's finds (live /api/bot), written to <out.json>.
+// No Zillow page fetches: the 1536px photo URLs come straight from the photo hashes the scan saved.
+if (process.argv[2] === '--bot') {
+  const outFile = process.argv[3];
+  if (!outFile) throw new Error('usage: node scripts/anchors.mjs --bot <out.json>');
+  const bots = await (await fetch('https://apartment-hunt.evanhaacke.workers.dev/api/bot')).json();
+  const res = {};
+  for (const [i, b] of bots.entries()) {
+    if (i) await sleep(600);
+    const rec = { address: b.address, zillow: { description: b.why || '' }, beds: b.beds, baths: b.baths,
+      bigPhotos: (b.photos || []).map((h) => `https://photos.zillowstatic.com/fp/${h}-uncropped_scaled_within_1536_1152.jpg`) };
+    try { rec.pluto = await findPluto(b.address || '', +b.lat, +b.lng); } catch (err) { rec.pluto = null; rec.plutoError = err.message; }
+    res[b.zpid] = rec;
+    console.log(`${b.zpid} ${b.address} pluto=${rec.pluto ? rec.pluto.matchedBy + '/' + rec.pluto.candidates + ' ' + rec.pluto.distM + 'm' : 'MISS'} photos=${rec.bigPhotos.length}`);
+  }
+  await writeFile(outFile, JSON.stringify(res, null, 1));
+  console.log('wrote', outFile);
+  process.exit(0);
+}
+
 const extra = JSON.parse(await readFile(EXTRA, 'utf8'));
 const csvRows = parseCSV(await (await fetch(CSV_URL)).text());
 const hdr = csvRows[0].map((h) => h.trim().toLowerCase());

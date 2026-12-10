@@ -9,6 +9,9 @@ export default {
     const url = new URL(req.url);
     // Bot-found listings: written once a day by the scan (wrangler kv key put bot ...), read-only here.
     if (url.pathname === '/api/bot') return req.method === 'GET' ? json((await env.STATE.get('bot', 'json')) || []) : json({ error: 'method' }, 405);
+    // Floor plans for bot finds (KV key "fp:<zpid>", written by the scan); 204 when there's none, so the page logs no errors.
+    const fp = url.pathname.match(/^\/api\/fp\/(\d+)$/);
+    if (fp) { const v = await env.STATE.get('fp:' + fp[1]); return v ? new Response(v, { headers: { 'content-type': 'application/json', 'cache-control': 'no-cache' } }) : new Response(null, { status: 204 }); }
     if (url.pathname === '/api/state') {
       if (req.method === 'GET') return json((await env.STATE.get('state', 'json')) || { data: null, ts: 0 });
       if (req.method === 'PUT') {

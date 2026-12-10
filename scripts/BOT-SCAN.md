@@ -7,6 +7,7 @@ Finds new Zillow rentals that match Evan's filters, judges the yard from each li
 | What | Where |
 |---|---|
 | Site's bot finds (square pins) | Cloudflare KV key `bot` (namespace binding `STATE`), served at `https://apartment-hunt.evanhaacke.workers.dev/api/bot` |
+| Floor plan per find | KV key `fp:<zpid>`, served at `/api/fp/<zpid>` |
 | Every listing already judged (incl. No) | KV key `bot.seen`: `{ "<zpid>": { "v": "Yes|Maybe|No", "d": "YYYY-MM-DD" } }` |
 | Evan's synced edits | `https://apartment-hunt.evanhaacke.workers.dev/api/state` → `data.edits["<zpid>"].mine === true` means "Add to my list" was clicked |
 | Sheet | Google Sheet `1JYf_h9FctLEDIurvHLJf-v7VQvKTgfW0L7_O4roSfXk`: tab **Me** (Evan's list) and tab **Bot Added** |
@@ -37,7 +38,7 @@ Rentals only, 2+ bedrooms, up to $4,600/month, within about 1.5 walking miles of
 
 1. **Read state.** Get KV `bot`, `bot.seen`, `/api/state`; read both sheet tabs (A:J).
 2. **Skip dismissed finds:** `edits[zpid].dismissed === true` means Evan hid it; never move it, and drop it from KV `bot`.
-3. **Move "Add to my list" picks into the sheet.** For each zpid where `edits[zpid].mine === true` and the zpid is not already in the **Me** tab: append a row to **Me** (Notes = the Bot Added Notes/Why, prefixed `From bot scan:`), delete its row from **Bot Added** (bottom-up if several), and drop it from KV `bot`. The site already shows it as Evan's; this just makes the sheet match. Never touch other Me rows.
+3. **Move "Add to my list" picks into the sheet.** For each zpid where `edits[zpid].mine === true` and the zpid is not already in the **Me** tab: append a row to **Me** (Notes = the Bot Added Notes/Why, prefixed `From bot scan:`), delete its row from **Bot Added** (bottom-up if several). **Keep** its KV `bot` entry and `fp:<zpid>`: the site uses them for that listing's photos, map position and floor plan. The site already shows it as Evan's; this just makes the sheet match. Never touch other Me rows.
 4. **Search.** Open a Zillow page in a browser (chrome-devtools first; if its browser is locked by another session, use claude-in-chrome in a new tab). Set `window.__skip = new Set([...])` to every zpid in the Me tab, every zpid in KV `bot.seen`, and every zpid already in KV `bot`. Do NOT skip Bot Added zpids (Yes/Maybe rows) that are missing from KV `bot`: they need coordinates and photos backfilled (the first run backfills the ~48 rows from the first scan). Bot Added rows with a building link (`/b/...`, no zpid) can't be pins; leave them in the sheet. Then paste `scripts/bot-scan.js` with the JavaScript tool and poll `window.__scan.status` until `done`. If `errors` say blocked/CAPTCHA, stop, report it, and change nothing.
 5. **Judge each new item** (`window.__scan.items`), cheapest first:
    - Text: does `desc` mention a backyard, yard, garden, patio, courtyard or private outdoor space?
@@ -49,8 +50,13 @@ Rentals only, 2+ bedrooms, up to $4,600/month, within about 1.5 walking miles of
    - KV `bot`: existing entries + new Yes/Maybe entries + backfilled ones. Drop an entry whose zpid is no longer in today's search results **only if** the search returned at least 100 listings (otherwise the search may have been cut short).
    - KV `bot.seen`: add every judged zpid with its verdict.
    - Sheet **Bot Added**: append new Yes/Maybe rows in the same format (mi as a number with two decimals, Notes starts `BOT ADDED <date> |`).
-7. **Check.** `curl https://apartment-hunt.evanhaacke.workers.dev/api/bot` returns the new count. Close every browser tab you opened.
-8. **Report** with a phone notification (one line, under 200 characters): new finds by verdict, how many moved to Evan's list, anything blocked. If nothing new, say so.
+7. **Floor plans: every find gets one, no exceptions.** For each zpid in KV `bot` with no KV `fp:<zpid>` yet (`npx.cmd wrangler kv key get fp:<zpid> --binding STATE --remote` says "Value not found"):
+   - Run `node scripts/anchors.mjs --bot <scratch>/bot-anchors.json` for city lot data (PLUTO) and 1536px photo URLs.
+   - Build the plan exactly as `scripts/FLOORPLAN-BRIEF.md` + `scripts/FLOORPLAN-BRIEF-v2.md` describe (look at every photo, earned confidence, `confidenceWhy`). Photo indexes refer to that entry's `photos` array in KV `bot`. A drawn floor plan among the photos → `{"zpid","source":"listing","photoIndex":N}`. Thin evidence still gets a low-confidence plan, never none.
+   - Check it renders with `renderPlan` from `public/floorplan.js`, then `npx.cmd wrangler kv key put fp:<zpid> --path <file> --binding STATE --remote`. The site reads it at `/api/fp/<zpid>`; no deploy.
+   - Many new finds: split them across helpers (about 6 each), output to the scratchpad only.
+8. **Check.** `curl https://apartment-hunt.evanhaacke.workers.dev/api/bot` returns the new count. Close every browser tab you opened.
+9. **Report** with a phone notification (one line, under 200 characters): new finds by verdict, how many moved to Evan's list, anything blocked. If nothing new, say so.
 
 ## Rules
 
