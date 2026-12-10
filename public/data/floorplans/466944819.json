@@ -1,0 +1,27 @@
+{
+  "zpid": "466944819",
+  "source": "ai",
+  "confidence": 0.2,
+  "note": "Only 5 photos (no bathroom wide shot, no entry); positions of bedrooms, bath and entry are guessed, bedroom 1 appears open to the living area",
+  "floors": [
+    { "level": 0, "label": "Apartment",
+      "rooms": [
+        { "name": "Living / kitchen", "kind": "living", "x": 0, "y": 0, "w": 13, "d": 24, "seen": true, "photos": [0, 1] },
+        { "name": "Bedroom 1", "kind": "bedroom", "x": 13, "y": 0, "w": 11, "d": 9, "seen": true, "photos": [0, 2] },
+        { "name": "Bathroom", "kind": "bath", "x": 13, "y": 9, "w": 5, "d": 6, "seen": true, "photos": [4] },
+        { "name": "Bedroom 2", "kind": "bedroom", "x": 13, "y": 15, "w": 11, "d": 9, "seen": true, "photos": [3] }
+      ],
+      "doors": [
+        { "x": 13, "y": 3, "len": 5, "dir": "v" },
+        { "x": 13, "y": 10, "len": 2.5, "dir": "v" },
+        { "x": 13, "y": 18, "len": 2.5, "dir": "v" },
+        { "x": 5, "y": 24, "len": 3, "dir": "h" }
+      ],
+      "windows": [
+        { "x": 24, "y": 2, "len": 6, "dir": "v" },
+        { "x": 24, "y": 17, "len": 5, "dir": "v" }
+      ]
+    }
+  ],
+  "outdoor": []
+}

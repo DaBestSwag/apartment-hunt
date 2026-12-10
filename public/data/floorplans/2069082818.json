@@ -1,0 +1,177 @@
+{
+  "zpid": "2069082818",
+  "source": "ai",
+  "confidence": 0.3,
+  "note": "Ground-floor floor-through; room order inferred (front bedroom to rear bedroom with yard door); hallway, W/D and second bath position guessed.",
+  "floors": [
+    {
+      "level": 0,
+      "label": "Garden floor",
+      "rooms": [
+        {
+          "name": "Front bedroom",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "d": 13,
+          "seen": true,
+          "photos": [
+            5
+          ]
+        },
+        {
+          "name": "Bath (tub)",
+          "kind": "bath",
+          "x": 12,
+          "y": 0,
+          "w": 6,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            4
+          ]
+        },
+        {
+          "name": "Hall",
+          "kind": "hall",
+          "x": 12,
+          "y": 8,
+          "w": 6,
+          "d": 16,
+          "seen": false
+        },
+        {
+          "name": "Living room",
+          "kind": "living",
+          "x": 0,
+          "y": 13,
+          "w": 12,
+          "d": 11,
+          "seen": true,
+          "photos": [
+            2
+          ]
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 0,
+          "y": 24,
+          "w": 12,
+          "d": 10,
+          "seen": true,
+          "photos": [
+            1
+          ]
+        },
+        {
+          "name": "Bath (shower)",
+          "kind": "bath",
+          "x": 12,
+          "y": 24,
+          "w": 6,
+          "d": 6,
+          "seen": true,
+          "photos": [
+            6
+          ]
+        },
+        {
+          "name": "Hall (rear)",
+          "kind": "hall",
+          "x": 12,
+          "y": 30,
+          "w": 6,
+          "d": 4,
+          "seen": false
+        },
+        {
+          "name": "Rear bedroom",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 34,
+          "w": 18,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            3
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 12,
+          "y": 4,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 12,
+          "y": 16,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 12,
+          "y": 26,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 6,
+          "y": 34,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 12,
+          "y": 38,
+          "len": 3,
+          "dir": "v"
+        }
+      ],
+      "windows": [
+        {
+          "x": 2,
+          "y": 0,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 7,
+          "y": 0,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 0,
+          "y": 16,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 4,
+          "y": 46,
+          "len": 3,
+          "dir": "h"
+        }
+      ]
+    }
+  ],
+  "outdoor": [
+    {
+      "name": "Paved backyard",
+      "kind": "yard",
+      "x": 0,
+      "y": 46,
+      "w": 18,
+      "d": 28,
+      "seen": true,
+      "photos": [
+        0,
+        7
+      ]
+    }
+  ]
+}

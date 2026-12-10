@@ -1,0 +1,149 @@
+{
+  "zpid": "2078021113",
+  "source": "ai",
+  "confidence": 0.25,
+  "note": "Second bedroom, upper bathroom and the yard not shown (yard noted in sheet; no pics); photos look partly staged/AI so sizes are rough; only a half bath photographed in the basement.",
+  "floors": [
+    {
+      "level": 0,
+      "label": "Apartment",
+      "rooms": [
+        {
+          "name": "Bedroom 1",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            3
+          ]
+        },
+        {
+          "name": "Bedroom 2",
+          "kind": "bedroom",
+          "x": 12,
+          "y": 0,
+          "w": 8,
+          "d": 12,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Bathroom",
+          "kind": "bath",
+          "x": 12,
+          "y": 12,
+          "w": 8,
+          "d": 7,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Kitchen / living area",
+          "kind": "kitchen",
+          "x": 0,
+          "y": 12,
+          "w": 12,
+          "d": 14,
+          "seen": true,
+          "photos": [
+            0,
+            1
+          ]
+        },
+        {
+          "name": "Living room",
+          "kind": "living",
+          "x": 0,
+          "y": 26,
+          "w": 20,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            2
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 8,
+          "y": 12,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 12,
+          "y": 5,
+          "len": 2.7,
+          "dir": "v"
+        },
+        {
+          "x": 9,
+          "y": 38,
+          "len": 3,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 4,
+          "y": 0,
+          "len": 5,
+          "dir": "h"
+        },
+        {
+          "x": 8,
+          "y": 38,
+          "len": 3,
+          "dir": "h"
+        }
+      ]
+    },
+    {
+      "level": -1,
+      "label": "Basement",
+      "rooms": [
+        {
+          "name": "Basement living / dining",
+          "kind": "basement",
+          "x": 0,
+          "y": 0,
+          "w": 14,
+          "d": 38,
+          "seen": true,
+          "photos": [
+            4
+          ]
+        },
+        {
+          "name": "Basement bathroom",
+          "kind": "bath",
+          "x": 14,
+          "y": 0,
+          "w": 6,
+          "d": 7,
+          "seen": true,
+          "photos": [
+            5
+          ]
+        }
+      ],
+      "doors": [],
+      "windows": []
+    }
+  ],
+  "outdoor": [
+    {
+      "name": "Backyard",
+      "kind": "yard",
+      "x": 0,
+      "y": 38,
+      "w": 20,
+      "d": 20,
+      "seen": false,
+      "photos": []
+    }
+  ]
+}

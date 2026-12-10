@@ -1,0 +1,22 @@
+{
+  "zpid": "2107090885",
+  "source": "ai",
+  "confidence": 0.25,
+  "note": "Long floor-through; which of the near-identical white-brick rooms is which, and their order, is a guess. Sizes from door/AC-unit scale only.",
+  "floors": [
+    { "level": 0, "label": "Apartment",
+      "rooms": [
+        { "name": "Bedroom 1 (front)", "kind": "bedroom", "x": 0, "y": 0, "w": 16, "d": 12, "seen": true, "photos": [2, 10, 11, 12, 13] },
+        { "name": "Entry", "kind": "hall", "x": 0, "y": 12, "w": 7, "d": 9, "seen": true, "photos": [14, 15] },
+        { "name": "Bathroom", "kind": "bath", "x": 7, "y": 12, "w": 6, "d": 6, "seen": true, "photos": [8, 9] },
+        { "name": "Living room", "kind": "living", "x": 0, "y": 21, "w": 16, "d": 12, "seen": true, "photos": [1, 16, 17, 18, 19] },
+        { "name": "Bedroom 2", "kind": "bedroom", "x": 0, "y": 33, "w": 16, "d": 10, "seen": true, "photos": [3, 20, 21, 23] },
+        { "name": "Bedroom 3 (rear)", "kind": "bedroom", "x": 0, "y": 43, "w": 9, "d": 11, "seen": true, "photos": [4, 22, 24, 25] },
+        { "name": "Kitchen / laundry", "kind": "kitchen", "x": 9, "y": 43, "w": 7, "d": 11, "seen": true, "photos": [5, 6, 7] }
+      ],
+      "doors": [ { "x": 2, "y": 12, "len": 3, "dir": "h" }, { "x": 11, "y": 54, "len": 3, "dir": "h" } ],
+      "windows": [ { "x": 2, "y": 0, "len": 3, "dir": "h" }, { "x": 9, "y": 0, "len": 3, "dir": "h" }, { "x": 3, "y": 54, "len": 3, "dir": "h" } ]
+    }
+  ],
+  "outdoor": [ { "name": "Backyard", "kind": "yard", "x": 0, "y": 54, "w": 16, "d": 22, "seen": true, "photos": [0, 26, 27, 28, 29, 30] } ]
+}

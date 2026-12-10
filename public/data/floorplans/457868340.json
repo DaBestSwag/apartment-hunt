@@ -1,0 +1,27 @@
+{
+  "zpid": "457868340",
+  "source": "ai",
+  "confidence": 0.25,
+  "note": "New-build 1st floor + basement den via interior stairs; room order front-to-back guessed, which empty room is which is uncertain.",
+  "floors": [
+    { "level": 0, "label": "First floor",
+      "rooms": [
+        { "name": "Entry hall", "kind": "hall", "x": 0, "y": 0, "w": 6, "d": 8, "seen": true, "photos": [13] },
+        { "name": "Bathroom", "kind": "bath", "x": 6, "y": 0, "w": 8, "d": 8, "seen": true, "photos": [7] },
+        { "name": "Kitchen / dining", "kind": "kitchen", "x": 0, "y": 8, "w": 20, "d": 12, "seen": true, "photos": [0, 5, 11] },
+        { "name": "Living room", "kind": "living", "x": 0, "y": 20, "w": 20, "d": 12, "seen": true, "photos": [3, 6, 8] },
+        { "name": "Bedroom 1", "kind": "bedroom", "x": 0, "y": 32, "w": 10, "d": 12, "seen": true, "photos": [1, 9] },
+        { "name": "Bedroom 2", "kind": "bedroom", "x": 10, "y": 32, "w": 10, "d": 12, "seen": true, "photos": [2, 10, 12] }
+      ],
+      "doors": [ { "x": 2, "y": 0, "len": 3, "dir": "h" }, { "x": 14, "y": 22, "len": 6, "dir": "v" } ],
+      "windows": [ { "x": 2, "y": 44, "len": 6, "dir": "h" }, { "x": 12, "y": 44, "len": 6, "dir": "h" } ]
+    },
+    { "level": -1, "label": "Basement (lower level)",
+      "rooms": [
+        { "name": "Basement den", "kind": "basement", "x": 0, "y": 0, "w": 20, "d": 22, "seen": true, "photos": [4, 14, 15, 16] }
+      ],
+      "doors": [], "windows": []
+    }
+  ],
+  "outdoor": [ { "name": "Backyard", "kind": "yard", "x": 0, "y": 44, "w": 20, "d": 18, "seen": true, "photos": [17, 18, 20] } ]
+}

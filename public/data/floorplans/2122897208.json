@@ -1,0 +1,197 @@
+{
+  "zpid": "2122897208",
+  "source": "ai",
+  "confidence": 0.2,
+  "note": "Looks like a duplex with a spiral stair to a lower level, but which level holds the entry door is unclear (same grey door in photos 2 and 6); layout and yard location guessed.",
+  "floors": [
+    {
+      "level": 0,
+      "label": "Upper level",
+      "rooms": [
+        {
+          "name": "Living room",
+          "kind": "living",
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            2,
+            3
+          ]
+        },
+        {
+          "name": "Bath",
+          "kind": "bath",
+          "x": 12,
+          "y": 0,
+          "w": 6,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            8
+          ]
+        },
+        {
+          "name": "Hall",
+          "kind": "hall",
+          "x": 12,
+          "y": 8,
+          "w": 6,
+          "d": 12,
+          "seen": false
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 0,
+          "y": 12,
+          "w": 12,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            3,
+            4
+          ]
+        },
+        {
+          "name": "Bedroom B",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 20,
+          "w": 9,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            1
+          ]
+        },
+        {
+          "name": "Bedroom A",
+          "kind": "bedroom",
+          "x": 9,
+          "y": 20,
+          "w": 9,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            0
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 0,
+          "y": 2,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 12,
+          "y": 4,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 4,
+          "y": 20,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 12,
+          "y": 15,
+          "len": 2.7,
+          "dir": "v"
+        }
+      ],
+      "windows": [
+        {
+          "x": 3,
+          "y": 0,
+          "len": 4,
+          "dir": "h"
+        },
+        {
+          "x": 10,
+          "y": 32,
+          "len": 6,
+          "dir": "h"
+        }
+      ]
+    },
+    {
+      "level": -1,
+      "label": "Lower level",
+      "rooms": [
+        {
+          "name": "Lower room",
+          "kind": "basement",
+          "x": 0,
+          "y": 0,
+          "w": 14,
+          "d": 20,
+          "seen": true,
+          "photos": [
+            7
+          ]
+        },
+        {
+          "name": "Hall",
+          "kind": "hall",
+          "x": 14,
+          "y": 6,
+          "w": 4,
+          "d": 14,
+          "seen": true,
+          "photos": [
+            5,
+            6
+          ]
+        },
+        {
+          "name": "Half bath",
+          "kind": "bath",
+          "x": 14,
+          "y": 0,
+          "w": 4,
+          "d": 6,
+          "seen": true,
+          "photos": [
+            5
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 14,
+          "y": 10,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 15,
+          "y": 6,
+          "len": 2.5,
+          "dir": "h"
+        }
+      ],
+      "windows": []
+    }
+  ],
+  "outdoor": [
+    {
+      "name": "Backyard",
+      "kind": "yard",
+      "x": 0,
+      "y": 32,
+      "w": 18,
+      "d": 20,
+      "seen": true,
+      "photos": [
+        9
+      ]
+    }
+  ]
+}

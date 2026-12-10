@@ -19,9 +19,9 @@ let updatedAt = null;
 let loadError = null;
 let loading = false;
 const prefs = {
-  view: store.get('view', 'list'),
+  view: store.get('view', 'map'),
   sort: store.get('sort', { key: 'mi', dir: 'asc' }),
-  filters: store.get('filters', { yard: [], basement: [] }),
+  filters: store.get('filters', { yard: [], basement: [], pri: [] }),
   group: store.get('group', 'progress'),
 };
 let board = store.get('board', {});
@@ -50,7 +50,7 @@ const ynm = (v) => { const s = String(v || '').trim().toLowerCase(); return s ==
 const num = (v) => { const n = parseFloat(String(v ?? '').replace(/[^\d.]/g, '')); return Number.isFinite(n) ? n : null; };
 
 /* Editable fields -> the raw listing property each one overrides. Numeric fields are re-derived like the CSV parser does. */
-const RAW = { address: 'address', price: 'priceRaw', rooms: 'roomsRaw', baths: 'bathsRaw', mi: 'miRaw', yard: 'yard', basement: 'basement', notes: 'notes', link: 'link' };
+const RAW = { address: 'address', price: 'priceRaw', rooms: 'roomsRaw', baths: 'bathsRaw', mi: 'miRaw', yard: 'yard', basement: 'basement', notes: 'notes', link: 'link', pri: 'pri' };
 const byId = (id) => listings.find((l) => l.id === id);
 /* Sizes (Big/Mid/Small/N/A) aren't in the sheet: an owner choice lives in edits, otherwise we guess from the notes. */
 const SZ = ['ysize', 'bsize', 'lsize'];
@@ -110,7 +110,7 @@ function toListings(csv) {
       roomsRaw: get(r, 'rooms'), rooms: num(get(r, 'rooms')),
       bathsRaw: get(r, 'bathroom'), baths: num(get(r, 'bathroom')),
       miRaw: miKey ? get(r, miKey) : '', mi: miKey ? num(get(r, miKey)) : null,
-      yard: ynm(get(r, 'yard')), basement: ynm(get(r, 'basement')), notes: get(r, 'notes'),
+      pri: '', yard: ynm(get(r, 'yard')), basement: ynm(get(r, 'basement')), notes: get(r, 'notes'),
     });
   }
   return out;
@@ -136,11 +136,19 @@ const chip = (l, k) => {
   const v = l[k], name = k === 'yard' ? 'Yard' : 'Basement';
   return `<button type="button" class="chip edit ${v ? v.toLowerCase() : 'unknown'}" data-lid="${esc(l.id)}" data-f="${k}" aria-haspopup="menu" aria-label="${name}: ${v || 'unknown'}. Change">${name}: ${v || '?'}${chev8}</button>`;
 };
+/* Priority (P1-P4, '' = untagged): Todoist colours; untagged is black. */
+const PRI = ['P1', 'P2', 'P3', 'P4'];
+const priColor = (v) => `var(--p${v ? v[1] : 0})`;
+const priDot = (v) => `<span class="dotc${v ? '' : ' blk'}" style="--c:${priColor(v)}"></span>`;
+const flagSvg = (filled) => `<svg width="11" height="11" viewBox="0 0 24 24" fill="${filled ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22V3h13l-3 5 3 5H5"/></svg>`;
+const priChip = (l) => `<button type="button" class="chip edit pri ${l.pri ? l.pri.toLowerCase() : 'none'}" data-lid="${esc(l.id)}" data-f="pri" aria-haspopup="menu" aria-label="Priority: ${l.pri || 'none'}. Change">${flagSvg(l.pri)}<span>${l.pri || '\u2014'}</span>${chev8}</button>`;
+// A size chip is hidden (not removed, so it can fade) while its Yard/Basement is "No". The stored size is kept.
+const sizeHidden = (l, k) => (k === 'ysize' ? l.yard : k === 'bsize' ? l.basement : '') === 'No';
 const sizeChip = (l, k) => {
-  const v = l[k], g = l.guess[k];
-  return `<button type="button" class="chip edit size ${v === 'N/A' ? 'na' : v.toLowerCase()}${g ? ' guess' : ''}" data-lid="${esc(l.id)}" data-f="${k}" aria-haspopup="menu" aria-label="${SZNAME[k]}: ${v}${g ? ' (guessed from notes)' : ''}. Change"${g ? ' title="Guessed from notes — tap to set"' : ''}>${k === 'lsize' ? 'Living room: ' : ''}<span class="sv"><span>${v}</span></span>${chev8}</button>`;
+  const v = l[k], g = l.guess[k], hid = sizeHidden(l, k);
+  return `<button type="button" class="chip edit size ${v === 'N/A' ? 'na' : v.toLowerCase()}${g ? ' guess' : ''}${hid ? ' hid' : ''}"${hid ? ' disabled aria-hidden="true" tabindex="-1"' : ''} data-lid="${esc(l.id)}" data-f="${k}" aria-haspopup="menu" aria-label="${SZNAME[k]}: ${v}${g ? ' (guessed from notes)' : ''}. Change"${g ? ' title="Guessed from notes — tap to set"' : ''}>${k === 'lsize' ? 'Living room: ' : ''}<span class="sv"><span>${v}</span></span>${chev8}</button>`;
 };
-const chipsRow = (l) => `<div class="chips-row"><span class="cgrp">${chip(l, 'yard')}${sizeChip(l, 'ysize')}</span><span class="cgrp">${chip(l, 'basement')}${sizeChip(l, 'bsize')}</span><span class="cgrp">${sizeChip(l, 'lsize')}</span></div>`;
+const chipsRow = (l) => `<div class="chips-row"><span class="cgrp">${priChip(l)}</span><span class="cgrp">${chip(l, 'yard')}${sizeChip(l, 'ysize')}</span><span class="cgrp">${chip(l, 'basement')}${sizeChip(l, 'bsize')}</span><span class="cgrp">${sizeChip(l, 'lsize')}</span></div>`;
 const pencil = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 const editBtn = (l) => `<button type="button" class="edit-btn" data-edit="${esc(l.id)}" aria-label="Edit listing">${pencil}</button>`;
 const edMark = (l) => (edits[l.id] ? '<span class="edmark" title="Changed on this device — Reset in Edit" role="img" aria-label="Edited on this device"></span>' : '');
@@ -199,7 +207,7 @@ function miniEl(l) {
   e.dataset.id = l.id;
   const p = photosOf(l);
   e.innerHTML = `<div class="ph ${p.length ? '' : 'none'}">${p.length ? `<img src="${thumb(p[0])}" alt="" loading="lazy">` : ''}</div>
-    <div><div class="t">${aiChip(l)}${esc(l.address)}${edMark(l)}</div><div class="s"><span class="dotc" style="--c:${colorVar(l.yard)}"></span>${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}</div></div>`;
+    <div><div class="t">${aiChip(l)}${esc(l.address)}${edMark(l)}</div><div class="s">${priDot(l.pri)}${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}</div></div>`;
   miniCache.set(l.id, e);
   return e;
 }
@@ -272,10 +280,10 @@ const VAL = { Yes: 2, Maybe: 1, No: 0 };
 function sortedFiltered() {
   const { key, dir } = prefs.sort;
   const f = prefs.filters;
-  const items = listings.filter((l) => (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement))
+  const items = listings.filter((l) => (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement)) && (!f.pri.length || f.pri.includes(l.pri || 'Untagged'))
     && (!f.ai?.length || !!aiWhy(l) === (f.ai[0] === 'only')));
   const m = dir === 'asc' ? 1 : -1;
-  const val = (l) => (key === 'yard' || key === 'basement' ? (l[key] in VAL ? VAL[l[key]] : null) : SZ.includes(key) ? SZV[l[key]] ?? null : l[key]);
+  const val = (l) => (key === 'pri' ? (l.pri ? +l.pri[1] : null) : key === 'yard' || key === 'basement' ? (l[key] in VAL ? VAL[l[key]] : null) : SZ.includes(key) ? SZV[l[key]] ?? null : l[key]);
   return items
     .map((l, i) => [l, i])
     .sort(([a, ai], [b, bi]) => {
@@ -307,14 +315,16 @@ function renderList() {
   $('#sort-dir').classList.toggle('desc', prefs.sort.dir === 'desc');
 }
 function buildFilters() {
-  $('#filters').innerHTML = ['yard', 'basement'].map((k) =>
+  $('#filters').innerHTML = `<div class="grp"><span class="tool-label" style="min-width:0">Priority</span>${[...PRI, 'Untagged'].map((v) =>
+      `<button type="button" class="chip-btn"${v === 'Untagged' ? '' : ` data-c="${v.toLowerCase()}"`} data-f="pri" data-v="${v}">${v}</button>`).join('')}</div>`
+    + ['yard', 'basement'].map((k) =>
     `<div class="grp"><span class="tool-label" style="min-width:0">${k === 'yard' ? 'Yard' : 'Basement'}</span>${['Yes', 'Maybe', 'No'].map((v) =>
       `<button type="button" class="chip-btn" data-c="${v.toLowerCase()}" data-f="${k}" data-v="${v}">${v}</button>`).join('')}</div>`).join('')
     + `<div class="grp"><span class="tool-label" style="min-width:0">AI</span>${[['hide', 'Hide AI'], ['only', 'Only AI']].map(([v, t]) =>
       `<button type="button" class="chip-btn" data-f="ai" data-v="${v}">${t}</button>`).join('')}</div>`;
   syncFilters();
 }
-prefs.filters.ai ||= [];
+prefs.filters.ai ||= []; prefs.filters.pri ||= [];
 const syncFilters = () => $$('#filters .chip-btn').forEach((b) => b.classList.toggle('on', prefs.filters[b.dataset.f].includes(b.dataset.v)));
 $('#filters').addEventListener('click', (e) => {
   const b = e.target.closest('.chip-btn');
@@ -339,6 +349,7 @@ $('#sort-dir').addEventListener('click', () => {
 let sortables = [];
 function boardCols() {
   if (prefs.group === 'progress') return PROG;
+  if (prefs.group === 'pri') return [...PRI, 'Untagged'];
   const c = ['Yes', 'Maybe', 'No'];
   if (listings.some((l) => !l[prefs.group])) c.push('Unknown');
   return c;
@@ -349,7 +360,7 @@ function boardBuckets() {
   Object.entries(saved).forEach(([col, ids]) => ids.forEach((id, i) => { rank[id] = { col, i }; }));
   const buckets = Object.fromEntries(cols.map((c) => [c, []]));
   listings.forEach((l, idx) => {
-    let col = mode === 'progress' ? rank[l.id]?.col : l[mode] || 'Unknown';
+    let col = mode === 'progress' ? rank[l.id]?.col : mode === 'pri' ? l.pri || 'Untagged' : l[mode] || 'Unknown';
     if (!buckets[col]) col = 'To contact';
     const r = rank[l.id];
     buckets[col].push({ l, idx, i: r && r.col === col ? r.i : Infinity });
@@ -370,6 +381,7 @@ function renderBoard() {
   setSeg($('#group-seg'), 'g', prefs.group);
   $('#board-hint').textContent = prefs.group === 'progress'
     ? 'Drag a card by its handle to move it between columns or reorder it.'
+    : prefs.group === 'pri' ? 'Drag a card by its handle to another column to set its priority, or reorder within a column.'
     : `Columns come from each listing's ${prefs.group === 'yard' ? 'Yard' : 'Basement'} value. Reorder within a column, or tap the chip on a card to move it to another column.`;
   const empty = $('#board-empty');
   empty.hidden = listings.length > 0 || loading;
@@ -389,10 +401,14 @@ function renderBoard() {
   });
   $$('#board .cards').forEach((el) => {
     sortables.push(Sortable.create(el, {
-      group: prefs.group === 'progress' ? 'progress' : { name: 'g-' + el.dataset.col, pull: false, put: false },
+      group: prefs.group === 'progress' || prefs.group === 'pri' ? prefs.group : { name: 'g-' + el.dataset.col, pull: false, put: false },
       handle: '.handle', animation: 240, easing: 'cubic-bezier(.2,.9,.3,1.2)',
       ghostClass: 'ghost', chosenClass: 'chosen', dragClass: 'drag', fallbackOnBody: true,
-      onEnd: saveBoard,
+      onEnd: (e) => {
+        saveBoard();
+        const l = prefs.group === 'pri' && e.from !== e.to && byId(e.item.dataset.id);
+        if (l) setTimeout(() => saveEdits(l, { pri: e.to.dataset.col === 'Untagged' ? '' : e.to.dataset.col }), 0);
+      },
     }));
   });
 }
@@ -484,7 +500,6 @@ function tileLayer() {
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   });
 }
-const pinColor = (v) => colorVar(v);
 const chev = (d) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 // Popup photo strip: swipe/trackpad-scroll natively (scroll-snap), arrows for mouse, tap opens the gallery at that photo.
 function popPhotos(l) {
@@ -523,7 +538,7 @@ function wirePopup(el) {
   $$('.ph[data-lb]', el).forEach((p) => p.addEventListener('click', (ev) => { ev.stopPropagation(); wireLb(p); }));
   $$('.pcar', el).forEach(wireCarousel);
 }
-const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: `<span class="pin" style="--c:${pinColor(l.yard)}"></span>` });
+const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: `<span class="pin${l.pri ? '' : ' blk'}" style="--c:${priColor(l.pri)}"></span>` });
 function ensureMap() {
   if (map) return;
   // Slower, finer zoom: default wheel is 60px per level, which jumps too fast on trackpads/mice.
@@ -575,12 +590,23 @@ function renderMini() {
   selectMini(selected);
 }
 // After an edit: refresh just this listing's marker (pin colour, popup, position) without closing an open popup.
-function updateMarker(l) {
+function updateMarker(l, chipOnly) {
   if (!map) return;
   const m = markers.get(l.id), p = posOf(l);
   if (m && p) {
-    m.setLatLng(p); m.setIcon(pinIcon(l)); m.setPopupContent(popupHtml(l));
-    if (m.isPopupOpen()) wirePopup(m.getPopup().getElement());
+    m.setLatLng(p);
+    const pin = $('.pin', m.getElement() || document.createElement('i'));
+    if (pin) { pin.style.setProperty('--c', priColor(l.pri)); pin.classList.toggle('blk', !l.pri); } else m.setIcon(pinIcon(l));
+    const html = popupHtml(l), pop = m.isPopupOpen() && $('.pop', m.getPopup().getElement());
+    if (!pop) { m.setPopupContent(html); return; }
+    // Open popup: never rebuild it (that would reset the photo carousel). Patch the text parts in place, keep the photo node.
+    m.getPopup()._content = html; // so the next open matches
+    if (chipOnly) patchEl(pop, l);
+    else {
+      const t = document.createElement('template'); t.innerHTML = html;
+      [...pop.children].slice(1).forEach((c) => c.remove());
+      pop.append(...[...t.content.firstElementChild.children].slice(1));
+    }
     return;
   }
   if (m) { markerLayer.removeLayer(m); markers.delete(l.id); }
@@ -657,23 +683,64 @@ function showView(v, first = false) {
 $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.v !== prefs.view) showView(b.dataset.v); });
 
 /* ---------- Editing (saved in this browser only, in ah.edits) ---------- */
+const SNAP_F = [...Object.values(RAW), ...SZ];
+const CHIP_F = new Set(['yard', 'basement', 'pri', ...SZ]);
+// Run an edit, then update the UI. If only chip-type fields changed, listing elements are patched in place (photos untouched).
+function applyEdit(l, mutate) {
+  const before = SNAP_F.map((f) => l[f]);
+  mutate(); refresh(l);
+  updateListing(l, SNAP_F.every((f, i) => l[f] === before[i] || CHIP_F.has(f)));
+}
 function saveEdits(l, vals) {
-  const ed = { ...edits[l.id] };
-  for (const [k, v] of Object.entries(vals)) { if (v === l.base[k]) delete ed[k]; else ed[k] = v; }
-  if (Object.keys(ed).length) edits[l.id] = ed; else delete edits[l.id];
-  store.set('edits', edits);
-  refresh(l); updateListing(l);
+  applyEdit(l, () => {
+    const ed = { ...edits[l.id] };
+    for (const [k, v] of Object.entries(vals)) { if (v === l.base[k]) delete ed[k]; else ed[k] = v; }
+    if (Object.keys(ed).length) edits[l.id] = ed; else delete edits[l.id];
+    store.set('edits', edits);
+  });
 }
 function resetEdits(l) {
-  delete edits[l.id];
-  store.set('edits', edits);
-  refresh(l); updateListing(l);
+  applyEdit(l, () => { delete edits[l.id]; store.set('edits', edits); });
 }
-// Rebuild this listing's cached elements, then re-apply sort/filter/grouping (FLIP animates any move).
-function updateListing(l) {
-  rowCache.delete(l.id); cardCache.delete(l.id); miniCache.delete(l.id);
-  renderList(); renderBoard(); renderMini(); updateMarker(l);
-  [rowCache, cardCache, miniCache].forEach((c) => c.get(l.id)?.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 260, easing: EASE }));
+const sizeState = (root) => root && Object.fromEntries(['ysize', 'bsize'].map((k) => { const c = $(`[data-f="${k}"]`, root); return [k, c && { hid: c.classList.contains('hid'), w: c.offsetWidth }]; }));
+// Fade/scale a size chip in or out when its Yard/Basement flips to or from "No" (the new chip is already in its final state).
+function animSizeChips(root, was) {
+  if (!root || !was) return;
+  for (const k in was) {
+    const c = $(`[data-f="${k}"]`, root), w = was[k];
+    if (!c || !w) continue;
+    const hid = c.classList.contains('hid');
+    if (hid === w.hid) continue;
+    const full = { opacity: 1, transform: 'none', maxWidth: (hid ? w.w : c.offsetWidth) + 'px', paddingLeft: '9px', paddingRight: '9px', marginLeft: '0px' };
+    const gone = { opacity: 0, transform: 'scale(.8)', maxWidth: '0px', paddingLeft: '0px', paddingRight: '0px', marginLeft: '-3px' };
+    c.animate(hid ? [full, gone] : [gone, full], { duration: 220, easing: EASE });
+  }
+}
+// Swap only the text-ish parts of an existing row / card / mini row / popup body: chips, title, dot. Photos stay as they are.
+function patchEl(e, l) {
+  const cr = $('.chips-row', e);
+  if (cr) { const t = document.createElement('template'); t.innerHTML = chipsRow(l); const n = t.content.firstElementChild; cr.replaceWith(n); n.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 220, easing: EASE }); }
+  const h = $('h3, h4', e); if (h) h.innerHTML = title(l);
+  const t2 = $('.t', e); if (t2) t2.innerHTML = `${aiChip(l)}${esc(l.address)}${edMark(l)}`;
+  const d = $('.dotc', e); if (d) d.outerHTML = priDot(l.pri);
+}
+// Update this listing everywhere, then re-apply sort/filter/grouping (FLIP animates any move).
+// chipOnly: patch in place. Otherwise rebuild the elements but carry the existing photo node over (no reload).
+function updateListing(l, chipOnly) {
+  const pm = markers.get(l.id), popEl = pm?.isPopupOpen() ? $('.pop', pm.getPopup().getElement()) : null;
+  const was = [rowCache, cardCache].map((c) => sizeState(c.get(l.id))), wasPop = sizeState(popEl);
+  [[rowCache, rowEl], [cardCache, cardEl], [miniCache, miniEl]].forEach(([c, build]) => {
+    const old = c.get(l.id);
+    if (!old) return;
+    if (chipOnly) return patchEl(old, l);
+    c.delete(l.id);
+    const o = $('.ph', old), n = $('.ph', build(l));
+    if (o && n) n.replaceWith(o);
+  });
+  renderList(); renderBoard(); renderMini(); updateMarker(l, chipOnly);
+  if (cmFor === l.id) cmSync();
+  [rowCache, cardCache].forEach((c, i) => animSizeChips(c.get(l.id), was[i]));
+  animSizeChips(popEl, wasPop);
 }
 
 /* Chip popover */
@@ -686,11 +753,11 @@ function openChipPop(chip) {
   const l = byId(chip.dataset.lid), k = chip.dataset.f;
   if (!l) return;
   if (cpopFor?.chip === chip) return closeChipPop();
-  const sz = SZ.includes(k);
-  const opts = (sz ? ['Big', 'Mid', 'Small', 'N/A'] : ['Yes', 'Maybe', 'No']).map((v) => [v, v]);
-  if (!sz) opts.push(['', 'Clear']);
-  cpop.innerHTML = opts.map(([v, t]) => `<button type="button" role="menuitem" data-v="${v}" class="${v && v === l[k] ? 'on' : ''}"${!v && !l[k] ? ' disabled' : ''}>`
-    + `<span class="dotc" style="--c:${sz ? ({ Big: 'var(--yes)', Mid: 'var(--maybe)', Small: 'var(--no)' })[v] || 'var(--unk)' : v ? colorVar(v) : 'transparent'}"></span>${t}${ck}</button>`).join('');
+  const sz = SZ.includes(k), pri = k === 'pri';
+  const opts = (sz ? ['Big', 'Mid', 'Small', 'N/A'] : pri ? PRI : ['Yes', 'Maybe', 'No']).map((v) => [v, v]);
+  if (pri) opts.push(['', 'Untagged']); else if (!sz) opts.push(['', 'Clear']);
+  cpop.innerHTML = opts.map(([v, t]) => `<button type="button" role="menuitem" data-v="${v}" class="${pri ? v === l.pri : v && v === l[k] ? 'on' : ''}"${!pri && !v && !l[k] ? ' disabled' : ''}>`
+    + (pri ? priDot(v) : `<span class="dotc" style="--c:${sz ? ({ Big: 'var(--yes)', Mid: 'var(--maybe)', Small: 'var(--no)' })[v] || 'var(--unk)' : v ? colorVar(v) : 'transparent'}"></span>`) + `${t}${ck}</button>`).join('');
   cpopFor = { l, k, chip };
   cpop.hidden = false;
   const r = chip.getBoundingClientRect(), w = cpop.offsetWidth, h = cpop.offsetHeight;
@@ -729,10 +796,107 @@ function onAction(e) {
 }
 document.addEventListener('click', onAction);
 
+/* Context menu: right-click (or ~500ms touch long-press) on a pin, mini row, list row or board card.
+   Every dropdown option in one place; picks save immediately and update in place; the menu stays open. */
+const SIZES = ['Big', 'Mid', 'Small', 'N/A'], YNM = ['Yes', 'Maybe', 'No'];
+const CM = [['pri', 'Priority', [...PRI, ''], (v) => v || 'Untagged'], ['yard', 'Yard', YNM], ['ysize', 'Yard size', SIZES], ['basement', 'Basement', YNM], ['bsize', 'Basement size', SIZES], ['lsize', 'Living room size', SIZES]];
+const cmenu = document.createElement('div');
+cmenu.className = 'cmenu'; cmenu.hidden = true; cmenu.setAttribute('role', 'menu');
+document.body.appendChild(cmenu);
+let cmFor = null;
+function cmSync() {
+  const l = byId(cmFor);
+  if (!l) return closeCmenu();
+  $$('.cm-sec', cmenu).forEach((sec) => {
+    const k = sec.dataset.k, gone = sizeHidden(l, k);
+    sec.classList.toggle('gone', gone); sec.setAttribute('aria-hidden', gone);
+    $$('button', sec).forEach((b) => { const on = b.dataset.v === (l[k] || ''); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); b.tabIndex = gone ? -1 : 0; });
+  });
+}
+function openCmenu(id, x, y) {
+  if (!byId(id)) return;
+  closeChipPop();
+  cmFor = id;
+  cmenu.innerHTML = CM.map(([k, name, vals, label = (v) => v]) => `<div class="cm-sec" data-k="${k}" role="group" aria-label="${name}"><div class="cm-lbl">${name}</div><div class="cm-pills">`
+    + vals.map((v) => `<button type="button" role="menuitemradio" data-k="${k}" data-v="${v}">${k === 'pri' ? priDot(v) : ''}${label(v)}</button>`).join('') + '</div></div>').join('')
+    + '<button type="button" class="cm-edit" role="menuitem" data-edit-all>Edit all…</button>';
+  cmSync();
+  cmenu.hidden = false;
+  const w = cmenu.offsetWidth, h = cmenu.offsetHeight;
+  const left = Math.min(Math.max(8, x), innerWidth - w - 8), top = Math.min(Math.max(8, y), innerHeight - h - 8);
+  cmenu.style.left = left + 'px'; cmenu.style.top = top + 'px';
+  cmenu.style.transformOrigin = `${Math.min(w, Math.max(0, x - left))}px ${Math.min(h, Math.max(0, y - top))}px`;
+  cmenu.getAnimations().forEach((a) => a.cancel());
+  cmenu.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: EASE });
+  $('.on, button:not([tabindex="-1"])', cmenu)?.focus({ preventScroll: true });
+}
+function closeCmenu() {
+  if (!cmFor) return;
+  cmFor = null;
+  const a = cmenu.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.9)' }], { duration: 140, easing: EASE, fill: 'forwards' });
+  a.onfinish = () => { if (!cmFor) cmenu.hidden = true; a.cancel(); };
+}
+cmenu.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || !cmFor) return;
+  const l = byId(cmFor);
+  if (b.matches('[data-edit-all]')) { closeCmenu(); if (l) openEdit(l.id); return; }
+  if (l && b.dataset.k) saveEdits(l, { [b.dataset.k]: b.dataset.v });
+});
+cmenu.addEventListener('keydown', (e) => {
+  const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+  if (!d) return;
+  e.preventDefault();
+  const bs = $$('button', cmenu).filter((b) => b.tabIndex >= 0), i = bs.indexOf(document.activeElement);
+  bs[(i + d + bs.length) % bs.length]?.focus();
+});
+document.addEventListener('pointerdown', (e) => { if (cmFor && !cmenu.contains(e.target)) closeCmenu(); }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCmenu(); });
+const carScroll = (e) => e.target.closest?.('.pcar-track, .cmenu'); // photo carousels scroll themselves; ignore
+addEventListener('scroll', (e) => { if (!carScroll(e)) closeCmenu(); }, true);
+addEventListener('resize', closeCmenu);
+function listingAt(t) {
+  const pin = t.closest('.leaflet-marker-icon');
+  if (pin) return [...markers].find(([, m]) => m.getElement() === pin)?.[0];
+  if (t.closest('.leaflet-popup')) return [...markers].find(([, m]) => m.isPopupOpen())?.[0];
+  return t.closest('.row, .card, .mini')?.dataset.id;
+}
+const CM_SKIP = 'a, input, textarea, select, [contenteditable], .cmenu';
+let lpAt = 0, lp = null;
+document.addEventListener('contextmenu', (e) => {
+  if (e.target.closest(CM_SKIP)) return;
+  const id = listingAt(e.target);
+  if (!id) return;
+  e.preventDefault(); e.stopPropagation(); // also keeps Leaflet's own contextmenu from firing
+  if (Date.now() - lpAt < 900) return; // a long-press already opened it
+  clearTimeout(lp?.t);
+  let x = e.clientX, y = e.clientY;
+  if (!x && !y) { const r = e.target.getBoundingClientRect(); x = r.left + r.width / 2; y = r.top + r.height / 2; } // keyboard (Shift+F10)
+  openCmenu(id, x, y);
+}, true);
+const lpCancel = () => { clearTimeout(lp?.t); lp = null; };
+document.addEventListener('pointerdown', (e) => {
+  lpCancel();
+  if (e.pointerType === 'mouse' || e.target.closest(`${CM_SKIP}, .handle`)) return;
+  const id = listingAt(e.target);
+  if (!id) return;
+  const { clientX: x, clientY: y } = e;
+  lp = { x, y, t: setTimeout(() => {
+    lp = null; lpAt = Date.now();
+    openCmenu(id, x, y);
+    const eat = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
+    document.addEventListener('click', eat, { capture: true, once: true });
+    setTimeout(() => document.removeEventListener('click', eat, true), 800);
+  }, 500) };
+}, true);
+document.addEventListener('pointermove', (e) => { if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) lpCancel(); }, true);
+['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, lpCancel, true));
+addEventListener('scroll', (e) => { if (!carScroll(e)) lpCancel(); }, true);
+
 /* Edit dialog */
 const dlg = $('#edit-dlg'), form = $('form', dlg), ef = form.elements;
 const NUMF = ['rooms', 'baths', 'mi'];
-const SEGS = { yard: 'yard', basement: 'basement', ysize: 'ysize', bsize: 'bsize', lsize: 'lsize' };
+const SEGS = { pri: 'pri', yard: 'yard', basement: 'basement', ysize: 'ysize', bsize: 'bsize', lsize: 'lsize' };
 const segVal = (k) => $(`#seg-${k} .on`)?.dataset.y ?? '';
 let editing = null, initSz = {}, dlgClosing = false;
 function openEdit(id) {
@@ -744,6 +908,7 @@ function openEdit(id) {
   ['price', 'rooms', 'baths', 'mi', 'notes', 'link'].forEach((k) => { ef[k].value = raw(k); });
   ef.address.value = l.address === '(no address)' ? '' : l.address;
   for (const k in SEGS) setSeg($(`#seg-${k}`), 'y', l[k]);
+  syncSizeOff(false);
   initSz = Object.fromEntries(SZ.map((k) => [k, l[k]]));
   SZ.forEach((k) => { $(`#g-${k}`).textContent = l.guess[k] ? ' · guessed from notes' : ''; });
   const why = aiWhy(l);
@@ -752,6 +917,14 @@ function openEdit(id) {
   $('#ed-reset').disabled = !edits[l.id];
   validate();
   dlg.showModal();
+}
+// Size control is dimmed and disabled while its Yes/No is "No" (the stored size is kept).
+function syncSizeOff() {
+  [['ysize', 'yard'], ['bsize', 'basement']].forEach(([k, f]) => {
+    const off = segVal(f) === 'No', seg = $(`#seg-${k}`);
+    seg.closest('.fld').classList.toggle('off', off);
+    $$('button', seg).forEach((b) => { b.disabled = off; });
+  });
 }
 function validate() {
   let ok = true;
@@ -780,13 +953,13 @@ $('#ed-reset').addEventListener('click', () => { resetEdits(editing); closeDlg()
 form.addEventListener('input', validate);
 form.addEventListener('click', (e) => {
   const b = e.target.closest('.seg button');
-  if (b) setSeg(b.closest('.seg'), 'y', b.dataset.y);
+  if (b) { setSeg(b.closest('.seg'), 'y', b.dataset.y); syncSizeOff(); }
 });
 form.addEventListener('submit', (e) => {
   e.preventDefault();
   if (!validate()) return;
   const v = (k) => ef[k].value.trim();
-  const vals = { address: v('address') || '(no address)', price: v('price'), rooms: v('rooms'), baths: v('baths'), mi: v('mi'), notes: v('notes'), link: v('link'), yard: segVal('yard'), basement: segVal('basement') };
+  const vals = { pri: segVal('pri'), address: v('address') || '(no address)', price: v('price'), rooms: v('rooms'), baths: v('baths'), mi: v('mi'), notes: v('notes'), link: v('link'), yard: segVal('yard'), basement: segVal('basement') };
   SZ.forEach((k) => { if (segVal(k) !== initSz[k]) vals[k] = segVal(k); }); // untouched sizes stay guesses
   saveEdits(editing, vals);
   closeDlg();

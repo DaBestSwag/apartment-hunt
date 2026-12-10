@@ -1,0 +1,147 @@
+{
+  "zpid": "2111954012",
+  "source": "ai",
+  "confidence": 0.3,
+  "note": "Ground-floor railroad guess: which of the two similar rooms is bedroom 2 vs living room is uncertain; bath location assumed beside kitchen.",
+  "floors": [
+    {
+      "level": 0,
+      "label": "Apartment",
+      "rooms": [
+        {
+          "name": "Bedroom 1",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 0,
+          "w": 13,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            2
+          ]
+        },
+        {
+          "name": "Bedroom 2",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 12,
+          "w": 13,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            0,
+            3
+          ]
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 0,
+          "y": 24,
+          "w": 8,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            1
+          ]
+        },
+        {
+          "name": "Bathroom",
+          "kind": "bath",
+          "x": 8,
+          "y": 24,
+          "w": 5,
+          "d": 5,
+          "seen": true,
+          "photos": [
+            6
+          ]
+        },
+        {
+          "name": "Laundry closet",
+          "kind": "laundry",
+          "x": 8,
+          "y": 29,
+          "w": 5,
+          "d": 3,
+          "seen": true,
+          "photos": [
+            4
+          ]
+        },
+        {
+          "name": "Living room / back room",
+          "kind": "living",
+          "x": 0,
+          "y": 32,
+          "w": 13,
+          "d": 10,
+          "seen": true,
+          "photos": [
+            5
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 5,
+          "y": 12,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 5,
+          "y": 24,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 8,
+          "y": 26,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 5,
+          "y": 32,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 8,
+          "y": 42,
+          "len": 3,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 2,
+          "y": 0,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 7,
+          "y": 0,
+          "len": 3,
+          "dir": "h"
+        }
+      ]
+    }
+  ],
+  "outdoor": [
+    {
+      "name": "Backyard",
+      "kind": "yard",
+      "x": 0,
+      "y": 42,
+      "w": 13,
+      "d": 30,
+      "seen": true,
+      "photos": [
+        7
+      ]
+    }
+  ]
+}

@@ -1,0 +1,164 @@
+{
+  "zpid": "446982752",
+  "source": "ai",
+  "confidence": 0.25,
+  "note": "Photo set mixed with other units; only 3 bedrooms/1 bath photographed, hallway layout and room order guessed; living/dining depth from sofa + door scale.",
+  "floors": [
+    {
+      "level": 0,
+      "label": "Apartment",
+      "rooms": [
+        {
+          "name": "Bedroom 3",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 0,
+          "w": 11,
+          "d": 11,
+          "seen": true,
+          "photos": [
+            5
+          ]
+        },
+        {
+          "name": "Bath",
+          "kind": "bath",
+          "x": 11,
+          "y": 0,
+          "w": 7,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            6
+          ]
+        },
+        {
+          "name": "Hall",
+          "kind": "hall",
+          "x": 11,
+          "y": 8,
+          "w": 7,
+          "d": 14,
+          "seen": false
+        },
+        {
+          "name": "Living / dining",
+          "kind": "living",
+          "x": 0,
+          "y": 11,
+          "w": 11,
+          "d": 17,
+          "seen": true,
+          "photos": [
+            1
+          ]
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 11,
+          "y": 22,
+          "w": 7,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            2
+          ]
+        },
+        {
+          "name": "Hall (rear)",
+          "kind": "hall",
+          "x": 11,
+          "y": 30,
+          "w": 7,
+          "d": 9,
+          "seen": false
+        },
+        {
+          "name": "Bedroom 2",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 28,
+          "w": 11,
+          "d": 11,
+          "seen": true,
+          "photos": [
+            4
+          ]
+        },
+        {
+          "name": "Rear bedroom",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 39,
+          "w": 18,
+          "d": 11,
+          "seen": true,
+          "photos": [
+            3
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 11,
+          "y": 14,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 11,
+          "y": 24,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 11,
+          "y": 32,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 5,
+          "y": 39,
+          "len": 3,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 3,
+          "y": 0,
+          "len": 4,
+          "dir": "h"
+        },
+        {
+          "x": 3,
+          "y": 50,
+          "len": 6,
+          "dir": "h"
+        },
+        {
+          "x": 11,
+          "y": 31,
+          "len": 3,
+          "dir": "v"
+        }
+      ]
+    }
+  ],
+  "outdoor": [
+    {
+      "name": "Backyard with gazebo",
+      "kind": "yard",
+      "x": 0,
+      "y": 50,
+      "w": 18,
+      "d": 25,
+      "seen": true,
+      "photos": [
+        0
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "zpid": "466889276",
+  "source": "ai",
+  "confidence": 0.25,
+  "note": "Long narrow duplex (main floor + basement); third bedroom and second bath not photographed, placement and all sizes guessed.",
+  "floors": [
+    { "level": 0, "label": "Main floor",
+      "rooms": [
+        { "name": "Living room", "kind": "living", "x": 0, "y": 0, "w": 14, "d": 12, "seen": true, "photos": [5] },
+        { "name": "Bedroom 1", "kind": "bedroom", "x": 0, "y": 12, "w": 9, "d": 11, "seen": true, "photos": [4, 6] },
+        { "name": "Bathroom", "kind": "bath", "x": 9, "y": 12, "w": 5, "d": 8, "seen": true, "photos": [8] },
+        { "name": "Kitchen", "kind": "kitchen", "x": 0, "y": 23, "w": 14, "d": 16, "seen": true, "photos": [1, 2, 3] },
+        { "name": "Bedroom 2", "kind": "bedroom", "x": 0, "y": 39, "w": 14, "d": 10, "seen": true, "photos": [3] }
+      ],
+      "doors": [ { "x": 9, "y": 0, "len": 3, "dir": "h" } ],
+      "windows": [ { "x": 2, "y": 0, "len": 2.5, "dir": "h" }, { "x": 5, "y": 0, "len": 2.5, "dir": "h" }, { "x": 0, "y": 14, "len": 2.5, "dir": "v" } ]
+    },
+    { "level": -1, "label": "Basement",
+      "rooms": [
+        { "name": "Basement hall / rooms", "kind": "basement", "x": 0, "y": 0, "w": 14, "d": 30, "seen": true, "photos": [7] },
+        { "name": "Laundry", "kind": "laundry", "x": 0, "y": 30, "w": 6, "d": 6, "seen": true, "photos": [9] },
+        { "name": "Bedroom 3", "kind": "bedroom", "x": 6, "y": 30, "w": 8, "d": 12, "seen": false, "photos": [] },
+        { "name": "Bathroom 2", "kind": "bath", "x": 0, "y": 36, "w": 6, "d": 6, "seen": false, "photos": [] }
+      ],
+      "doors": [], "windows": []
+    }
+  ],
+  "outdoor": [ { "name": "Backyard", "kind": "yard", "x": 0, "y": 49, "w": 14, "d": 20, "seen": true, "photos": [0] } ]
+}

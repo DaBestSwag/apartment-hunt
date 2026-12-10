@@ -1,0 +1,126 @@
+{
+  "zpid": "2078599515",
+  "source": "ai",
+  "confidence": 0.25,
+  "note": "Photos 2 and 3 are one bedroom (with closet); bedroom 2 and layout of bath/hall unseen and guessed; yard assumed behind kitchen/bedroom.",
+  "floors": [
+    {
+      "level": 0,
+      "label": "Garden apartment",
+      "rooms": [
+        {
+          "name": "Living room",
+          "kind": "living",
+          "x": 0,
+          "y": 0,
+          "w": 12,
+          "d": 14,
+          "seen": true,
+          "photos": [
+            0
+          ]
+        },
+        {
+          "name": "Bath",
+          "kind": "bath",
+          "x": 12,
+          "y": 0,
+          "w": 8,
+          "d": 7,
+          "seen": true,
+          "photos": [
+            5
+          ]
+        },
+        {
+          "name": "Bedroom 2",
+          "kind": "bedroom",
+          "x": 12,
+          "y": 7,
+          "w": 8,
+          "d": 7,
+          "seen": false
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 0,
+          "y": 14,
+          "w": 10,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            1
+          ]
+        },
+        {
+          "name": "Bedroom 1",
+          "kind": "bedroom",
+          "x": 10,
+          "y": 14,
+          "w": 10,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            2,
+            3
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 12,
+          "y": 3,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 12,
+          "y": 9,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 10,
+          "y": 18,
+          "len": 2.7,
+          "dir": "v"
+        },
+        {
+          "x": 5,
+          "y": 14,
+          "len": 2.7,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 2,
+          "y": 0,
+          "len": 4,
+          "dir": "h"
+        },
+        {
+          "x": 13,
+          "y": 26,
+          "len": 3,
+          "dir": "h"
+        }
+      ]
+    }
+  ],
+  "outdoor": [
+    {
+      "name": "Private backyard",
+      "kind": "yard",
+      "x": 0,
+      "y": 26,
+      "w": 20,
+      "d": 20,
+      "seen": true,
+      "photos": [
+        4
+      ]
+    }
+  ]
+}

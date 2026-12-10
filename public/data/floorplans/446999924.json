@@ -1,0 +1,38 @@
+{
+  "zpid": "446999924",
+  "source": "ai",
+  "confidence": 0.3,
+  "note": "Garden-level duplex with basement; room order and sizes inferred from AI-staged photos, bath/bedroom positions guessed",
+  "floors": [
+    { "level": 0, "label": "Main level",
+      "rooms": [
+        { "name": "Entry hall", "kind": "hall", "x": 0, "y": 0, "w": 5, "d": 12, "seen": true, "photos": [6, 7] },
+        { "name": "Living room", "kind": "living", "x": 5, "y": 0, "w": 15, "d": 12, "seen": true, "photos": [6] },
+        { "name": "Kitchen / dining", "kind": "kitchen", "x": 0, "y": 12, "w": 20, "d": 14, "seen": true, "photos": [0, 1] },
+        { "name": "Bedroom 1", "kind": "bedroom", "x": 0, "y": 26, "w": 10, "d": 16, "seen": true, "photos": [2] },
+        { "name": "Bathroom 1", "kind": "bath", "x": 10, "y": 26, "w": 5, "d": 7, "seen": true, "photos": [4] },
+        { "name": "Bathroom 2", "kind": "bath", "x": 15, "y": 26, "w": 5, "d": 7, "seen": true, "photos": [5] },
+        { "name": "Bedroom 2", "kind": "bedroom", "x": 10, "y": 33, "w": 10, "d": 9, "seen": true, "photos": [3] }
+      ],
+      "doors": [
+        { "x": 1, "y": 0, "len": 3, "dir": "h" },
+        { "x": 5, "y": 4, "len": 3, "dir": "v" },
+        { "x": 8, "y": 26, "len": 3, "dir": "h" },
+        { "x": 10, "y": 36, "len": 3, "dir": "v" }
+      ],
+      "windows": [
+        { "x": 3, "y": 42, "len": 3, "dir": "h" },
+        { "x": 14, "y": 42, "len": 3, "dir": "h" }
+      ]
+    },
+    { "level": -1, "label": "Basement",
+      "rooms": [
+        { "name": "Basement rec room", "kind": "basement", "x": 0, "y": 0, "w": 20, "d": 28, "seen": true, "photos": [8, 9] },
+        { "name": "Utility / storage", "kind": "other", "x": 0, "y": 28, "w": 20, "d": 12, "seen": true, "photos": [9] }
+      ],
+      "doors": [ { "x": 0, "y": 26, "len": 3, "dir": "v" } ],
+      "windows": []
+    }
+  ],
+  "outdoor": [ { "name": "Backyard", "kind": "yard", "x": 0, "y": 42, "w": 20, "d": 25, "seen": true, "photos": [10, 11] } ]
+}

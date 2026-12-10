@@ -4,6 +4,7 @@
   --accent: #007aff; --fill: rgba(120,120,128,.12);
   --yes: #34c759; --maybe: #ffcc00; --no: #ff3b30; --unk: #8e8e93;
   --yes-t: #1d7a37; --maybe-t: #8a6a00; --no-t: #c1271d; --unk-t: #6e6e73;
+  --p1: #d1453b; --p2: #eb8909; --p3: #246fe0; --p4: #808080; --p0: #000;
   --shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 20px rgba(0,0,0,.06);
   --shadow-lift: 0 12px 36px rgba(0,0,0,.2);
   --ease: cubic-bezier(.2,.8,.2,1);
@@ -324,3 +325,40 @@ body.mapmode main { padding-bottom: 16px; }
   .seg { flex-basis: 100%; }
 }
 @media (max-width: 560px) and (pointer: coarse) { .btn:has(.lbl) { width: 44px; } }
+
+/* Priority */
+.chip.pri { --c: var(--unk); --t: var(--unk-t); justify-content: center; min-width: 58px; }
+.chip.pri.p1 { --c: var(--p1); --t: var(--p1); } .chip.pri.p2 { --c: var(--p2); --t: var(--p2); }
+.chip.pri.p3 { --c: var(--p3); --t: var(--p3); } .chip.pri.p4 { --c: var(--p4); --t: var(--p4); }
+.chip-btn[data-c="p1"] { --c: var(--p1); } .chip-btn[data-c="p2"] { --c: var(--p2); }
+.chip-btn[data-c="p3"] { --c: var(--p3); } .chip-btn[data-c="p4"] { --c: var(--p4); }
+.chip-btn[data-c^="p"].on { color: #fff; }
+.pin.blk { --c: var(--p0); }
+@media (prefers-color-scheme: dark) {
+  .dotc.blk { box-shadow: 0 0 0 1.5px rgba(255,255,255,.55); }
+  .pin.blk { box-shadow: 0 0 0 1.5px rgba(255,255,255,.55), 0 2px 8px rgba(0,0,0,.4); }
+}
+.pin { transition: transform .2s var(--ease), background-color .2s; }
+/* Size chip hidden while Yard/Basement is "No" (collapsed so neighbours reflow smoothly; app.js animates the switch) */
+.chip.size { transition: transform .12s var(--ease), background-color .2s, color .2s, opacity .2s, max-width .2s var(--ease), padding .2s var(--ease), margin .2s var(--ease); }
+.chip.size.hid { opacity: 0; transform: scale(.8); max-width: 0; padding-left: 0; padding-right: 0; margin-left: -3px; overflow: hidden; pointer-events: none; }
+.chip.size.hid::before { display: none; }
+.fld.off .seg { opacity: .4; pointer-events: none; }
+.fld.off > span { opacity: .6; }
+.fld .seg { transition: opacity .2s var(--ease); }
+
+/* Context menu (right-click / long-press) */
+.cmenu { position: fixed; z-index: 70; width: 268px; max-width: calc(100vw - 16px); padding: 8px; border-radius: 16px; display: flex; flex-direction: column; gap: 8px;
+  background: color-mix(in srgb, var(--card) 82%, transparent); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); box-shadow: var(--shadow-lift), 0 0 0 1px var(--line); }
+.cm-sec { display: flex; flex-direction: column; gap: 4px; overflow: hidden; transition: opacity .2s var(--ease), max-height .2s var(--ease); max-height: 90px; }
+.cm-sec.gone { opacity: 0; max-height: 0; pointer-events: none; margin-top: -8px; }
+.cm-lbl { color: var(--muted); font-size: 12px; font-weight: 700; padding: 0 2px; }
+.cm-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+.cm-pills button { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--fill); color: var(--text); font: 600 13px var(--font); cursor: pointer; transition: transform .12s var(--ease), background-color .2s, color .2s; }
+.cm-pills button.on { background: var(--accent); color: #fff; }
+.cm-edit { min-height: 36px; border: 0; border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; background: none; color: var(--accent); font: 600 14px var(--font); text-align: left; padding: 6px 4px 0; cursor: pointer; }
+.cm-edit:focus-visible, .cm-pills button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cm-pills button:active, .cm-edit:active { transform: scale(.97); }
+@media (pointer: coarse) { .cm-pills button { min-height: 44px; } .cm-edit { min-height: 44px; } }
+
+.row, .card, .mini { -webkit-touch-callout: none; }

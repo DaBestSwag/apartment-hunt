@@ -1,0 +1,174 @@
+{
+  "zpid": "2082818907",
+  "source": "ai",
+  "confidence": 0.3,
+  "note": "Floor-through (bedroom, kitchen/baths, living, rear bedroom with yard door) inferred; a lower-level lounge appears in photo 6 although the sheet says no basement, so it is shown tentatively.",
+  "floors": [
+    {
+      "level": 0,
+      "label": "Main floor",
+      "rooms": [
+        {
+          "name": "Front bedroom",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 0,
+          "w": 16,
+          "d": 11,
+          "seen": true,
+          "photos": [
+            2
+          ]
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 0,
+          "y": 11,
+          "w": 9,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            1
+          ]
+        },
+        {
+          "name": "Bath (tub)",
+          "kind": "bath",
+          "x": 9,
+          "y": 11,
+          "w": 7,
+          "d": 7,
+          "seen": true,
+          "photos": [
+            7
+          ]
+        },
+        {
+          "name": "Half bath",
+          "kind": "bath",
+          "x": 9,
+          "y": 18,
+          "w": 7,
+          "d": 5,
+          "seen": true,
+          "photos": [
+            8
+          ]
+        },
+        {
+          "name": "Living room",
+          "kind": "living",
+          "x": 0,
+          "y": 23,
+          "w": 16,
+          "d": 14,
+          "seen": true,
+          "photos": [
+            0,
+            5
+          ]
+        },
+        {
+          "name": "Rear bedroom",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 37,
+          "w": 16,
+          "d": 11,
+          "seen": true,
+          "photos": [
+            3
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 5,
+          "y": 11,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 9,
+          "y": 14,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 9,
+          "y": 19,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 7,
+          "y": 37,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 10,
+          "y": 48,
+          "len": 3,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 4,
+          "y": 0,
+          "len": 6,
+          "dir": "h"
+        },
+        {
+          "x": 3,
+          "y": 48,
+          "len": 3,
+          "dir": "h"
+        }
+      ]
+    },
+    {
+      "level": -1,
+      "label": "Lower level (unconfirmed)",
+      "rooms": [
+        {
+          "name": "Lower lounge",
+          "kind": "basement",
+          "x": 0,
+          "y": 8,
+          "w": 12,
+          "d": 30,
+          "seen": true,
+          "photos": [
+            6
+          ]
+        }
+      ],
+      "doors": [],
+      "windows": [
+        {
+          "x": 5,
+          "y": 8,
+          "len": 2,
+          "dir": "h"
+        }
+      ]
+    }
+  ],
+  "outdoor": [
+    {
+      "name": "Backyard (likely shared)",
+      "kind": "yard",
+      "x": 0,
+      "y": 48,
+      "w": 16,
+      "d": 26,
+      "seen": true,
+      "photos": [
+        4
+      ]
+    }
+  ]
+}

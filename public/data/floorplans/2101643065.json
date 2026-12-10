@@ -1,0 +1,158 @@
+{
+  "zpid": "2101643065",
+  "source": "ai",
+  "confidence": 0.3,
+  "note": "Open living/dining/kitchen is well covered; hall and bedroom/bath arrangement behind it guessed, bedroom 2 size uncertain.",
+  "floors": [
+    {
+      "level": 0,
+      "label": "Garden apartment",
+      "rooms": [
+        {
+          "name": "Living room",
+          "kind": "living",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "d": 13,
+          "seen": true,
+          "photos": [
+            0,
+            1
+          ]
+        },
+        {
+          "name": "Dining",
+          "kind": "dining",
+          "x": 0,
+          "y": 13,
+          "w": 10,
+          "d": 10,
+          "seen": true,
+          "photos": [
+            0,
+            1
+          ]
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 10,
+          "y": 13,
+          "w": 10,
+          "d": 10,
+          "seen": true,
+          "photos": [
+            0,
+            1
+          ]
+        },
+        {
+          "name": "Bedroom 1",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 23,
+          "w": 9,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            3
+          ]
+        },
+        {
+          "name": "Hall",
+          "kind": "hall",
+          "x": 9,
+          "y": 23,
+          "w": 3,
+          "d": 12,
+          "seen": false
+        },
+        {
+          "name": "Bedroom 2",
+          "kind": "bedroom",
+          "x": 12,
+          "y": 23,
+          "w": 8,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            5
+          ]
+        },
+        {
+          "name": "Bath",
+          "kind": "bath",
+          "x": 12,
+          "y": 31,
+          "w": 8,
+          "d": 4,
+          "seen": true,
+          "photos": [
+            4
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 9,
+          "y": 27,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 12,
+          "y": 25,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 12,
+          "y": 32,
+          "len": 2.5,
+          "dir": "v"
+        }
+      ],
+      "windows": [
+        {
+          "x": 3,
+          "y": 0,
+          "len": 4,
+          "dir": "h"
+        },
+        {
+          "x": 11,
+          "y": 0,
+          "len": 4,
+          "dir": "h"
+        },
+        {
+          "x": 3,
+          "y": 35,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 14,
+          "y": 35,
+          "len": 3,
+          "dir": "h"
+        }
+      ]
+    }
+  ],
+  "outdoor": [
+    {
+      "name": "Private garden",
+      "kind": "yard",
+      "x": 0,
+      "y": 35,
+      "w": 20,
+      "d": 25,
+      "seen": true,
+      "photos": [
+        2
+      ]
+    }
+  ]
+}

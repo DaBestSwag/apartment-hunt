@@ -1,0 +1,198 @@
+{
+  "zpid": "2058236607",
+  "source": "ai",
+  "confidence": 0.3,
+  "note": "Duplex: upper-level room sizes guessed from ceiling/vent/door references; lower-level layout order and bedroom 2 count inferred; stairs position uncertain; yard sits below the sliding-door deck.",
+  "floors": [
+    {
+      "level": 0,
+      "label": "Upper level",
+      "rooms": [
+        {
+          "name": "Bedroom 1",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 0,
+          "w": 11,
+          "d": 15,
+          "seen": true,
+          "photos": [
+            4,
+            5
+          ]
+        },
+        {
+          "name": "Bathroom",
+          "kind": "bath",
+          "x": 11,
+          "y": 0,
+          "w": 6,
+          "d": 9,
+          "seen": true,
+          "photos": [
+            6
+          ]
+        },
+        {
+          "name": "Laundry closet",
+          "kind": "laundry",
+          "x": 17,
+          "y": 0,
+          "w": 3,
+          "d": 3,
+          "seen": true,
+          "photos": [
+            12
+          ]
+        },
+        {
+          "name": "Entry / stair hall",
+          "kind": "hall",
+          "x": 11,
+          "y": 9,
+          "w": 9,
+          "d": 6,
+          "seen": true,
+          "photos": [
+            7,
+            12
+          ]
+        },
+        {
+          "name": "Living room",
+          "kind": "living",
+          "x": 0,
+          "y": 15,
+          "w": 20,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            2,
+            3
+          ]
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 0,
+          "y": 27,
+          "w": 20,
+          "d": 10,
+          "seen": true,
+          "photos": [
+            0,
+            1
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 11,
+          "y": 5,
+          "len": 2.7,
+          "dir": "v"
+        },
+        {
+          "x": 11,
+          "y": 11,
+          "len": 2.7,
+          "dir": "v"
+        },
+        {
+          "x": 8,
+          "y": 37,
+          "len": 6,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 3,
+          "y": 0,
+          "len": 4,
+          "dir": "h"
+        }
+      ]
+    },
+    {
+      "level": -1,
+      "label": "Lower level",
+      "rooms": [
+        {
+          "name": "Lower bedroom / den",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "d": 20,
+          "seen": true,
+          "photos": [
+            9,
+            10
+          ]
+        },
+        {
+          "name": "Stair landing",
+          "kind": "hall",
+          "x": 0,
+          "y": 20,
+          "w": 14,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            8
+          ]
+        },
+        {
+          "name": "Half bath",
+          "kind": "bath",
+          "x": 14,
+          "y": 20,
+          "w": 6,
+          "d": 6,
+          "seen": true,
+          "photos": [
+            11
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 14,
+          "y": 22,
+          "len": 2.7,
+          "dir": "v"
+        }
+      ],
+      "windows": [
+        {
+          "x": 12,
+          "y": 0,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 6,
+          "y": 0,
+          "len": 3,
+          "dir": "h"
+        }
+      ]
+    }
+  ],
+  "outdoor": [
+    {
+      "name": "Backyard patio",
+      "kind": "patio",
+      "x": 0,
+      "y": 37,
+      "w": 20,
+      "d": 25,
+      "seen": true,
+      "photos": [
+        13,
+        14
+      ]
+    }
+  ]
+}

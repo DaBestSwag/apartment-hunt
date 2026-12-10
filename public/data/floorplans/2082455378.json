@@ -1,0 +1,122 @@
+{
+  "zpid": "2082455378",
+  "source": "ai",
+  "confidence": 0.3,
+  "note": "Upper-floor apartment in a new elevator building; living room extent, bedroom sizes and the juliet balcony location guessed; no private yard.",
+  "floors": [
+    {
+      "level": 0,
+      "label": "Apartment",
+      "rooms": [
+        {
+          "name": "Bedroom 1",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 0,
+          "w": 11,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            2
+          ]
+        },
+        {
+          "name": "Bathroom",
+          "kind": "bath",
+          "x": 11,
+          "y": 0,
+          "w": 5,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            3
+          ]
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 0,
+          "y": 12,
+          "w": 16,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            0
+          ]
+        },
+        {
+          "name": "Living room",
+          "kind": "living",
+          "x": 0,
+          "y": 20,
+          "w": 16,
+          "d": 14,
+          "seen": true,
+          "photos": [
+            1
+          ]
+        },
+        {
+          "name": "Bedroom 2",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 34,
+          "w": 12,
+          "d": 11,
+          "seen": true,
+          "photos": [
+            5
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 11,
+          "y": 4,
+          "len": 2.7,
+          "dir": "v"
+        },
+        {
+          "x": 5,
+          "y": 12,
+          "len": 4,
+          "dir": "h"
+        },
+        {
+          "x": 6,
+          "y": 34,
+          "len": 2.7,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 4,
+          "y": 0,
+          "len": 4,
+          "dir": "h"
+        },
+        {
+          "x": 4,
+          "y": 45,
+          "len": 4,
+          "dir": "h"
+        }
+      ]
+    }
+  ],
+  "outdoor": [
+    {
+      "name": "Juliet balcony",
+      "kind": "patio",
+      "x": 4,
+      "y": 45,
+      "w": 4,
+      "d": 1,
+      "seen": true,
+      "photos": [
+        5
+      ]
+    }
+  ]
+}

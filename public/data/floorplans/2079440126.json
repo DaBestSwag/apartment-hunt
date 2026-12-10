@@ -1,0 +1,21 @@
+{
+  "zpid": "2079440126",
+  "source": "ai",
+  "confidence": 0.3,
+  "note": "Compact open kitchen/living with two bedrooms off it; where baths sit and the exact yard-side wall are guessed. Basement not photographed.",
+  "floors": [
+    { "level": 0, "label": "Apartment",
+      "rooms": [
+        { "name": "Kitchen / dining", "kind": "kitchen", "x": 0, "y": 0, "w": 10, "d": 12, "seen": true, "photos": [0] },
+        { "name": "Living room", "kind": "living", "x": 10, "y": 0, "w": 12, "d": 14, "seen": true, "photos": [0, 3] },
+        { "name": "Bedroom 1", "kind": "bedroom", "x": 0, "y": 12, "w": 10, "d": 11, "seen": true, "photos": [2] },
+        { "name": "Bedroom 2", "kind": "bedroom", "x": 10, "y": 14, "w": 12, "d": 11, "seen": true, "photos": [1] },
+        { "name": "Bathroom 1", "kind": "bath", "x": 0, "y": 23, "w": 6, "d": 7, "seen": true, "photos": [5] },
+        { "name": "Bathroom 2", "kind": "bath", "x": 6, "y": 23, "w": 4, "d": 7, "seen": true, "photos": [6] }
+      ],
+      "doors": [ { "x": 10, "y": 3, "len": 3, "dir": "v" }, { "x": 10, "y": 15, "len": 3, "dir": "v" } ],
+      "windows": [ { "x": 14, "y": 14, "len": 4, "dir": "h" }, { "x": 14, "y": 25, "len": 4, "dir": "h" } ]
+    }
+  ],
+  "outdoor": [ { "name": "Backyard / terrace", "kind": "yard", "x": 10, "y": 25, "w": 12, "d": 14, "seen": true, "photos": [4] } ]
+}

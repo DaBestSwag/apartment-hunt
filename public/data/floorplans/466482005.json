@@ -1,0 +1,146 @@
+{
+  "zpid": "466482005",
+  "source": "ai",
+  "confidence": 0.3,
+  "note": "Garden-level new construction; two bedrooms assumed side by side at the rear (both have patio sliders); entry and hall not photographed.",
+  "floors": [
+    {
+      "level": 0,
+      "label": "Garden apartment",
+      "rooms": [
+        {
+          "name": "Living room",
+          "kind": "living",
+          "x": 0,
+          "y": 0,
+          "w": 20,
+          "d": 14,
+          "seen": true,
+          "photos": [
+            1
+          ]
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 0,
+          "y": 14,
+          "w": 12,
+          "d": 10,
+          "seen": true,
+          "photos": [
+            2
+          ]
+        },
+        {
+          "name": "Bath (shower)",
+          "kind": "bath",
+          "x": 12,
+          "y": 14,
+          "w": 8,
+          "d": 5,
+          "seen": true,
+          "photos": [
+            5
+          ]
+        },
+        {
+          "name": "Bath (tub)",
+          "kind": "bath",
+          "x": 12,
+          "y": 19,
+          "w": 8,
+          "d": 5,
+          "seen": true,
+          "photos": [
+            6
+          ]
+        },
+        {
+          "name": "Bedroom 1",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 24,
+          "w": 10,
+          "d": 13,
+          "seen": true,
+          "photos": [
+            3
+          ]
+        },
+        {
+          "name": "Bedroom 2",
+          "kind": "bedroom",
+          "x": 10,
+          "y": 24,
+          "w": 10,
+          "d": 13,
+          "seen": true,
+          "photos": [
+            4
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 10,
+          "y": 28,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 12,
+          "y": 16,
+          "len": 2.5,
+          "dir": "v"
+        },
+        {
+          "x": 12,
+          "y": 21,
+          "len": 2.5,
+          "dir": "v"
+        }
+      ],
+      "windows": [
+        {
+          "x": 2,
+          "y": 0,
+          "len": 4,
+          "dir": "h"
+        },
+        {
+          "x": 12,
+          "y": 0,
+          "len": 4,
+          "dir": "h"
+        },
+        {
+          "x": 2,
+          "y": 37,
+          "len": 5,
+          "dir": "h"
+        },
+        {
+          "x": 12,
+          "y": 37,
+          "len": 5,
+          "dir": "h"
+        }
+      ]
+    }
+  ],
+  "outdoor": [
+    {
+      "name": "Backyard patio",
+      "kind": "patio",
+      "x": 0,
+      "y": 37,
+      "w": 20,
+      "d": 20,
+      "seen": true,
+      "photos": [
+        0
+      ]
+    }
+  ]
+}

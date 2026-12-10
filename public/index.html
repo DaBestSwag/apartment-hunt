@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<meta name="darkreader-lock"><!-- the site has its own dark mode; stop Dark Reader repainting it (it turned the white pin outlines dark) -->
 <title>Apartment Hunt — near MH Park</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23007aff'/%3E%3Cpath d='M16 7 6 15.5h3V25h5.5v-6h3v6H23v-9.5h3z' fill='white'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -43,6 +44,7 @@
       <div class="tool-row">
         <span class="tool-label">Sort</span>
         <div class="chips scroll" id="sort-chips">
+          <button type="button" class="chip-btn" data-k="pri">Priority</button>
           <button type="button" class="chip-btn" data-k="price">Price</button>
           <button type="button" class="chip-btn" data-k="mi">Walk miles</button>
           <button type="button" class="chip-btn" data-k="rooms">Rooms</button>
@@ -73,11 +75,12 @@
     <div class="toolbar">
       <div class="tool-row">
         <span class="tool-label">Group by</span>
-        <nav class="seg small" id="group-seg" style="--n:3">
+        <nav class="seg small" id="group-seg" style="--n:4">
           <span class="ind"></span>
           <button type="button" data-g="progress">Progress</button>
           <button type="button" data-g="yard">Yard</button>
           <button type="button" data-g="basement">Basement</button>
+          <button type="button" data-g="pri">Priority</button>
         </nav>
       </div>
       <p class="hint" id="board-hint"></p>
@@ -133,6 +136,7 @@
         <label class="fld"><span>Baths</span><input name="baths" type="text" inputmode="decimal" autocomplete="off"><small class="err" data-err="baths"></small></label>
         <label class="fld"><span>Walk miles</span><input name="mi" type="text" inputmode="decimal" autocomplete="off"><small class="err" data-err="mi"></small></label>
       </div>
+      <div class="fld"><span>Priority</span><div class="seg" id="seg-pri" style="--n:5"><span class="ind"></span><button type="button" data-y="P1">P1</button><button type="button" data-y="P2">P2</button><button type="button" data-y="P3">P3</button><button type="button" data-y="P4">P4</button><button type="button" data-y="">None</button></div></div>
       <div class="fld"><span>Yard</span><div class="seg" id="seg-yard" style="--n:4"><span class="ind"></span><button type="button" data-y="Yes">Yes</button><button type="button" data-y="Maybe">Maybe</button><button type="button" data-y="No">No</button><button type="button" data-y="">?</button></div></div>
       <div class="fld"><span>Yard size<em id="g-ysize"></em></span><div class="seg" id="seg-ysize" style="--n:4"><span class="ind"></span><button type="button" data-y="Big">Big</button><button type="button" data-y="Mid">Mid</button><button type="button" data-y="Small">Small</button><button type="button" data-y="N/A">N/A</button></div></div>
       <div class="fld"><span>Basement</span><div class="seg" id="seg-basement" style="--n:4"><span class="ind"></span><button type="button" data-y="Yes">Yes</button><button type="button" data-y="Maybe">Maybe</button><button type="button" data-y="No">No</button><button type="button" data-y="">?</button></div></div>

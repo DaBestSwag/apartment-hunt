@@ -1,0 +1,33 @@
+{
+  "zpid": "2097617004",
+  "source": "ai",
+  "confidence": 0.3,
+  "note": "Floor-through railroad; 2BR/2BA but only 4 distinct sleeping/living rooms identifiable and 1 bath photographed; room order and which room is bedroom 2 vs a den are uncertain, bath 2 unseen",
+  "floors": [
+    { "level": 0, "label": "Apartment",
+      "rooms": [
+        { "name": "Front bedroom", "kind": "bedroom", "x": 0, "y": 0, "w": 16, "d": 12, "seen": true, "photos": [4, 5] },
+        { "name": "Living / dining", "kind": "living", "x": 0, "y": 12, "w": 16, "d": 14, "seen": true, "photos": [6] },
+        { "name": "Kitchen", "kind": "kitchen", "x": 0, "y": 26, "w": 16, "d": 9, "seen": true, "photos": [1, 2] },
+        { "name": "Bedroom 2", "kind": "bedroom", "x": 0, "y": 35, "w": 9, "d": 11, "seen": true, "photos": [3] },
+        { "name": "Bathroom 1", "kind": "bath", "x": 9, "y": 35, "w": 7, "d": 6, "seen": true, "photos": [7] },
+        { "name": "Bathroom 2", "kind": "bath", "x": 9, "y": 41, "w": 7, "d": 5, "seen": false, "photos": [] },
+        { "name": "Rear room (yard access)", "kind": "other", "x": 0, "y": 46, "w": 16, "d": 11, "seen": true, "photos": [8] }
+      ],
+      "doors": [
+        { "x": 6, "y": 12, "len": 3, "dir": "h" },
+        { "x": 6, "y": 26, "len": 5, "dir": "h" },
+        { "x": 6, "y": 35, "len": 3, "dir": "h" },
+        { "x": 11, "y": 35, "len": 2.5, "dir": "h" },
+        { "x": 10, "y": 46, "len": 3, "dir": "h" },
+        { "x": 6, "y": 57, "len": 4, "dir": "h" }
+      ],
+      "windows": [
+        { "x": 3, "y": 0, "len": 3, "dir": "h" },
+        { "x": 10, "y": 0, "len": 3, "dir": "h" },
+        { "x": 0, "y": 48, "len": 3, "dir": "v" }
+      ]
+    }
+  ],
+  "outdoor": [ { "name": "Backyard", "kind": "yard", "x": 0, "y": 57, "w": 16, "d": 25, "seen": true, "photos": [0] } ]
+}

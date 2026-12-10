@@ -1,0 +1,28 @@
+{
+  "zpid": "2097954995",
+  "source": "ai",
+  "confidence": 0.25,
+  "note": "Narrow floor-through plus basement; order of living/kitchen/rear bedroom and bath positions guessed from sparse photos.",
+  "floors": [
+    { "level": 0, "label": "Apartment",
+      "rooms": [
+        { "name": "Bedroom 1 (front)", "kind": "bedroom", "x": 0, "y": 0, "w": 16, "d": 12, "seen": true, "photos": [5, 6] },
+        { "name": "Living room", "kind": "living", "x": 0, "y": 12, "w": 16, "d": 12, "seen": true, "photos": [1, 2, 4] },
+        { "name": "Kitchen", "kind": "kitchen", "x": 0, "y": 24, "w": 10, "d": 10, "seen": true, "photos": [3] },
+        { "name": "Bathroom", "kind": "bath", "x": 10, "y": 24, "w": 6, "d": 7, "seen": true, "photos": [10] },
+        { "name": "Half bath", "kind": "bath", "x": 10, "y": 31, "w": 6, "d": 4, "seen": true, "photos": [11] },
+        { "name": "Bedroom 2 (rear)", "kind": "bedroom", "x": 0, "y": 34, "w": 10, "d": 11, "seen": true, "photos": [0] }
+      ],
+      "doors": [ { "x": 5, "y": 12, "len": 4, "dir": "h" }, { "x": 10, "y": 38, "len": 3, "dir": "v" } ],
+      "windows": [ { "x": 4, "y": 0, "len": 3, "dir": "h" }, { "x": 9, "y": 0, "len": 3, "dir": "h" }, { "x": 3, "y": 45, "len": 3, "dir": "h" } ]
+    },
+    { "level": -1, "label": "Basement",
+      "rooms": [
+        { "name": "Basement", "kind": "basement", "x": 0, "y": 0, "w": 16, "d": 24, "seen": true, "photos": [7] },
+        { "name": "Basement room", "kind": "basement", "x": 0, "y": 24, "w": 10, "d": 10, "seen": true, "photos": [8] }
+      ],
+      "doors": [], "windows": []
+    }
+  ],
+  "outdoor": [ { "name": "Small backyard", "kind": "yard", "x": 0, "y": 45, "w": 16, "d": 12, "seen": true, "photos": [9] } ]
+}

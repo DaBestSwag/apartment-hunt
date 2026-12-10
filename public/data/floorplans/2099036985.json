@@ -1,0 +1,179 @@
+{
+  "zpid": "2099036985",
+  "source": "ai",
+  "confidence": 0.3,
+  "note": "Bathrooms (1.5) not photographed; garden-floor railroad order inferred from hallway shots; basement shown only as long tiled halls, extent guessed; yard is shared.",
+  "floors": [
+    {
+      "level": 0,
+      "label": "Garden apartment",
+      "rooms": [
+        {
+          "name": "Front bedroom",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 0,
+          "w": 15,
+          "d": 11,
+          "seen": true,
+          "photos": [
+            5
+          ]
+        },
+        {
+          "name": "Entry hall",
+          "kind": "hall",
+          "x": 0,
+          "y": 11,
+          "w": 5,
+          "d": 22,
+          "seen": true,
+          "photos": [
+            1,
+            8
+          ]
+        },
+        {
+          "name": "Bedroom 2",
+          "kind": "bedroom",
+          "x": 5,
+          "y": 11,
+          "w": 10,
+          "d": 11,
+          "seen": true,
+          "photos": [
+            6,
+            7
+          ]
+        },
+        {
+          "name": "Bathrooms",
+          "kind": "bath",
+          "x": 5,
+          "y": 22,
+          "w": 10,
+          "d": 6,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Living room",
+          "kind": "living",
+          "x": 5,
+          "y": 28,
+          "w": 10,
+          "d": 10,
+          "seen": true,
+          "photos": [
+            0
+          ]
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 0,
+          "y": 33,
+          "w": 5,
+          "d": 5,
+          "seen": true,
+          "photos": [
+            2
+          ]
+        },
+        {
+          "name": "Back room",
+          "kind": "other",
+          "x": 0,
+          "y": 38,
+          "w": 15,
+          "d": 9,
+          "seen": true,
+          "photos": [
+            3
+          ]
+        }
+      ],
+      "doors": [
+        {
+          "x": 0,
+          "y": 12,
+          "len": 4,
+          "dir": "h"
+        },
+        {
+          "x": 5,
+          "y": 13,
+          "len": 2.7,
+          "dir": "v"
+        },
+        {
+          "x": 5,
+          "y": 24,
+          "len": 2.7,
+          "dir": "v"
+        },
+        {
+          "x": 6,
+          "y": 47,
+          "len": 3,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 3,
+          "y": 0,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 9,
+          "y": 0,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 15,
+          "y": 30,
+          "len": 3,
+          "dir": "v"
+        }
+      ]
+    },
+    {
+      "level": -1,
+      "label": "Basement",
+      "rooms": [
+        {
+          "name": "Basement",
+          "kind": "basement",
+          "x": 0,
+          "y": 11,
+          "w": 6,
+          "d": 30,
+          "seen": true,
+          "photos": [
+            9,
+            10
+          ]
+        }
+      ],
+      "doors": [],
+      "windows": []
+    }
+  ],
+  "outdoor": [
+    {
+      "name": "Shared backyard",
+      "kind": "yard",
+      "x": 0,
+      "y": 47,
+      "w": 15,
+      "d": 25,
+      "seen": true,
+      "photos": [
+        4
+      ]
+    }
+  ]
+}

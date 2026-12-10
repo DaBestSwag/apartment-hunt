@@ -1,0 +1,21 @@
+{
+  "zpid": "2076662656",
+  "source": "ai",
+  "confidence": 0.3,
+  "note": "Floor-through order (bedroom, bedroom, living, kitchen) inferred from archways; second bath not photographed and widths guessed.",
+  "floors": [
+    { "level": 0, "label": "Apartment",
+      "rooms": [
+        { "name": "Bedroom 1", "kind": "bedroom", "x": 0, "y": 0, "w": 16, "d": 12, "seen": true, "photos": [5, 6] },
+        { "name": "Bedroom 2", "kind": "bedroom", "x": 0, "y": 12, "w": 10, "d": 11, "seen": true, "photos": [4, 9] },
+        { "name": "Bathroom 1", "kind": "bath", "x": 10, "y": 12, "w": 6, "d": 6, "seen": true, "photos": [8] },
+        { "name": "Bathroom 2", "kind": "bath", "x": 10, "y": 18, "w": 6, "d": 5, "seen": false, "photos": [] },
+        { "name": "Living room", "kind": "living", "x": 0, "y": 23, "w": 16, "d": 13, "seen": true, "photos": [3, 7] },
+        { "name": "Kitchen", "kind": "kitchen", "x": 0, "y": 36, "w": 16, "d": 11, "seen": true, "photos": [1, 2] }
+      ],
+      "doors": [ { "x": 4, "y": 23, "len": 2.7, "dir": "h" }, { "x": 6, "y": 36, "len": 5, "dir": "h" } ],
+      "windows": [ { "x": 3, "y": 0, "len": 3, "dir": "h" }, { "x": 9, "y": 0, "len": 3, "dir": "h" }, { "x": 0, "y": 15, "len": 3, "dir": "v" } ]
+    }
+  ],
+  "outdoor": [ { "name": "Shared backyard", "kind": "yard", "x": 0, "y": 47, "w": 16, "d": 22, "seen": true, "photos": [0] } ]
+}

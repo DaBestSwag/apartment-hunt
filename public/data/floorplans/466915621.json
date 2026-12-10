@@ -1,0 +1,149 @@
+{
+  "zpid": "466915621",
+  "source": "ai",
+  "confidence": 0.25,
+  "note": "Upper-floor unit in an elevator building (off market); bedroom 2 not photographed, size guessed. Shared roof deck (photos 5-6) and basement laundry (photo 11) are building amenities.",
+  "floors": [
+    {
+      "level": 0,
+      "label": "Apartment (4D)",
+      "rooms": [
+        {
+          "name": "Living room",
+          "kind": "living",
+          "x": 0,
+          "y": 0,
+          "w": 14,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            1,
+            2
+          ]
+        },
+        {
+          "name": "Bedroom 1",
+          "kind": "bedroom",
+          "x": 14,
+          "y": 0,
+          "w": 12,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            3,
+            7,
+            9
+          ]
+        },
+        {
+          "name": "Dining / kitchen / entry",
+          "kind": "dining",
+          "x": 0,
+          "y": 12,
+          "w": 14,
+          "d": 14,
+          "seen": true,
+          "photos": [
+            0,
+            4,
+            8
+          ]
+        },
+        {
+          "name": "Bath",
+          "kind": "bath",
+          "x": 14,
+          "y": 12,
+          "w": 6,
+          "d": 7,
+          "seen": true,
+          "photos": [
+            10
+          ]
+        },
+        {
+          "name": "Walk-in closet",
+          "kind": "closet",
+          "x": 20,
+          "y": 12,
+          "w": 6,
+          "d": 7,
+          "seen": true,
+          "photos": [
+            12
+          ]
+        },
+        {
+          "name": "Bedroom 2",
+          "kind": "bedroom",
+          "x": 14,
+          "y": 19,
+          "w": 12,
+          "d": 7,
+          "seen": false
+        }
+      ],
+      "doors": [
+        {
+          "x": 14,
+          "y": 5,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 14,
+          "y": 13,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 14,
+          "y": 21,
+          "len": 3,
+          "dir": "v"
+        },
+        {
+          "x": 15,
+          "y": 12,
+          "len": 2.5,
+          "dir": "h"
+        },
+        {
+          "x": 21,
+          "y": 12,
+          "len": 2.5,
+          "dir": "h"
+        }
+      ],
+      "windows": [
+        {
+          "x": 2,
+          "y": 0,
+          "len": 9,
+          "dir": "h"
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "len": 8,
+          "dir": "h"
+        }
+      ]
+    }
+  ],
+  "outdoor": [
+    {
+      "name": "Shared roof deck",
+      "kind": "patio",
+      "x": 30,
+      "y": 0,
+      "w": 20,
+      "d": 14,
+      "seen": true,
+      "photos": [
+        5,
+        6
+      ]
+    }
+  ]
+}
