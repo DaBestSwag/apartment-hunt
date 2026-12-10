@@ -226,7 +226,14 @@ const photoHtml = (l, size = thumb) => {
 // (the reason is right there), when you set Shared yourself, or when the tag is off.
 const sharedWhyHtml = (l) => (l.sharedOn && l.yard !== 'No' && l.sharedAuto && !l.sharedAuto.startsWith('Your notes') ? `${peopleSvg}<span>Shared yard · ${esc(l.sharedAuto)}</span>` : '');
 const sharedNote = (l) => { const s = sharedWhyHtml(l); return `<p class="autonote${s ? '' : ' hid'}">${s}</p>`; };
-const notesHtml = (l) => `<p class="notes${l.notes ? '' : ' empty'}" data-ed="notes">${l.notes ? esc(l.notes) : 'Add note'}</p>${sharedNote(l)}`; // empty = faint placeholder, double-click to add
+// What StreetEasy's own outdoor-space field says for this listing (data/streeteasy.json): a second source for private vs shared.
+const seNote = (l) => {
+  const s = extra[l.zpid]?.se, list = (a) => (Array.isArray(a) ? a.map((x) => String(x).toLowerCase()).join(', ') : '');
+  if (!s || !/^\/building\/[a-z0-9\-\/]+$/.test(s.path || '')) return '';
+  const parts = [s.private && `private outdoor space (${list(s.private)})`, s.shared && `shared outdoor space (${list(s.shared)})`].filter(Boolean);
+  return parts.length ? `<p class="autonote senote"><span>StreetEasy lists: ${esc(parts.join(' · '))} <a href="https://streeteasy.com${s.path}" target="_blank" rel="noopener" aria-label="Open on StreetEasy">↗</a></span></p>` : '';
+};
+const notesHtml = (l) => `<p class="notes${l.notes ? '' : ' empty'}" data-ed="notes">${l.notes ? esc(l.notes) : 'Add note'}</p>${sharedNote(l)}${seNote(l)}`; // empty = faint placeholder, double-click to add
 const rowCache = new Map(), cardCache = new Map(), miniCache = new Map();
 function rowEl(l) {
   let e = rowCache.get(l.id);
@@ -1742,15 +1749,17 @@ async function load() {
   loading = true; renderHeader();
   try {
     // Floor plans are small: fetch every one in parallel with the sheet so buttons and last-slides are known before the first render.
-    const [res, ex, botRaw] = await Promise.all([
+    const [res, ex, botRaw, seRaw] = await Promise.all([
       fetch(SHEET_CSV, { cache: 'no-store' }),
       fetch('data/extra.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
         .then(async (j) => { await Promise.all(Object.keys(j).filter((z) => /^\d+$/.test(z)).map((z) => loadPlan(z, j[z]?.photos?.length || 0))); return j; }),
       fetch('api/bot', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // the site still works if the scan has never run
+      fetch('data/streeteasy.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
     ]);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const next = toListings(await res.text());
     extra = ex;
+    for (const [z, v] of Object.entries(seRaw || {})) if (v && typeof v === 'object') extra[z] = { ...extra[z], se: v };
     next.forEach(initListing);
     // Bot finds already in your sheet are skipped: the sheet row wins. Each one brings its own photos and coordinates.
     // A find already moved into your sheet still lends it its photos, map position and floor plan.

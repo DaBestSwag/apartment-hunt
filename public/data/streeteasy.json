@@ -1,0 +1,246 @@
+{
+ "216120744": {
+  "path": "/building/1094-madison-street-brooklyn/1a",
+  "private": [
+   "Balcony"
+  ]
+ },
+ "446982752": {
+  "path": "/building/1213-jefferson-avenue-brooklyn/1a",
+  "private": [
+   "Garden"
+  ]
+ },
+ "446999924": {
+  "path": "/building/299-pulaski-street-brooklyn/1a",
+  "private": [
+   "Terrace"
+  ]
+ },
+ "457868340": {
+  "path": "/building/96-moore-street-brooklyn/1",
+  "private": [
+   "Terrace"
+  ],
+  "shared": [
+   "Roof deck"
+  ]
+ },
+ "466234011": {
+  "path": "/building/609-lexington-avenue-brooklyn/1",
+  "private": [
+   "Terrace"
+  ],
+  "shared": [
+   "Courtyard"
+  ]
+ },
+ "466291627": {
+  "path": "/building/405-linden-street-brooklyn/2",
+  "private": [
+   "Garden",
+   "Terrace"
+  ]
+ },
+ "466482005": {
+  "path": "/building/368-weirfield-street-brooklyn/1a",
+  "private": [
+   "Garden"
+  ]
+ },
+ "466799676": {
+  "path": "/building/134-jefferson-street-brooklyn/3rr",
+  "private": [
+   "Balcony",
+   "Terrace"
+  ],
+  "shared": [
+   "Courtyard"
+  ]
+ },
+ "466867575": {
+  "path": "/building/294-harman-street-brooklyn/1rrear",
+  "shared": [
+   "Courtyard"
+  ]
+ },
+ "466888282": {
+  "path": "/building/435-central-avenue-brooklyn/1e",
+  "shared": [
+   "Roof deck"
+  ]
+ },
+ "466889276": {
+  "path": "/building/116-ralph-avenue-brooklyn/1l",
+  "private": [
+   "Garden",
+   "Terrace"
+  ]
+ },
+ "466908742": {
+  "path": "/building/851-willoughby-avenue-brooklyn/11",
+  "private": [
+   "Garden"
+  ]
+ },
+ "466914877": {
+  "path": "/building/461-van-buren-street-brooklyn/1",
+  "private": [
+   "Terrace"
+  ]
+ },
+ "466996788": {
+  "path": "/building/107-weirfield-street-brooklyn/7",
+  "shared": [
+   "Courtyard"
+  ]
+ },
+ "2066694858": {
+  "path": "/building/380-central-avenue-brooklyn/1",
+  "private": [
+   "Terrace"
+  ],
+  "shared": [
+   "Courtyard"
+  ]
+ },
+ "2069082818": {
+  "path": "/building/417-suydam-street-brooklyn/1a",
+  "private": [
+   "Terrace"
+  ]
+ },
+ "2076359107": {
+  "path": "/building/1868-grove-street-ridgewood/r1",
+  "shared": [
+   "Courtyard"
+  ]
+ },
+ "2076662656": {
+  "path": "/building/350-melrose-street-brooklyn/1f",
+  "private": [
+   "Garden"
+  ]
+ },
+ "2078903058": {
+  "path": "/building/609-seneca-avenue-ridgewood/1r",
+  "private": [
+   "Garden",
+   "Terrace"
+  ]
+ },
+ "2079440126": {
+  "path": "/building/22-starr-street-brooklyn/1b",
+  "shared": [
+   "Courtyard"
+  ]
+ },
+ "2082455378": {
+  "path": "/building/1004-gates-avenue-brooklyn/2d",
+  "private": [
+   "Balcony"
+  ],
+  "shared": [
+   "Roof deck"
+  ]
+ },
+ "2082818907": {
+  "path": "/building/259-jefferson-street-brooklyn/1b",
+  "private": [
+   "Garden",
+   "Terrace"
+  ]
+ },
+ "2085375753": {
+  "path": "/building/77-suydam-street-brooklyn/1",
+  "private": [
+   "Garden"
+  ],
+  "shared": [
+   "Courtyard"
+  ]
+ },
+ "2088767470": {
+  "path": "/building/331-vernon-avenue-brooklyn/2l",
+  "shared": [
+   "Courtyard"
+  ]
+ },
+ "2089839310": {
+  "path": "/building/839-putnam-avenue-brooklyn/1",
+  "private": [
+   "Garden"
+  ]
+ },
+ "2097617004": {
+  "path": "/building/350-melrose-street-brooklyn/1l",
+  "private": [
+   "Garden"
+  ]
+ },
+ "2097954995": {
+  "path": "/building/90-starr-street-brooklyn/1r",
+  "private": [
+   "Terrace"
+  ]
+ },
+ "2099036985": {
+  "path": "/building/145-bleecker-street-brooklyn/1r",
+  "private": [
+   "Terrace"
+  ],
+  "shared": [
+   "Courtyard"
+  ]
+ },
+ "2099156016": {
+  "path": "/building/225-woodbine-street-brooklyn/1",
+  "private": [
+   "Garden",
+   "Terrace"
+  ]
+ },
+ "2101643065": {
+  "path": "/building/230-hart-street-brooklyn/1",
+  "private": [
+   "Garden"
+  ]
+ },
+ "2101988903": {
+  "path": "/building/184-meserole-street-brooklyn/3",
+  "private": [
+   "Garden",
+   "Terrace"
+  ],
+  "shared": [
+   "Courtyard"
+  ]
+ },
+ "2105345224": {
+  "path": "/building/14-harrison-place-brooklyn/1r",
+  "private": [
+   "Terrace"
+  ]
+ },
+ "2107090885": {
+  "path": "/building/167-irving-avenue-brooklyn/1r",
+  "private": [
+   "Garden"
+  ]
+ },
+ "2111954012": {
+  "path": "/building/901-willoughby-avenue-brooklyn/1f",
+  "private": [
+   "Terrace"
+  ],
+  "shared": [
+   "Courtyard"
+  ]
+ },
+ "2122897208": {
+  "path": "/building/146-jefferson-street-brooklyn/1r",
+  "private": [
+   "Garden"
+  ]
+ }
+}
