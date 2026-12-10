@@ -582,13 +582,14 @@ body.mapmode main { padding-bottom: 16px; }
 #place-dlg, #place-dlg form, #place-dlg .edit-body { overflow: visible; } /* the short Place dialog never scrolls, so suggestions can hang past its edge */
 
 /* Feature pill beside map pins: yard / shared / basement / living room, tinted by size */
-.leaflet-marker-icon .pinpill { position: absolute; left: 24px; top: 50%; transform: translateY(-50%); display: flex; gap: 2px; padding: 2px 4px; border-radius: 999px;
+.leaflet-marker-icon .pinpill { position: absolute; left: 11px; top: 11px; transform: translate(var(--dx, 14px), var(--dy, -9.5px)); display: flex; gap: 2px; padding: 2px 4px; border-radius: 999px;
   background: color-mix(in srgb, var(--card) 82%, transparent); box-shadow: 0 1px 4px rgba(0,0,0,.35); pointer-events: none; white-space: nowrap;
   transition: opacity .2s var(--ease), transform .2s var(--ease); }
 .pinpill .fi { width: 15px; height: 15px; fill: none; stroke: var(--c); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .pinpill .fi.mb { stroke-dasharray: 2.5 2.5; stroke-width: 2; opacity: .85; }
-.map.far .leaflet-marker-icon .pinpill { opacity: 0; transform: translate(-6px, -50%) scale(.9); }
-.map.far .leaflet-marker-icon:hover .pinpill { opacity: 1; transform: translateY(-50%); }
+/* .off = no free spot beside its pin (layoutPills); .far = zoomed out. Hovering the pin shows it either way, on top. */
+.leaflet-marker-icon .pinpill.off, .map.far .leaflet-marker-icon .pinpill { opacity: 0; transform: translate(var(--dx, 14px), var(--dy, -9.5px)) scale(.8); }
+.leaflet-marker-icon:hover .pinpill.off, .map.far .leaflet-marker-icon:hover .pinpill { opacity: 1; transform: translate(14px, -9.5px); background: var(--card); }
 
 /* Hidden from view, still read by screen readers (the page title) */
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -610,6 +611,17 @@ body.mapmode main { padding-bottom: 16px; }
 .maplist .collapsible.fbox { flex: none; }
 .maplist .collapsible.fbox > .inner { overflow: hidden; }
 .maplist .fbox .filters { display: flex; flex-wrap: wrap; gap: 6px 4px; padding-bottom: 10px; }
-.maplist .collapse[aria-expanded="false"] ~ .fbtn { display: none; }
-.maplist:has(.collapse[aria-expanded="false"]) .fbox { grid-template-rows: 0fr; }
-.maplist:has(.collapse[aria-expanded="false"]) .fbox > .inner { opacity: 0; }
+@media (min-width: 861px) { /* collapsed to a strip: no room for filters */
+  .maplist .collapse[aria-expanded="false"] ~ .fbtn { display: none; }
+  .maplist:has(.collapse[aria-expanded="false"]) .fbox { grid-template-rows: 0fr; }
+  .maplist:has(.collapse[aria-expanded="false"]) .fbox > .inner { opacity: 0; }
+}
+@media (max-width: 860px) { /* bottom sheet: the list's collapsible is forced open there, but the filter drawer still opens and closes; one swipeable row to save height */
+  .maplist .collapsible.fbox { flex: none; }
+  .maplist .collapsible.fbox[data-open="false"] { grid-template-rows: 0fr; }
+  .maplist .collapsible.fbox[data-open="false"] > .inner { opacity: 0; }
+  .maplist .collapsible.fbox > .inner { overflow: hidden; padding: 0; }
+  .maplist .fbox .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left)); overscroll-behavior-x: contain; }
+  .maplist .fbox .filters::-webkit-scrollbar { display: none; }
+  .maplist .fbox .filters .grp { flex-shrink: 0; margin-right: 6px; }
+}

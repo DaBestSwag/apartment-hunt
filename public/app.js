@@ -307,6 +307,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-collapse]');
   if (!b) return;
   if (b.dataset.collapse === 'maplist' && phoneMQ.matches) sheetToggle(); // on phones this button drives the bottom sheet
+  else if (b.dataset.collapse === 'mapfilters' && phoneMQ.matches && snap === 'peek') { sheetGo(sheetOpenSnap()); setCollapsed('mapfilters', false); } // Filters tapped on the peeking sheet: lift it and show them
   else setCollapsed(b.dataset.collapse, b.getAttribute('aria-expanded') === 'true');
 });
 $$('[data-collapse]').forEach((b) => setCollapsed(b.dataset.collapse, !!collapsed[b.dataset.collapse], false));
@@ -639,6 +640,32 @@ function pillHtml(l) {
   return `<span class="pinpill">${yard ? fico('yard', l.ysize, l.yard === 'Maybe', 'Yard') + (l.sharedOn ? fico('shared', l.ysize, false, 'Shared yard') : '') : ''}`
     + `${base ? fico('base', l.bsize, l.basement === 'Maybe', 'Basement') : ''}${fico('living', l.lsize, false, 'Living room')}</span>`;
 }
+/* Keep the feature pills from covering other pins or each other: each pill tries right, left, below, then above its pin and takes the first
+   free spot; if none is free it hides (hovering the pin still shows it). P1 picks first, bot finds last. Runs after a zoom or when pins change:
+   panning doesn't change who overlaps whom. Sizes come from the icon count, so nothing is measured. */
+let pillRaf = 0;
+function layoutPills() {
+  cancelAnimationFrame(pillRaf);
+  pillRaf = requestAnimationFrame(() => {
+    if (!map || prefs.view !== 'map') return;
+    const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+    const box = (ll, r) => { const q = map.latLngToLayerPoint(ll); return [q.x - r, q.y - r, q.x + r, q.y + r]; };
+    const items = [...markers].map(([id, m]) => ({ l: anyById(id), el: m.getElement()?.querySelector('.pinpill'), p: map.latLngToLayerPoint(m.getLatLng()) })).filter((o) => o.l && o.el);
+    const taken = [...markers.values()].map((m) => box(m.getLatLng(), 12)); // every pin, then the park and your places
+    taken.push(box(PARK, 18));
+    placeLayer?.eachLayer((m) => taken.push(box(m.getLatLng(), 16)));
+    const rank = (l) => (l.pri ? +l.pri[1] : isMine(l) ? 5 : 9);
+    items.sort((a, b) => rank(a.l) - rank(b.l)).forEach(({ el, p }) => {
+      const w = el.children.length * 17 + 6, h = 19, g = 14;
+      const spots = [[g, -h / 2], [-g - w, -h / 2], [-w / 2, g], [-w / 2, -g - h]];
+      const s = spots.find(([dx, dy]) => { const r = [p.x + dx - 1, p.y + dy - 1, p.x + dx + w + 1, p.y + dy + h + 1]; return !taken.some((t) => hit(r, t)); });
+      const [dx, dy] = s || spots[0];
+      el.classList.toggle('off', !s);
+      el.style.setProperty('--dx', dx + 'px'); el.style.setProperty('--dy', dy + 'px');
+      if (s) taken.push([p.x + dx, p.y + dy, p.x + dx + w, p.y + dy + h]);
+    });
+  });
+}
 const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: (isMine(l)
   ? `<span class="pin in${l.pri ? '' : ' blk'}" style="--c:${priColor(l.pri)}"></span>`
   : '<span class="pin sq in"></span>') + pillHtml(l) }); // bot find: a blue square
@@ -697,6 +724,8 @@ function ensureMap() {
   map.getContainer().addEventListener('animationend', (e) => { if (e.animationName === 'pinIn') e.target.classList.remove('in'); });
   const zoomCls = () => map.getContainer().classList.toggle('far', map.getZoom() < 15); // zoomed out: pills hide (hover shows one)
   map.on('zoomend', zoomCls); zoomCls();
+  map.on('zoomend', layoutPills);
+  map.attributionControl.setPrefix(false); // just the required map credits: one line instead of two on a phone
 }
 /* Keep a popup inside the map: show it below the pin when it would run off the top, slide it sideways when it would run off an edge
    (the tip keeps pointing at the pin). A click or side-list open may also pan the map for a popup taller than the room; hover never moves the map. */
@@ -762,7 +791,8 @@ function selectMini(id) {
 function addMarker(l) {
   const p = posOf(l);
   if (!p || markers.has(l.id)) return false;
-  const m = L.marker(p, { icon: pinIcon(l), title: l.address }).bindPopup(popupHtml(l), { maxWidth: 240, autoPan: false }); // placePopup keeps it in view
+  layoutPills();
+  const m = L.marker(p, { icon: pinIcon(l), title: l.address, riseOnHover: true }).bindPopup(popupHtml(l), { maxWidth: 240, autoPan: false }); // placePopup keeps it in view
   // Hover opens the popup (mouse only); it stays open so you can move into it, and closes when another opens or you click the map.
   // No auto-pan on hover, or the map would slide under the cursor onto other pins.
   m.on('mouseover', () => {
@@ -795,6 +825,7 @@ function renderMini() {
 // After an edit: refresh just this listing's marker (pin colour, popup, position) without closing an open popup.
 function updateMarker(l, chipOnly) {
   if (!map) return;
+  layoutPills();
   const m = markers.get(l.id), p = posOf(l);
   if (m && p) {
     m.setLatLng(p);
@@ -833,6 +864,7 @@ function renderMap(noFit) {
 // Filters changed, or an edit moved a listing in or out of them: add and take away only the pins that differ (no rebuild, no re-zoom).
 function syncMarkers() {
   if (!map || prefs.view !== 'map') return;
+  layoutPills();
   const want = new Map(shownOnMap().map((l) => [l.id, l]));
   [...markers].forEach(([id, m]) => { if (!want.has(id)) { markerLayer.removeLayer(m); markers.delete(id); } });
   want.forEach((l) => addMarker(l));
@@ -841,7 +873,9 @@ function fitMap() {
   if (fitted && !shownOnMap().length) return;
   const pts = [PARK, ...shownOnMap().map(posOf).filter(Boolean)];
   map.invalidateSize();
-  map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 16, animate: fitted });
+  // On a phone the sheet covers the bottom of the map: fit the pins into the part you can see (at most 60% covered, so a full sheet doesn't zoom to nothing).
+  const box = map.getContainer().getBoundingClientRect(), cover = Math.max(0, Math.min(box.bottom - sheetTop(), box.height * 0.6));
+  map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [40, 40], paddingBottomRight: [40, 40 + cover], maxZoom: 16, animate: fitted });
   fitted = true;
 }
 $('#maplist').addEventListener('click', (e) => {
@@ -978,7 +1012,7 @@ function showView(v, first = false) {
     next.hidden = false;
     // Map work first, then the fade, so the fade never starts on a busy frame. Pins are rebuilt only if something changed while the map was hidden
     // (rebuilding all of them on every switch made them pop in again and re-zoomed the map).
-    if (v === 'map') { const fresh = !map; ensureMap(); if (fresh || mapStale) renderMap(); else { renderMini(); syncMarkers(); } sheetInit(); setTimeout(() => map.invalidateSize(), 0); }
+    if (v === 'map') { const fresh = !map; ensureMap(); sheetInit(); if (fresh || mapStale) renderMap(); else { renderMini(); syncMarkers(); } layoutPills(); setTimeout(() => map.invalidateSize(), 0); }
     if (!first) next.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
   };
   shownView = v;
@@ -1426,7 +1460,7 @@ function setMine(id, on) {
   if (m) {
     const open = m.isPopupOpen();
     if (open) m.closePopup();
-    m.setIcon(pinIcon(l)); m.setPopupContent(popupHtml(l));
+    m.setIcon(pinIcon(l)); m.setPopupContent(popupHtml(l)); layoutPills();
     const pin = $('.pin', m.getElement());
     pin?.animate([{ transform: 'scale(.4)', opacity: 0.4 }, { transform: 'scale(1.25)', offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: EASE });
     if (open) m.openPopup();
@@ -1446,7 +1480,7 @@ function dismiss(id, on) {
       m.closePopup();
       const pin = $('.pin', m.getElement());
       const a = pin?.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(.3)', opacity: 0 }], { duration: 220, easing: EASE, fill: 'forwards' });
-      const rm = () => { if (edits[id]?.dismissed !== true) return; markerLayer.removeLayer(m); markers.delete(id); }; // Undo during the fade keeps it
+      const rm = () => { if (edits[id]?.dismissed !== true) return; markerLayer.removeLayer(m); markers.delete(id); layoutPills(); }; // Undo during the fade keeps it
       if (a) a.onfinish = rm; else rm();
     }
     toast('Dismissed', () => dismiss(id, false));
@@ -1490,6 +1524,7 @@ const PTYPE = { friend: '🏠', bar: '🍺', food: '🍴', other: '⭐' };
 let places = store.get('places', {}), placeLayer = null, placeFor = null;
 function renderPlaces() {
   if (!placeLayer) return;
+  layoutPills();
   placeLayer.clearLayers();
   for (const [id, p] of Object.entries(places)) {
     if (!p || p.gone || !Number.isFinite(p.lat) || !Number.isFinite(p.lng)) continue;
