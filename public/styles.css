@@ -558,3 +558,23 @@ body.mapmode main { padding-bottom: 16px; }
 .placepin:hover { transform: scale(1.15); }
 #seg-ptype button { font-size: 13px; }
 @media (max-width: 560px) { .srcctl .seg { width: 180px; } .addplace { padding: 0 10px; } }
+
+/* Place dialog: search-as-you-type suggestions; bot squares are always blue */
+.pin.sq { --c: #0a84ff; }
+.sqc { background: #0a84ff; }
+.edlg .fld { position: relative; }
+.sugg { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); display: flex; flex-direction: column; padding: 4px; border-radius: 12px;
+  background: var(--card); box-shadow: var(--shadow-lift), 0 0 0 1px var(--line); animation: sugIn .16s var(--ease); }
+@keyframes sugIn { from { opacity: 0; transform: translateY(-4px); } }
+.sugg button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font: 14px var(--font); text-align: left; cursor: pointer; }
+.sugg button span { color: var(--muted); font-size: 12.5px; }
+.sugg button:hover, .sugg button.hi { background: var(--fill); }
+@media (pointer: coarse) { .sugg button { min-height: 44px; } }
+.pop.bot .pfoot { flex-wrap: wrap; justify-content: flex-start; }
+.pop.bot .pfoot .zlink { flex-basis: 100%; }
+.pop.bot .pfoot .unadopt { margin-left: 0; }
+.toast { position: fixed; z-index: 2000; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 14px;
+  padding: 10px 12px 10px 16px; border-radius: 14px; color: var(--text); font: 600 14px var(--font);
+  background: color-mix(in srgb, var(--card) 80%, transparent); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); box-shadow: var(--shadow-lift), 0 0 0 1px var(--line); }
+.toast button { border: 0; background: none; color: var(--accent); font: 700 14px var(--font); cursor: pointer; padding: 4px 6px; min-height: 32px; }
+#place-dlg, #place-dlg form, #place-dlg .edit-body { overflow: visible; } /* the short Place dialog never scrolls, so suggestions can hang past its edge */

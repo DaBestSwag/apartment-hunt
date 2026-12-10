@@ -253,7 +253,7 @@ function miniEl(l) {
   e.dataset.id = l.id;
   const p = photosOf(l);
   e.innerHTML = `<div class="ph ${p.length ? '' : 'none'}">${p.length ? `<img src="${thumb(p[0])}" alt="" loading="lazy">` : ''}</div>
-    <div><div class="t">${aiChip(l)}${esc(l.address)}${edMark(l)}</div><div class="s">${isMine(l) ? priDot(l.pri) : `<span class="sqc" style="--c:${colorVar(l.yard)}" title="Found by the daily scan"></span>`}${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}</div></div>`;
+    <div><div class="t">${aiChip(l)}${esc(l.address)}${edMark(l)}</div><div class="s">${isMine(l) ? priDot(l.pri) : '<span class="sqc" title="Found by the daily scan"></span>'}${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}</div></div>`;
   miniCache.set(l.id, e);
   return e;
 }
@@ -602,7 +602,7 @@ function popupHtml(l) {
     const ro = (k, name) => `<span class="chip ${l[k] ? l[k].toLowerCase() : 'unknown'}">${name}: ${l[k] || '?'}</span>`;
     return `<div class="pop bot" data-lid="${esc(l.id)}">${popPhotos(l)}<h4>${esc(l.address)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
     <div class="sub miline"><span class="botlbl">Found by daily scan</span>${miHtml(l)}</div><div class="sub near"></div><div class="chips-row">${ro('yard', 'Yard')}${ro('basement', 'Basement')}</div>${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}
-    <div class="pfoot">${zlink(l)}<button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button></div></div>`;
+    <div class="pfoot">${zlink(l)}<button type="button" class="unadopt" data-dismiss="${esc(l.id)}" title="Hide this find">Dismiss</button><button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button></div></div>`;
   }
   return `<div class="pop" data-lid="${esc(l.id)}">${popPhotos(l)}<h4 data-ed="address">${title(l)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
     <div class="sub miline">${priChip(l)}${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${notesHtml(l)}<div class="pfoot">${zlink(l)}${l.bot ? `<button type="button" class="unadopt" data-unadopt="${esc(l.id)}" title="Move back to the bot finds">Remove</button>` : ''}${fpBtn(l)}${editBtn(l)}</div></div>`;
@@ -613,7 +613,7 @@ function wirePopup(el) {
 }
 const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: isMine(l)
   ? `<span class="pin${l.pri ? '' : ' blk'}" style="--c:${priColor(l.pri)}"></span>`
-  : `<span class="pin sq" style="--c:${colorVar(l.yard)}"></span>` }); // bot find: a square, coloured by yard
+  : '<span class="pin sq"></span>' }); // bot find: a blue square
 // What the map shows, per the Mine / Bot / Both switch. Things you added from the bot count as yours.
 const shownOnMap = () => (prefs.src === 'mine' ? listings : prefs.src === 'bot' ? bots : [...listings, ...bots]);
 function ensureMap() {
@@ -1382,6 +1382,49 @@ function setMine(id, on) {
   }
   renderHeader(); renderList(); renderBoard(); renderMini();
 }
+// Dismiss hides a bot find on every device (edits[id].dismissed, synced); Undo in the toast brings it back.
+let dismissedL = null;
+function dismiss(id, on) {
+  const l = on ? bots.find((x) => x.id === id) : dismissedL;
+  if (!l) return;
+  edits[id] = { ...edits[id], dismissed: on }; store.set('edits', edits);
+  const m = markers.get(id);
+  if (on) {
+    bots = bots.filter((x) => x !== l); dismissedL = l;
+    if (m) {
+      m.closePopup();
+      const pin = $('.pin', m.getElement());
+      const a = pin?.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(.3)', opacity: 0 }], { duration: 220, easing: EASE, fill: 'forwards' });
+      const rm = () => { if (edits[id]?.dismissed !== true) return; markerLayer.removeLayer(m); markers.delete(id); }; // Undo during the fade keeps it
+      if (a) a.onfinish = rm; else rm();
+    }
+    toast('Dismissed', () => dismiss(id, false));
+  } else {
+    bots = [...bots, l]; dismissedL = null;
+    const pin = m && $('.pin', m.getElement());
+    if (pin) pin.getAnimations().forEach((x) => x.cancel());
+    if (pin) pin.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: EASE }); // still fading out: grow it back
+    else if (prefs.src !== 'mine') addMarker(l);
+  }
+  miniCache.delete(id); renderMini();
+}
+const toastEl = document.createElement('div');
+toastEl.className = 'toast'; toastEl.hidden = true; toastEl.setAttribute('role', 'status');
+document.body.appendChild(toastEl);
+let toastT = null;
+function toast(msg, undo) {
+  clearTimeout(toastT);
+  toastEl.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button type="button">Undo</button>' : ''}`;
+  toastEl.hidden = false;
+  toastEl.animate([{ opacity: 0, transform: 'translate(-50%, 12px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 220, easing: EASE });
+  const hide = () => { const a = toastEl.animate([{ opacity: 1 }, { opacity: 0, transform: 'translate(-50%, 12px)' }], { duration: 180, easing: EASE }); a.onfinish = () => { toastEl.hidden = true; }; };
+  if (undo) $('button', toastEl).onclick = () => { clearTimeout(toastT); undo(); hide(); };
+  toastT = setTimeout(hide, 6000);
+}
+document.addEventListener('click', (e) => {
+  const d = e.target.closest('[data-dismiss]');
+  if (d) { e.stopPropagation(); dismiss(d.dataset.dismiss, true); }
+}, true);
 document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-adopt], [data-unadopt]');
   if (!a) return;
@@ -1410,7 +1453,64 @@ function renderPlaces() {
   }
 }
 const pdlg = $('#place-dlg'), pform = $('form', pdlg);
-let ptype = 'friend', pClosing = false;
+let ptype = 'friend', pClosing = false, ppos = null; // ppos: coordinates of the last picked suggestion
+/* Search as you type. Name: businesses and spots near the park (OpenStreetMap via Photon). Address: NYC addresses (NYC Planning GeoSearch).
+   Arrow keys + Enter or a click picks one; picking a business fills its address and kind too. */
+const KIND = { bar: 'bar', pub: 'bar', biergarten: 'bar', nightclub: 'bar', restaurant: 'food', cafe: 'food', fast_food: 'food', bakery: 'food', ice_cream: 'food' };
+const title1 = (s) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\bNy\b/g, 'NY');
+const SUGG = {
+  name: async (q, sig) => {
+    const j = await (await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lat=40.7032&lon=-73.9239&location_bias_scale=0.2&zoom=12`, { signal: sig })).json();
+    return (j.features || []).filter((f) => f.properties.state === 'New York' && f.properties.name).slice(0, 5).map((f) => {
+      const p = f.properties, addr = [[p.housenumber, p.street].filter(Boolean).join(' '), p.district || p.city].filter(Boolean).join(', ');
+      return { main: p.name, sub: addr || p.osm_value, name: p.name, addr: addr || p.name, type: KIND[p.osm_value], lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] };
+    });
+  },
+  addr: async (q, sig) => {
+    const j = await (await fetch(`https://geosearch.planninglabs.nyc/v2/autocomplete?text=${encodeURIComponent(q)}`, { signal: sig })).json();
+    const seen = new Set();
+    return (j.features || []).map((f) => ({ label: title1(f.properties.label.replace(/, USA$/, '')), c: f.geometry.coordinates }))
+      .filter((x) => !seen.has(x.c + '') && seen.add(x.c + '')).slice(0, 5)
+      .map((x) => ({ main: x.label.split(', ')[0], sub: x.label.split(', ').slice(1).join(', '), addr: x.label, lat: x.c[1], lng: x.c[0] }));
+  },
+};
+for (const f of ['name', 'addr']) {
+  const inp = pform[f], box = document.createElement('div');
+  box.className = 'sugg'; box.hidden = true; box.setAttribute('role', 'listbox');
+  inp.closest('.fld').appendChild(box);
+  inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-autocomplete', 'list');
+  let items = [], hi = -1, ctl = null, t = null;
+  const show = () => {
+    box.hidden = !items.length;
+    box.innerHTML = items.map((it, i) => `<button type="button" role="option" class="${i === hi ? 'hi' : ''}" data-i="${i}"><b>${esc(it.main)}</b><span>${esc(it.sub || '')}</span></button>`).join('');
+  };
+  const hide = () => { items = []; hi = -1; show(); };
+  const pick = (it) => {
+    if (it.name && (f === 'name' || !pform.name.value.trim())) pform.name.value = it.name;
+    pform.addr.value = it.addr; ppos = { lat: it.lat, lng: it.lng, addr: it.addr };
+    if (it.type) { ptype = it.type; setSeg($('#seg-ptype'), 'y', ptype); }
+    $('[data-err="addr"]', pdlg).textContent = ''; pform.addr.removeAttribute('aria-invalid');
+    hide();
+  };
+  inp.addEventListener('input', () => {
+    clearTimeout(t); ctl?.abort();
+    const q = inp.value.trim();
+    if (q.length < 3) return hide();
+    t = setTimeout(async () => {
+      ctl = new AbortController();
+      try { items = await SUGG[f](q, ctl.signal); hi = -1; if (document.activeElement === inp) show(); } catch { /* typing on, or offline: Save still looks the address up */ }
+    }, 220);
+  });
+  inp.addEventListener('keydown', (e) => {
+    if (box.hidden) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); hi = e.key === 'ArrowDown' ? (hi + 1 >= items.length ? -1 : hi + 1) : (hi <= -1 ? items.length - 1 : hi - 1); show(); }
+    else if (e.key === 'Enter' && hi >= 0) { e.preventDefault(); pick(items[hi]); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hide(); }
+  });
+  box.addEventListener('pointerdown', (e) => e.preventDefault()); // keep focus in the field
+  box.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) pick(items[+b.dataset.i]); });
+  inp.addEventListener('blur', () => setTimeout(hide, 120));
+}
 function openPlace(id) {
   const p = id ? places[id] : null;
   placeFor = id;
@@ -1420,6 +1520,7 @@ function openPlace(id) {
   $('#pl-del').hidden = !p;
   $('[data-err="addr"]', pdlg).textContent = ''; pform.addr.removeAttribute('aria-invalid');
   $('#pl-save').disabled = false; $('#pl-save').textContent = 'Save';
+  ppos = null;
   pdlg.showModal();
   pform.name.focus();
 }
@@ -1439,7 +1540,7 @@ pform.addEventListener('submit', async (e) => {
   const name = pform.name.value.trim(), addr = pform.addr.value.trim(), old = placeFor && places[placeFor], err = $('[data-err="addr"]', pdlg);
   const bad = (m) => { err.textContent = m; pform.addr.setAttribute('aria-invalid', 'true'); pform.addr.focus(); };
   if (!addr) return bad('Type an address');
-  let pos = old && old.addr === addr ? { lat: old.lat, lng: old.lng } : null;
+  let pos = ppos && ppos.addr === addr ? { lat: ppos.lat, lng: ppos.lng } : old && old.addr === addr ? { lat: old.lat, lng: old.lng } : null;
   if (!pos) {
     $('#pl-save').disabled = true; $('#pl-save').textContent = 'Finding…';
     for (const q of [addr, addr + ', Brooklyn, NY']) { // bare street addresses usually mean Brooklyn
@@ -1486,7 +1587,7 @@ async function load() {
       initListing(l); found.push(l);
     }
     listings = [...next, ...found.filter(isMine)];
-    bots = found.filter((l) => !isMine(l));
+    bots = found.filter((l) => !isMine(l) && edits[l.id]?.dismissed !== true); // dismissed finds stay hidden (synced)
     rowCache.clear(); cardCache.clear(); miniCache.clear();
     updatedAt = new Date(); loadError = null;
   } catch (e) {

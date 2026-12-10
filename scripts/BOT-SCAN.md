@@ -36,20 +36,21 @@ Rentals only, 2+ bedrooms, up to $4,600/month, within about 1.5 walking miles of
 ## Steps
 
 1. **Read state.** Get KV `bot`, `bot.seen`, `/api/state`; read both sheet tabs (A:J).
-2. **Move "Add to my list" picks into the sheet.** For each zpid where `edits[zpid].mine === true` and the zpid is not already in the **Me** tab: append a row to **Me** (Notes = the Bot Added Notes/Why, prefixed `From bot scan:`), delete its row from **Bot Added** (bottom-up if several), and drop it from KV `bot`. The site already shows it as Evan's; this just makes the sheet match. Never touch other Me rows.
-3. **Search.** Open a Zillow page in a browser (chrome-devtools first; if its browser is locked by another session, use claude-in-chrome in a new tab). Set `window.__skip = new Set([...])` to every zpid in the Me tab, every zpid in KV `bot.seen`, and every zpid already in KV `bot`. Do NOT skip Bot Added zpids (Yes/Maybe rows) that are missing from KV `bot`: they need coordinates and photos backfilled (the first run backfills the ~48 rows from the first scan). Bot Added rows with a building link (`/b/...`, no zpid) can't be pins; leave them in the sheet. Then paste `scripts/bot-scan.js` with the JavaScript tool and poll `window.__scan.status` until `done`. If `errors` say blocked/CAPTCHA, stop, report it, and change nothing.
-4. **Judge each new item** (`window.__scan.items`), cheapest first:
+2. **Skip dismissed finds:** `edits[zpid].dismissed === true` means Evan hid it; never move it, and drop it from KV `bot`.
+3. **Move "Add to my list" picks into the sheet.** For each zpid where `edits[zpid].mine === true` and the zpid is not already in the **Me** tab: append a row to **Me** (Notes = the Bot Added Notes/Why, prefixed `From bot scan:`), delete its row from **Bot Added** (bottom-up if several), and drop it from KV `bot`. The site already shows it as Evan's; this just makes the sheet match. Never touch other Me rows.
+4. **Search.** Open a Zillow page in a browser (chrome-devtools first; if its browser is locked by another session, use claude-in-chrome in a new tab). Set `window.__skip = new Set([...])` to every zpid in the Me tab, every zpid in KV `bot.seen`, and every zpid already in KV `bot`. Do NOT skip Bot Added zpids (Yes/Maybe rows) that are missing from KV `bot`: they need coordinates and photos backfilled (the first run backfills the ~48 rows from the first scan). Bot Added rows with a building link (`/b/...`, no zpid) can't be pins; leave them in the sheet. Then paste `scripts/bot-scan.js` with the JavaScript tool and poll `window.__scan.status` until `done`. If `errors` say blocked/CAPTCHA, stop, report it, and change nothing.
+5. **Judge each new item** (`window.__scan.items`), cheapest first:
    - Text: does `desc` mention a backyard, yard, garden, patio, courtyard or private outdoor space?
    - Photos: look at the listing's own `photos` only (render a contact sheet in the tab with `https://photos.zillowstatic.com/fp/<hash>-cc_ft_384.webp`, about 12 per screen, and take a screenshot). Never use photos scraped from elsewhere on the page.
    - Verdict: **Yes** = a yard/patio/garden this unit can use (ground floor, duplex, or the text says private or shared yard). **Maybe** = outdoor space seen but access unclear (upper floor, roof-only text is **No**). **No** = nothing. Write `why` as a short quote or photo note, e.g. `Photo 8 shows a fenced yard` or `Listing says: "private backyard"`.
    - Basement: `Yes` only if text or photos show one; otherwise `No`.
    - Backfilled Bot Added rows keep the sheet's Yard/Basement/Why; only add lat, lng, photos.
-5. **Write.**
+6. **Write.**
    - KV `bot`: existing entries + new Yes/Maybe entries + backfilled ones. Drop an entry whose zpid is no longer in today's search results **only if** the search returned at least 100 listings (otherwise the search may have been cut short).
    - KV `bot.seen`: add every judged zpid with its verdict.
    - Sheet **Bot Added**: append new Yes/Maybe rows in the same format (mi as a number with two decimals, Notes starts `BOT ADDED <date> |`).
-6. **Check.** `curl https://apartment-hunt.evanhaacke.workers.dev/api/bot` returns the new count. Close every browser tab you opened.
-7. **Report** with a phone notification (one line, under 200 characters): new finds by verdict, how many moved to Evan's list, anything blocked. If nothing new, say so.
+7. **Check.** `curl https://apartment-hunt.evanhaacke.workers.dev/api/bot` returns the new count. Close every browser tab you opened.
+8. **Report** with a phone notification (one line, under 200 characters): new finds by verdict, how many moved to Evan's list, anything blocked. If nothing new, say so.
 
 ## Rules
 
