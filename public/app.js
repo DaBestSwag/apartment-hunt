@@ -1,4 +1,5 @@
 // Apartment Hunt dashboard — vanilla JS, no build step.
+import { renderPlan, planPanels, planSummary } from './floorplan.js';
 const SHEET_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS0bCbNHwNL_ahOEH1tlMmiJ5dE4_KgdLTGcgEqFV-K-hCmipzRMgFnuUY0jAAuXpb-HKH22wOUP5Lu/pub?gid=1976365824&single=true&output=csv';
 const PARK = [40.7031656, -73.923867];
 const PROG = ['To contact', 'Contacted', 'Touring', 'Applied', 'Pass'];
@@ -50,14 +51,19 @@ const ynm = (v) => { const s = String(v || '').trim().toLowerCase(); return s ==
 const num = (v) => { const n = parseFloat(String(v ?? '').replace(/[^\d.]/g, '')); return Number.isFinite(n) ? n : null; };
 
 /* Editable fields -> the raw listing property each one overrides. Numeric fields are re-derived like the CSV parser does. */
-const RAW = { address: 'address', price: 'priceRaw', rooms: 'roomsRaw', baths: 'bathsRaw', mi: 'miRaw', yard: 'yard', basement: 'basement', notes: 'notes', link: 'link', pri: 'pri' };
+const RAW = { address: 'address', price: 'priceRaw', rooms: 'roomsRaw', baths: 'bathsRaw', mi: 'miRaw', yard: 'yard', basement: 'basement', shared: 'shared', notes: 'notes', link: 'link', pri: 'pri' };
 const byId = (id) => listings.find((l) => l.id === id);
-/* Sizes (Big/Mid/Small/N/A) aren't in the sheet: an owner choice lives in edits, otherwise we guess from the notes. */
+/* Sizes (Big/Med/Small/N/A) aren't in the sheet: an owner choice lives in edits, otherwise we guess from the notes. */
 const SZ = ['ysize', 'bsize', 'lsize'];
-const SZV = { Big: 3, Mid: 2, Small: 1 };
+{ // one-time silent migration: the size label "Mid" is now "Med"
+  let moved = false;
+  for (const e of Object.values(edits)) for (const k of SZ) if (e?.[k] === 'Mid') { e[k] = 'Med'; moved = true; }
+  if (moved) store.set('edits', edits);
+}
+const SZV = { Big: 3, Med: 2, Small: 1 };
 const SZNAME = { ysize: 'Yard size', bsize: 'Basement size', lsize: 'Living room size' };
 const SUBJ = { ysize: /^(yard|backyard|outdoor|patio|garden|terrace)s?$/, bsize: /^(basement|cellar)s?$/, lsize: /^(living|livingroom)s?$/ };
-const SIZEW = [[/^(big|large|huge|spacious|massive)$/, 'Big'], [/^(medium|mid|decent|ok|okay)$/, 'Mid'], [/^(small|tiny|little)$/, 'Small']];
+const SIZEW = [[/^(big|large|huge|spacious|massive|biggish|largish|roomy|generous|oversized|sizable|sizeable)$/, 'Big'], [/^(medium|mid|decent|ok|okay|average|standard|normal|moderate)$/, 'Med'], [/^(small|tiny|little|smallish|tinyish|cramped|compact)$/, 'Small']];
 function guessSize(notes, k) {
   for (const clause of notes.toLowerCase().split(/[-–—,;\n]/)) {
     const t = clause.split(/[^a-z']+/).filter(Boolean);
@@ -71,10 +77,16 @@ function guessSize(notes, k) {
   }
   return '';
 }
+const SHARED_RE = /\bshared\b[^.\n-]{0,20}\b(back\s?yard|yard|garden|outdoor|patio)|\b(back\s?yard|yard|garden|patio)\b[^.\n-]{0,25}\bshared\b/i;
 const AI_RE = /\bAI\b|virtual(ly)?[ -]?stag|digitally (altered|enhanced)|render(ed|ing)s?\b/i;
 const aiWhy = (l) => (extra[l.zpid]?.ai ? extra[l.zpid].ai.why || 'Photos may be AI-generated or edited' : AI_RE.test(l.notes) ? 'Your notes mention AI/staging' : '');
 function refresh(l) {
   for (const k in RAW) l[RAW[k]] = edits[l.id]?.[k] ?? l.base[k];
+  // Shared yard: a private yard shows nothing. The listing (extra.json) or the notes can say shared; your own Yes/No override wins.
+  const sh = extra[l.zpid]?.shared;
+  l.sharedAuto = sh ? (typeof sh === 'object' && sh.why) || 'Listing says the yard is shared' : SHARED_RE.test(l.notes) ? 'Your notes say the yard is shared' : '';
+  l.sharedOn = l.shared === 'Yes' || (l.shared !== 'No' && !!l.sharedAuto);
+  l.sharedWhy = l.shared === 'Yes' ? 'Set by you' + (l.sharedAuto ? ' \u00b7 ' + l.sharedAuto : '') : l.sharedAuto;
   l.price = /\$/.test(l.priceRaw) ? num(l.priceRaw) : null;
   l.rooms = num(l.roomsRaw); l.baths = num(l.bathsRaw); l.mi = num(l.miRaw);
   l.guess = {};
@@ -110,7 +122,7 @@ function toListings(csv) {
       roomsRaw: get(r, 'rooms'), rooms: num(get(r, 'rooms')),
       bathsRaw: get(r, 'bathroom'), baths: num(get(r, 'bathroom')),
       miRaw: miKey ? get(r, miKey) : '', mi: miKey ? num(get(r, miKey)) : null,
-      pri: '', yard: ynm(get(r, 'yard')), basement: ynm(get(r, 'basement')), notes: get(r, 'notes'),
+      pri: '', shared: '', yard: ynm(get(r, 'yard')), basement: ynm(get(r, 'basement')), notes: get(r, 'notes'),
     });
   }
   return out;
@@ -120,7 +132,29 @@ function toListings(csv) {
 const thumb = (h) => `https://photos.zillowstatic.com/fp/${h}-cc_ft_384.webp`;
 const mid = (h) => `https://photos.zillowstatic.com/fp/${h}-cc_ft_768.webp`;
 const full = (h) => `https://photos.zillowstatic.com/fp/${h}-uncropped_scaled_within_1536_1152.webp`;
-const photosOf = (l) => extra[l.zpid]?.photos || [];
+/* Floor plans: public/data/floorplans/<zpid>.json, all fetched at load. plans[zpid] is the plan, or null when the listing has none. */
+let plans = {};
+const loadPlan = (zpid) => fetch(`data/floorplans/${zpid}.json`, { cache: 'no-cache' })
+  .then((r) => (r.ok ? r.json() : null)).catch(() => null)
+  .then((p) => { plans[zpid] = p && (p.source === 'ai' ? (p.floors?.length || p.outdoor?.length ? p : null) : p.source === 'listing' && Number.isInteger(p.photoIndex) ? p : null); });
+const planOf = (l) => (l.zpid && plans[l.zpid]) || null;
+// A listing-source plan is one of the listing's own photos: it's moved to the end so the floor plan is always the last photo.
+const photosOf = (l) => {
+  const p = extra[l.zpid]?.photos || [], pl = planOf(l), i = pl?.source === 'listing' ? pl.photoIndex : -1;
+  return i >= 0 && i < p.length - 1 ? [...p.slice(0, i), ...p.slice(i + 1), p[i]] : p;
+};
+// Photos plus, for an AI plan, a final { plan } slide. .fp marks that the last slide is the floor plan.
+// Order: the listing's own photos, then photos from other listings (extra.json "outside"), then the floor plan, always last.
+const slidesOf = (l) => {
+  let p = photosOf(l);
+  const pl = planOf(l), own = extra[l.zpid]?.photos?.length || 0;
+  const tail = pl?.source === 'listing' && pl.photoIndex < own ? p.slice(-1) : [];
+  if (tail.length) p = p.slice(0, -1);
+  const out = (extra[l.zpid]?.outside || []).filter((o) => o?.url).map((o) => ({ url: o.url, label: o.label || '' }));
+  const s = [...p, ...out, ...tail, ...(pl?.source === 'ai' && p.length ? [{ plan: pl }] : [])];
+  s.fp = !!tail.length || (pl?.source === 'ai' && p.length > 0);
+  return s;
+};
 const geoCache = store.get('geo', {});
 const posOf = (l) => {
   const e = extra[l.zpid];
@@ -131,7 +165,7 @@ const posOf = (l) => {
 
 /* ---------- Small renderers ---------- */
 const chev8 = '<svg class="cv" width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-// Chips are buttons: tapping one opens the Yes/Maybe/No (or Big/Mid/Small/N-A) popover; see onAction.
+// Chips are buttons: tapping one opens the Yes/Maybe/No (or Big/Med/Small/N-A) popover; see onAction.
 const chip = (l, k) => {
   const v = l[k], name = k === 'yard' ? 'Yard' : 'Basement';
   return `<button type="button" class="chip edit ${v ? v.toLowerCase() : 'unknown'}" data-lid="${esc(l.id)}" data-f="${k}" aria-haspopup="menu" aria-label="${name}: ${v || 'unknown'}. Change">${name}: ${v || '?'}${chev8}</button>`;
@@ -143,18 +177,23 @@ const priDot = (v) => `<span class="dotc${v ? '' : ' blk'}" style="--c:${priColo
 const flagSvg = (filled) => `<svg width="11" height="11" viewBox="0 0 24 24" fill="${filled ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22V3h13l-3 5 3 5H5"/></svg>`;
 const priChip = (l) => `<button type="button" class="chip edit pri ${l.pri ? l.pri.toLowerCase() : 'none'}" data-lid="${esc(l.id)}" data-f="pri" aria-haspopup="menu" aria-label="Priority: ${l.pri || 'none'}. Change">${flagSvg(l.pri)}<span>${l.pri || '\u2014'}</span>${chev8}</button>`;
 // A size chip is hidden (not removed, so it can fade) while its Yard/Basement is "No". The stored size is kept.
-const sizeHidden = (l, k) => (k === 'ysize' ? l.yard : k === 'bsize' ? l.basement : '') === 'No';
+const sizeHidden = (l, k) => (k === 'ysize' || k === 'shared' ? l.yard : k === 'bsize' ? l.basement : '') === 'No';
 const sizeChip = (l, k) => {
   const v = l[k], g = l.guess[k], hid = sizeHidden(l, k);
   return `<button type="button" class="chip edit size ${v === 'N/A' ? 'na' : v.toLowerCase()}${g ? ' guess' : ''}${hid ? ' hid' : ''}"${hid ? ' disabled aria-hidden="true" tabindex="-1"' : ''} data-lid="${esc(l.id)}" data-f="${k}" aria-haspopup="menu" aria-label="${SZNAME[k]}: ${v}${g ? ' (guessed from notes)' : ''}. Change"${g ? ' title="Guessed from notes — tap to set"' : ''}>${k === 'lsize' ? 'Living room: ' : ''}<span class="sv"><span>${v}</span></span>${chev8}</button>`;
 };
-const chipsRow = (l) => `<div class="chips-row"><span class="cgrp">${priChip(l)}</span><span class="cgrp">${chip(l, 'yard')}${sizeChip(l, 'ysize')}</span><span class="cgrp">${chip(l, 'basement')}${sizeChip(l, 'bsize')}</span><span class="cgrp">${sizeChip(l, 'lsize')}</span></div>`;
+const peopleSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+// "Shared" only when the yard is shared and Yard isn't "No"; otherwise kept in the row, collapsed, so it can fade in and out.
+const sharedChip = (l) => { const hid = !l.sharedOn || l.yard === 'No'; return `<span class="chip shared${hid ? ' hid' : ''}" data-f="shared"${hid ? ' aria-hidden="true"' : ' role="img" aria-label="Shared yard"'} title="${esc(l.sharedWhy)}">${peopleSvg}Shared</span>`; };
+const chipsRow = (l) => `<div class="chips-row"><span class="cgrp">${chip(l, 'yard')}${sharedChip(l)}${sizeChip(l, 'ysize')}</span><span class="cgrp">${chip(l, 'basement')}${sizeChip(l, 'bsize')}</span><span class="cgrp">${sizeChip(l, 'lsize')}</span></div>`;
 const pencil = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 const editBtn = (l) => `<button type="button" class="edit-btn" data-edit="${esc(l.id)}" aria-label="Edit listing">${pencil}</button>`;
+const fpIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 10h7M14 3v6h7M10 21v-6M14 15h7"/></svg>';
+const fpBtn = (l) => (planOf(l) ? `<button type="button" class="fp-btn" data-fp="${esc(l.id)}" aria-label="Floor plan: ${esc(l.address)}" title="Floor plan">${fpIcon}</button>` : '');
 const edMark = (l) => (edits[l.id] ? '<span class="edmark" title="Changed on this device — Reset in Edit" role="img" aria-label="Edited on this device"></span>' : '');
 const aiChip = (l) => { const w = aiWhy(l); return w ? `<span class="aichip" title="${esc(w)}" role="img" aria-label="AI warning: ${esc(w)}">⚠ AI</span>` : ''; };
 const title = (l) => `${aiChip(l)}${esc(l.address)}${edMark(l)}`;
-const priceHtml = (l) => (l.price != null ? `<span class="price">${esc(l.priceRaw)}</span>` : `<span class="price off">${esc(l.priceRaw || 'No price')}</span>`);
+const priceHtml = (l) => (l.price != null ? `<span class="price" data-ed="price">${esc(l.priceRaw)}</span>` : `<span class="price off" data-ed="price">${esc(l.priceRaw || 'No price')}</span>`);
 const bedbath = (l) => {
   const r = l.rooms != null ? `${l.rooms} bd` : l.roomsRaw ? esc(l.roomsRaw) : '';
   const b = l.baths != null ? `${l.baths} ba` : l.bathsRaw ? esc(l.bathsRaw) : '';
@@ -165,21 +204,21 @@ const zlink = (l) => !l.link ? '' : `<a class="zlink" href="${esc(l.link)}" targ
 const photoHtml = (l, size = thumb) => {
   const p = photosOf(l);
   if (!p.length) return `<div class="ph none"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9H3z"/></svg><span>No photos</span></div>`;
-  return `<div class="ph" data-lb="${esc(l.id)}" role="button" tabindex="0" aria-label="Open photos of ${esc(l.address)}"><img src="${size(p[0])}" alt="" loading="lazy" decoding="async"><span class="n">${p.length}</span></div>`;
+  return `<div class="ph" data-lb="${esc(l.id)}" role="button" tabindex="0" aria-label="Open photos of ${esc(l.address)}"><img src="${size(p[0])}" alt="" loading="lazy" decoding="async"><span class="n">${slidesOf(l).length}</span></div>`;
 };
 
-const notesHtml = (l) => (l.notes ? `<p class="notes">${esc(l.notes)}</p>` : '');
+const notesHtml = (l) => `<p class="notes${l.notes ? '' : ' empty'}" data-ed="notes">${l.notes ? esc(l.notes) : 'Add note'}</p>`; // empty = faint placeholder, double-click to add
 const rowCache = new Map(), cardCache = new Map(), miniCache = new Map();
 function rowEl(l) {
   let e = rowCache.get(l.id);
   if (e) return e;
   e = document.createElement('article');
-  e.className = 'row' + (l.price == null ? ' off' : '');
+  e.className = 'row' + (l.price == null ? ' off' : '') + (planOf(l) ? ' has-fp' : '');
   e.dataset.id = l.id;
-  e.innerHTML = `${photoHtml(l)}<div class="info"><h3>${title(l)}</h3>
-    <div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span><span class="sub">${miHtml(l)}</span></div>
+  e.innerHTML = `${photoHtml(l)}<div class="info"><h3 data-ed="address">${title(l)}</h3>
+    <div class="line">${priChip(l)}${priceHtml(l)}<span class="sub">${bedbath(l)}</span><span class="sub">${miHtml(l)}</span></div>
     ${chipsRow(l)}
-    ${notesHtml(l)}${zlink(l)}</div>${editBtn(l)}`;
+    ${notesHtml(l)}${zlink(l)}</div>${editBtn(l)}${fpBtn(l)}`;
   rowCache.set(l.id, e);
   return e;
 }
@@ -188,11 +227,11 @@ function cardEl(l) {
   let e = cardCache.get(l.id);
   if (e) return e;
   e = document.createElement('div');
-  e.className = 'card';
+  e.className = 'card' + (planOf(l) ? ' has-fp' : '');
   e.dataset.id = l.id;
   e.innerHTML = `${photoHtml(l, mid)}<span class="handle" aria-label="Drag to move">${gripSvg}</span>
-    <div class="body"><h4>${title(l)}</h4>${editBtn(l)}
-    <div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span><span class="sub">${miHtml(l)}</span></div>
+    <div class="body"><h4 data-ed="address">${title(l)}</h4>${editBtn(l)}${fpBtn(l)}
+    <div class="line">${priChip(l)}${priceHtml(l)}<span class="sub">${bedbath(l)}</span><span class="sub">${miHtml(l)}</span></div>
     ${chipsRow(l)}${notesHtml(l)}</div>`;
   cardCache.set(l.id, e);
   return e;
@@ -281,7 +320,7 @@ function sortedFiltered() {
   const { key, dir } = prefs.sort;
   const f = prefs.filters;
   const items = listings.filter((l) => (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement)) && (!f.pri.length || f.pri.includes(l.pri || 'Untagged'))
-    && (!f.ai?.length || !!aiWhy(l) === (f.ai[0] === 'only')));
+    && (!f.ai?.length || !!aiWhy(l) === (f.ai[0] === 'only')) && (!f.ys?.length || l.sharedOn === (f.ys[0] === 'shared')));
   const m = dir === 'asc' ? 1 : -1;
   const val = (l) => (key === 'pri' ? (l.pri ? +l.pri[1] : null) : key === 'yard' || key === 'basement' ? (l[key] in VAL ? VAL[l[key]] : null) : SZ.includes(key) ? SZV[l[key]] ?? null : l[key]);
   return items
@@ -320,17 +359,19 @@ function buildFilters() {
     + ['yard', 'basement'].map((k) =>
     `<div class="grp"><span class="tool-label" style="min-width:0">${k === 'yard' ? 'Yard' : 'Basement'}</span>${['Yes', 'Maybe', 'No'].map((v) =>
       `<button type="button" class="chip-btn" data-c="${v.toLowerCase()}" data-f="${k}" data-v="${v}">${v}</button>`).join('')}</div>`).join('')
+    + `<div class="grp"><span class="tool-label" style="min-width:0">Yard</span>${[['private', 'Private only'], ['shared', 'Shared only']].map(([v, t]) =>
+      `<button type="button" class="chip-btn" data-f="ys" data-v="${v}">${t}</button>`).join('')}</div>`
     + `<div class="grp"><span class="tool-label" style="min-width:0">AI</span>${[['hide', 'Hide AI'], ['only', 'Only AI']].map(([v, t]) =>
       `<button type="button" class="chip-btn" data-f="ai" data-v="${v}">${t}</button>`).join('')}</div>`;
   syncFilters();
 }
-prefs.filters.ai ||= []; prefs.filters.pri ||= [];
+prefs.filters.ai ||= []; prefs.filters.ys ||= []; prefs.filters.pri ||= [];
 const syncFilters = () => $$('#filters .chip-btn').forEach((b) => b.classList.toggle('on', prefs.filters[b.dataset.f].includes(b.dataset.v)));
 $('#filters').addEventListener('click', (e) => {
   const b = e.target.closest('.chip-btn');
   if (!b) return;
   const a = prefs.filters[b.dataset.f], i = a.indexOf(b.dataset.v);
-  if (b.dataset.f === 'ai') { a.length = 0; if (i < 0) a.push(b.dataset.v); } else i < 0 ? a.push(b.dataset.v) : a.splice(i, 1);
+  if (b.dataset.f === 'ai' || b.dataset.f === 'ys') { a.length = 0; if (i < 0) a.push(b.dataset.v); } else i < 0 ? a.push(b.dataset.v) : a.splice(i, 1);
   store.set('filters', prefs.filters);
   syncFilters(); renderList();
 });
@@ -420,19 +461,27 @@ $('#group-seg').addEventListener('click', (e) => {
 
 /* ---------- Lightbox ---------- */
 const lb = $('#lb'), lbStage = $('.lb-stage', lb), lbImg = $('img', lb);
-let lbPhotos = [], lbIdx = 0, lbOrigin = null;
+const lbPlan = $('.lb-plan', lb), lbCap = $('.lb-cap', lb);
+let lbPhotos = [], lbIdx = 0, lbOrigin = null, lbReturn = null; // lbReturn: reopen this floor plan popup when the gallery closes
+const aiTag = (p) => `<span class="fp-ai">AI estimate · confidence ${Math.round((p.confidence || 0) * 100)}%</span>`;
 function lbShow(i, dir = 0) {
   lbIdx = (i + lbPhotos.length) % lbPhotos.length;
-  const h = lbPhotos[lbIdx];
-  lbImg.src = thumb(h);
-  const big = new Image();
-  big.onload = () => { if (lbPhotos[lbIdx] === h) lbImg.src = big.src; };
-  big.src = full(h);
-  [1, -1].forEach((d) => { const n = new Image(); n.src = full(lbPhotos[(lbIdx + d + lbPhotos.length) % lbPhotos.length]); });
-  $('.lb-count', lb).textContent = `${lbIdx + 1} / ${lbPhotos.length}`;
+  const h = lbPhotos[lbIdx], isPlan = typeof h !== 'string' && !!h.plan, other = typeof h !== 'string' && !isPlan;
+  lbImg.hidden = isPlan; lbPlan.hidden = !isPlan;
+  if (isPlan) lbPlan.innerHTML = `${renderPlan(h.plan)}<div class="fp-meta">${aiTag(h.plan)}<span>${esc(planSummary(h.plan))}</span></div>`;
+  else if (other) lbImg.src = h.url;
+  else {
+    lbImg.src = thumb(h);
+    const big = new Image();
+    big.onload = () => { if (lbPhotos[lbIdx] === h) lbImg.src = big.src; };
+    big.src = full(h);
+  }
+  [1, -1].forEach((d) => { const s = lbPhotos[(lbIdx + d + lbPhotos.length) % lbPhotos.length]; new Image().src = typeof s === 'string' ? full(s) : s.url || ''; });
+  lbCap.hidden = !other; if (other) lbCap.innerHTML = `<b>From another listing</b>${h.label ? ` \u00b7 ${esc(h.label)}` : ''}`;
+  $('.lb-count', lb).textContent = `${lbIdx + 1} / ${lbPhotos.length}${lbPhotos.fp && lbIdx === lbPhotos.length - 1 ? ' · Floor plan' : ''}`;
   const multi = lbPhotos.length > 1;
   $('.lb-prev', lb).style.visibility = $('.lb-next', lb).style.visibility = multi ? 'visible' : 'hidden';
-  if (dir) lbImg.animate([{ opacity: 0.2, transform: `translateX(${dir * 40}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE });
+  if (dir) (isPlan ? lbPlan : lbImg).animate([{ opacity: 0.2, transform: `translateX(${dir * 40}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE });
 }
 function originTransform() {
   if (!lbOrigin || !lbOrigin.isConnected) return null;
@@ -441,9 +490,9 @@ function originTransform() {
   const sc = Math.max(o.width / s.width, 0.05);
   return `translate(${o.left + o.width / 2 - (s.left + s.width / 2)}px, ${o.top + o.height / 2 - (s.top + s.height / 2)}px) scale(${sc})`;
 }
-function openLightbox(photos, idx, origin) {
+function openLightbox(photos, idx, origin, ret = null) {
   if (!photos.length) return;
-  lbPhotos = photos; lbOrigin = origin;
+  lbPhotos = photos; lbOrigin = origin; lbReturn = ret;
   lb.hidden = false;
   lbShow(idx);
   const t = originTransform() || 'scale(.9)';
@@ -460,7 +509,8 @@ function closeLightbox() {
   const a = lbStage.animate([{ transform: 'none', opacity: 1 }, { transform: t, opacity: 0 }], { duration: 240, easing: EASE, fill: 'forwards' });
   $('.lb-bg', lb).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: EASE, fill: 'forwards' });
   $$('.lb-btn, .lb-count', lb).forEach((b) => b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: EASE, fill: 'forwards' }));
-  a.onfinish = () => { lb.hidden = true; lbClosing = false; lb.getAnimations({ subtree: true }).forEach((x) => x.cancel()); lbOrigin?.focus?.({ preventScroll: true }); };
+  a.onfinish = () => { lb.hidden = true; lbClosing = false; lb.getAnimations({ subtree: true }).forEach((x) => x.cancel());
+    if (lbReturn) { const r = lbReturn; lbReturn = null; openFloorplan(r.id, r.tab); } else lbOrigin?.focus?.({ preventScroll: true }); };
 }
 $('.lb-close', lb).addEventListener('click', closeLightbox);
 $('.lb-prev', lb).addEventListener('click', () => lbShow(lbIdx - 1, -1));
@@ -483,7 +533,7 @@ lbStage.addEventListener('pointerup', (e) => {
 lbStage.addEventListener('pointercancel', () => { sx = null; });
 function wireLb(el) {
   const l = listings.find((x) => x.id === el.dataset.lb);
-  if (l) openLightbox(photosOf(l), +el.dataset.i || 0, el);
+  if (l) openLightbox(slidesOf(l), +el.dataset.i || 0, el);
 }
 document.addEventListener('click', (e) => { const p = e.target.closest('.ph[data-lb]'); if (p) wireLb(p); });
 document.addEventListener('keydown', (e) => {
@@ -503,12 +553,16 @@ function tileLayer() {
 const chev = (d) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 // Popup photo strip: swipe/trackpad-scroll natively (scroll-snap), arrows for mouse, tap opens the gallery at that photo.
 function popPhotos(l) {
-  const p = photosOf(l);
+  const p = slidesOf(l);
   if (p.length < 2) return photoHtml(l, mid);
-  const id = esc(l.id);
-  const slide = (h, i, clone) => `<div class="ph" data-lb="${id}" data-i="${i}" role="button" tabindex="${clone ? -1 : 0}"${clone ? ' aria-hidden="true"' : ''} aria-label="Open photo ${i + 1} of ${esc(l.address)}"><img src="${mid(h)}" alt="" loading="${clone ? 'eager' : 'lazy'}" decoding="async" draggable="false"></div>`;
-  // Loops forever: a copy of the last photo sits before the first and a copy of the first after the last; wireCarousel jumps off them.
-  const last = p.length - 1;
+  const id = esc(l.id), last = p.length - 1, listingPlan = planOf(l)?.source === 'listing';
+  // The last slide is the floor plan: an AI plan is drawn as SVG, a listing plan is the listing's own photo.
+  const slide = (s, i, clone) => {
+    const plan = typeof s !== 'string' && !!s.plan, other = typeof s !== 'string' && !plan, tag = plan ? 'AI estimate' : other ? 'From another listing' : listingPlan && i === last ? 'Floor plan' : '';
+    return `<div class="ph${plan ? ' plan' : ''}"${other && s.label ? ` title="${esc(s.label)}"` : ''} data-lb="${id}" data-i="${i}" role="button" tabindex="${clone ? -1 : 0}"${clone ? ' aria-hidden="true"' : ''} aria-label="${plan || (tag && !other) ? 'Open floor plan' : `Open photo ${i + 1}`} of ${esc(l.address)}">`
+      + (plan ? renderPlan(s.plan) : `<img src="${other ? esc(s.url) : mid(s)}" alt="${other ? esc(s.label) : ''}" loading="${clone ? 'eager' : 'lazy'}" decoding="async" draggable="false">`) + (tag ? `<span class="fp-tag${other ? ' other' : ''}">${tag}</span>` : '') + '</div>';
+  };
+  // Loops forever: a copy of the last slide sits before the first and a copy of the first after the last; wireCarousel jumps off them.
   return `<div class="pcar"><div class="pcar-track">${slide(p[last], last, true)}${p.map((h, i) => slide(h, i)).join('')}${slide(p[0], 0, true)}</div>
     <button class="pcar-btn prev" aria-label="Previous photo">${chev('M15 5l-7 7 7 7')}</button><button class="pcar-btn next" aria-label="Next photo">${chev('M9 5l7 7-7 7')}</button><span class="pcar-n">1 / ${p.length}</span></div>`;
 }
@@ -531,8 +585,8 @@ function wireCarousel(car) {
   }, { passive: true });
 }
 function popupHtml(l) {
-  return `<div class="pop">${popPhotos(l)}<h4>${title(l)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
-    <div class="sub">${miHtml(l)}</div>${chipsRow(l)}${notesHtml(l)}<div class="pfoot">${zlink(l)}${editBtn(l)}</div></div>`;
+  return `<div class="pop" data-lid="${esc(l.id)}">${popPhotos(l)}<h4 data-ed="address">${title(l)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
+    <div class="sub miline">${priChip(l)}${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${notesHtml(l)}<div class="pfoot">${zlink(l)}${fpBtn(l)}${editBtn(l)}</div></div>`;
 }
 function wirePopup(el) {
   $$('.ph[data-lb]', el).forEach((p) => p.addEventListener('click', (ev) => { ev.stopPropagation(); wireLb(p); }));
@@ -552,11 +606,75 @@ function ensureMap() {
   map.on('popupopen', (e) => {
     const el = e.popup.getElement();
     wirePopup(el);
+    { const pe = $('.pop', el); if (pe) fillNear(pe, byId(pe.dataset.lid)); }
+    e.popup._hover = hoverOpen;
+    placePopup(e.popup, !hoverOpen);
+    const wrap = $('.leaflet-popup-content-wrapper', el);
+    e.popup._ro = new ResizeObserver(() => { if (wrap.offsetHeight !== e.popup._ph || wrap.offsetWidth !== e.popup._pw) placePopup(e.popup, false); }); // content grew or shrank (a size chip hid, a photo loaded)
+    e.popup._ro.observe(wrap);
     el.addEventListener('click', onAction); // Leaflet popups may swallow clicks before they reach document
     const id = [...markers].find(([, m]) => m === e.popup._source)?.[0];
     if (id) selectMini(id);
   });
-  map.on('popupclose', () => selectMini(null));
+  map.on('popupclose', (e) => { e.popup._ro?.disconnect(); selectMini(null); });
+  map.on('zoomend resize', () => map._popup && placePopup(map._popup, false));
+}
+/* Keep a popup inside the map: show it below the pin when it would run off the top, slide it sideways when it would run off an edge
+   (the tip keeps pointing at the pin). A click or side-list open may also pan the map for a popup taller than the room; hover never moves the map. */
+let hoverOpen = false;
+function placePopup(pop, pan) {
+  const el = pop.getElement(), src = pop._source;
+  if (!el || !src || !map) return;
+  const wrap = $('.leaflet-popup-content-wrapper', el), pin = src.getElement();
+  if (!wrap || !pin) return;
+  const PAD = 8, TIP = 20, base = pop._base ||= L.point(pop.options.offset), box = () => map.getContainer().getBoundingClientRect();
+  const set = (x, y) => { pop.options.offset = base.add([x, y]); pop._updatePosition(); }; // not update(): that would rebuild the content and lose the carousel wiring
+  set(0, 0);
+  let r = wrap.getBoundingClientRect(), c = box();
+  const pr = pin.getBoundingClientRect();
+  const overTop = r.top - TIP - c.top < PAD; // the tip is part of the popup's height on whichever side it sits
+  const roomAbove = pr.top - c.top - PAD, roomBelow = c.bottom - pr.bottom - PAD;
+  const below = overTop && roomBelow > roomAbove;
+  const oy = below ? pr.bottom + TIP - r.top : 0;
+  let ox = 0;
+  if (r.left - c.left < PAD) ox = PAD - (r.left - c.left); else if (r.right > c.right - PAD) ox = c.right - PAD - r.right;
+  set(ox, oy);
+  // Neither side has room: a click pans the map (below); a hover must not move the map, so slide the popup over the pin instead.
+  let slid = false;
+  if (!pan && pop._hover) {
+    const q = wrap.getBoundingClientRect(), top = q.top - (below ? TIP : 0) - c.top, bot = q.bottom + (below ? 0 : TIP) - c.bottom;
+    const dy = top < PAD ? PAD - top : bot > -PAD ? -PAD - bot : 0;
+    if (dy) { set(ox, oy + dy); slid = true; }
+  }
+  const half = wrap.offsetWidth / 2, tipx = -ox;
+  el.classList.toggle('below', below);
+  el.classList.toggle('notip', slid || Math.abs(tipx) > half - TIP);
+  el.style.setProperty('--tipx', tipx + 'px');
+  pop._ph = wrap.offsetHeight; pop._pw = wrap.offsetWidth;
+  if (!pan) return;
+  r = wrap.getBoundingClientRect(); c = box();
+  const top = r.top - (below ? TIP : 0), bottom = r.bottom + (below ? 0 : TIP);
+  if (top - c.top < PAD) map.panBy([0, top - c.top - PAD]); else if (bottom > c.bottom - PAD) map.panBy([0, bottom - c.bottom + PAD]);
+}
+/* ---------- Nearest subway station (the map overlay itself lives in subway.js, which sets window.subwayData) ---------- */
+const bullet = (r, colors) => {
+  const c = colors[r] || '#6e6e73', n = parseInt(c.slice(1), 16), lum = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+  return `<i class="rb" style="--c:${c};--t:${lum > 150 ? '#000' : '#fff'}">${esc(r)}</i>`;
+};
+// Nearest station to a listing (straight-line, so approximate), filled into the popup's .near line.
+function fillNear(pop, l) {
+  const el = $('.near', pop), p = l && posOf(l);
+  if (!el) return;
+  const sub = window.subwayData;
+  if (!sub?.stations?.length || !p) { el.innerHTML = ''; return; }
+  const colors = {};
+  (sub.lines || []).forEach((ln) => String(ln.routes || '').split(/\s+/).filter(Boolean).forEach((r) => { colors[r] ||= ln.color; }));
+  let best = null;
+  for (const st of sub.stations) {
+    const dx = (st.lng - p[1]) * Math.cos(p[0] * Math.PI / 180), dy = st.lat - p[0], d = Math.hypot(dx, dy) * 69.09; // degrees -> miles
+    if (!best || d < best.d) best = { d, st };
+  }
+  el.innerHTML = best ? `<span title="Straight-line distance, approximate">Nearest: ${esc(best.st.name)} ${(best.st.routes || []).map((r) => bullet(r, colors)).join('')} \u00b7 \u2248${best.d.toFixed(2)} mi</span>` : '';
 }
 function selectMini(id) {
   selected = id;
@@ -565,13 +683,17 @@ function selectMini(id) {
 function addMarker(l) {
   const p = posOf(l);
   if (!p || markers.has(l.id)) return false;
-  const m = L.marker(p, { icon: pinIcon(l), title: l.address }).bindPopup(popupHtml(l), { maxWidth: 240 });
+  const m = L.marker(p, { icon: pinIcon(l), title: l.address }).bindPopup(popupHtml(l), { maxWidth: 240, autoPan: false }); // placePopup keeps it in view
   // Hover opens the popup (mouse only); it stays open so you can move into it, and closes when another opens or you click the map.
   // No auto-pan on hover, or the map would slide under the cursor onto other pins.
   m.on('mouseover', () => {
     if (!matchMedia('(hover: hover)').matches || m.isPopupOpen()) return;
-    const o = m.getPopup().options; o.autoPan = false; m.openPopup(); o.autoPan = true;
+    hoverOpen = true; m.openPopup(); hoverOpen = false;
   });
+  // Leaflet's own marker click toggles the popup, so a click right after a hover would close it. A click only ever opens or keeps it open;
+  // it closes via the popup's ×, Esc, a map click, or another pin.
+  m.off('click', m._openPopup);
+  m.on('click', () => { if (!m.isPopupOpen()) m.openPopup(); else { m.getPopup()._hover = false; placePopup(m.getPopup(), true); } });
   m.addTo(markerLayer);
   markers.set(l.id, m);
   return true;
@@ -606,6 +728,7 @@ function updateMarker(l, chipOnly) {
       const t = document.createElement('template'); t.innerHTML = html;
       [...pop.children].slice(1).forEach((c) => c.remove());
       pop.append(...[...t.content.firstElementChild.children].slice(1));
+      fillNear(pop, l);
     }
     return;
   }
@@ -684,7 +807,7 @@ $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button
 
 /* ---------- Editing (saved in this browser only, in ah.edits) ---------- */
 const SNAP_F = [...Object.values(RAW), ...SZ];
-const CHIP_F = new Set(['yard', 'basement', 'pri', ...SZ]);
+const CHIP_F = new Set(['yard', 'basement', 'pri', 'address', 'priceRaw', 'notes', 'shared', ...SZ]); // fields patched in place (see patchEl)
 // Run an edit, then update the UI. If only chip-type fields changed, listing elements are patched in place (photos untouched).
 function applyEdit(l, mutate) {
   const before = SNAP_F.map((f) => l[f]);
@@ -702,7 +825,7 @@ function saveEdits(l, vals) {
 function resetEdits(l) {
   applyEdit(l, () => { delete edits[l.id]; store.set('edits', edits); });
 }
-const sizeState = (root) => root && Object.fromEntries(['ysize', 'bsize'].map((k) => { const c = $(`[data-f="${k}"]`, root); return [k, c && { hid: c.classList.contains('hid'), w: c.offsetWidth }]; }));
+const sizeState = (root) => root && Object.fromEntries(['ysize', 'shared', 'bsize'].map((k) => { const c = $(`[data-f="${k}"]`, root); return [k, c && { hid: c.classList.contains('hid'), w: c.offsetWidth }]; }));
 // Fade/scale a size chip in or out when its Yard/Basement flips to or from "No" (the new chip is already in its final state).
 function animSizeChips(root, was) {
   if (!root || !was) return;
@@ -718,9 +841,15 @@ function animSizeChips(root, was) {
 }
 // Swap only the text-ish parts of an existing row / card / mini row / popup body: chips, title, dot. Photos stay as they are.
 function patchEl(e, l) {
+  const pc = $('.chip.pri', e); // the priority chip lives beside the price / miles text, outside .chips-row
+  if (pc) { const t = document.createElement('template'); t.innerHTML = priChip(l); const n = t.content.firstElementChild; pc.replaceWith(n); n.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 220, easing: EASE }); }
   const cr = $('.chips-row', e);
   if (cr) { const t = document.createElement('template'); t.innerHTML = chipsRow(l); const n = t.content.firstElementChild; cr.replaceWith(n); n.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 220, easing: EASE }); }
-  const h = $('h3, h4', e); if (h) h.innerHTML = title(l);
+  const h = $('h3, h4', e); if (h && !$('.inl', h)) h.innerHTML = title(l);
+  const nt = $('.notes', e); if (nt && !$('.inl', nt)) { nt.textContent = l.notes || 'Add note'; nt.classList.toggle('empty', !l.notes); }
+  const pr = $('.price', e); if (pr && !$('.inl', pr)) { pr.className = l.price != null ? 'price' : 'price off'; pr.textContent = l.price != null ? l.priceRaw : l.priceRaw || 'No price'; }
+  if (e.classList.contains('row')) e.classList.toggle('off', l.price == null);
+  const ms = $('.mini .s, .s', e); if (ms && e.classList.contains('mini')) ms.innerHTML = `${priDot(l.pri)}${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}`;
   const t2 = $('.t', e); if (t2) t2.innerHTML = `${aiChip(l)}${esc(l.address)}${edMark(l)}`;
   const d = $('.dotc', e); if (d) d.outerHTML = priDot(l.pri);
 }
@@ -754,10 +883,10 @@ function openChipPop(chip) {
   if (!l) return;
   if (cpopFor?.chip === chip) return closeChipPop();
   const sz = SZ.includes(k), pri = k === 'pri';
-  const opts = (sz ? ['Big', 'Mid', 'Small', 'N/A'] : pri ? PRI : ['Yes', 'Maybe', 'No']).map((v) => [v, v]);
+  const opts = (sz ? ['Big', 'Med', 'Small', 'N/A'] : pri ? PRI : ['Yes', 'Maybe', 'No']).map((v) => [v, v]);
   if (pri) opts.push(['', 'Untagged']); else if (!sz) opts.push(['', 'Clear']);
   cpop.innerHTML = opts.map(([v, t]) => `<button type="button" role="menuitem" data-v="${v}" class="${pri ? v === l.pri : v && v === l[k] ? 'on' : ''}"${!pri && !v && !l[k] ? ' disabled' : ''}>`
-    + (pri ? priDot(v) : `<span class="dotc" style="--c:${sz ? ({ Big: 'var(--yes)', Mid: 'var(--maybe)', Small: 'var(--no)' })[v] || 'var(--unk)' : v ? colorVar(v) : 'transparent'}"></span>`) + `${t}${ck}</button>`).join('');
+    + (pri ? priDot(v) : `<span class="dotc" style="--c:${sz ? ({ Big: 'var(--yes)', Med: 'var(--maybe)', Small: 'var(--no)' })[v] || 'var(--unk)' : v ? colorVar(v) : 'transparent'}"></span>`) + `${t}${ck}</button>`).join('');
   cpopFor = { l, k, chip };
   cpop.hidden = false;
   const r = chip.getBoundingClientRect(), w = cpop.offsetWidth, h = cpop.offsetHeight;
@@ -789,17 +918,76 @@ addEventListener('scroll', closeChipPop, true);
 addEventListener('resize', closeChipPop);
 
 function onAction(e) {
-  const c = e.target.closest('.chip.edit'), b = e.target.closest('[data-edit]');
-  if (!c && !b) return;
+  const c = e.target.closest('.chip.edit'), b = e.target.closest('[data-edit]'), f = e.target.closest('[data-fp]');
+  if (!c && !b && !f) return;
   e.stopPropagation();
-  if (c) openChipPop(c); else openEdit(b.dataset.edit);
+  if (c) openChipPop(c); else if (b) openEdit(b.dataset.edit); else openFloorplan(f.dataset.fp);
 }
 document.addEventListener('click', onAction);
 
+/* Inline editing: double-click (touch: double-tap) or Alt-click a listing's address, price or notes to edit it in place.
+   Enter or clicking away saves to ah.edits, Shift+Enter adds a line in notes, Esc cancels. Elements are patched, never rebuilt. */
+const INL_NAME = { address: 'Address', price: 'Price', notes: 'Notes' };
+const priceOk = (v) => !v || /\d/.test(v) || /^(off market|no price|n\/?a|tbd|call|\?)$/i.test(v);
+let inl = null;
+function startInline(el) {
+  const f = el.dataset.ed, host = el.closest('[data-id], .pop[data-lid]'), l = host && byId(host.dataset.id || host.dataset.lid);
+  if (!l || inl || !INL_NAME[f]) return;
+  closeChipPop(); closeCmenu();
+  const multi = f === 'notes', cur = f === 'address' ? (l.address === '(no address)' ? '' : l.address) : f === 'price' ? l.priceRaw : l.notes;
+  const ed = document.createElement(multi ? 'textarea' : 'input');
+  ed.className = 'inl'; ed.value = cur; ed.setAttribute('aria-label', INL_NAME[f]);
+  if (multi) ed.rows = 1; else { ed.type = 'text'; ed.autocomplete = 'off'; }
+  const keep = el.innerHTML;
+  const grow = () => { if (multi) { ed.style.height = 'auto'; ed.style.height = ed.scrollHeight + 'px'; } else if (f === 'price') ed.style.width = Math.max(8, ed.value.length + 2) + 'ch'; };
+  let done = false;
+  const finish = (save, blur) => {
+    if (done) return;
+    const v = ed.value.trim();
+    if (save && f === 'price' && !priceOk(v)) { if (!blur) { ed.setAttribute('aria-invalid', 'true'); return; } save = false; }
+    done = true; inl = null;
+    el.classList.remove('editing'); el.innerHTML = keep;
+    const val = f === 'address' ? v || '(no address)' : v;
+    if (save && val !== (f === 'address' ? l.address : cur)) {
+      saveEdits(l, { [f]: val });
+      el.animate([{ backgroundColor: 'color-mix(in srgb, var(--accent) 30%, transparent)' }, { backgroundColor: 'transparent' }], { duration: 700, easing: EASE });
+    }
+  };
+  ed.addEventListener('keydown', (e) => {
+    e.stopPropagation(); // the map would pan on arrows and close the popup on Esc
+    if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    else if (e.key === 'Enter' && !e.isComposing && !(multi && e.shiftKey)) { e.preventDefault(); finish(true); }
+  });
+  ed.addEventListener('input', () => { ed.removeAttribute('aria-invalid'); grow(); });
+  ed.addEventListener('blur', () => finish(true, true));
+  inl = ed;
+  el.classList.add('editing'); el.replaceChildren(ed);
+  grow(); ed.focus({ preventScroll: true }); ed.setSelectionRange(ed.value.length, ed.value.length);
+}
+// Capture phase, so it still runs inside map popups (Leaflet stops dblclick there) and stops the map's double-click zoom.
+document.addEventListener('dblclick', (e) => {
+  const el = e.target.closest?.('[data-ed]');
+  if (!el || e.target.closest('.inl')) return;
+  e.preventDefault(); e.stopPropagation(); getSelection()?.removeAllRanges(); startInline(el);
+}, true);
+document.addEventListener('click', (e) => {
+  const el = e.altKey && e.target.closest?.('[data-ed]');
+  if (!el || e.target.closest('.inl')) return;
+  e.preventDefault(); e.stopPropagation(); startInline(el);
+}, true);
+let lastTap = null;
+document.addEventListener('pointerup', (e) => {
+  if (e.pointerType !== 'touch') return;
+  const el = e.target.closest?.('[data-ed]');
+  if (!el || e.target.closest('.inl')) { lastTap = null; return; }
+  if (lastTap && lastTap.el === el && Date.now() - lastTap.t < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) { lastTap = null; startInline(el); }
+  else lastTap = { el, t: Date.now(), x: e.clientX, y: e.clientY };
+}, true);
+
 /* Context menu: right-click (or ~500ms touch long-press) on a pin, mini row, list row or board card.
    Every dropdown option in one place; picks save immediately and update in place; the menu stays open. */
-const SIZES = ['Big', 'Mid', 'Small', 'N/A'], YNM = ['Yes', 'Maybe', 'No'];
-const CM = [['pri', 'Priority', [...PRI, ''], (v) => v || 'Untagged'], ['yard', 'Yard', YNM], ['ysize', 'Yard size', SIZES], ['basement', 'Basement', YNM], ['bsize', 'Basement size', SIZES], ['lsize', 'Living room size', SIZES]];
+const SIZES = ['Big', 'Med', 'Small', 'N/A'], YNM = ['Yes', 'Maybe', 'No'];
+const CM = [['pri', 'Priority', [...PRI, ''], (v) => v || 'Untagged'], ['yard', 'Yard', YNM], ['shared', 'Shared yard', ['Yes', 'No', ''], (v) => v || 'Auto'], ['ysize', 'Yard size', SIZES], ['basement', 'Basement', YNM], ['bsize', 'Basement size', SIZES], ['lsize', 'Living room size', SIZES]];
 const cmenu = document.createElement('div');
 cmenu.className = 'cmenu'; cmenu.hidden = true; cmenu.setAttribute('role', 'menu');
 document.body.appendChild(cmenu);
@@ -896,7 +1084,7 @@ addEventListener('scroll', (e) => { if (!carScroll(e)) lpCancel(); }, true);
 /* Edit dialog */
 const dlg = $('#edit-dlg'), form = $('form', dlg), ef = form.elements;
 const NUMF = ['rooms', 'baths', 'mi'];
-const SEGS = { pri: 'pri', yard: 'yard', basement: 'basement', ysize: 'ysize', bsize: 'bsize', lsize: 'lsize' };
+const SEGS = { pri: 'pri', yard: 'yard', shared: 'shared', basement: 'basement', ysize: 'ysize', bsize: 'bsize', lsize: 'lsize' };
 const segVal = (k) => $(`#seg-${k} .on`)?.dataset.y ?? '';
 let editing = null, initSz = {}, dlgClosing = false;
 function openEdit(id) {
@@ -911,6 +1099,7 @@ function openEdit(id) {
   syncSizeOff(false);
   initSz = Object.fromEntries(SZ.map((k) => [k, l[k]]));
   SZ.forEach((k) => { $(`#g-${k}`).textContent = l.guess[k] ? ' · guessed from notes' : ''; });
+  $('#g-shared').textContent = l.sharedAuto ? ' · detected from the listing or notes' : '';
   const why = aiWhy(l);
   $('#ed-ai').hidden = !why;
   $('#ed-ai').textContent = why ? `⚠ AI warning: ${why}` : '';
@@ -920,7 +1109,7 @@ function openEdit(id) {
 }
 // Size control is dimmed and disabled while its Yes/No is "No" (the stored size is kept).
 function syncSizeOff() {
-  [['ysize', 'yard'], ['bsize', 'basement']].forEach(([k, f]) => {
+  [['ysize', 'yard'], ['shared', 'yard'], ['bsize', 'basement']].forEach(([k, f]) => {
     const off = segVal(f) === 'No', seg = $(`#seg-${k}`);
     seg.closest('.fld').classList.toggle('off', off);
     $$('button', seg).forEach((b) => { b.disabled = off; });
@@ -955,15 +1144,78 @@ form.addEventListener('click', (e) => {
   const b = e.target.closest('.seg button');
   if (b) { setSeg(b.closest('.seg'), 'y', b.dataset.y); syncSizeOff(); }
 });
+form.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing || !e.target.matches('input, textarea') || (e.target.tagName === 'TEXTAREA' && e.shiftKey)) return;
+  e.preventDefault(); // Enter saves everywhere in the form; Shift+Enter keeps a new line in Notes
+  if (validate()) form.requestSubmit(); else $('[aria-invalid="true"]', form)?.focus();
+});
 form.addEventListener('submit', (e) => {
   e.preventDefault();
   if (!validate()) return;
   const v = (k) => ef[k].value.trim();
-  const vals = { pri: segVal('pri'), address: v('address') || '(no address)', price: v('price'), rooms: v('rooms'), baths: v('baths'), mi: v('mi'), notes: v('notes'), link: v('link'), yard: segVal('yard'), basement: segVal('basement') };
+  const vals = { pri: segVal('pri'), address: v('address') || '(no address)', price: v('price'), rooms: v('rooms'), baths: v('baths'), mi: v('mi'), notes: v('notes'), link: v('link'), yard: segVal('yard'), shared: segVal('shared'), basement: segVal('basement') };
   SZ.forEach((k) => { if (segVal(k) !== initSz[k]) vals[k] = segVal(k); }); // untouched sizes stay guesses
   saveEdits(editing, vals);
   closeDlg();
 });
+
+/* ---------- Floor plan popup ---------- */
+const fpd = $('#fp-dlg'), fpStage = $('#fp-stage'), fpTabs = $('#fp-tabs');
+let fpFor = null, fpTab = null, fpClosing = false;
+function fpShow(tab, animate) {
+  const l = byId(fpFor), plan = planOf(l);
+  fpTab = tab;
+  if (plan.source === 'listing') {
+    const p = photosOf(l);
+    fpStage.innerHTML = `<img class="fp-img" src="${full(p[p.length - 1])}" alt="Floor plan from the listing" draggable="false">`;
+  } else fpStage.innerHTML = renderPlan(plan, tab);
+  setSeg(fpTabs, 't', tab);
+  if (animate) fpStage.firstElementChild?.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE });
+}
+function openFloorplan(id, tab) {
+  const l = byId(id), plan = l && planOf(l);
+  if (!plan || fpd.open) return;
+  closeChipPop(); closeCmenu();
+  fpFor = l.id;
+  const ai = plan.source === 'ai', panels = ai ? planPanels(plan) : [];
+  $('#fp-title').textContent = l.address;
+  $('#fp-sub').innerHTML = ai ? aiTag(plan) : '<span class="fp-src">Floor plan from the listing</span>';
+  const hasPh = panels.some((p) => p.rooms.some((r) => r.photos?.length));
+  $('#fp-info').innerHTML = ai ? `<p class="fp-sum">${esc(planSummary(plan))}</p>${plan.note ? `<p class="fp-note">${esc(plan.note)}</p>` : ''}<p class="fp-note">Sizes are estimated from the photos${hasPh ? '. Tap a room to see its photos.' : '.'}</p>`
+    : '<p class="fp-note">Tap the plan to zoom in or out.</p>';
+  fpTabs.hidden = panels.length < 2;
+  fpTabs.style.setProperty('--n', panels.length);
+  fpTabs.innerHTML = '<span class="ind"></span>' + panels.map((p) => `<button type="button" role="tab" data-t="${p.id}">${esc(p.title)}</button>`).join('');
+  fpShow(panels.some((p) => p.id === tab) ? tab : panels[0]?.id, false);
+  fpd.showModal();
+}
+function closeFp(then) {
+  if (!fpd.open || fpClosing) return;
+  fpClosing = true; fpd.classList.add('closing');
+  const done = (e) => {
+    if (e.target !== fpd) return;
+    fpd.removeEventListener('animationend', done);
+    fpd.close(); fpd.classList.remove('closing'); fpClosing = false; fpFor = null;
+    then?.();
+  };
+  fpd.addEventListener('animationend', done);
+}
+fpd.addEventListener('cancel', (e) => { e.preventDefault(); closeFp(); });
+fpd.addEventListener('click', (e) => { if (e.target === fpd) closeFp(); });
+$('#fp-close').addEventListener('click', () => closeFp());
+fpTabs.addEventListener('click', (e) => { const b = e.target.closest('button[data-t]'); if (b && b.dataset.t !== fpTab) fpShow(b.dataset.t, true); });
+function fpPick(e) {
+  const l = byId(fpFor), img = e.target.closest('.fp-img'), room = e.target.closest('[data-ph]');
+  if (img) {
+    const z = img.classList.toggle('zoom');
+    if (z) img.addEventListener('transitionend', () => fpStage.scrollTo({ left: (fpStage.scrollWidth - fpStage.clientWidth) / 2, top: (fpStage.scrollHeight - fpStage.clientHeight) / 2, behavior: 'smooth' }), { once: true });
+  } else if (room && l) {
+    const ret = { id: l.id, tab: fpTab };
+    closeFp(() => openLightbox(slidesOf(l), +room.dataset.ph.split(',')[0], null, ret)); // gallery opens on that room's first photo; closing it brings the plan back
+  }
+}
+fpStage.addEventListener('click', fpPick);
+fpStage.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-ph]')) { e.preventDefault(); fpPick(e); } });
 
 /* ---------- Data loading ---------- */
 function renderAll() {
@@ -973,9 +1225,11 @@ async function load() {
   if (loading) return;
   loading = true; renderHeader();
   try {
+    // Floor plans are small: fetch every one in parallel with the sheet so buttons and last-slides are known before the first render.
     const [res, ex] = await Promise.all([
       fetch(SHEET_CSV, { cache: 'no-store' }),
-      fetch('data/extra.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+      fetch('data/extra.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
+        .then(async (j) => { await Promise.all(Object.keys(j).map(loadPlan)); return j; }),
     ]);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const next = toListings(await res.text());

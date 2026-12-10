@@ -54,6 +54,9 @@ async function fetchListing(zpid) {
   const altered = (json.match(/"digitallyAltered":"?(true|yes)"?/gi) || []).length;
   if (hit) out.ai = { why: `Listing says: "${hit[0].trim().slice(0, 140)}"` };
   else if (altered) out.ai = { why: `Zillow marks ${altered} photo${altered > 1 ? 's' : ''} as digitally altered` };
+  // Shared yard: only when the listing says so outright (most yards here are private, so no mention = private).
+  const sh = desc.match(/[^.!?\n]*\b(shared|common|communal)\s+(back\s?yard|yard|garden|outdoor|patio|courtyard|terrace)[^.!?\n]*|[^.!?\n]*\b(back\s?yard|yard|garden|patio)\s+(is\s+)?shared[^.!?\n]*/i);
+  if (sh) out.shared = { why: `Listing says: "${sh[0].trim().slice(0, 140)}"` };
   return out;
 }
 
@@ -74,7 +77,8 @@ for (const [i, z] of zpids.entries()) {
       if (attempt) failed.push(`${z} (${e.message})`); else await sleep(1500);
     }
   }
-  if (res) { extra[z] = res; ok++; console.log(`ok ${z} photos=${res.photos.length}`); }
+  // Keep hand-added photos from other sources ("outside") across re-runs.
+  if (res) { if (extra[z]?.outside) res.outside = extra[z].outside; extra[z] = res; ok++; console.log(`ok ${z} photos=${res.photos.length}`); }
 }
 extra._generated = new Date().toISOString();
 await mkdir(dirname(OUT), { recursive: true });

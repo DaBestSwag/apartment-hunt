@@ -177,7 +177,10 @@
   ],
   "lat": 40.685947,
   "lng": -73.92358,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "shared": {
+   "why": "Listing says: \"Spacious 3BR Duplex with Shared Backyard + Massive Basement in Bed-Stuy\""
+  }
  },
  "466908742": {
   "photos": [
@@ -251,7 +254,10 @@
   ],
   "lat": 40.68888,
   "lng": -73.91364,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "shared": {
+   "why": "Listing says: \"Outside, residents enjoy access to a shared courtyard space with convenient subway transit just blocks away\""
+  }
  },
  "2058236607": {
   "photos": [
@@ -322,7 +328,10 @@
   ],
   "lat": 40.703583,
   "lng": -73.92778,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "shared": {
+   "why": "Listing says: \"This bright pre-war unit features direct shared backyard access\""
+  }
  },
  "2078021113": {
   "photos": [
@@ -335,7 +344,16 @@
   ],
   "lat": 40.70046,
   "lng": -73.91563,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "shared": {
+   "why": "Listing says: \"Back yard is shared with both first floor units, party with the neighbors\""
+  },
+  "outside": [
+   {
+    "url": "https://img.zumpercdn.com/185881250/1280x960",
+    "label": "Backyard: older listing for unit 1R, same building (Zumper)"
+   }
+  ]
  },
  "2078599515": {
   "photos": [
@@ -381,6 +399,9 @@
   "status": "FOR_RENT",
   "ai": {
    "why": "Listing says: \"PLEASE NOTE: Photos may be of a similar unit and have been virtually staged to illustrate potential interior design possibilities and are of\""
+  },
+  "shared": {
+   "why": "Listing says: \"Bushwick Duplex Spacious Lower Level + Shared Garden\""
   }
  },
  "2082455378": {
@@ -427,7 +448,10 @@
   ],
   "lat": 40.703583,
   "lng": -73.92778,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "shared": {
+   "why": "Listing says: \"Shared outdoor space is the standout here\""
+  }
  },
  "2097954995": {
   "photos": [
@@ -464,7 +488,10 @@
   ],
   "lat": 40.69634,
   "lng": -73.92039,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "shared": {
+   "why": "Listing says: \"- Direct backyard access (backyard shared with only 1 neighbor)\""
+  }
  },
  "2101643065": {
   "photos": [
@@ -565,5 +592,5 @@
   "lng": -73.929924,
   "status": "FOR_RENT"
  },
- "_generated": "2026-12-10T04:27:43.482Z"
+ "_generated": "2026-12-10T04:57:21.295Z"
 }
