@@ -1,0 +1,567 @@
+// Apartment Hunt dashboard — vanilla JS, no build step.
+const SHEET_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS0bCbNHwNL_ahOEH1tlMmiJ5dE4_KgdLTGcgEqFV-K-hCmipzRMgFnuUY0jAAuXpb-HKH22wOUP5Lu/pub?gid=1976365824&single=true&output=csv';
+const PARK = [40.7031656, -73.923867];
+const PROG = ['To contact', 'Contacted', 'Touring', 'Applied', 'Pass'];
+const EASE = 'cubic-bezier(.2,.8,.2,1)';
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('ah.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('ah.' + k, JSON.stringify(v)); } catch {} },
+};
+
+/* ---------- State ---------- */
+let listings = [];
+let extra = {};
+let updatedAt = null;
+let loadError = null;
+let loading = false;
+const prefs = {
+  view: store.get('view', 'list'),
+  sort: store.get('sort', { key: 'mi', dir: 'asc' }),
+  filters: store.get('filters', { yard: [], basement: [] }),
+  group: store.get('group', 'progress'),
+};
+let board = store.get('board', {});
+let collapsed = store.get('collapsed', {});
+
+/* ---------- CSV ---------- */
+function parseCSV(text) {
+  const rows = [];
+  let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); cell = ''; rows.push(row); row = [];
+    } else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+const ynm = (v) => { const s = String(v || '').trim().toLowerCase(); return s === 'yes' ? 'Yes' : s === 'no' ? 'No' : s === 'maybe' ? 'Maybe' : ''; };
+const num = (v) => { const n = parseFloat(String(v ?? '').replace(/[^\d.]/g, '')); return Number.isFinite(n) ? n : null; };
+
+function toListings(csv) {
+  const rows = parseCSV(csv);
+  const h = {};
+  (rows[0] || []).forEach((n, i) => { const k = n.trim().toLowerCase(); if (!(k in h)) h[k] = i; });
+  const miKey = 'mi - mh' in h ? 'mi - mh' : Object.keys(h).find((k) => k.startsWith('mi'));
+  const get = (r, k) => (k in h ? (r[h[k]] || '').trim() : '');
+  const seen = new Set();
+  const out = [];
+  for (const r of rows.slice(1)) {
+    const link = get(r, 'link');
+    if (!link) continue;
+    const zpid = link.match(/(\d+)_zpid/)?.[1] || '';
+    const id = zpid || link;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const priceRaw = get(r, 'price');
+    out.push({
+      id, zpid, link, address: get(r, 'address') || '(no address)',
+      priceRaw, price: /\$/.test(priceRaw) ? num(priceRaw) : null,
+      roomsRaw: get(r, 'rooms'), rooms: num(get(r, 'rooms')),
+      bathsRaw: get(r, 'bathroom'), baths: num(get(r, 'bathroom')),
+      miRaw: miKey ? get(r, miKey) : '', mi: miKey ? num(get(r, miKey)) : null,
+      yard: ynm(get(r, 'yard')), basement: ynm(get(r, 'basement')), notes: get(r, 'notes'),
+    });
+  }
+  return out;
+}
+
+/* ---------- Photos / geo ---------- */
+const thumb = (h) => `https://photos.zillowstatic.com/fp/${h}-cc_ft_384.webp`;
+const mid = (h) => `https://photos.zillowstatic.com/fp/${h}-cc_ft_768.webp`;
+const full = (h) => `https://photos.zillowstatic.com/fp/${h}-uncropped_scaled_within_1536_1152.webp`;
+const photosOf = (l) => extra[l.zpid]?.photos || [];
+const geoCache = store.get('geo', {});
+const posOf = (l) => {
+  const e = extra[l.zpid];
+  if (e && Number.isFinite(e.lat) && Number.isFinite(e.lng)) return [e.lat, e.lng];
+  const g = geoCache[l.address];
+  return g ? [g.lat, g.lng] : null;
+};
+
+/* ---------- Small renderers ---------- */
+const chip = (label, v) => `<span class="chip ${v ? v.toLowerCase() : 'unknown'}">${label}: ${v || '?'}</span>`;
+const priceHtml = (l) => (l.price != null ? `<span class="price">${esc(l.priceRaw)}</span>` : `<span class="price off">${esc(l.priceRaw || 'No price')}</span>`);
+const bedbath = (l) => {
+  const r = l.rooms != null ? `${l.rooms} bd` : l.roomsRaw ? esc(l.roomsRaw) : '';
+  const b = l.baths != null ? `${l.baths} ba` : l.bathsRaw ? esc(l.bathsRaw) : '';
+  return [r, b].filter(Boolean).join(' · ');
+};
+const miHtml = (l) => (l.mi != null ? `${l.mi} mi to park` : '');
+const zlink = (l) => `<a class="zlink" href="${esc(l.link)}" target="_blank" rel="noopener">View on Zillow ↗</a>`;
+const photoHtml = (l, size = thumb) => {
+  const p = photosOf(l);
+  if (!p.length) return `<div class="ph none"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9H3z"/></svg><span>No photos</span></div>`;
+  return `<div class="ph" data-lb="${esc(l.id)}" role="button" tabindex="0" aria-label="Open photos of ${esc(l.address)}"><img src="${size(p[0])}" alt="" loading="lazy" decoding="async"><span class="n">${p.length}</span></div>`;
+};
+
+const rowCache = new Map(), cardCache = new Map(), miniCache = new Map();
+function rowEl(l) {
+  let e = rowCache.get(l.id);
+  if (e) return e;
+  e = document.createElement('article');
+  e.className = 'row' + (l.price == null ? ' off' : '');
+  e.dataset.id = l.id;
+  e.innerHTML = `${photoHtml(l)}<div class="info"><h3>${esc(l.address)}</h3>
+    <div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span><span class="sub">${miHtml(l)}</span></div>
+    <div class="chips-row">${chip('Yard', l.yard)}${chip('Basement', l.basement)}</div>
+    ${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}${zlink(l)}</div>`;
+  rowCache.set(l.id, e);
+  return e;
+}
+const gripSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.8"/><circle cx="15" cy="6" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="18" r="1.8"/><circle cx="15" cy="18" r="1.8"/></svg>';
+function cardEl(l) {
+  let e = cardCache.get(l.id);
+  if (e) return e;
+  e = document.createElement('div');
+  e.className = 'card';
+  e.dataset.id = l.id;
+  e.innerHTML = `${photoHtml(l, mid)}<span class="handle" aria-label="Drag to move">${gripSvg}</span>
+    <div class="body"><h4>${esc(l.address)}</h4>
+    <div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span><span class="sub">${miHtml(l)}</span></div>
+    <div class="chips-row">${chip('Yard', l.yard)}${chip('Basement', l.basement)}</div></div>`;
+  cardCache.set(l.id, e);
+  return e;
+}
+const colorVar = (v) => (v === 'Yes' ? 'var(--yes)' : v === 'No' ? 'var(--no)' : v === 'Maybe' ? 'var(--maybe)' : 'var(--unk)');
+function miniEl(l) {
+  let e = miniCache.get(l.id);
+  if (e) return e;
+  e = document.createElement('button');
+  e.type = 'button';
+  e.className = 'mini';
+  e.dataset.id = l.id;
+  const p = photosOf(l);
+  e.innerHTML = `<div class="ph ${p.length ? '' : 'none'}">${p.length ? `<img src="${thumb(p[0])}" alt="" loading="lazy">` : ''}</div>
+    <div><div class="t">${esc(l.address)}</div><div class="s"><span class="dotc" style="--c:${colorVar(l.yard)}"></span>${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}</div></div>`;
+  miniCache.set(l.id, e);
+  return e;
+}
+
+/* ---------- FLIP: animate reorders, enters and leaves ---------- */
+function flip(root, mutate) {
+  const first = new Map();
+  $$('[data-id]', root).forEach((e) => first.set(e.dataset.id, { r: e.getBoundingClientRect(), e }));
+  mutate();
+  const seen = new Set();
+  $$('[data-id]', root).forEach((e) => {
+    const id = e.dataset.id;
+    seen.add(id);
+    const f = first.get(id);
+    if (!f) {
+      e.animate([{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
+      return;
+    }
+    const r = e.getBoundingClientRect();
+    const dx = f.r.left - r.left, dy = f.r.top - r.top;
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+      e.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 300, easing: EASE });
+    }
+  });
+  first.forEach((f, id) => {
+    if (seen.has(id) || !f.r.width || !f.r.height) return;
+    const g = f.e.cloneNode(true);
+    Object.assign(g.style, { position: 'fixed', left: f.r.left + 'px', top: f.r.top + 'px', width: f.r.width + 'px', height: f.r.height + 'px', margin: 0, pointerEvents: 'none', zIndex: 5 });
+    document.body.appendChild(g);
+    g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }], { duration: 200, easing: EASE }).onfinish = () => g.remove();
+  });
+}
+
+/* ---------- Collapsibles ---------- */
+function setCollapsed(name, closed, animate = true) {
+  collapsed[name] = closed;
+  store.set('collapsed', collapsed);
+  const box = document.querySelector(`[data-collapsible="${CSS.escape(name)}"]`);
+  const btn = document.querySelector(`[data-collapse="${CSS.escape(name)}"]`);
+  if (box) {
+    if (!animate) box.style.transition = 'none';
+    box.dataset.open = String(!closed);
+    if (!animate) { box.offsetHeight; box.style.transition = ''; }
+  }
+  if (btn) btn.setAttribute('aria-expanded', String(!closed));
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-collapse]');
+  if (b) setCollapsed(b.dataset.collapse, b.getAttribute('aria-expanded') === 'true');
+});
+$$('[data-collapse]').forEach((b) => setCollapsed(b.dataset.collapse, !!collapsed[b.dataset.collapse], false));
+
+/* ---------- Segmented controls ---------- */
+function setSeg(seg, attr, val) {
+  const btns = $$('button', seg);
+  btns.forEach((b, i) => { const on = b.dataset[attr] === val; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); if (on) seg.style.setProperty('--i', i); });
+}
+
+/* ---------- Header ---------- */
+function renderHeader() {
+  $('#count').textContent = `${listings.length} listing${listings.length === 1 ? '' : 's'}`;
+  $('#updated').textContent = updatedAt ? `Updated from sheet ${updatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : loading ? 'Loading…' : 'Not loaded';
+  $('#refresh').classList.toggle('spin', loading);
+  $('#error').hidden = !loadError;
+  if (loadError) $('#error-msg').textContent = `Couldn't load the sheet (${loadError}).`;
+}
+
+/* ---------- List view ---------- */
+const VAL = { Yes: 2, Maybe: 1, No: 0 };
+function sortedFiltered() {
+  const { key, dir } = prefs.sort;
+  const f = prefs.filters;
+  const items = listings.filter((l) => (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement)));
+  const m = dir === 'asc' ? 1 : -1;
+  const val = (l) => (key === 'yard' || key === 'basement' ? (l[key] in VAL ? VAL[l[key]] : null) : l[key]);
+  return items
+    .map((l, i) => [l, i])
+    .sort(([a, ai], [b, bi]) => {
+      const x = val(a), y = val(b);
+      if (x == null && y == null) return ai - bi;
+      if (x == null) return 1;
+      if (y == null) return -1;
+      return x === y ? ai - bi : (x - y) * m;
+    })
+    .map(([l]) => l);
+}
+function emptyText(filteredOut) {
+  return filteredOut ? 'No listings match these filters. Tap an active filter to clear it.'
+    : 'No listings yet. Tap <b>+ Add listing</b> in the top bar to add one to the sheet.';
+}
+function renderList() {
+  const items = sortedFiltered();
+  const list = $('#list');
+  $('#list-count').textContent = items.length === listings.length ? listings.length : `${items.length} of ${listings.length}`;
+  flip(list, () => {
+    const want = items.map(rowEl);
+    $$(':scope > *', list).forEach((c) => { if (!want.includes(c)) c.remove(); });
+    want.forEach((e) => list.appendChild(e));
+  });
+  const empty = $('#list-empty');
+  empty.hidden = items.length > 0 || (loading && !listings.length);
+  if (!empty.hidden) empty.innerHTML = emptyText(listings.length > 0);
+  $$('#sort-chips .chip-btn').forEach((b) => b.classList.toggle('on', b.dataset.k === prefs.sort.key));
+  $('#sort-dir').classList.toggle('desc', prefs.sort.dir === 'desc');
+}
+function buildFilters() {
+  $('#filters').innerHTML = ['yard', 'basement'].map((k) =>
+    `<div class="grp"><span class="tool-label" style="min-width:0">${k === 'yard' ? 'Yard' : 'Basement'}</span>${['Yes', 'Maybe', 'No'].map((v) =>
+      `<button type="button" class="chip-btn" data-c="${v.toLowerCase()}" data-f="${k}" data-v="${v}">${v}</button>`).join('')}</div>`).join('');
+  syncFilters();
+}
+const syncFilters = () => $$('#filters .chip-btn').forEach((b) => b.classList.toggle('on', prefs.filters[b.dataset.f].includes(b.dataset.v)));
+$('#filters').addEventListener('click', (e) => {
+  const b = e.target.closest('.chip-btn');
+  if (!b) return;
+  const a = prefs.filters[b.dataset.f], i = a.indexOf(b.dataset.v);
+  i < 0 ? a.push(b.dataset.v) : a.splice(i, 1);
+  store.set('filters', prefs.filters);
+  syncFilters(); renderList();
+});
+$('#sort-chips').addEventListener('click', (e) => {
+  const b = e.target.closest('.chip-btn');
+  if (!b) return;
+  prefs.sort.key = b.dataset.k;
+  store.set('sort', prefs.sort); renderList();
+});
+$('#sort-dir').addEventListener('click', () => {
+  prefs.sort.dir = prefs.sort.dir === 'asc' ? 'desc' : 'asc';
+  store.set('sort', prefs.sort); renderList();
+});
+
+/* ---------- Board view ---------- */
+let sortables = [];
+function boardCols() {
+  if (prefs.group === 'progress') return PROG;
+  const c = ['Yes', 'Maybe', 'No'];
+  if (listings.some((l) => !l[prefs.group])) c.push('Unknown');
+  return c;
+}
+function boardBuckets() {
+  const mode = prefs.group, cols = boardCols(), saved = board[mode] || {};
+  const rank = {};
+  Object.entries(saved).forEach(([col, ids]) => ids.forEach((id, i) => { rank[id] = { col, i }; }));
+  const buckets = Object.fromEntries(cols.map((c) => [c, []]));
+  listings.forEach((l, idx) => {
+    let col = mode === 'progress' ? rank[l.id]?.col : l[mode] || 'Unknown';
+    if (!buckets[col]) col = 'To contact';
+    const r = rank[l.id];
+    buckets[col].push({ l, idx, i: r && r.col === col ? r.i : Infinity });
+  });
+  return cols.map((c) => [c, buckets[c].sort((a, b) => (a.i === b.i ? a.idx - b.idx : a.i - b.i)).map((x) => x.l)]);
+}
+function saveBoard() {
+  const o = {};
+  $$('#board .cards').forEach((c) => { o[c.dataset.col] = $$(':scope > .card', c).map((e) => e.dataset.id); });
+  board[prefs.group] = o;
+  store.set('board', board);
+  $$('#board .col').forEach((c) => { $('.cnt', c).textContent = $$(':scope .card', c).length; });
+}
+function renderBoard() {
+  const root = $('#board');
+  sortables.forEach((s) => s.destroy());
+  sortables = [];
+  setSeg($('#group-seg'), 'g', prefs.group);
+  $('#board-hint').textContent = prefs.group === 'progress'
+    ? 'Drag a card by its handle to move it between columns or reorder it.'
+    : `Columns come from the sheet's ${prefs.group === 'yard' ? 'Yard' : 'Basement'} column. You can reorder within a column; edit the sheet to move a listing between columns.`;
+  const empty = $('#board-empty');
+  empty.hidden = listings.length > 0 || loading;
+  empty.innerHTML = emptyText(false);
+  flip(root, () => {
+    const cols = boardBuckets().map(([name, items]) => {
+      const key = `col:${prefs.group}:${name}`;
+      const sec = document.createElement('section');
+      sec.className = 'col';
+      sec.innerHTML = `<header><button class="collapse" type="button" data-collapse="${esc(key)}" aria-label="Collapse or expand ${esc(name)}" aria-expanded="${!collapsed[key]}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><h3>${esc(name)}</h3><span class="cnt">${items.length}</span></header>
+        <div class="collapsible" data-collapsible="${esc(key)}" data-open="${!collapsed[key]}"><div class="inner"><div class="cards" data-col="${esc(name)}"></div></div></div>`;
+      const cards = $('.cards', sec);
+      items.forEach((l) => cards.appendChild(cardEl(l)));
+      return sec;
+    });
+    root.replaceChildren(...cols);
+  });
+  $$('#board .cards').forEach((el) => {
+    sortables.push(Sortable.create(el, {
+      group: prefs.group === 'progress' ? 'progress' : { name: 'g-' + el.dataset.col, pull: false, put: false },
+      handle: '.handle', animation: 240, easing: 'cubic-bezier(.2,.9,.3,1.2)',
+      ghostClass: 'ghost', chosenClass: 'chosen', dragClass: 'drag', fallbackOnBody: true,
+      onEnd: saveBoard,
+    }));
+  });
+}
+$('#group-seg').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || b.dataset.g === prefs.group) return;
+  prefs.group = b.dataset.g; store.set('group', prefs.group); renderBoard();
+});
+
+/* ---------- Lightbox ---------- */
+const lb = $('#lb'), lbStage = $('.lb-stage', lb), lbImg = $('img', lb);
+let lbPhotos = [], lbIdx = 0, lbOrigin = null;
+function lbShow(i, dir = 0) {
+  lbIdx = (i + lbPhotos.length) % lbPhotos.length;
+  const h = lbPhotos[lbIdx];
+  lbImg.src = thumb(h);
+  const big = new Image();
+  big.onload = () => { if (lbPhotos[lbIdx] === h) lbImg.src = big.src; };
+  big.src = full(h);
+  [1, -1].forEach((d) => { const n = new Image(); n.src = full(lbPhotos[(lbIdx + d + lbPhotos.length) % lbPhotos.length]); });
+  $('.lb-count', lb).textContent = `${lbIdx + 1} / ${lbPhotos.length}`;
+  const multi = lbPhotos.length > 1;
+  $('.lb-prev', lb).style.visibility = $('.lb-next', lb).style.visibility = multi ? 'visible' : 'hidden';
+  if (dir) lbImg.animate([{ opacity: 0.2, transform: `translateX(${dir * 40}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE });
+}
+function originTransform() {
+  if (!lbOrigin || !lbOrigin.isConnected) return null;
+  const o = lbOrigin.getBoundingClientRect(), s = lbStage.getBoundingClientRect();
+  if (!o.width || o.bottom < 0 || o.top > innerHeight) return null;
+  const sc = Math.max(o.width / s.width, 0.05);
+  return `translate(${o.left + o.width / 2 - (s.left + s.width / 2)}px, ${o.top + o.height / 2 - (s.top + s.height / 2)}px) scale(${sc})`;
+}
+function openLightbox(photos, idx, origin) {
+  if (!photos.length) return;
+  lbPhotos = photos; lbOrigin = origin;
+  lb.hidden = false;
+  lbShow(idx);
+  const t = originTransform() || 'scale(.9)';
+  lbStage.animate([{ transform: t, opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: EASE });
+  $('.lb-bg', lb).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: EASE });
+  $$('.lb-btn, .lb-count', lb).forEach((b) => b.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: EASE }));
+  $('.lb-close', lb).focus({ preventScroll: true });
+}
+let lbClosing = false;
+function closeLightbox() {
+  if (lb.hidden || lbClosing) return;
+  lbClosing = true;
+  const t = originTransform() || 'scale(.9)';
+  const a = lbStage.animate([{ transform: 'none', opacity: 1 }, { transform: t, opacity: 0 }], { duration: 240, easing: EASE, fill: 'forwards' });
+  $('.lb-bg', lb).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: EASE, fill: 'forwards' });
+  $$('.lb-btn, .lb-count', lb).forEach((b) => b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: EASE, fill: 'forwards' }));
+  a.onfinish = () => { lb.hidden = true; lbClosing = false; lb.getAnimations({ subtree: true }).forEach((x) => x.cancel()); lbOrigin?.focus?.({ preventScroll: true }); };
+}
+$('.lb-close', lb).addEventListener('click', closeLightbox);
+$('.lb-prev', lb).addEventListener('click', () => lbShow(lbIdx - 1, -1));
+$('.lb-next', lb).addEventListener('click', () => lbShow(lbIdx + 1, 1));
+$('.lb-bg', lb).addEventListener('click', closeLightbox);
+lbStage.addEventListener('click', (e) => { if (e.target === lbStage) closeLightbox(); });
+document.addEventListener('keydown', (e) => {
+  if (lb.hidden) return;
+  if (e.key === 'Escape') closeLightbox();
+  else if (e.key === 'ArrowLeft') lbShow(lbIdx - 1, -1);
+  else if (e.key === 'ArrowRight') lbShow(lbIdx + 1, 1);
+});
+let sx = null;
+lbStage.addEventListener('pointerdown', (e) => { sx = e.clientX; });
+lbStage.addEventListener('pointerup', (e) => {
+  if (sx == null) return;
+  const dx = e.clientX - sx; sx = null;
+  if (Math.abs(dx) > 50) lbShow(lbIdx + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+});
+lbStage.addEventListener('pointercancel', () => { sx = null; });
+function wireLb(el) {
+  const l = listings.find((x) => x.id === el.dataset.lb);
+  if (l) openLightbox(photosOf(l), 0, el);
+}
+document.addEventListener('click', (e) => { const p = e.target.closest('.ph[data-lb]'); if (p) wireLb(p); });
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.ph[data-lb]')) { e.preventDefault(); wireLb(e.target); }
+});
+
+/* ---------- Map view ---------- */
+let map = null, tiles = null, markers = new Map(), markerLayer = null, fitted = false, selected = null;
+// CARTO's free basemap URLs now return an "API KEY REQUIRED" watermark, so use OSM tiles;
+// dark mode is done with a CSS filter on the tile pane (see styles.css).
+function tileLayer() {
+  return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  });
+}
+const pinColor = (v) => colorVar(v);
+function popupHtml(l) {
+  return `<div class="pop">${photoHtml(l, mid)}<h4>${esc(l.address)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
+    <div class="sub">${miHtml(l)}</div><div class="chips-row">${chip('Yard', l.yard)}${chip('Basement', l.basement)}</div>${zlink(l)}</div>`;
+}
+function ensureMap() {
+  if (map) return;
+  map = L.map('map', { zoomControl: true }).setView(PARK, 15);
+  tiles = tileLayer().addTo(map);
+  const parkIcon = L.divIcon({ className: '', iconSize: [32, 32], iconAnchor: [16, 16],
+    html: '<span class="parkpin"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M12 2 6 10h3l-4 6h5v6h4v-6h5l-4-6h3z"/></svg></span>' });
+  L.marker(PARK, { icon: parkIcon, zIndexOffset: 1000, title: 'Maria Hernandez Park' }).addTo(map).bindPopup('<b>Maria Hernandez Park</b><br><span class="sub">MH Park</span>');
+  markerLayer = L.layerGroup().addTo(map);
+  map.on('popupopen', (e) => {
+    const el = e.popup.getElement();
+    $$('.ph[data-lb]', el).forEach((p) => p.addEventListener('click', (ev) => { ev.stopPropagation(); wireLb(p); }));
+    const id = [...markers].find(([, m]) => m === e.popup._source)?.[0];
+    if (id) selectMini(id);
+  });
+  map.on('popupclose', () => selectMini(null));
+}
+function selectMini(id) {
+  selected = id;
+  $$('#maplist .mini').forEach((m) => m.classList.toggle('sel', m.dataset.id === id));
+}
+function addMarker(l) {
+  const p = posOf(l);
+  if (!p || markers.has(l.id)) return false;
+  const icon = L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: `<span class="pin" style="--c:${pinColor(l.yard)}"></span>` });
+  const m = L.marker(p, { icon, title: l.address }).bindPopup(popupHtml(l), { maxWidth: 240 });
+  m.addTo(markerLayer);
+  markers.set(l.id, m);
+  return true;
+}
+function renderMap() {
+  const list = $('#maplist');
+  $('#map-count').textContent = listings.length;
+  const empty = $('#map-empty');
+  empty.hidden = listings.length > 0 || loading;
+  empty.innerHTML = emptyText(false);
+  flip(list, () => {
+    const want = listings.map(miniEl);
+    $$(':scope > *', list).forEach((c) => { if (!want.includes(c)) c.remove(); });
+    want.forEach((e) => list.appendChild(e));
+  });
+  if (!map || prefs.view !== 'map') return;
+  markerLayer.clearLayers(); markers.clear();
+  listings.forEach(addMarker);
+  fitMap();
+  geocodeMissing();
+}
+function fitMap() {
+  if (fitted && !listings.length) return;
+  const pts = [PARK, ...listings.map(posOf).filter(Boolean)];
+  map.invalidateSize();
+  map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 16, animate: fitted });
+  fitted = true;
+}
+$('#maplist').addEventListener('click', (e) => {
+  const b = e.target.closest('.mini');
+  if (!b) return;
+  const m = markers.get(b.dataset.id);
+  if (!m) return;
+  if (innerWidth <= 860) $('#map').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 16), { duration: 0.8 });
+  setTimeout(() => m.openPopup(), 300);
+  selectMini(b.dataset.id);
+});
+
+/* Geocode listings the build-time file doesn't know about (max 1 request/second, cached) */
+let geoBusy = false;
+async function geocodeMissing() {
+  if (geoBusy) return;
+  geoBusy = true;
+  try {
+    for (;;) {
+      const l = listings.find((x) => !posOf(x) && !(x.address in geoCache) && x.address !== '(no address)');
+      if (!l) break;
+      try {
+        const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(l.address)}`, { headers: { Accept: 'application/json' } });
+        const j = await r.json();
+        geoCache[l.address] = j[0] ? { lat: +j[0].lat, lng: +j[0].lon } : null;
+        store.set('geo', geoCache);
+        if (map && addMarker(l)) fitMap();
+      } catch { break; }
+      await new Promise((r) => setTimeout(r, 1100));
+    }
+  } finally { geoBusy = false; }
+}
+
+/* ---------- View switching ---------- */
+let shownView = null;
+function showView(v, first = false) {
+  prefs.view = v; store.set('view', v);
+  setSeg($('#tabs'), 'v', v);
+  const next = $('#view-' + v), prev = shownView && shownView !== v ? $('#view-' + shownView) : null;
+  const enter = () => {
+    next.hidden = false;
+    if (!first) next.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
+    if (v === 'map') { ensureMap(); renderMap(); setTimeout(() => map.invalidateSize(), 0); }
+  };
+  shownView = v;
+  if (prev) {
+    prev.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: EASE }).onfinish = () => { prev.hidden = true; enter(); };
+  } else enter();
+}
+$('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.v !== prefs.view) showView(b.dataset.v); });
+
+/* ---------- Data loading ---------- */
+function renderAll() {
+  renderHeader(); renderList(); renderBoard(); renderMap();
+}
+async function load() {
+  if (loading) return;
+  loading = true; renderHeader();
+  try {
+    const [res, ex] = await Promise.all([
+      fetch(SHEET_CSV, { cache: 'no-store' }),
+      fetch('data/extra.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+    ]);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const next = toListings(await res.text());
+    extra = ex;
+    listings = next;
+    rowCache.clear(); cardCache.clear(); miniCache.clear();
+    updatedAt = new Date(); loadError = null;
+  } catch (e) {
+    loadError = e.message || 'network error';
+  }
+  loading = false;
+  renderAll();
+}
+$('#refresh').addEventListener('click', load);
+$('#retry').addEventListener('click', load);
+
+/* ---------- Init ---------- */
+buildFilters();
+setSeg($('#group-seg'), 'g', prefs.group);
+showView(prefs.view, true);
+renderHeader();
+load();

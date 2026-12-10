@@ -1,0 +1,9 @@
+{
+  "name": "apartment-hunt",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "enrich": "node scripts/enrich.mjs",
+    "deploy": "npx wrangler pages deploy public --project-name apartment-hunt"
+  }
+}

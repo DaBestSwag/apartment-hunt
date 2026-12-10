@@ -1,0 +1,77 @@
+// Build-time enrichment: fetch the sheet CSV, then each Zillow listing page, and save photos + coords.
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const CSV_URL =
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vS0bCbNHwNL_ahOEH1tlMmiJ5dE4_KgdLTGcgEqFV-K-hCmipzRMgFnuUY0jAAuXpb-HKH22wOUP5Lu/pub?gid=1976365824&single=true&output=csv';
+const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'data', 'extra.json');
+const UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Minimal CSV parser (quotes, escaped quotes, CRLF)
+function parseCSV(text) {
+  const rows = [];
+  let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') {
+        if (text[i + 1] === '"') { cell += '"'; i++; } else q = false;
+      } else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); cell = ''; rows.push(row); row = [];
+    } else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+async function fetchListing(zpid) {
+  const res = await fetch(`https://www.zillow.com/homedetails/${zpid}_zpid/`, {
+    headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9', Accept: 'text/html,application/xhtml+xml' },
+  });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const html = await res.text();
+  const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+  if (!m) throw new Error('no __NEXT_DATA__');
+  const data = JSON.parse(m[1]);
+  let cache = data?.props?.pageProps?.componentProps?.gdpClientCache;
+  if (typeof cache === 'string') cache = JSON.parse(cache);
+  const prop = cache && Object.values(cache)[0]?.property;
+  if (!prop) throw new Error('no property');
+  const json = JSON.stringify(prop.responsivePhotos || []);
+  const photos = [...new Set([...json.matchAll(/fp\/([a-f0-9]{32})-/g)].map((x) => x[1]))];
+  const out = { photos, lat: prop.latitude, lng: prop.longitude };
+  if (prop.homeStatus) out.status = prop.homeStatus;
+  return out;
+}
+
+const csv = await (await fetch(CSV_URL)).text();
+const rows = parseCSV(csv);
+const hdr = rows[0].map((h) => h.trim().toLowerCase());
+const li = hdr.indexOf('link');
+const zpids = [...new Set(rows.slice(1).map((r) => (r[li] || '').match(/(\d+)_zpid/)?.[1]).filter(Boolean))];
+
+let extra = {};
+try { extra = JSON.parse(await readFile(OUT, 'utf8')); } catch {}
+let ok = 0, failed = [];
+for (const [i, z] of zpids.entries()) {
+  if (i) await sleep(1000);
+  let res;
+  for (let attempt = 0; attempt < 2 && !res; attempt++) {
+    try { res = await fetchListing(z); } catch (e) {
+      if (attempt) failed.push(`${z} (${e.message})`); else await sleep(1500);
+    }
+  }
+  if (res) { extra[z] = res; ok++; console.log(`ok ${z} photos=${res.photos.length}`); }
+}
+extra._generated = new Date().toISOString();
+await mkdir(dirname(OUT), { recursive: true });
+await writeFile(OUT, JSON.stringify(extra, null, 1));
+console.log(`Done: ${ok} ok, ${failed.length} failed of ${zpids.length}`);
+if (failed.length) console.log('Failed:', failed.join(', '));

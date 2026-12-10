@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Apartment Hunt — near MH Park</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23007aff'/%3E%3Cpath d='M16 7 6 15.5h3V25h5.5v-6h3v6H23v-9.5h3z' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="bar">
+  <div class="bar-top">
+    <div class="brand">
+      <h1>Apartment Hunt</h1>
+      <p class="meta"><span id="count">…</span> <span class="dot">·</span> <span id="updated">Loading…</span></p>
+    </div>
+    <div class="bar-actions">
+      <button class="btn" id="refresh" type="button" aria-label="Refresh from sheet">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>
+        <span class="lbl">Refresh</span>
+      </button>
+      <a class="btn primary" id="add" href="https://docs.google.com/spreadsheets/d/1JYf_h9FctLEDIurvHLJf-v7VQvKTgfW0L7_O4roSfXk/edit#gid=1976365824" target="_blank" rel="noopener">+ Add listing</a>
+    </div>
+  </div>
+  <nav class="seg" id="tabs" role="tablist" aria-label="View" style="--n:3">
+    <span class="ind"></span>
+    <button type="button" role="tab" data-v="list">List</button>
+    <button type="button" role="tab" data-v="board">Board</button>
+    <button type="button" role="tab" data-v="map">Map</button>
+  </nav>
+</header>
+
+<div id="error" class="notice error" hidden>
+  <span id="error-msg">Couldn't load the sheet.</span>
+  <button class="btn" id="retry" type="button">Retry</button>
+</div>
+
+<main>
+  <section id="view-list" class="view" hidden>
+    <div class="toolbar">
+      <div class="tool-row">
+        <span class="tool-label">Sort</span>
+        <div class="chips scroll" id="sort-chips">
+          <button type="button" class="chip-btn" data-k="price">Price</button>
+          <button type="button" class="chip-btn" data-k="mi">Walk miles</button>
+          <button type="button" class="chip-btn" data-k="rooms">Rooms</button>
+          <button type="button" class="chip-btn" data-k="baths">Baths</button>
+          <button type="button" class="chip-btn" data-k="yard">Yard</button>
+          <button type="button" class="chip-btn" data-k="basement">Basement</button>
+        </div>
+        <button type="button" class="btn icon" id="sort-dir" aria-label="Toggle sort direction">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+        </button>
+      </div>
+      <div class="tool-row filters" id="filters"></div>
+    </div>
+    <div class="section-head">
+      <button class="collapse" type="button" data-collapse="list" aria-label="Collapse or expand listings" aria-expanded="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+      <h2>Listings <span class="badge" id="list-count"></span></h2>
+    </div>
+    <div class="collapsible" data-collapsible="list" data-open="true"><div class="inner">
+      <div id="list" class="list"></div>
+      <p id="list-empty" class="empty" hidden></p>
+    </div></div>
+  </section>
+
+  <section id="view-board" class="view" hidden>
+    <div class="toolbar">
+      <div class="tool-row">
+        <span class="tool-label">Group by</span>
+        <nav class="seg small" id="group-seg" style="--n:3">
+          <span class="ind"></span>
+          <button type="button" data-g="progress">Progress</button>
+          <button type="button" data-g="yard">Yard</button>
+          <button type="button" data-g="basement">Basement</button>
+        </nav>
+      </div>
+      <p class="hint" id="board-hint"></p>
+    </div>
+    <div id="board" class="board"></div>
+    <p id="board-empty" class="empty" hidden></p>
+  </section>
+
+  <section id="view-map" class="view" hidden>
+    <div class="mapwrap">
+      <div id="map" class="map"></div>
+      <aside class="maplist">
+        <div class="section-head">
+          <button class="collapse" type="button" data-collapse="maplist" aria-label="Collapse or expand list" aria-expanded="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+          <h2>Listings <span class="badge" id="map-count"></span></h2>
+        </div>
+        <div class="collapsible" data-collapsible="maplist" data-open="true"><div class="inner">
+          <div id="maplist" class="mini-list"></div>
+          <p id="map-empty" class="empty" hidden></p>
+        </div></div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<div id="lb" class="lb" hidden>
+  <div class="lb-bg"></div>
+  <div class="lb-stage"><img alt=""></div>
+  <button class="lb-btn lb-close" type="button" aria-label="Close">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+  </button>
+  <button class="lb-btn lb-prev" type="button" aria-label="Previous photo">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>
+  </button>
+  <button class="lb-btn lb-next" type="button" aria-label="Next photo">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+  </button>
+  <div class="lb-count"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
