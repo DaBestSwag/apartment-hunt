@@ -47,7 +47,7 @@ Rentals only, 2+ bedrooms, up to $4,600/month, within about 1.5 walking miles of
    - Basement: `Yes` only if text or photos show one; otherwise `No`.
    - Backfilled Bot Added rows keep the sheet's Yard/Basement/Why; only add lat, lng, photos.
 6. **Write.**
-   - KV `bot`: existing entries + new Yes/Maybe entries + backfilled ones. Drop an entry whose zpid is no longer in today's search results **only if** the search returned at least 100 listings (otherwise the search may have been cut short).
+   - KV `bot`: existing entries + new Yes/Maybe entries + backfilled ones. Drop an entry whose zpid is no longer in today's search results **only if** the search returned at least 100 listings (otherwise the search may have been cut short). Never drop an entry whose zpid is in the **Me** tab (step 3 keeps those for photos and floor plan; they are skipped by the search on purpose).
    - KV `bot.seen`: add every judged zpid with its verdict.
    - Sheet **Bot Added**: append new Yes/Maybe rows in the same format (mi as a number with two decimals, Notes starts `BOT ADDED <date> |`).
 7. **Floor plans: every find gets one, no exceptions.** For each zpid in KV `bot` with no KV `fp:<zpid>` yet (`npx.cmd wrangler kv key get fp:<zpid> --binding STATE --remote` says "Value not found"):

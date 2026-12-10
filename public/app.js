@@ -28,8 +28,11 @@ const prefs = {
   group: store.get('group', 'progress'),
   src: store.get('src', 'both'), // map shows: mine | bot | both
 };
+// The Board tab is hidden, and everyone starts on the map once (after that the last tab you used is remembered).
+if (!store.get('v2') || prefs.view === 'board') { prefs.view = 'map'; store.set('view', 'map'); store.set('v2', 1); }
 let board = store.get('board', {});
 let collapsed = store.get('collapsed', {});
+collapsed.mapfilters ??= true; // the map list's filter drawer starts closed
 const sheetNew = collapsed.maplist === undefined; // first visit on a phone: start with the map showing and the sheet peeking
 let edits = store.get('edits', {}); // { [listingId]: { field: value } } — this browser only, never written to the sheet
 
@@ -319,17 +322,22 @@ function renderHeader() {
   $('#count').textContent = `${listings.length} listing${listings.length === 1 ? '' : 's'}`;
   $('#updated').innerHTML = updatedAt ? `Updated <span class="hide-sm">from sheet </span>${updatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : loading ? 'Loading…' : 'Not loaded';
   $('#refresh').classList.toggle('spin', loading);
+  $('#refresh').title = `${$('#count').textContent} · ${$('#updated').textContent}`; // the header text is hidden; hover Refresh to see it
   $('#error').hidden = !loadError;
   if (loadError) $('#error-msg').textContent = `Couldn't load the sheet (${loadError}).`;
 }
 
 /* ---------- List view ---------- */
 const VAL = { Yes: 2, Maybe: 1, No: 0 };
+// One set of filters for the List tab and the map (pins + its side list).
+function passes(l) {
+  const f = prefs.filters;
+  return (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement)) && (!f.pri.length || f.pri.includes(l.pri || 'Untagged'))
+    && (!f.ai?.length || !!aiWhy(l) === (f.ai[0] === 'only')) && (!f.ys?.length || l.sharedOn === (f.ys[0] === 'shared'));
+}
 function sortedFiltered() {
   const { key, dir } = prefs.sort;
-  const f = prefs.filters;
-  const items = listings.filter((l) => (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement)) && (!f.pri.length || f.pri.includes(l.pri || 'Untagged'))
-    && (!f.ai?.length || !!aiWhy(l) === (f.ai[0] === 'only')) && (!f.ys?.length || l.sharedOn === (f.ys[0] === 'shared')));
+  const items = listings.filter(passes);
   const m = dir === 'asc' ? 1 : -1;
   const val = (l) => (key === 'pri' ? (l.pri ? +l.pri[1] : null) : key === 'yard' || key === 'basement' ? (l[key] in VAL ? VAL[l[key]] : null) : SZ.includes(key) ? SZV[l[key]] ?? null : l[key]);
   return items
@@ -363,7 +371,7 @@ function renderList() {
   $('#sort-dir').classList.toggle('desc', prefs.sort.dir === 'desc');
 }
 function buildFilters() {
-  $('#filters').innerHTML = `<div class="grp"><span class="tool-label" style="min-width:0">Priority</span>${[...PRI, 'Untagged'].map((v) =>
+  const html = `<div class="grp"><span class="tool-label" style="min-width:0">Priority</span>${[...PRI, 'Untagged'].map((v) =>
       `<button type="button" class="chip-btn"${v === 'Untagged' ? '' : ` data-c="${v.toLowerCase()}"`} data-f="pri" data-v="${v}">${v}</button>`).join('')}</div>`
     + ['yard', 'basement'].map((k) =>
     `<div class="grp"><span class="tool-label" style="min-width:0">${k === 'yard' ? 'Yard' : 'Basement'}</span>${['Yes', 'Maybe', 'No'].map((v) =>
@@ -372,18 +380,23 @@ function buildFilters() {
       `<button type="button" class="chip-btn" data-f="ys" data-v="${v}">${t}</button>`).join('')}</div>`
     + `<div class="grp"><span class="tool-label" style="min-width:0">AI</span>${[['hide', 'Hide AI'], ['only', 'Only AI']].map(([v, t]) =>
       `<button type="button" class="chip-btn" data-f="ai" data-v="${v}">${t}</button>`).join('')}</div>`;
+  $$('.filters').forEach((el) => { el.innerHTML = html; });
   syncFilters();
 }
 prefs.filters.ai ||= []; prefs.filters.ys ||= []; prefs.filters.pri ||= [];
-const syncFilters = () => $$('#filters .chip-btn').forEach((b) => b.classList.toggle('on', prefs.filters[b.dataset.f].includes(b.dataset.v)));
-$('#filters').addEventListener('click', (e) => {
+const syncFilters = () => {
+  $$('.filters .chip-btn').forEach((b) => b.classList.toggle('on', prefs.filters[b.dataset.f].includes(b.dataset.v)));
+  const n = Object.values(prefs.filters).reduce((a, v) => a + (v?.length || 0), 0), c = $('#mapf-n');
+  c.textContent = n || ''; c.classList.toggle('on', n > 0);
+};
+$$('.filters').forEach((el) => el.addEventListener('click', (e) => {
   const b = e.target.closest('.chip-btn');
   if (!b) return;
   const a = prefs.filters[b.dataset.f], i = a.indexOf(b.dataset.v);
   if (b.dataset.f === 'ai' || b.dataset.f === 'ys') { a.length = 0; if (i < 0) a.push(b.dataset.v); } else i < 0 ? a.push(b.dataset.v) : a.splice(i, 1);
   store.set('filters', prefs.filters);
-  syncFilters(); renderList();
-});
+  syncFilters(); renderList(); renderMini(); syncMarkers();
+}));
 $('#sort-chips').addEventListener('click', (e) => {
   const b = e.target.closest('.chip-btn');
   if (!b) return;
@@ -627,16 +640,19 @@ function pillHtml(l) {
     + `${base ? fico('base', l.bsize, l.basement === 'Maybe', 'Basement') : ''}${fico('living', l.lsize, false, 'Living room')}</span>`;
 }
 const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: (isMine(l)
-  ? `<span class="pin${l.pri ? '' : ' blk'}" style="--c:${priColor(l.pri)}"></span>`
-  : '<span class="pin sq"></span>') + pillHtml(l) }); // bot find: a blue square
+  ? `<span class="pin in${l.pri ? '' : ' blk'}" style="--c:${priColor(l.pri)}"></span>`
+  : '<span class="pin sq in"></span>') + pillHtml(l) }); // bot find: a blue square
 // What the map shows, per the Mine / Bot / Both switch. Things you added from the bot count as yours.
-const shownOnMap = () => (prefs.src === 'mine' ? listings : prefs.src === 'bot' ? bots : [...listings, ...bots]);
+const srcSet = () => (prefs.src === 'mine' ? listings : prefs.src === 'bot' ? bots : [...listings, ...bots]);
+const shownOnMap = () => srcSet().filter(passes);
 function ensureMap() {
   if (map) return;
   // Slower, finer zoom: default wheel is 60px per level, which jumps too fast on trackpads/mice.
   map = L.map('map', { zoomControl: true, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 200, wheelDebounceTime: 60 }).setView(PARK, 15);
   tiles = tileLayer().addTo(map);
-  new ResizeObserver(() => map.invalidateSize()).observe($('#map')); // collapse, resize, view switch: keep tiles filling the box
+  // Collapse, drag-resize, window resize, view switch: keep tiles filling the box. The map stays put (no re-centring every frame) and
+  // tiles reload once the size settles, so a resize animation doesn't stutter.
+  new ResizeObserver(() => map.invalidateSize({ pan: false, debounceMoveend: true })).observe($('#map'));
   const parkIcon = L.divIcon({ className: '', iconSize: [32, 32], iconAnchor: [16, 16],
     html: '<span class="parkpin"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M12 2 6 10h3l-4 6h5v6h4v-6h5l-4-6h3z"/></svg></span>' });
   L.marker(PARK, { icon: parkIcon, zIndexOffset: 1000, title: 'Maria Hernandez Park' }).addTo(map).bindPopup('<b>Maria Hernandez Park</b><br><span class="sub">MH Park</span>');
@@ -677,6 +693,8 @@ function ensureMap() {
   map.on('click', () => { if (phoneMQ.matches && snap !== 'peek') sheetGo('peek'); });
   map.on('popupclose', (e) => { e.popup._ro?.disconnect(); selectMini(null); });
   map.on('zoomend resize', () => map._popup && placePopup(map._popup, false));
+  // A new pin pops in once ("in"); dropping the class afterwards stops it replaying every time the map tab is shown again.
+  map.getContainer().addEventListener('animationend', (e) => { if (e.animationName === 'pinIn') e.target.classList.remove('in'); });
   const zoomCls = () => map.getContainer().classList.toggle('far', map.getZoom() < 15); // zoomed out: pills hide (hover shows one)
   map.on('zoomend', zoomCls); zoomCls();
 }
@@ -762,10 +780,11 @@ function addMarker(l) {
 function renderMini() {
   const list = $('#maplist');
   const shown = shownOnMap();
-  $('#map-count').textContent = shown.length;
+  const all = srcSet().length;
+  $('#map-count').textContent = shown.length === all ? all : `${shown.length} of ${all}`;
   const empty = $('#map-empty');
   empty.hidden = shown.length > 0 || loading;
-  empty.innerHTML = prefs.src === 'bot' && listings.length ? 'No bot finds yet. The daily scan adds them at 4pm.' : emptyText(false);
+  empty.innerHTML = all ? emptyText(true) : prefs.src === 'bot' && listings.length ? 'No bot finds yet. The daily scan adds them at 4pm.' : emptyText(false);
   flip(list, () => {
     const want = shown.map(miniEl);
     $$(':scope > *', list).forEach((c) => { if (!want.includes(c)) c.remove(); });
@@ -801,13 +820,22 @@ function updateMarker(l, chipOnly) {
   if (m) { markerLayer.removeLayer(m); markers.delete(l.id); }
   if (p) addMarker(l); else if (prefs.view === 'map') geocodeMissing();
 }
+let mapStale = true; // listings changed while the map was hidden: rebuild pins when it's next shown
 function renderMap(noFit) {
   renderMini();
-  if (!map || prefs.view !== 'map') return;
+  if (!map || prefs.view !== 'map') { mapStale = true; return; }
+  mapStale = false;
   markerLayer.clearLayers(); markers.clear();
   shownOnMap().forEach(addMarker);
   if (!noFit) fitMap();
   geocodeMissing();
+}
+// Filters changed, or an edit moved a listing in or out of them: add and take away only the pins that differ (no rebuild, no re-zoom).
+function syncMarkers() {
+  if (!map || prefs.view !== 'map') return;
+  const want = new Map(shownOnMap().map((l) => [l.id, l]));
+  [...markers].forEach(([id, m]) => { if (!want.has(id)) { markerLayer.removeLayer(m); markers.delete(id); } });
+  want.forEach((l) => addMarker(l));
 }
 function fitMap() {
   if (fitted && !shownOnMap().length) return;
@@ -948,8 +976,10 @@ function showView(v, first = false) {
   const enter = () => {
     document.body.classList.toggle('mapmode', v === 'map');
     next.hidden = false;
+    // Map work first, then the fade, so the fade never starts on a busy frame. Pins are rebuilt only if something changed while the map was hidden
+    // (rebuilding all of them on every switch made them pop in again and re-zoomed the map).
+    if (v === 'map') { const fresh = !map; ensureMap(); if (fresh || mapStale) renderMap(); else { renderMini(); syncMarkers(); } sheetInit(); setTimeout(() => map.invalidateSize(), 0); }
     if (!first) next.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
-    if (v === 'map') { ensureMap(); renderMap(); sheetInit(); setTimeout(() => map.invalidateSize(), 0); }
   };
   shownView = v;
   if (prev) {
@@ -1019,7 +1049,7 @@ function updateListing(l, chipOnly) {
     const o = $('.ph', old), n = $('.ph', build(l));
     if (o && n) n.replaceWith(o);
   });
-  renderList(); renderBoard(); renderMini(); updateMarker(l, chipOnly);
+  renderList(); renderBoard(); renderMini(); updateMarker(l, chipOnly); syncMarkers();
   if (cmFor === l.id) cmSync();
   [rowCache, cardCache].forEach((c, i) => animSizeChips(c.get(l.id), was[i]));
   animSizeChips(popEl, wasPop);
@@ -1464,7 +1494,7 @@ function renderPlaces() {
   for (const [id, p] of Object.entries(places)) {
     if (!p || p.gone || !Number.isFinite(p.lat) || !Number.isFinite(p.lng)) continue;
     const m = L.marker([p.lat, p.lng], { zIndexOffset: -500, keyboard: false, title: p.name || p.addr || 'Place',
-      icon: L.divIcon({ className: '', iconSize: [28, 28], iconAnchor: [14, 14], html: `<span class="placepin" data-place="${esc(id)}">${PTYPE[p.type] || PTYPE.other}</span>` }) });
+      icon: L.divIcon({ className: '', iconSize: [28, 28], iconAnchor: [14, 14], html: `<span class="placepin in" data-place="${esc(id)}">${PTYPE[p.type] || PTYPE.other}</span>` }) });
     m.on('contextmenu', (e) => { L.DomEvent.preventDefault(e.originalEvent); openPlace(id); });
     m.addTo(placeLayer);
     const el = m.getElement(); // touch: long-press opens the editor (Leaflet only does this itself on some browsers)
@@ -1627,6 +1657,33 @@ $('#retry').addEventListener('click', load);
 
 /* ---------- Init ---------- */
 new ResizeObserver(() => document.documentElement.style.setProperty('--bar-h', $('.bar').offsetHeight + 'px')).observe($('.bar'));
+/* Drag the gap between the map and the list to resize the list (wide screens; phones use the bottom sheet). Saved per device.
+   Double-click the gap to go back to the default; arrow keys work when it has focus. */
+{
+  const wrap = $('.mapwrap'), split = $('#msplit'), DEF = 380, MIN = 260, MAX = 760;
+  const setW = (w, save) => {
+    w = Math.round(Math.max(MIN, Math.min(w, MAX, (wrap.clientWidth || 9999) * 0.6)));
+    wrap.style.setProperty('--listw', w + 'px'); split.setAttribute('aria-valuenow', w);
+    if (save) store.set('listw', w);
+  };
+  setW(store.get('listw', DEF));
+  let from = null; // { x, w } while dragging: the list follows the pointer 1:1 from where it was grabbed
+  split.addEventListener('pointerdown', (e) => {
+    if (e.button) return;
+    split.setPointerCapture(e.pointerId); e.preventDefault();
+    from = { x: e.clientX, w: $('.maplist').offsetWidth };
+    wrap.classList.add('sizing'); // no easing while the pointer is driving
+  });
+  split.addEventListener('pointermove', (e) => { if (from) setW(from.w + from.x - e.clientX); });
+  const end = () => { if (!from) return; from = null; wrap.classList.remove('sizing'); setW($('.maplist').offsetWidth, true); };
+  split.addEventListener('pointerup', end); split.addEventListener('pointercancel', end);
+  split.addEventListener('dblclick', () => setW(DEF, true));
+  split.addEventListener('keydown', (e) => {
+    const d = e.key === 'ArrowLeft' ? 24 : e.key === 'ArrowRight' ? -24 : 0;
+    if (d) { e.preventDefault(); setW($('.maplist').offsetWidth + d, true); }
+  });
+  split.setAttribute('aria-valuemin', MIN); split.setAttribute('aria-valuemax', MAX);
+}
 buildFilters();
 setSeg($('#group-seg'), 'g', prefs.group);
 showView(prefs.view, true);
