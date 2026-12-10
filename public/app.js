@@ -222,7 +222,11 @@ const photoHtml = (l, size = thumb) => {
   return `<div class="ph" data-lb="${esc(l.id)}" role="button" tabindex="0" aria-label="Open photos of ${esc(l.address)}"><img src="${size(p[0])}" alt="" loading="lazy" decoding="async"><span class="n">${slidesOf(l).length}</span></div>`;
 };
 
-const notesHtml = (l) => `<p class="notes${l.notes ? '' : ' empty'}" data-ed="notes">${l.notes ? esc(l.notes) : 'Add note'}</p>`; // empty = faint placeholder, double-click to add
+// Why a yard is tagged shared, in plain sight under the notes: the listing's own words. Nothing when your own notes already say it
+// (the reason is right there), when you set Shared yourself, or when the tag is off.
+const sharedWhyHtml = (l) => (l.sharedOn && l.yard !== 'No' && l.sharedAuto && !l.sharedAuto.startsWith('Your notes') ? `${peopleSvg}<span>Shared yard · ${esc(l.sharedAuto)}</span>` : '');
+const sharedNote = (l) => { const s = sharedWhyHtml(l); return `<p class="autonote${s ? '' : ' hid'}">${s}</p>`; };
+const notesHtml = (l) => `<p class="notes${l.notes ? '' : ' empty'}" data-ed="notes">${l.notes ? esc(l.notes) : 'Add note'}</p>${sharedNote(l)}`; // empty = faint placeholder, double-click to add
 const rowCache = new Map(), cardCache = new Map(), miniCache = new Map();
 function rowEl(l) {
   let e = rowCache.get(l.id);
@@ -1126,6 +1130,7 @@ function patchEl(e, l) {
   if (cr) { const t = document.createElement('template'); t.innerHTML = chipsRow(l); const n = t.content.firstElementChild; cr.replaceWith(n); n.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 220, easing: EASE }); }
   const h = $('h3, h4', e); if (h && !$('.inl', h)) h.innerHTML = title(l);
   const nt = $('.notes', e); if (nt && !$('.inl', nt)) { nt.textContent = l.notes || 'Add note'; nt.classList.toggle('empty', !l.notes); }
+  const an = $('.autonote', e); if (an) { const s = sharedWhyHtml(l); an.classList.toggle('hid', !s); if (s) an.innerHTML = s; } // keeps its text while it folds away
   const pr = $('.price', e); if (pr && !$('.inl', pr)) { pr.className = l.price != null ? 'price' : 'price off'; pr.textContent = l.price != null ? l.priceRaw : l.priceRaw || 'No price'; }
   if (e.classList.contains('row')) e.classList.toggle('off', l.price == null);
   const ms = $('.mini .s, .s', e); if (ms && e.classList.contains('mini')) ms.innerHTML = `${priDot(l.pri)}${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}`;
