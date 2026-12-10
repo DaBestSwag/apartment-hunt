@@ -785,7 +785,7 @@ function ensureMap() {
   map.on('zoomend resize', () => map._popup && placePopup(map._popup, false));
   // A new pin pops in once ("in"); dropping the class afterwards stops it replaying every time the map tab is shown again.
   map.getContainer().addEventListener('animationend', (e) => { if (e.animationName === 'pinIn') e.target.classList.remove('in'); });
-  const zoomCls = () => map.getContainer().classList.toggle('far', map.getZoom() < 15); // zoomed out: pills hide (hover shows one)
+  const zoomCls = () => map.getContainer().classList.toggle('far', map.getZoom() < 13.75); // zoomed out: pills hide (hover shows one)
   map.on('zoomend', zoomCls); zoomCls();
   map.on('zoomend', layoutPills);
   new MutationObserver(layoutPills).observe(map.getContainer(), { attributes: true, attributeFilter: ['class'] }); // subway labels switch on/off through a class here
