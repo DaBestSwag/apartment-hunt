@@ -2,7 +2,7 @@
 // go to the site's shared copy so phone and laptop match. Nothing here ever deletes a local edit:
 // local and shared copies are merged field by field, and the newer side wins only where both changed the same thing.
 (() => {
-  const KEYS = ['edits', 'board'];           // what syncs; view/sort/filters/collapse stay per device
+  const KEYS = ['edits', 'board', 'places']; // what syncs; view/sort/filters/collapse stay per device
   const LS = localStorage, P = 'ah.';
   const read = (k, d) => { try { const v = LS.getItem(P + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
   const rawSet = Storage.prototype.setItem;

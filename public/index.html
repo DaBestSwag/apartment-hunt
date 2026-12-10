@@ -124,6 +124,26 @@
   <div class="lb-count"></div>
 </div>
 
+<dialog id="place-dlg" class="edlg" aria-labelledby="pl-title">
+  <form method="dialog" novalidate>
+    <div class="edit-head">
+      <h2 id="pl-title">Add a place</h2>
+      <p class="sub">A friend's home, a bar you like… It shows on the map as an icon.</p>
+    </div>
+    <div class="edit-body">
+      <label class="fld"><span>Name</span><input name="name" type="text" autocomplete="off" placeholder="Sam's place"></label>
+      <label class="fld"><span>Address</span><input name="addr" type="text" autocomplete="off" placeholder="123 Knickerbocker Ave, Brooklyn"><small class="err" data-err="addr"></small></label>
+      <div class="fld"><span>Kind</span><div class="seg" id="seg-ptype" style="--n:4"><span class="ind"></span><button type="button" data-y="friend">🏠 Friend</button><button type="button" data-y="bar">🍺 Bar</button><button type="button" data-y="food">🍴 Food</button><button type="button" data-y="other">⭐ Other</button></div></div>
+    </div>
+    <div class="edit-foot">
+      <button type="button" class="btn danger" id="pl-del">Delete</button>
+      <span class="grow kh">Enter to save</span>
+      <button type="button" class="btn" id="pl-cancel">Cancel</button>
+      <button type="submit" class="btn primary" id="pl-save">Save</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="edit-dlg" class="edlg" aria-labelledby="ed-title">
   <form method="dialog" novalidate>
     <div class="edit-head">

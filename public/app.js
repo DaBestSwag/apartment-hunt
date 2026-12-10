@@ -630,9 +630,10 @@ function ensureMap() {
   const src = L.control({ position: 'topright' });
   src.onAdd = () => {
     const d = L.DomUtil.create('div', 'srcctl');
-    d.innerHTML = '<nav class="seg" id="src-seg" role="tablist" aria-label="Show on map" style="--n:3"><span class="ind"></span><button type="button" role="tab" data-s="mine" title="Your list (round pins)">Mine</button><button type="button" role="tab" data-s="bot" title="Daily scan finds (square pins)">Bot</button><button type="button" role="tab" data-s="both">Both</button></nav>';
+    d.innerHTML = `<nav class="seg" id="src-seg" role="tablist" aria-label="Show on map" style="--n:3"><span class="ind"></span><button type="button" role="tab" data-s="mine" title="Your list (round pins)">Mine</button><button type="button" role="tab" data-s="bot" title="Daily scan finds (square pins)">Bot</button><button type="button" role="tab" data-s="both">Both</button></nav><button type="button" class="addplace" aria-label="Add a place: a friend’s home, a bar, anything">${plusSvg}Place</button>`;
     L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
     d.addEventListener('click', (e) => {
+      if (e.target.closest('.addplace')) return openPlace(null);
       const b = e.target.closest('button[data-s]');
       if (!b || b.dataset.s === prefs.src) return;
       prefs.src = b.dataset.s; store.set('src', prefs.src);
@@ -642,6 +643,8 @@ function ensureMap() {
   };
   src.addTo(map);
   setSeg($('#src-seg'), 's', prefs.src);
+  placeLayer = L.layerGroup().addTo(map);
+  renderPlaces();
   map.on('popupopen', (e) => {
     const el = e.popup.getElement();
     wirePopup(el);
@@ -1385,6 +1388,74 @@ document.addEventListener('click', (e) => {
   e.stopPropagation();
   setMine(a.dataset.adopt || a.dataset.unadopt, !!a.dataset.adopt);
 }, true);
+
+/* ---------- Places: friends' homes, bars, anything. Just icons on the map (hover shows the name).
+   Right-click or long-press an icon to edit or delete it. Saved in ah.places and synced like edits; a delete leaves { gone: true }
+   so sync can't bring it back. ---------- */
+const PTYPE = { friend: '🏠', bar: '🍺', food: '🍴', other: '⭐' };
+let places = store.get('places', {}), placeLayer = null, placeFor = null;
+function renderPlaces() {
+  if (!placeLayer) return;
+  placeLayer.clearLayers();
+  for (const [id, p] of Object.entries(places)) {
+    if (!p || p.gone || !Number.isFinite(p.lat) || !Number.isFinite(p.lng)) continue;
+    const m = L.marker([p.lat, p.lng], { zIndexOffset: -500, keyboard: false, title: p.name || p.addr || 'Place',
+      icon: L.divIcon({ className: '', iconSize: [28, 28], iconAnchor: [14, 14], html: `<span class="placepin" data-place="${esc(id)}">${PTYPE[p.type] || PTYPE.other}</span>` }) });
+    m.on('contextmenu', (e) => { L.DomEvent.preventDefault(e.originalEvent); openPlace(id); });
+    m.addTo(placeLayer);
+    const el = m.getElement(); // touch: long-press opens the editor (Leaflet only does this itself on some browsers)
+    let t = null;
+    el.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') t = setTimeout(() => { t = null; openPlace(id); }, 500); });
+    ['pointerup', 'pointercancel', 'pointermove'].forEach((ev) => el.addEventListener(ev, (e) => { if (ev !== 'pointermove' || Math.abs(e.movementX) + Math.abs(e.movementY) > 6) clearTimeout(t); }));
+  }
+}
+const pdlg = $('#place-dlg'), pform = $('form', pdlg);
+let ptype = 'friend', pClosing = false;
+function openPlace(id) {
+  const p = id ? places[id] : null;
+  placeFor = id;
+  $('#pl-title').textContent = p ? 'Edit place' : 'Add a place';
+  pform.name.value = p?.name || ''; pform.addr.value = p?.addr || '';
+  ptype = p?.type || 'friend'; setSeg($('#seg-ptype'), 'y', ptype);
+  $('#pl-del').hidden = !p;
+  $('[data-err="addr"]', pdlg).textContent = ''; pform.addr.removeAttribute('aria-invalid');
+  $('#pl-save').disabled = false; $('#pl-save').textContent = 'Save';
+  pdlg.showModal();
+  pform.name.focus();
+}
+function closePlace() {
+  if (pClosing || !pdlg.open) return;
+  pClosing = true; pdlg.classList.add('closing');
+  pdlg.addEventListener('animationend', () => { pdlg.close(); pdlg.classList.remove('closing'); pClosing = false; }, { once: true });
+}
+const savePlaces = () => { store.set('places', places); renderPlaces(); };
+$('#seg-ptype').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { ptype = b.dataset.y; setSeg($('#seg-ptype'), 'y', ptype); } });
+$('#pl-cancel').addEventListener('click', closePlace);
+pdlg.addEventListener('cancel', (e) => { e.preventDefault(); closePlace(); });
+pdlg.addEventListener('click', (e) => { if (e.target === pdlg) closePlace(); });
+$('#pl-del').addEventListener('click', () => { if (placeFor) { places[placeFor] = { gone: true }; savePlaces(); } closePlace(); });
+pform.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = pform.name.value.trim(), addr = pform.addr.value.trim(), old = placeFor && places[placeFor], err = $('[data-err="addr"]', pdlg);
+  const bad = (m) => { err.textContent = m; pform.addr.setAttribute('aria-invalid', 'true'); pform.addr.focus(); };
+  if (!addr) return bad('Type an address');
+  let pos = old && old.addr === addr ? { lat: old.lat, lng: old.lng } : null;
+  if (!pos) {
+    $('#pl-save').disabled = true; $('#pl-save').textContent = 'Finding…';
+    for (const q of [addr, addr + ', Brooklyn, NY']) { // bare street addresses usually mean Brooklyn
+      try {
+        const j = await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`, { headers: { Accept: 'application/json' } })).json();
+        if (j[0]) { pos = { lat: +j[0].lat, lng: +j[0].lon }; break; }
+      } catch { break; }
+    }
+    $('#pl-save').disabled = false; $('#pl-save').textContent = 'Save';
+    if (!pos) return bad("Couldn't find that address. Try adding the city.");
+  }
+  const id = placeFor || 'p' + Date.now().toString(36);
+  places[id] = { name, addr, type: ptype, ...pos };
+  savePlaces(); closePlace();
+  if (map && !map.getBounds().contains([pos.lat, pos.lng])) map.flyTo([pos.lat, pos.lng], Math.max(map.getZoom(), 15), { duration: 0.8 });
+});
 
 /* ---------- Data loading ---------- */
 function renderAll() {
