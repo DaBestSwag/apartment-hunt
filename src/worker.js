@@ -1,11 +1,14 @@
 // Apartment Hunt worker: serves the static site, adds sync.js to the page, and stores the shared edits.
 // GET /api/state  -> { data, ts } (anyone with the link can read; the site is public anyway)
 // PUT /api/state  -> needs header X-Edit-Key matching the EDIT_KEY secret
+// GET /api/bot    -> the daily scan's listings (KV key "bot"), [] if none
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    // Bot-found listings: written once a day by the scan (wrangler kv key put bot ...), read-only here.
+    if (url.pathname === '/api/bot') return req.method === 'GET' ? json((await env.STATE.get('bot', 'json')) || []) : json({ error: 'method' }, 405);
     if (url.pathname === '/api/state') {
       if (req.method === 'GET') return json((await env.STATE.get('state', 'json')) || { data: null, ts: 0 });
       if (req.method === 'PUT') {

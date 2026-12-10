@@ -526,3 +526,23 @@ body.mapmode main { padding-bottom: 16px; }
   .lb-close { right: max(14px, env(safe-area-inset-right)); }
   .lb-prev { left: max(8px, env(safe-area-inset-left)); } .lb-next { right: max(8px, env(safe-area-inset-right)); }
 }
+
+/* ---------- Bot finds (daily scan): square pins, Mine/Bot/Both switch, Add to my list ---------- */
+.pin.sq { border-radius: 4px; width: 16px; height: 16px; margin: 3px; }
+@media (pointer: coarse) { .pin.sq::before { border-radius: 8px; } }
+.leaflet-marker-icon .pin { animation: pinIn .28s var(--ease) backwards; }
+@keyframes pinIn { from { opacity: 0; transform: scale(.5); } }
+.sqc { width: 9px; height: 9px; border-radius: 2px; background: var(--c); display: inline-block; }
+.srcctl { margin: 10px 10px 0 0; }
+.srcctl .seg { min-width: 0; width: 210px; background: color-mix(in srgb, var(--card) 72%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); box-shadow: 0 2px 10px rgba(0,0,0,.18), 0 0 0 1px var(--line); }
+.srcctl .seg button { min-height: 30px; font-size: 13px; }
+@media (pointer: coarse) { .srcctl .seg button { min-height: 40px; } }
+.botlbl { font-weight: 600; color: var(--muted); }
+.adopt { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--accent); color: #fff;
+  font: 600 13px var(--font); cursor: pointer; transition: transform .12s var(--ease), filter .2s; }
+.adopt:hover { filter: brightness(1.08); }
+.adopt:active, .unadopt:active { transform: scale(.96); }
+.unadopt { margin-left: auto; min-height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--fill); color: var(--muted); font: 600 12px var(--font); cursor: pointer; transition: transform .12s var(--ease); }
+.unadopt + .fp-btn, .unadopt + .edit-btn { margin-left: 0; }
+@media (pointer: coarse) { .adopt, .unadopt { min-height: 44px; } }

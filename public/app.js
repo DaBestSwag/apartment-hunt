@@ -16,6 +16,7 @@ const store = {
 
 /* ---------- State ---------- */
 let listings = [];
+let bots = []; // the daily scan's finds (/api/bot) not on your list yet: square pins on the map only
 let extra = {};
 let updatedAt = null;
 let loadError = null;
@@ -25,6 +26,7 @@ const prefs = {
   sort: store.get('sort', { key: 'mi', dir: 'asc' }),
   filters: store.get('filters', { yard: [], basement: [], pri: [] }),
   group: store.get('group', 'progress'),
+  src: store.get('src', 'both'), // map shows: mine | bot | both
 };
 let board = store.get('board', {});
 let collapsed = store.get('collapsed', {});
@@ -55,6 +57,9 @@ const num = (v) => { const n = parseFloat(String(v ?? '').replace(/[^\d.]/g, '')
 /* Editable fields -> the raw listing property each one overrides. Numeric fields are re-derived like the CSV parser does. */
 const RAW = { address: 'address', price: 'priceRaw', rooms: 'roomsRaw', baths: 'bathsRaw', mi: 'miRaw', yard: 'yard', basement: 'basement', shared: 'shared', notes: 'notes', link: 'link', pri: 'pri' };
 const byId = (id) => listings.find((l) => l.id === id);
+const anyById = (id) => byId(id) || bots.find((l) => l.id === id);
+// A bot find becomes yours with edits[id].mine = true (synced like any edit). Un-adding sets false, never deletes: sync would re-add a deleted field.
+const isMine = (l) => !l.bot || edits[l.id]?.mine === true;
 /* Sizes (Big/Med/Small/N/A) aren't in the sheet: an owner choice lives in edits, otherwise we guess from the notes. */
 const SZ = ['ysize', 'bsize', 'lsize'];
 { // one-time silent migration: the size label "Mid" is now "Med"
@@ -192,7 +197,7 @@ const pencil = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stro
 const editBtn = (l) => `<button type="button" class="edit-btn" data-edit="${esc(l.id)}" aria-label="Edit listing">${pencil}</button>`;
 const fpIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 10h7M14 3v6h7M10 21v-6M14 15h7"/></svg>';
 const fpBtn = (l) => (planOf(l) ? `<button type="button" class="fp-btn" data-fp="${esc(l.id)}" aria-label="Floor plan: ${esc(l.address)}" title="Floor plan">${fpIcon}</button>` : '');
-const edMark = (l) => (edits[l.id] ? '<span class="edmark" title="Changed on this device — Reset in Edit" role="img" aria-label="Edited on this device"></span>' : '');
+const edMark = (l) => (Object.keys(edits[l.id] || {}).some((k) => k !== 'mine') ? '<span class="edmark" title="Changed on this device — Reset in Edit" role="img" aria-label="Edited on this device"></span>' : '');
 const aiChip = (l) => { const w = aiWhy(l); return w ? `<span class="aichip" title="${esc(w)}" role="img" aria-label="AI warning: ${esc(w)}">⚠ AI</span>` : ''; };
 const title = (l) => `${aiChip(l)}${esc(l.address)}${edMark(l)}`;
 const priceHtml = (l) => (l.price != null ? `<span class="price" data-ed="price">${esc(l.priceRaw)}</span>` : `<span class="price off" data-ed="price">${esc(l.priceRaw || 'No price')}</span>`);
@@ -248,7 +253,7 @@ function miniEl(l) {
   e.dataset.id = l.id;
   const p = photosOf(l);
   e.innerHTML = `<div class="ph ${p.length ? '' : 'none'}">${p.length ? `<img src="${thumb(p[0])}" alt="" loading="lazy">` : ''}</div>
-    <div><div class="t">${aiChip(l)}${esc(l.address)}${edMark(l)}</div><div class="s">${priDot(l.pri)}${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}</div></div>`;
+    <div><div class="t">${aiChip(l)}${esc(l.address)}${edMark(l)}</div><div class="s">${isMine(l) ? priDot(l.pri) : `<span class="sqc" style="--c:${colorVar(l.yard)}" title="Found by the daily scan"></span>`}${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}</div></div>`;
   miniCache.set(l.id, e);
   return e;
 }
@@ -539,7 +544,7 @@ lbStage.addEventListener('pointerup', (e) => {
 });
 lbStage.addEventListener('pointercancel', () => { sx = null; });
 function wireLb(el) {
-  const l = listings.find((x) => x.id === el.dataset.lb);
+  const l = anyById(el.dataset.lb);
   if (l) openLightbox(slidesOf(l), +el.dataset.i || 0, el);
 }
 document.addEventListener('click', (e) => { const p = e.target.closest('.ph[data-lb]'); if (p) wireLb(p); });
@@ -591,15 +596,26 @@ function wireCarousel(car) {
     clearTimeout(t); t = setTimeout(settle, 140); // works where 'scrollend' isn't supported (older Safari)
   }, { passive: true });
 }
+const plusSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 function popupHtml(l) {
+  if (!isMine(l)) { // a bot find: read-only, with one action
+    const ro = (k, name) => `<span class="chip ${l[k] ? l[k].toLowerCase() : 'unknown'}">${name}: ${l[k] || '?'}</span>`;
+    return `<div class="pop bot" data-lid="${esc(l.id)}">${popPhotos(l)}<h4>${esc(l.address)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
+    <div class="sub miline"><span class="botlbl">Found by daily scan</span>${miHtml(l)}</div><div class="sub near"></div><div class="chips-row">${ro('yard', 'Yard')}${ro('basement', 'Basement')}</div>${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}
+    <div class="pfoot">${zlink(l)}<button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button></div></div>`;
+  }
   return `<div class="pop" data-lid="${esc(l.id)}">${popPhotos(l)}<h4 data-ed="address">${title(l)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
-    <div class="sub miline">${priChip(l)}${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${notesHtml(l)}<div class="pfoot">${zlink(l)}${fpBtn(l)}${editBtn(l)}</div></div>`;
+    <div class="sub miline">${priChip(l)}${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${notesHtml(l)}<div class="pfoot">${zlink(l)}${l.bot ? `<button type="button" class="unadopt" data-unadopt="${esc(l.id)}" title="Move back to the bot finds">Remove</button>` : ''}${fpBtn(l)}${editBtn(l)}</div></div>`;
 }
 function wirePopup(el) {
   $$('.ph[data-lb]', el).forEach((p) => p.addEventListener('click', (ev) => { ev.stopPropagation(); wireLb(p); }));
   $$('.pcar', el).forEach(wireCarousel);
 }
-const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: `<span class="pin${l.pri ? '' : ' blk'}" style="--c:${priColor(l.pri)}"></span>` });
+const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: isMine(l)
+  ? `<span class="pin${l.pri ? '' : ' blk'}" style="--c:${priColor(l.pri)}"></span>`
+  : `<span class="pin sq" style="--c:${colorVar(l.yard)}"></span>` }); // bot find: a square, coloured by yard
+// What the map shows, per the Mine / Bot / Both switch. Things you added from the bot count as yours.
+const shownOnMap = () => (prefs.src === 'mine' ? listings : prefs.src === 'bot' ? bots : [...listings, ...bots]);
 function ensureMap() {
   if (map) return;
   // Slower, finer zoom: default wheel is 60px per level, which jumps too fast on trackpads/mice.
@@ -610,11 +626,27 @@ function ensureMap() {
     html: '<span class="parkpin"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M12 2 6 10h3l-4 6h5v6h4v-6h5l-4-6h3z"/></svg></span>' });
   L.marker(PARK, { icon: parkIcon, zIndexOffset: 1000, title: 'Maria Hernandez Park' }).addTo(map).bindPopup('<b>Maria Hernandez Park</b><br><span class="sub">MH Park</span>');
   markerLayer = L.layerGroup().addTo(map);
+  // Mine / Bot / Both switch, top-right of the map (saved per device).
+  const src = L.control({ position: 'topright' });
+  src.onAdd = () => {
+    const d = L.DomUtil.create('div', 'srcctl');
+    d.innerHTML = '<nav class="seg" id="src-seg" role="tablist" aria-label="Show on map" style="--n:3"><span class="ind"></span><button type="button" role="tab" data-s="mine" title="Your list (round pins)">Mine</button><button type="button" role="tab" data-s="bot" title="Daily scan finds (square pins)">Bot</button><button type="button" role="tab" data-s="both">Both</button></nav>';
+    L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+    d.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-s]');
+      if (!b || b.dataset.s === prefs.src) return;
+      prefs.src = b.dataset.s; store.set('src', prefs.src);
+      setSeg($('#src-seg'), 's', prefs.src); map.closePopup(); renderMap(true);
+    });
+    return d;
+  };
+  src.addTo(map);
+  setSeg($('#src-seg'), 's', prefs.src);
   map.on('popupopen', (e) => {
     const el = e.popup.getElement();
     wirePopup(el);
     if (phoneMQ.matches && snap !== 'peek') sheetGo('peek');
-    { const pe = $('.pop', el); if (pe) fillNear(pe, byId(pe.dataset.lid)); }
+    { const pe = $('.pop', el); if (pe) fillNear(pe, anyById(pe.dataset.lid)); }
     e.popup._hover = hoverOpen;
     placePopup(e.popup, !hoverOpen);
     const wrap = $('.leaflet-popup-content-wrapper', el);
@@ -709,12 +741,13 @@ function addMarker(l) {
 }
 function renderMini() {
   const list = $('#maplist');
-  $('#map-count').textContent = listings.length;
+  const shown = shownOnMap();
+  $('#map-count').textContent = shown.length;
   const empty = $('#map-empty');
-  empty.hidden = listings.length > 0 || loading;
-  empty.innerHTML = emptyText(false);
+  empty.hidden = shown.length > 0 || loading;
+  empty.innerHTML = prefs.src === 'bot' && listings.length ? 'No bot finds yet. The daily scan adds them at 4pm.' : emptyText(false);
   flip(list, () => {
-    const want = listings.map(miniEl);
+    const want = shown.map(miniEl);
     $$(':scope > *', list).forEach((c) => { if (!want.includes(c)) c.remove(); });
     want.forEach((e) => list.appendChild(e));
   });
@@ -744,17 +777,17 @@ function updateMarker(l, chipOnly) {
   if (m) { markerLayer.removeLayer(m); markers.delete(l.id); }
   if (p) addMarker(l); else if (prefs.view === 'map') geocodeMissing();
 }
-function renderMap() {
+function renderMap(noFit) {
   renderMini();
   if (!map || prefs.view !== 'map') return;
   markerLayer.clearLayers(); markers.clear();
-  listings.forEach(addMarker);
-  fitMap();
+  shownOnMap().forEach(addMarker);
+  if (!noFit) fitMap();
   geocodeMissing();
 }
 function fitMap() {
-  if (fitted && !listings.length) return;
-  const pts = [PARK, ...listings.map(posOf).filter(Boolean)];
+  if (fitted && !shownOnMap().length) return;
+  const pts = [PARK, ...shownOnMap().map(posOf).filter(Boolean)];
   map.invalidateSize();
   map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 16, animate: fitted });
   fitted = true;
@@ -781,7 +814,7 @@ async function geocodeMissing() {
   geoBusy = true;
   try {
     for (;;) {
-      const l = listings.find((x) => !posOf(x) && !(x.address in geoCache) && x.address !== '(no address)');
+      const l = shownOnMap().find((x) => !posOf(x) && !(x.address in geoCache) && x.address !== '(no address)');
       if (!l) break;
       try {
         const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(l.address)}`, { headers: { Accept: 'application/json' } });
@@ -919,7 +952,7 @@ function saveEdits(l, vals) {
   });
 }
 function resetEdits(l) {
-  applyEdit(l, () => { delete edits[l.id]; store.set('edits', edits); });
+  applyEdit(l, () => { const m = edits[l.id]?.mine; if (m != null) edits[l.id] = { mine: m }; else delete edits[l.id]; store.set('edits', edits); }); // Reset keeps "on my list"
 }
 const sizeState = (root) => root && Object.fromEntries(['ysize', 'shared', 'bsize'].map((k) => { const c = $(`[data-f="${k}"]`, root); return [k, c && { hid: c.classList.contains('hid'), w: c.offsetWidth }]; }));
 // Fade/scale a size chip in or out when its Yard/Basement flips to or from "No" (the new chip is already in its final state).
@@ -1314,6 +1347,45 @@ function fpPick(e) {
 fpStage.addEventListener('click', fpPick);
 fpStage.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-ph]')) { e.preventDefault(); fpPick(e); } });
 
+/* ---------- Bot finds ---------- */
+// One /api/bot entry -> the same shape toListings makes, flagged .bot. Its "why" (what the scan saw) shows as the notes.
+function botListing(b) {
+  const zpid = String(b?.zpid || '').match(/^\d+$/)?.[0];
+  if (!zpid) return null;
+  const price = Number.isFinite(+b.price) && +b.price > 0 ? '$' + Math.round(+b.price).toLocaleString('en-US') + '/mo' : String(b.price || '');
+  const s = (v) => (v == null ? '' : String(v));
+  return {
+    id: zpid, zpid, bot: true, link: s(b.link) || `https://www.zillow.com/homedetails/${zpid}_zpid/`, address: s(b.address) || '(no address)',
+    priceRaw: price, price: /\$/.test(price) ? num(price) : null, roomsRaw: s(b.beds), rooms: num(b.beds), bathsRaw: s(b.baths), baths: num(b.baths),
+    miRaw: s(b.mi), mi: num(b.mi), pri: '', shared: '', yard: ynm(b.yard), basement: ynm(b.basement), notes: s(b.why),
+  };
+}
+// Add a bot find to your list (or put it back). The pin turns from a square into a dot right away; the 4pm scan also moves its sheet row.
+function setMine(id, on) {
+  const l = anyById(id);
+  if (!l?.bot || isMine(l) === on) return;
+  edits[id] = { ...edits[id], mine: on }; store.set('edits', edits);
+  listings = on ? [...listings, l] : listings.filter((x) => x !== l);
+  bots = on ? bots.filter((x) => x !== l) : [...bots, l];
+  rowCache.delete(id); cardCache.delete(id); miniCache.delete(id);
+  const m = markers.get(id);
+  if (m) {
+    const open = m.isPopupOpen();
+    if (open) m.closePopup();
+    m.setIcon(pinIcon(l)); m.setPopupContent(popupHtml(l));
+    const pin = $('.pin', m.getElement());
+    pin?.animate([{ transform: 'scale(.4)', opacity: 0.4 }, { transform: 'scale(1.25)', offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: EASE });
+    if (open) m.openPopup();
+  }
+  renderHeader(); renderList(); renderBoard(); renderMini();
+}
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-adopt], [data-unadopt]');
+  if (!a) return;
+  e.stopPropagation();
+  setMine(a.dataset.adopt || a.dataset.unadopt, !!a.dataset.adopt);
+}, true);
+
 /* ---------- Data loading ---------- */
 function renderAll() {
   renderHeader(); renderList(); renderBoard(); renderMap();
@@ -1323,16 +1395,27 @@ async function load() {
   loading = true; renderHeader();
   try {
     // Floor plans are small: fetch every one in parallel with the sheet so buttons and last-slides are known before the first render.
-    const [res, ex] = await Promise.all([
+    const [res, ex, botRaw] = await Promise.all([
       fetch(SHEET_CSV, { cache: 'no-store' }),
       fetch('data/extra.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
         .then(async (j) => { await Promise.all(Object.keys(j).filter((z) => /^\d+$/.test(z)).map((z) => loadPlan(z, j[z]?.photos?.length || 0))); return j; }),
+      fetch('api/bot', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // the site still works if the scan has never run
     ]);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const next = toListings(await res.text());
     extra = ex;
     next.forEach(initListing);
-    listings = next;
+    // Bot finds already in your sheet are skipped: the sheet row wins. Each one brings its own photos and coordinates.
+    const have = new Set(next.map((l) => l.id)), found = [];
+    for (const b of Array.isArray(botRaw) ? botRaw : []) {
+      const l = botListing(b);
+      if (!l || have.has(l.id)) continue;
+      have.add(l.id);
+      extra[l.zpid] ||= { photos: Array.isArray(b.photos) ? b.photos.filter((h) => /^[a-f0-9]{32}$/.test(h)) : [], lat: +b.lat, lng: +b.lng };
+      initListing(l); found.push(l);
+    }
+    listings = [...next, ...found.filter(isMine)];
+    bots = found.filter((l) => !isMine(l));
     rowCache.clear(); cardCache.clear(); miniCache.clear();
     updatedAt = new Date(); loadError = null;
   } catch (e) {
