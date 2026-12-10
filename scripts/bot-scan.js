@@ -1,0 +1,60 @@
+// Daily bot scan, step 1: paste into a Zillow tab (any zillow.com page) with the browser's JavaScript tool.
+// Runs in the background; poll window.__scan.status until it is 'done' (about 1-3 minutes).
+// Result: window.__scan.items = [{ zpid, link, address, price, beds, baths, lat, lng, mi, isBuilding, desc, photos, homeType, floor }]
+// - Filters (Evan's): rentals, 2+ bedrooms, up to $4,600/mo, within ~1.5 walking miles of Maria Hernandez Park.
+// - mi = straight-line miles x 1.25 (street-grid walking estimate). Zillow's own yard filter is NOT used: it misses untagged yards.
+// - Photos come ONLY from the listing's own responsivePhotos. Never regex every photo hash on the page:
+//   that pulls in other listings' photos and was the cause of ~20 wrong yard calls in the first scan.
+// - Set window.__skip = new Set([...zpids]) BEFORE pasting to skip listings already in the sheet / already judged.
+(() => {
+  const S = (window.__scan = { status: 'search', items: [], errors: [] });
+  const PARK = { lat: 40.7031656, lng: -73.923867 };
+  const hav = (a, b, c, d) => { const R = 3958.8, t = (x) => (x * Math.PI) / 180, dl = t(c - a), dn = t(d - b); const h = Math.sin(dl / 2) ** 2 + Math.cos(t(a)) * Math.cos(t(c)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+  const bounds = { west: -73.9239 - 0.0425, east: -73.9239 + 0.0425, south: 40.7032 - 0.0295, north: 40.7032 + 0.0295 };
+  const skip = window.__skip instanceof Set ? window.__skip : new Set();
+  const nextData = (h) => { const m = h.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/); return m ? JSON.parse(m[1]) : null; };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  (async () => {
+    const all = {};
+    for (let p = 1; p <= 15; p++) {
+      const sqs = { pagination: p > 1 ? { currentPage: p } : {}, isMapVisible: false, mapBounds: bounds, isListVisible: true,
+        filterState: { fsba: { value: false }, fsbo: { value: false }, nc: { value: false }, cmsn: { value: false }, auc: { value: false }, fore: { value: false }, fr: { value: true }, mp: { max: 4600 }, beds: { min: 2 } } };
+      const d = nextData(await (await fetch('https://www.zillow.com/brooklyn-new-york-ny/rentals/' + (p > 1 ? p + '_p/' : '') + '?searchQueryState=' + encodeURIComponent(JSON.stringify(sqs)))).text());
+      const c = d?.props?.pageProps?.searchPageState?.cat1;
+      if (!c) { S.errors.push('search page ' + p + ': no data (blocked or CAPTCHA?)'); break; }
+      const lr = c.searchResults?.listResults || [];
+      lr.forEach((r) => { all[r.zpid || r.detailUrl] = r; });
+      S.searchTotal = Object.keys(all).length;
+      if (!lr.length || (c.searchList?.totalPages && p >= c.searchList.totalPages)) break;
+      await sleep(800);
+    }
+    // Building cards (several units, no single zpid) are listed separately for a manual look; they can't become one pin.
+    const cand = Object.values(all).map((r) => ({ r, lat: r.latLong?.latitude, lng: r.latLong?.longitude }))
+      .filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lng))
+      .map((x) => ({ ...x, mi: Math.round(hav(PARK.lat, PARK.lng, x.lat, x.lng) * 1.25 * 100) / 100 }))
+      .filter((x) => x.mi <= 1.5);
+    S.buildings = cand.filter((x) => x.r.isBuilding || !x.r.zpid).map((x) => ({ address: x.r.address, url: 'https://www.zillow.com' + (x.r.detailUrl || ''), mi: x.mi }));
+    const q = cand.filter((x) => x.r.zpid && !x.r.isBuilding && !skip.has(String(x.r.zpid)));
+    S.status = 'details'; S.todo = q.length;
+    const work = async () => {
+      while (q.length) {
+        const { r, lat, lng, mi } = q.shift(), z = String(r.zpid);
+        try {
+          const d = nextData(await (await fetch(`https://www.zillow.com/homedetails/${z}_zpid/`)).text());
+          let cache = d?.props?.pageProps?.componentProps?.gdpClientCache;
+          if (typeof cache === 'string') cache = JSON.parse(cache);
+          const p = cache && Object.values(cache)[0]?.property;
+          if (!p) throw new Error('no property data');
+          const photos = [...new Set([...JSON.stringify(p.responsivePhotos || []).matchAll(/fp\/([a-f0-9]{32})-/g)].map((m) => m[1]))];
+          S.items.push({ zpid: z, link: `https://www.zillow.com/homedetails/${z}_zpid/`, address: r.address || p.streetAddress || '', price: p.price || r.unformattedPrice || null,
+            beds: p.bedrooms ?? r.beds, baths: p.bathrooms ?? r.baths, lat: p.latitude ?? lat, lng: p.longitude ?? lng, mi,
+            homeType: p.homeType || '', floor: p.resoFacts?.entryLocation || '', desc: String(p.description || '').slice(0, 4000), photos });
+        } catch (e) { S.errors.push(z + ': ' + e.message); }
+        await sleep(400);
+      }
+    };
+    await Promise.all([work(), work(), work()]);
+    S.status = 'done';
+  })().catch((e) => { S.errors.push(String(e)); S.status = 'done'; });
+  return 'started';
+})();
