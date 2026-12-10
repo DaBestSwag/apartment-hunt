@@ -1,0 +1,76 @@
+// Sync: your edits keep saving in this browser (localStorage) AND, on a device unlocked with the edit key,
+// go to the site's shared copy so phone and laptop match. Nothing here ever deletes a local edit:
+// local and shared copies are merged field by field, and the newer side wins only where both changed the same thing.
+(() => {
+  const KEYS = ['edits', 'board'];           // what syncs; view/sort/filters/collapse stay per device
+  const LS = localStorage, P = 'ah.';
+  const read = (k, d) => { try { const v = LS.getItem(P + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+  const rawSet = Storage.prototype.setItem;
+  const write = (k, v) => rawSet.call(LS, P + k, JSON.stringify(v));
+
+  // Unlock link: ...workers.dev/?key=XXXX  -> remembered on this device, then removed from the address bar.
+  const u = new URL(location.href), qk = u.searchParams.get('key');
+  if (qk) { write('key', qk); u.searchParams.delete('key'); history.replaceState(null, '', u); }
+  const key = () => read('key', '');
+
+  const local = () => Object.fromEntries(KEYS.map((k) => [k, read(k, {})]));
+  const localTs = () => read('syncTs', 0);   // when this device last changed or received synced data
+
+  // Field-level merge of { id: { field: value } } (edits) and plain maps (board).
+  const merge = (a, b, bNewer) => {
+    const out = { ...a };
+    for (const [id, v] of Object.entries(b || {})) {
+      if (!(id in out)) out[id] = v;
+      else if (v && typeof v === 'object' && !Array.isArray(v) && out[id] && typeof out[id] === 'object' && !Array.isArray(out[id])) {
+        const m = { ...out[id] };
+        for (const [f, fv] of Object.entries(v)) if (!(f in m) || bNewer) m[f] = fv;
+        out[id] = m;
+      } else if (bNewer) out[id] = v;
+    }
+    return out;
+  };
+  const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+
+  let pushT = null, pulling = false;
+  async function push() {
+    if (!key()) return;
+    const ts = Date.now();
+    try {
+      const r = await fetch('/api/state', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-edit-key': key() }, body: JSON.stringify({ data: local(), ts }) });
+      if (r.ok) write('syncTs', ts);
+      else if (r.status === 403) console.warn('Sync: edit key not accepted; edits stay in this browser only.');
+    } catch { /* offline: the browser copy still has everything; next change or pull retries */ }
+  }
+  const schedulePush = () => { clearTimeout(pushT); pushT = setTimeout(push, 800); };
+
+  // Any app write to a synced key -> mark it newer and push it.
+  Storage.prototype.setItem = function (k, v) {
+    rawSet.call(this, k, v);
+    if (this === LS && KEYS.some((s) => k === P + s) && !pulling) { rawSet.call(LS, P + 'syncTs', JSON.stringify(Date.now())); schedulePush(); }
+  };
+
+  const busy = () => document.querySelector('dialog[open], .inl, .editing, .sortable-chosen');
+  async function pull(first) {
+    let remote;
+    try { const r = await fetch('/api/state', { cache: 'no-store' }); if (!r.ok) return; remote = await r.json(); } catch { return; }
+    const mine = local();
+    const hasLocal = KEYS.some((k) => Object.keys(mine[k] || {}).length);
+    if (!remote.data) { if (hasLocal) push(); return; }            // shared copy empty: seed it from this device, never the reverse
+    const rNewer = remote.ts > localTs();
+    const merged = Object.fromEntries(KEYS.map((k) => [k, merge(mine[k] || {}, remote.data[k] || {}, rNewer)]));
+    // Things only this device has (made before it was unlocked) get uploaded too.
+    const remoteMissing = KEYS.some((k) => !same(merged[k], remote.data[k] || {}));
+    if (!KEYS.some((k) => !same(merged[k], mine[k] || {}))) { if (remoteMissing) push(); return; }
+    if (!first && busy()) return;                                   // don't yank the page while you're editing; try next time
+    pulling = true;
+    KEYS.forEach((k) => write(k, merged[k]));
+    write('syncTs', Math.max(remote.ts, localTs()));
+    pulling = false;
+    if (remoteMissing) await push();
+    location.reload();
+  }
+
+  pull(true);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull(false); });
+  setInterval(() => { if (document.visibilityState === 'visible') pull(false); }, 30000);
+})();

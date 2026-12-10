@@ -1,0 +1,29 @@
+// Apartment Hunt worker: serves the static site, adds sync.js to the page, and stores the shared edits.
+// GET /api/state  -> { data, ts } (anyone with the link can read; the site is public anyway)
+// PUT /api/state  -> needs header X-Edit-Key matching the EDIT_KEY secret
+const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (url.pathname === '/api/state') {
+      if (req.method === 'GET') return json((await env.STATE.get('state', 'json')) || { data: null, ts: 0 });
+      if (req.method === 'PUT') {
+        if (!env.EDIT_KEY || req.headers.get('x-edit-key') !== env.EDIT_KEY) return json({ error: 'locked' }, 403);
+        let body;
+        try { body = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
+        if (!body || typeof body.data !== 'object' || !Number.isFinite(body.ts)) return json({ error: 'bad shape' }, 400);
+        if (JSON.stringify(body).length > 1_000_000) return json({ error: 'too big' }, 413);
+        // Keep the previous copy so a bad write can be undone by hand.
+        const prev = await env.STATE.get('state');
+        if (prev) await env.STATE.put('state.prev', prev);
+        await env.STATE.put('state', JSON.stringify({ data: body.data, ts: body.ts }));
+        return json({ ok: true, ts: body.ts });
+      }
+      return json({ error: 'method' }, 405);
+    }
+    const res = await env.ASSETS.fetch(req);
+    if (!(res.headers.get('content-type') || '').includes('text/html')) return res;
+    return new HTMLRewriter().on('head', { element(e) { e.append('<script src="sync.js"></script>', { html: true }); } }).transform(res);
+  },
+};
