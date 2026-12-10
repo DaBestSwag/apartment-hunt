@@ -371,7 +371,8 @@ body.mapmode main { padding-bottom: 16px; }
 @media (prefers-color-scheme: dark) {
   .dotc.blk { box-shadow: 0 0 0 1.5px rgba(255,255,255,.55); }
 }
-.pin { transition: transform .2s var(--ease), background-color .2s; }
+.pin { transition: transform .2s var(--ease), background-color .2s, translate .25s var(--ease); }
+.leaflet-marker-icon .pin { translate: var(--ox, 0px) var(--oy, 0px); } /* nudged apart from a neighbour it would cover (layoutPills) */
 /* Size chip hidden while Yard/Basement is "No" (collapsed so neighbours reflow smoothly; app.js animates the switch) */
 .chip.size { transition: transform .12s var(--ease), background-color .2s, color .2s, opacity .2s, max-width .2s var(--ease), padding .2s var(--ease), margin .2s var(--ease); }
 .chip.size.hid { opacity: 0; transform: scale(.8); max-width: 0; padding-left: 0; padding-right: 0; margin-left: -3px; overflow: hidden; pointer-events: none; }
@@ -594,7 +595,7 @@ body.mapmode main { padding-bottom: 16px; }
 .pinpill .fi.mb { stroke-dasharray: 2.5 2.5; stroke-width: 2; opacity: .85; }
 /* .off = no free spot beside its pin (layoutPills); .far = zoomed out. Hovering the pin shows it either way, on top. */
 .leaflet-marker-icon .pinpill.off, .map.far .leaflet-marker-icon .pinpill { opacity: 0; transform: translate(var(--dx, 14px), var(--dy, -9.5px)) scale(.8); }
-.leaflet-marker-icon:hover .pinpill.off, .map.far .leaflet-marker-icon:hover .pinpill { opacity: 1; transform: translate(14px, -9.5px); background: var(--card); }
+.leaflet-marker-icon:hover .pinpill.off, .map.far .leaflet-marker-icon:hover .pinpill { opacity: 1; transform: translate(calc(14px + var(--ox, 0px)), calc(-9.5px + var(--oy, 0px))); background: var(--card); }
 
 /* Hidden from view, still read by screen readers (the page title) */
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

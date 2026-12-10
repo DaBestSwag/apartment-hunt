@@ -577,7 +577,10 @@ document.addEventListener('keydown', (e) => {
 let map = null, tiles = null, markers = new Map(), markerLayer = null, fitted = false, selected = null;
 let syncReloaded = false; // true only on the page load that sync itself triggered
 try { syncReloaded = !!sessionStorage.getItem('ah.syncReload'); sessionStorage.removeItem('ah.syncReload'); } catch { /* private mode */ }
-let userMoved = false, fitting = false; // has the map been moved by anything other than fitMap since the last fit?
+let keepView = null, userMoved = false, fitting = false; // userMoved: has anything other than fitMap moved the map since the last fit?
+// The view restored after a sync reload. The page is still widening to full size at that moment, which would slide the map sideways,
+// so the same centre is re-applied on each resize until you move the map yourself.
+const holdView = () => { if (!keepView || userMoved) return; fitting = true; map.setView([keepView[0], keepView[1]], keepView[2], { animate: false }); fitting = false; };
 // CARTO's free basemap URLs now return an "API KEY REQUIRED" watermark, so use OSM tiles;
 // dark mode is done with a CSS filter on the tile pane (see styles.css).
 function tileLayer() {
@@ -650,29 +653,60 @@ function pillHtml(l) {
   return `<span class="pinpill">${yard ? fico('yard', l.ysize, l.yard === 'Maybe', 'Yard') + (l.sharedOn ? fico('shared', l.ysize, false, 'Shared yard') : '') : ''}`
     + `${base ? fico('base', l.bsize, l.basement === 'Maybe', 'Basement') : ''}${fico('living', l.lsize, false, 'Living room')}</span>`;
 }
-/* Keep the feature pills from covering other pins or each other: each pill tries right, left, below, then above its pin and takes the first
-   free spot; if none is free it hides (hovering the pin still shows it). P1 picks first, bot finds last. Runs after a zoom or when pins change:
-   panning doesn't change who overlaps whom. Sizes come from the icon count, so nothing is measured. */
+/* Nothing on the map covers anything else (run after a zoom or when pins change; panning doesn't change who overlaps whom):
+   1. Pins that would sit on top of each other (two flats in one building, next-door houses) are nudged apart on screen, at most 16px.
+      The marker itself stays at the true spot, so popups and distances are unaffected; zoom in and the nudge shrinks to nothing.
+   2. Each pin's feature pill then takes the first free spot around its pin (right, left, below, above, then the four corners), clear of every pin,
+      the park, your places, subway station labels and the pills already placed. No free spot: it hides (hovering the pin still shows it).
+      P1 picks first, bot finds last. */
 let pillRaf = 0;
 function layoutPills() {
   cancelAnimationFrame(pillRaf);
   pillRaf = requestAnimationFrame(() => {
     if (!map || prefs.view !== 'map') return;
     const hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
-    const box = (ll, r) => { const q = map.latLngToLayerPoint(ll); return [q.x - r, q.y - r, q.x + r, q.y + r]; };
-    const items = [...markers].map(([id, m]) => ({ l: anyById(id), el: m.getElement()?.querySelector('.pinpill'), p: map.latLngToLayerPoint(m.getLatLng()) })).filter((o) => o.l && o.el);
-    const taken = [...markers.values()].map((m) => box(m.getLatLng(), 12)); // every pin, then the park and your places
-    taken.push(box(PARK, 18));
-    placeLayer?.eachLayer((m) => taken.push(box(m.getLatLng(), 16)));
+    const pt = (ll) => map.latLngToLayerPoint(ll);
+    const items = [...markers].map(([id, m]) => ({ id, l: anyById(id), el: m.getElement(), p: pt(m.getLatLng()) })).filter((o) => o.l && o.el).sort((a, b) => (a.id < b.id ? -1 : 1));
+    const fixed = [{ p: pt(PARK), r: 18 }];
+    placeLayer?.eachLayer((m) => fixed.push({ p: pt(m.getLatLng()), r: 15 }));
+    // 1. nudge overlapping pins apart
+    const GAP = 22, MAX = 16;
+    items.forEach((o) => { o.q = { x: o.p.x, y: o.p.y }; });
+    const push = (o, from, want, k, i) => {
+      let dx = o.q.x - from.x, dy = o.q.y - from.y, d = Math.hypot(dx, dy);
+      if (d >= want) return;
+      if (d < 0.01) { dx = Math.cos(i * 2.4); dy = Math.sin(i * 2.4); d = 1; } // same spot exactly: fan out
+      o.q.x += (dx / d) * (want - d) * k; o.q.y += (dy / d) * (want - d) * k;
+    };
+    for (let n = 0; n < 16; n++) {
+      items.forEach((a, i) => { for (let j = i + 1; j < items.length; j++) { const b = items[j], qa = { ...a.q }; push(a, b.q, GAP, 0.5, i); push(b, qa, GAP, 0.5, j + 7); } });
+      items.forEach((o, i) => {
+        fixed.forEach((f) => push(o, f.p, f.r + 11, 1, i));
+        const dx = o.q.x - o.p.x, dy = o.q.y - o.p.y, d = Math.hypot(dx, dy);
+        if (d > MAX) { o.q.x = o.p.x + (dx / d) * MAX; o.q.y = o.p.y + (dy / d) * MAX; }
+      });
+    }
+    items.forEach((o) => {
+      o.ox = Math.round(o.q.x - o.p.x); o.oy = Math.round(o.q.y - o.p.y);
+      o.el.style.setProperty('--ox', o.ox + 'px'); o.el.style.setProperty('--oy', o.oy + 'px');
+    });
+    // 2. place the pills
+    const box = (q, r) => [q.x - r, q.y - r, q.x + r, q.y + r];
+    const taken = [...items.map((o) => box({ x: o.p.x + o.ox, y: o.p.y + o.oy }, 12)), ...fixed.map((f) => box(f.p, f.r))];
+    const c = map.getContainer().getBoundingClientRect(), o0 = map.containerPointToLayerPoint([0, 0]);
+    $$('.sw-tip', map.getContainer()).forEach((t) => { // station names (and the dot to their left)
+      const r = t.getBoundingClientRect();
+      if (r.width) taken.push([r.left - c.left + o0.x - 14, r.top - c.top + o0.y, r.right - c.left + o0.x, r.bottom - c.top + o0.y]);
+    });
     const rank = (l) => (l.pri ? +l.pri[1] : isMine(l) ? 5 : 9);
-    items.sort((a, b) => rank(a.l) - rank(b.l)).forEach(({ el, p }) => {
-      const w = el.children.length * 17 + 6, h = 19, g = 14;
-      const spots = [[g, -h / 2], [-g - w, -h / 2], [-w / 2, g], [-w / 2, -g - h]];
-      const s = spots.find(([dx, dy]) => { const r = [p.x + dx - 1, p.y + dy - 1, p.x + dx + w + 1, p.y + dy + h + 1]; return !taken.some((t) => hit(r, t)); });
+    items.map((o) => ({ ...o, pill: $('.pinpill', o.el) })).filter((o) => o.pill).sort((a, b) => rank(a.l) - rank(b.l)).forEach(({ pill, p, ox, oy }) => {
+      const w = pill.children.length * 17 + 6, h = 19, g = 14, x = p.x + ox, y = p.y + oy;
+      const spots = [[g, -h / 2], [-g - w, -h / 2], [-w / 2, g], [-w / 2, -g - h], [g - 2, g - 4], [g - 2, 4 - g - h], [2 - g - w, g - 4], [2 - g - w, 4 - g - h]];
+      const s = spots.find(([dx, dy]) => { const r = [x + dx - 1, y + dy - 1, x + dx + w + 1, y + dy + h + 1]; return !taken.some((t) => hit(r, t)); });
       const [dx, dy] = s || spots[0];
-      el.classList.toggle('off', !s);
-      el.style.setProperty('--dx', dx + 'px'); el.style.setProperty('--dy', dy + 'px');
-      if (s) taken.push([p.x + dx, p.y + dy, p.x + dx + w, p.y + dy + h]);
+      pill.classList.toggle('off', !s);
+      pill.style.setProperty('--dx', dx + ox + 'px'); pill.style.setProperty('--dy', dy + oy + 'px');
+      if (s) taken.push([x + dx, y + dy, x + dx + w, y + dy + h]);
     });
   });
 }
@@ -689,7 +723,7 @@ function ensureMap() {
   tiles = tileLayer().addTo(map);
   // Collapse, drag-resize, window resize, view switch: keep tiles filling the box. The map stays put (no re-centring every frame) and
   // tiles reload once the size settles, so a resize animation doesn't stutter.
-  new ResizeObserver(() => map.invalidateSize({ pan: false, debounceMoveend: true })).observe($('#map'));
+  new ResizeObserver(() => { map.invalidateSize({ pan: false, debounceMoveend: true }); holdView(); }).observe($('#map'));
   const parkIcon = L.divIcon({ className: '', iconSize: [32, 32], iconAnchor: [16, 16],
     html: '<span class="parkpin"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M12 2 6 10h3l-4 6h5v6h4v-6h5l-4-6h3z"/></svg></span>' });
   L.marker(PARK, { icon: parkIcon, zIndexOffset: 1000, title: 'Maria Hernandez Park' }).addTo(map).bindPopup('<b>Maria Hernandez Park</b><br><span class="sub">MH Park</span>');
@@ -735,6 +769,7 @@ function ensureMap() {
   const zoomCls = () => map.getContainer().classList.toggle('far', map.getZoom() < 15); // zoomed out: pills hide (hover shows one)
   map.on('zoomend', zoomCls); zoomCls();
   map.on('zoomend', layoutPills);
+  new MutationObserver(layoutPills).observe(map.getContainer(), { attributes: true, attributeFilter: ['class'] }); // subway labels switch on/off through a class here
   map.on('movestart', () => { if (!fitting) userMoved = true; });
   // Remember the view for a sync reload. A hidden map reports a meaningless centre, so only save while it's showing.
   map.on('moveend', () => { if (prefs.view !== 'map' || !map.getSize().x) return; try { const c = map.getCenter(); sessionStorage.setItem('ah.mapview', JSON.stringify([c.lat, c.lng, map.getZoom()])); } catch { /* private mode */ } });
@@ -884,10 +919,11 @@ function syncMarkers() {
   geocodeMissing(); // a filter change or an address edited on the List tab can reveal listings whose address was never looked up
 }
 function fitMap() {
+  if (keepView) return; // restored after a sync reload: the fresh data arriving a moment later must not zoom back out
   if (!fitted) { // sync just reloaded the page for another device's edit: put the map back where you had it, don't zoom out to everything
     let v = null;
     try { if (syncReloaded) v = JSON.parse(sessionStorage.getItem('ah.mapview')); } catch { /* private mode */ }
-    if (Array.isArray(v) && v.every(Number.isFinite)) { map.invalidateSize(); map.setView([v[0], v[1]], v[2], { animate: false }); fitted = true; return; }
+    if (Array.isArray(v) && v.every(Number.isFinite)) { map.invalidateSize(); keepView = v; holdView(); fitted = true; return; }
   }
   if (fitted && !shownOnMap().length) return;
   const pts = [PARK, ...shownOnMap().map(posOf).filter(Boolean)];
@@ -1140,7 +1176,7 @@ function openChipPop(chip) {
   cpop.style.transformOrigin = `${Math.min(w, Math.max(0, r.left + r.width / 2 - left))}px ${below ? '0' : '100%'}`;
   cpop.getAnimations().forEach((a) => a.cancel());
   cpop.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE });
-  $('.on, button:not(:disabled)', cpop)?.focus({ preventScroll: true });
+  ($('.on', cpop) || $('button:not(:disabled)', cpop))?.focus({ preventScroll: true });
 }
 function closeChipPop() {
   if (!cpopFor) return;
@@ -1260,7 +1296,7 @@ function openCmenu(id, x, y) {
   cmenu.style.transformOrigin = `${Math.min(w, Math.max(0, x - left))}px ${Math.min(h, Math.max(0, y - top))}px`;
   cmenu.getAnimations().forEach((a) => a.cancel());
   cmenu.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: EASE });
-  $('.on, button:not([tabindex="-1"])', cmenu)?.focus({ preventScroll: true });
+  ($('.on', cmenu) || $('button:not([tabindex="-1"])', cmenu))?.focus({ preventScroll: true });
 }
 function closeCmenu() {
   if (!cmFor) return;
