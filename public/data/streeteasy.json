@@ -68,14 +68,16 @@
   "path": "/building/435-central-avenue-brooklyn/1e",
   "shared": [
    "Roof deck"
-  ]
+  ],
+  "review": "site says Yard: Yes, StreetEasy lists only a shared roof deck"
  },
  "466889276": {
   "path": "/building/116-ralph-avenue-brooklyn/1l",
   "private": [
    "Garden",
    "Terrace"
-  ]
+  ],
+  "review": "site says the yard is shared, StreetEasy lists a private garden and terrace"
  },
  "466908742": {
   "path": "/building/851-willoughby-avenue-brooklyn/11",
@@ -114,13 +116,15 @@
   "path": "/building/1868-grove-street-ridgewood/r1",
   "shared": [
    "Courtyard"
-  ]
+  ],
+  "review": "site treats the yard as private, StreetEasy lists only a shared courtyard"
  },
  "2076662656": {
   "path": "/building/350-melrose-street-brooklyn/1f",
   "private": [
    "Garden"
-  ]
+  ],
+  "review": "site says the yard is shared, StreetEasy lists a private garden"
  },
  "2078903058": {
   "path": "/building/609-seneca-avenue-ridgewood/1r",
@@ -149,7 +153,8 @@
   "private": [
    "Garden",
    "Terrace"
-  ]
+  ],
+  "review": "your notes say shared, StreetEasy lists a private garden and terrace"
  },
  "2085375753": {
   "path": "/building/77-suydam-street-brooklyn/1",
@@ -176,7 +181,8 @@
   "path": "/building/350-melrose-street-brooklyn/1l",
   "private": [
    "Garden"
-  ]
+  ],
+  "review": "site says the yard is shared, StreetEasy lists a private garden"
  },
  "2097954995": {
   "path": "/building/90-starr-street-brooklyn/1r",

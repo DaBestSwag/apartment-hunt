@@ -231,7 +231,8 @@ const seNote = (l) => {
   const s = extra[l.zpid]?.se, list = (a) => (Array.isArray(a) ? a.map((x) => String(x).toLowerCase()).join(', ') : '');
   if (!s || !/^\/building\/[a-z0-9\-\/]+$/.test(s.path || '')) return '';
   const parts = [s.private && `private outdoor space (${list(s.private)})`, s.shared && `shared outdoor space (${list(s.shared)})`].filter(Boolean);
-  return parts.length ? `<p class="autonote senote"><span>StreetEasy lists: ${esc(parts.join(' · '))} <a href="https://streeteasy.com${s.path}" target="_blank" rel="noopener" aria-label="Open on StreetEasy">↗</a></span></p>` : '';
+  const rv = typeof s.review === 'string' && s.review ? `<b class="rv">⚠ Check: ${esc(s.review)}.</b> ` : '';
+  return parts.length ? `<p class="autonote senote${rv ? ' review' : ''}"><span>${rv}StreetEasy lists: ${esc(parts.join(' · '))} <a href="https://streeteasy.com${s.path}" target="_blank" rel="noopener" aria-label="Open on StreetEasy">↗</a></span></p>` : '';
 };
 const notesHtml = (l) => `<p class="notes${l.notes ? '' : ' empty'}" data-ed="notes">${l.notes ? esc(l.notes) : 'Add note'}</p>${sharedNote(l)}${seNote(l)}`; // empty = faint placeholder, double-click to add
 const rowCache = new Map(), cardCache = new Map(), miniCache = new Map();
@@ -357,7 +358,8 @@ const VAL = { Yes: 2, Maybe: 1, No: 0 };
 function passes(l) {
   const f = prefs.filters;
   return (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement)) && (!f.pri.length || f.pri.includes(l.pri || 'Untagged'))
-    && (!f.ai?.length || !!aiWhy(l) === (f.ai[0] === 'only')) && (!f.ys?.length || l.sharedOn === (f.ys[0] === 'shared'));
+    && (!f.ai?.length || !!aiWhy(l) === (f.ai[0] === 'only')) && (!f.ys?.length || l.sharedOn === (f.ys[0] === 'shared'))
+    && (!f.rv?.length || !!extra[l.zpid]?.se?.review);
 }
 const sortedFiltered = () => sortItems(listings.filter(passes));
 // Shared by the List view and the map's list.
@@ -407,11 +409,12 @@ function buildFilters() {
     + `<div class="grp"><span class="tool-label" style="min-width:0">Yard</span>${[['private', 'Private only'], ['shared', 'Shared only']].map(([v, t]) =>
       `<button type="button" class="chip-btn" data-f="ys" data-v="${v}">${t}</button>`).join('')}</div>`
     + `<div class="grp"><span class="tool-label" style="min-width:0">AI</span>${[['hide', 'Hide AI'], ['only', 'Only AI']].map(([v, t]) =>
-      `<button type="button" class="chip-btn" data-f="ai" data-v="${v}">${t}</button>`).join('')}</div>`;
+      `<button type="button" class="chip-btn" data-f="ai" data-v="${v}">${t}</button>`).join('')}</div>`
+    + `<div class="grp"><button type="button" class="chip-btn" data-c="maybe" data-f="rv" data-v="on">⚠ To check</button></div>`;
   $$('.filters').forEach((el) => { el.innerHTML = html; });
   syncFilters();
 }
-prefs.filters.ai ||= []; prefs.filters.ys ||= []; prefs.filters.pri ||= [];
+prefs.filters.ai ||= []; prefs.filters.ys ||= []; prefs.filters.pri ||= []; prefs.filters.rv ||= [];
 const syncFilters = () => {
   $$('.filters .chip-btn').forEach((b) => { const on = prefs.filters[b.dataset.f].includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   const n = Object.values(prefs.filters).reduce((a, v) => a + (v?.length || 0), 0), c = $('#mapf-n');
