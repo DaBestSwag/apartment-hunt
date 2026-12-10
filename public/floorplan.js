@@ -96,10 +96,10 @@ function drawPanel(p, u, ctx) {
   let s = '';
   if (ctx) for (const r of p.context) s += `<rect class="fp-ctx" x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" stroke-width="${R(sw * 0.7)}"/>`;
   for (const r of p.rooms) {
-    const k = KINDS.includes(r.kind) ? r.kind : 'other', un = r.seen === false, ph = (r.photos || []).filter(Number.isInteger);
-    s += `<g class="fp-room k-${k}${un ? ' unseen' : ''}${p.outdoor ? ' out' : ''}${ph.length ? ' has-ph' : ''}"${ph.length ? ` data-ph="${ph.join(',')}" role="button" tabindex="0" aria-label="${esc(r.name)}: show photos"` : ''}>`
+    const k = KINDS.includes(r.kind) ? r.kind : 'other', un = r.seen === false, ph = (r.photos || []).filter(Number.isInteger), o = p.outdoor || r._out;
+    s += `<g class="fp-room k-${k}${un ? ' unseen' : ''}${o ? ' out' : ''}${ph.length ? ' has-ph' : ''}"${ph.length ? ` data-ph="${ph.join(',')}" role="button" tabindex="0" aria-label="${esc(r.name)}: show photos"` : ''}>`
       + `<title>${esc(r.name)} · ${dimsText(r)}${un ? ' · not photographed' : ''}</title>`
-      + `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" stroke-width="${R(p.outdoor ? sw * 0.7 : sw)}"${un ? ` stroke-dasharray="${R(sw * 3)} ${R(sw * 2.2)}"` : ''}/></g>`;
+      + `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}" stroke-width="${R(o ? sw * 0.7 : sw)}"${un ? ` stroke-dasharray="${R(sw * 3)} ${R(sw * 2.2)}"` : ''}/></g>`;
   }
   s += '<g class="fp-fix">' + p.doors.map((d) => doorSvg(d, p.rooms, sw)).join('') + p.windows.map((w) => windowSvg(w, sw)).join('') + '</g>';
   s += '<g class="fp-labels">' + p.rooms.map((r) => labelSvg(r, fs, sw) + '').join('') + '</g>';
@@ -121,8 +121,12 @@ function svgPanel(p) {
     + drawPanel(p, u, true) + scaleBar(bb.x0, bb.y1 + pad * 0.9, u, cap, bb.w) + '</svg>';
 }
 
-/* All panels side by side in one image, each with its own title (carousel slide, lightbox). */
-function svgOverview(panels) {
+/* All panels side by side in one image, each with its own title (carousel slide, lightbox).
+   The yard is drawn attached to the main floor (same coordinates), so you can see where it sits. */
+function svgOverview(all) {
+  const out = all.find((p) => p.outdoor), mainIdx = all.findIndex((p) => !p.outdoor && p.rooms.length && out && p.title === out.ctxTitle);
+  const panels = mainIdx < 0 ? all : all.filter((p) => p !== out).map((p, i) => i === mainIdx
+    ? { ...p, title: `${p.title} + ${out.rooms.map((r) => r.name).join(', ')}`, rooms: [...p.rooms, ...out.rooms.map((r) => ({ ...r, _out: true }))] } : p);
   const live = panels.filter((p) => p.rooms.length);
   if (!live.length) return '';
   const bbs = live.map((p) => bounds(p.rooms)), sumW = bbs.reduce((a, b) => a + b.w, 0), maxH = Math.max(...bbs.map((b) => b.h));
