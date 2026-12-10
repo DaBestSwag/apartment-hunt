@@ -106,8 +106,8 @@ body.mapmode main { padding-bottom: 16px; }
 .chip-btn[data-c="yes"] { --c: var(--yes); } .chip-btn[data-c="maybe"] { --c: var(--maybe); } .chip-btn[data-c="no"] { --c: var(--no); }
 .chip-btn[data-c].on { background: var(--c); border-color: var(--c); color: #000; }
 @media (pointer: coarse) { .chip-btn { min-height: 44px; } }
-#sort-dir svg { transition: transform .3s var(--ease); }
-#sort-dir.desc svg { transform: rotate(180deg); }
+.sort-dir svg { transition: transform .3s var(--ease); }
+.sort-dir.desc svg { transform: rotate(180deg); }
 .filters { flex-wrap: wrap; row-gap: 6px; }
 .filters .grp { display: flex; align-items: center; gap: 6px; margin-right: 10px; }
 .hint { color: var(--muted); font-size: 13px; min-height: 18px; }
@@ -616,12 +616,15 @@ body.mapmode main { padding-bottom: 16px; }
 
 /* Filter drawer in the map's list */
 .fbtn { margin-left: auto; flex-shrink: 0; }
+.fbtn + .fbtn { margin-left: 0; }
 .fbtn .fn { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; font-size: 11px; line-height: 18px; text-align: center; background: var(--accent); color: #fff; opacity: 0; transform: scale(.6); transition: opacity .2s var(--ease), transform .2s var(--ease); }
 .fbtn .fn.on { opacity: 1; transform: none; }
 .fbtn[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 18%, var(--fill)); }
 .maplist .collapsible.fbox { flex: none; }
 .maplist .collapsible.fbox > .inner { overflow: hidden; }
 .maplist .fbox .filters { display: flex; flex-wrap: wrap; gap: 6px 4px; padding-bottom: 10px; }
+.maplist .fbox .sortrow { align-items: flex-start; padding-bottom: 10px; }
+.maplist .fbox .sort-chips { flex-wrap: wrap; overflow: visible; }
 @media (min-width: 861px) { /* collapsed to a strip: no room for filters */
   .maplist .collapse[aria-expanded="false"] ~ .fbtn { display: none; }
   .maplist:has(.collapse[aria-expanded="false"]) .fbox { grid-template-rows: 0fr; }
@@ -635,4 +638,6 @@ body.mapmode main { padding-bottom: 16px; }
   .maplist .fbox .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left)); overscroll-behavior-x: contain; }
   .maplist .fbox .filters::-webkit-scrollbar { display: none; }
   .maplist .fbox .filters .grp { flex-shrink: 0; margin-right: 6px; }
+  .maplist .fbox .sortrow { align-items: center; padding: 2px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left)); }
+  .maplist .fbox .sort-chips { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; }
 }

@@ -43,7 +43,7 @@
     <div class="toolbar">
       <div class="tool-row">
         <span class="tool-label">Sort</span>
-        <div class="chips scroll" id="sort-chips">
+        <div class="chips scroll sort-chips" id="sort-chips">
           <button type="button" class="chip-btn" data-k="pri">Priority</button>
           <button type="button" class="chip-btn" data-k="price">Price</button>
           <button type="button" class="chip-btn" data-k="mi">Walk miles</button>
@@ -55,7 +55,7 @@
           <button type="button" class="chip-btn" data-k="bsize">Basement size</button>
           <button type="button" class="chip-btn" data-k="lsize">Living room size</button>
         </div>
-        <button type="button" class="btn icon" id="sort-dir" aria-label="Toggle sort direction">
+        <button type="button" class="btn icon sort-dir" id="sort-dir" aria-label="Toggle sort direction">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
         </button>
       </div>
@@ -98,8 +98,12 @@
         <div class="section-head">
           <button class="collapse" type="button" data-collapse="maplist" aria-label="Collapse or expand list" aria-expanded="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
           <h2>Listings <span class="badge" id="map-count"></span></h2>
+          <button class="chip-btn fbtn" type="button" data-collapse="mapsort" aria-expanded="false">Sort</button>
           <button class="chip-btn fbtn" type="button" data-collapse="mapfilters" aria-expanded="false">Filters<span class="fn" id="mapf-n"></span></button>
         </div>
+        <div class="collapsible fbox" data-collapsible="mapsort" data-open="false"><div class="inner">
+          <div class="tool-row sortrow"><div class="chips scroll sort-chips" id="map-sort-chips"></div><button type="button" class="btn icon sort-dir" id="map-sort-dir" aria-label="Toggle sort direction"></button></div>
+        </div></div>
         <div class="collapsible fbox" data-collapsible="mapfilters" data-open="false"><div class="inner">
           <div class="filters" id="mapfilters"></div>
         </div></div>

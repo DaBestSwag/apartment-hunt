@@ -32,7 +32,7 @@ const prefs = {
 if (!store.get('v2') || prefs.view === 'board') { prefs.view = 'map'; store.set('view', 'map'); store.set('v2', 1); }
 let board = store.get('board', {});
 let collapsed = store.get('collapsed', {});
-collapsed.mapfilters ??= true; // the map list's filter drawer starts closed
+collapsed.mapfilters ??= true; collapsed.mapsort ??= true; // the map list's filter and sort drawers start closed
 const sheetNew = collapsed.maplist === undefined; // first visit on a phone: start with the map showing and the sheet peeking
 let edits = store.get('edits', {}); // { [listingId]: { field: value } } — this browser only, never written to the sheet
 
@@ -312,12 +312,19 @@ function setCollapsed(name, closed, animate = true) {
   }
   if (btn) btn.setAttribute('aria-expanded', String(!closed));
 }
+const MAPDRAWERS = ['mapfilters', 'mapsort'];
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-collapse]');
   if (!b) return;
   if (b.dataset.collapse === 'maplist' && phoneMQ.matches) sheetToggle(); // on phones this button drives the bottom sheet
-  else if (b.dataset.collapse === 'mapfilters' && phoneMQ.matches && snap === 'peek') { sheetGo(sheetOpenSnap()); setCollapsed('mapfilters', false); } // Filters tapped on the peeking sheet: lift it and show them
-  else setCollapsed(b.dataset.collapse, b.getAttribute('aria-expanded') === 'true');
+  else {
+    const name = b.dataset.collapse, drawer = MAPDRAWERS.includes(name);
+    // Sort or Filters tapped on the peeking sheet: lift it and show the drawer
+    if (drawer && phoneMQ.matches && snap === 'peek') { sheetGo(sheetOpenSnap()); setCollapsed(name, false); }
+    else setCollapsed(name, b.getAttribute('aria-expanded') === 'true');
+    // only one of the map list's two drawers is open at a time
+    if (drawer && !collapsed[name]) MAPDRAWERS.filter((d) => d !== name).forEach((d) => setCollapsed(d, true));
+  }
 });
 $$('[data-collapse]').forEach((b) => setCollapsed(b.dataset.collapse, !!collapsed[b.dataset.collapse], false));
 
@@ -345,9 +352,10 @@ function passes(l) {
   return (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement)) && (!f.pri.length || f.pri.includes(l.pri || 'Untagged'))
     && (!f.ai?.length || !!aiWhy(l) === (f.ai[0] === 'only')) && (!f.ys?.length || l.sharedOn === (f.ys[0] === 'shared'));
 }
-function sortedFiltered() {
+const sortedFiltered = () => sortItems(listings.filter(passes));
+// Shared by the List view and the map's list.
+function sortItems(items) {
   const { key, dir } = prefs.sort;
-  const items = listings.filter(passes);
   const m = dir === 'asc' ? 1 : -1;
   const val = (l) => (key === 'pri' ? (l.pri ? +l.pri[1] : null) : key === 'yard' || key === 'basement' ? (l[key] in VAL ? VAL[l[key]] : null) : SZ.includes(key) ? SZV[l[key]] ?? null : l[key]);
   return items
@@ -377,8 +385,11 @@ function renderList() {
   const empty = $('#list-empty');
   empty.hidden = items.length > 0 || (loading && !listings.length);
   if (!empty.hidden) empty.innerHTML = emptyText(listings.length > 0);
-  $$('#sort-chips .chip-btn').forEach((b) => { const on = b.dataset.k === prefs.sort.key; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-  $('#sort-dir').classList.toggle('desc', prefs.sort.dir === 'desc');
+  syncSort();
+}
+function syncSort() {
+  $$('.sort-chips .chip-btn').forEach((b) => { const on = b.dataset.k === prefs.sort.key; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  $$('.sort-dir').forEach((b) => b.classList.toggle('desc', prefs.sort.dir === 'desc'));
 }
 function buildFilters() {
   const html = `<div class="grp"><span class="tool-label" style="min-width:0">Priority</span>${[...PRI, 'Untagged'].map((v) =>
@@ -407,16 +418,20 @@ $$('.filters').forEach((el) => el.addEventListener('click', (e) => {
   store.set('filters', prefs.filters);
   syncFilters(); renderList(); renderMini(); syncMarkers();
 }));
-$('#sort-chips').addEventListener('click', (e) => {
+// The map's list gets the same sort controls as the List view; one saved sort drives both.
+$('#map-sort-chips').innerHTML = $('#sort-chips').innerHTML;
+$('#map-sort-dir').innerHTML = $('#sort-dir').innerHTML;
+const sortChanged = () => { store.set('sort', prefs.sort); renderList(); renderMini(); };
+$$('.sort-chips').forEach((el) => el.addEventListener('click', (e) => {
   const b = e.target.closest('.chip-btn');
   if (!b) return;
   prefs.sort.key = b.dataset.k;
-  store.set('sort', prefs.sort); renderList();
-});
-$('#sort-dir').addEventListener('click', () => {
+  sortChanged();
+}));
+$$('.sort-dir').forEach((el) => el.addEventListener('click', () => {
   prefs.sort.dir = prefs.sort.dir === 'asc' ? 'desc' : 'asc';
-  store.set('sort', prefs.sort); renderList();
-});
+  sortChanged();
+}));
 
 /* ---------- Board view ---------- */
 let sortables = [];
@@ -861,7 +876,7 @@ function addMarker(l) {
 }
 function renderMini() {
   const list = $('#maplist');
-  const shown = shownOnMap();
+  const shown = sortItems(shownOnMap());
   const all = srcSet().length;
   $('#map-count').textContent = shown.length === all ? all : `${shown.length} of ${all}`;
   const empty = $('#map-empty');
