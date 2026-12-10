@@ -5,6 +5,7 @@ const PARK = [40.7031656, -73.923867];
 const PROG = ['To contact', 'Contacted', 'Touring', 'Applied', 'Pass'];
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
 
+const phoneMQ = matchMedia('(max-width: 860px)'), narrowMQ = matchMedia('(max-width: 560px)'); // phone layout: map bottom sheet; narrow: stacked floor plans
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27,6 +28,7 @@ const prefs = {
 };
 let board = store.get('board', {});
 let collapsed = store.get('collapsed', {});
+const sheetNew = collapsed.maplist === undefined; // first visit on a phone: start with the map showing and the sheet peeking
 let edits = store.get('edits', {}); // { [listingId]: { field: value } } — this browser only, never written to the sheet
 
 /* ---------- CSV ---------- */
@@ -295,7 +297,9 @@ function setCollapsed(name, closed, animate = true) {
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-collapse]');
-  if (b) setCollapsed(b.dataset.collapse, b.getAttribute('aria-expanded') === 'true');
+  if (!b) return;
+  if (b.dataset.collapse === 'maplist' && phoneMQ.matches) sheetToggle(); // on phones this button drives the bottom sheet
+  else setCollapsed(b.dataset.collapse, b.getAttribute('aria-expanded') === 'true');
 });
 $$('[data-collapse]').forEach((b) => setCollapsed(b.dataset.collapse, !!collapsed[b.dataset.collapse], false));
 
@@ -308,7 +312,7 @@ function setSeg(seg, attr, val) {
 /* ---------- Header ---------- */
 function renderHeader() {
   $('#count').textContent = `${listings.length} listing${listings.length === 1 ? '' : 's'}`;
-  $('#updated').textContent = updatedAt ? `Updated from sheet ${updatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : loading ? 'Loading…' : 'Not loaded';
+  $('#updated').innerHTML = updatedAt ? `Updated <span class="hide-sm">from sheet </span>${updatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : loading ? 'Loading…' : 'Not loaded';
   $('#refresh').classList.toggle('spin', loading);
   $('#error').hidden = !loadError;
   if (loadError) $('#error-msg').textContent = `Couldn't load the sheet (${loadError}).`;
@@ -445,7 +449,10 @@ function renderBoard() {
       group: prefs.group === 'progress' || prefs.group === 'pri' ? prefs.group : { name: 'g-' + el.dataset.col, pull: false, put: false },
       handle: '.handle', animation: 240, easing: 'cubic-bezier(.2,.9,.3,1.2)',
       ghostClass: 'ghost', chosenClass: 'chosen', dragClass: 'drag', fallbackOnBody: true,
+      forceFallback: matchMedia('(pointer: coarse)').matches, // touch: pointer-event drag straight from the handle (native drag needs a long-press, and iOS is flaky)
+      onStart: () => root.classList.add('dragging'), // no scroll-snap fighting the edge auto-scroll
       onEnd: (e) => {
+        root.classList.remove('dragging');
         saveBoard();
         const l = prefs.group === 'pri' && e.from !== e.to && byId(e.item.dataset.id);
         if (l) setTimeout(() => saveEdits(l, { pri: e.to.dataset.col === 'Untagged' ? '' : e.to.dataset.col }), 0);
@@ -468,7 +475,7 @@ function lbShow(i, dir = 0) {
   lbIdx = (i + lbPhotos.length) % lbPhotos.length;
   const h = lbPhotos[lbIdx], isPlan = typeof h !== 'string' && !!h.plan, other = typeof h !== 'string' && !isPlan;
   lbImg.hidden = isPlan; lbPlan.hidden = !isPlan;
-  if (isPlan) lbPlan.innerHTML = `${renderPlan(h.plan)}<div class="fp-meta">${aiTag(h.plan)}<span>${esc(planSummary(h.plan))}</span></div>`;
+  if (isPlan) lbPlan.innerHTML = `${renderPlan(h.plan, undefined, narrowMQ.matches)}<div class="fp-meta">${aiTag(h.plan)}<span>${esc(planSummary(h.plan))}</span></div>`;
   else if (other) lbImg.src = h.url;
   else {
     lbImg.src = thumb(h);
@@ -606,6 +613,7 @@ function ensureMap() {
   map.on('popupopen', (e) => {
     const el = e.popup.getElement();
     wirePopup(el);
+    if (phoneMQ.matches && snap !== 'peek') sheetGo('peek');
     { const pe = $('.pop', el); if (pe) fillNear(pe, byId(pe.dataset.lid)); }
     e.popup._hover = hoverOpen;
     placePopup(e.popup, !hoverOpen);
@@ -616,6 +624,7 @@ function ensureMap() {
     const id = [...markers].find(([, m]) => m === e.popup._source)?.[0];
     if (id) selectMini(id);
   });
+  map.on('click', () => { if (phoneMQ.matches && snap !== 'peek') sheetGo('peek'); });
   map.on('popupclose', (e) => { e.popup._ro?.disconnect(); selectMini(null); });
   map.on('zoomend resize', () => map._popup && placePopup(map._popup, false));
 }
@@ -627,7 +636,7 @@ function placePopup(pop, pan) {
   if (!el || !src || !map) return;
   const wrap = $('.leaflet-popup-content-wrapper', el), pin = src.getElement();
   if (!wrap || !pin) return;
-  const PAD = 8, TIP = 20, base = pop._base ||= L.point(pop.options.offset), box = () => map.getContainer().getBoundingClientRect();
+  const PAD = 8, TIP = 20, base = pop._base ||= L.point(pop.options.offset), box = () => { const c = map.getContainer().getBoundingClientRect(), t = sheetTop(); return t < c.bottom ? { top: c.top, left: c.left, right: c.right, bottom: Math.max(c.top, t) } : c; }; // on phones the bottom sheet covers the map's lower edge
   const set = (x, y) => { pop.options.offset = base.add([x, y]); pop._updatePosition(); }; // not update(): that would rebuild the content and lose the carousel wiring
   set(0, 0);
   let r = wrap.getBoundingClientRect(), c = box();
@@ -755,7 +764,7 @@ $('#maplist').addEventListener('click', (e) => {
   if (!b) return;
   const m = markers.get(b.dataset.id);
   if (!m) return;
-  if (innerWidth <= 860) $('#map').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (phoneMQ.matches) sheetGo('peek');
   map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 16), { duration: 0.8 });
   // Open once the fly-to settles, so Leaflet can pan the whole popup into view (opening mid-flight left its top cut off).
   let opened = false;
@@ -786,6 +795,93 @@ async function geocodeMissing() {
   } finally { geoBusy = false; }
 }
 
+/* ---------- Map bottom sheet (phones: the Listings panel) ----------
+   Three resting heights: peek (header only), half, full. Drag the grab bar / header: it follows the finger 1:1, rubber-bands past the ends,
+   and on release a spring carries the finger's velocity to the snap nearest where a flick would have landed. Tap the header or chevron to
+   toggle with an ease-out tween. The snap is saved (collapsed.maplist = peek, 'sheet' = half or full). */
+const sheet = $('.maplist');
+let snap = 'peek', sheetY = 0, sheetPts = null, sheetAnim = 0, sheetDrag = null;
+const setY = (y) => { sheetY = y; sheet.style.transform = `translateY(${y}px)`; };
+function sheetLayout() {
+  const H = sheet.offsetHeight, head = $('.section-head', sheet);
+  if (!H || !phoneMQ.matches) return false;
+  const safe = parseFloat(getComputedStyle(sheet).paddingBottom) || 0, peek = head.offsetTop + head.offsetHeight + 8 + safe;
+  const mapH = sheet.parentElement.clientHeight;
+  sheetPts = { full: 0, half: Math.max(0, H - Math.max(peek + 140, mapH * 0.5)), peek: H - peek };
+  return true;
+}
+const rubber = (o, dim) => (o * dim * 0.55) / (dim + 0.55 * Math.abs(o)); // progressive resistance past either end
+function sheetMove(to, v = 0, spring = false) {
+  cancelAnimationFrame(sheetAnim);
+  const from = sheetY, t0 = performance.now();
+  const done = () => { setY(to); sheet.style.setProperty('--hid', to + 'px'); };
+  if (Math.abs(from - to) < 0.5) return done();
+  if (!spring) { // tap: ease-out tween
+    const tick = (now) => { const p = Math.min(1, (now - t0) / 320); setY(from + (to - from) * (1 - (1 - p) ** 4)); p < 1 ? (sheetAnim = requestAnimationFrame(tick)) : done(); };
+    return void (sheetAnim = requestAnimationFrame(tick));
+  }
+  // flick: critically-ish damped spring (response .4s, damping .85) starting at the release velocity
+  const w = (2 * Math.PI) / 0.4, k = w * w, c = 2 * 0.85 * w;
+  let x = from, vel = v, last = t0;
+  const tick = (now) => {
+    let dt = Math.min(0.05, (now - last) / 1000); last = now;
+    for (; dt > 0; dt -= 1 / 240) { const h = Math.min(dt, 1 / 240); vel += (-k * (x - to) - c * vel) * h; x += vel * h; }
+    setY(x);
+    Math.abs(x - to) < 0.4 && Math.abs(vel) < 8 ? done() : (sheetAnim = requestAnimationFrame(tick));
+  };
+  sheetAnim = requestAnimationFrame(tick);
+}
+function sheetGo(next, opts = {}) {
+  snap = next;
+  collapsed.maplist = next === 'peek'; store.set('collapsed', collapsed);
+  if (next !== 'peek') store.set('sheet', next);
+  $('[data-collapse="maplist"]').setAttribute('aria-expanded', String(next !== 'peek'));
+  if (next !== 'peek' && map) map.closePopup(); // the sheet would cover it
+  if (!sheetLayout()) return;
+  if (opts.instant) { cancelAnimationFrame(sheetAnim); setY(sheetPts[next]); sheet.style.setProperty('--hid', sheetPts[next] + 'px'); }
+  else sheetMove(sheetPts[next], opts.v, opts.spring);
+}
+const sheetOpenSnap = () => (store.get('sheet', 'half') === 'full' ? 'full' : 'half');
+function sheetToggle() { sheetGo(snap === 'peek' ? sheetOpenSnap() : 'peek'); }
+const sheetTop = () => (phoneMQ.matches && !sheet.closest('[hidden]') ? sheet.getBoundingClientRect().top : Infinity);
+function sheetInit() {
+  snap = sheetNew && !store.get('sheet', null) || collapsed.maplist ? 'peek' : sheetOpenSnap();
+  if (phoneMQ.matches) sheetGo(snap, { instant: true });
+}
+sheet.addEventListener('pointerdown', (e) => {
+  if (!phoneMQ.matches || e.button || e.target.closest('button') || !e.target.closest('.grab, .section-head') || !sheetLayout()) return;
+  cancelAnimationFrame(sheetAnim); // grab it mid-flight: continue from where it is on screen
+  sheetDrag = { y0: e.clientY, s0: sheetY, hist: [[e.timeStamp, e.clientY]], moved: false };
+  sheet.setPointerCapture(e.pointerId);
+});
+sheet.addEventListener('pointermove', (e) => {
+  const d = sheetDrag;
+  if (!d) return;
+  const dy = e.clientY - d.y0;
+  if (!d.moved && Math.abs(dy) < 6) return; // hysteresis before it counts as a drag
+  d.moved = true;
+  d.hist.push([e.timeStamp, e.clientY]); if (d.hist.length > 6) d.hist.shift();
+  const y = d.s0 + dy, lo = sheetPts.full, hi = sheetPts.peek;
+  setY(y < lo ? lo - rubber(lo - y, 300) : y > hi ? hi + rubber(y - hi, 300) : y);
+});
+const sheetEnd = (e) => {
+  const d = sheetDrag;
+  if (!d) return;
+  sheetDrag = null;
+  if (!d.moved) return e.type === 'pointerup' ? sheetToggle() : undefined;
+  const a = d.hist[0], b = d.hist[d.hist.length - 1], v = b[0] > a[0] ? ((b[1] - a[1]) / (b[0] - a[0])) * 1000 : 0;
+  const proj = sheetY + v * 0.099; // where a flick would coast to (UIScrollView-style, decel .99)
+  const best = Object.entries(sheetPts).sort((p, q) => Math.abs(p[1] - proj) - Math.abs(q[1] - proj))[0][0];
+  sheetGo(best, { v, spring: true });
+};
+sheet.addEventListener('pointerup', sheetEnd);
+sheet.addEventListener('pointercancel', sheetEnd);
+phoneMQ.addEventListener('change', () => {
+  if (phoneMQ.matches) sheetGo(snap, { instant: true });
+  else { cancelAnimationFrame(sheetAnim); sheet.style.transform = ''; sheet.style.removeProperty('--hid'); setCollapsed('maplist', !!collapsed.maplist, false); }
+});
+new ResizeObserver(() => { if (phoneMQ.matches && !sheetDrag && sheetLayout()) { cancelAnimationFrame(sheetAnim); setY(sheetPts[snap]); sheet.style.setProperty('--hid', sheetPts[snap] + 'px'); } }).observe(sheet.parentElement);
+
 /* ---------- View switching ---------- */
 let shownView = null;
 function showView(v, first = false) {
@@ -796,7 +892,7 @@ function showView(v, first = false) {
     document.body.classList.toggle('mapmode', v === 'map');
     next.hidden = false;
     if (!first) next.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
-    if (v === 'map') { ensureMap(); renderMap(); setTimeout(() => map.invalidateSize(), 0); }
+    if (v === 'map') { ensureMap(); renderMap(); sheetInit(); setTimeout(() => map.invalidateSize(), 0); }
   };
   shownView = v;
   if (prev) {
@@ -962,7 +1058,7 @@ function startInline(el) {
   ed.addEventListener('blur', () => finish(true, true));
   inl = ed;
   el.classList.add('editing'); el.replaceChildren(ed);
-  grow(); ed.focus({ preventScroll: true }); ed.setSelectionRange(ed.value.length, ed.value.length);
+  grow(); ed.focus({ preventScroll: !matchMedia('(pointer: coarse)').matches || !!el.closest('.leaflet-popup') }); // touch: let the browser scroll the field above the keyboard (not inside the map, where it would shift the panes) ed.setSelectionRange(ed.value.length, ed.value.length);
 }
 // Capture phase, so it still runs inside map popups (Leaflet stops dblclick there) and stops the map's double-click zoom.
 document.addEventListener('dblclick', (e) => {
@@ -1168,7 +1264,7 @@ function fpShow(tab, animate) {
   if (plan.source === 'listing') {
     const p = photosOf(l);
     fpStage.innerHTML = `<img class="fp-img" src="${full(p[p.length - 1])}" alt="Floor plan from the listing" draggable="false">`;
-  } else fpStage.innerHTML = renderPlan(plan); // every floor + outdoor side by side on one page
+  } else fpStage.innerHTML = renderPlan(plan, undefined, narrowMQ.matches); // every floor + outdoor on one page: side by side, stacked on phones
   setSeg(fpTabs, 't', tab);
   if (animate) fpStage.firstElementChild?.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE });
 }

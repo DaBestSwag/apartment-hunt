@@ -23,7 +23,9 @@ export function planPanels(plan) {
 
 /* "Main floor 720 sq ft · Basement 300 sq ft · Backyard 360 sq ft" */
 export function planSummary(plan) {
-  return planPanels(plan).filter((p) => p.rooms.length)
+  // "Rest of building" / neighbour blocks are drawn for context (kind other, not photographed) and don't count toward the unit.
+  const mine = (rooms) => rooms.filter((r) => !(r.kind === 'other' && r.seen === false && /building|unit|lobby|neighbo/i.test(r.name || '')));
+  return planPanels(plan).map((p) => ({ ...p, rooms: mine(p.rooms) })).filter((p) => p.rooms.length)
     .map((p) => `${p.outdoor && p.rooms.length === 1 ? p.rooms[0].name : p.title} ${sqft(p.rooms).toLocaleString('en-US')} sq ft`).join(' · ');
 }
 
@@ -123,27 +125,57 @@ function svgPanel(p) {
 
 /* All panels side by side in one image, each with its own title (carousel slide, lightbox).
    The yard is drawn attached to the main floor (same coordinates), so you can see where it sits. */
-function svgOverview(all) {
+function svgOverview(all, stack) {
   const out = all.find((p) => p.outdoor), mainIdx = all.findIndex((p) => !p.outdoor && p.rooms.length && out && p.title === out.ctxTitle);
+  const yardWord = out && (out.rooms.length === 1 && out.rooms[0].kind === 'patio' ? 'Patio' : 'Yard');
   const panels = mainIdx < 0 ? all : all.filter((p) => p !== out).map((p, i) => i === mainIdx
-    ? { ...p, title: `${p.title} + ${out.rooms.map((r) => r.name).join(', ')}`, rooms: [...p.rooms, ...out.rooms.map((r) => ({ ...r, _out: true }))] } : p);
-  const live = panels.filter((p) => p.rooms.length);
+    ? { ...p, title: `${p.title} + ${yardWord}`, rooms: [...p.rooms, ...out.rooms.map((r) => ({ ...r, _out: true }))] } : p);
+  let live = panels.filter((p) => p.rooms.length);
   if (!live.length) return '';
-  const bbs = live.map((p) => bounds(p.rooms)), sumW = bbs.reduce((a, b) => a + b.w, 0), maxH = Math.max(...bbs.map((b) => b.h));
-  const gap = Math.max(sumW, maxH) * 0.09, W = sumW + gap * (live.length - 1), u = Math.max(W, maxH * 1.1), fs = u * 0.032, th = fs * 2.2, pad = u * 0.04;
+  let bbs = live.map((p) => bounds(p.rooms));
+  if (stack) return svgStacked(live, bbs);
+  // Brooklyn units are long and narrow: on a wide screen, turn tall drawings sideways (front of the building on the right)
+  // so rooms are big enough to label.
+  if (bbs.reduce((a, b) => a + b.w, 0) < Math.max(...bbs.map((b) => b.h)) * 0.9) { live = live.map(rotate); bbs = live.map((p) => bounds(p.rooms)); }
+  const sumW = bbs.reduce((a, b) => a + b.w, 0), maxH = Math.max(...bbs.map((b) => b.h));
+  const u = Math.max(sumW, maxH * 1.1), fs = Math.min(u, 70) * 0.032, th = fs * 2.2, pad = u * 0.04, gap = Math.max(u * 0.06, fs * 2);
+  const colW = live.map((p, i) => Math.max(bbs[i].w, p.title.length * fs * 1.1 * CH)); // room for each title so they never overlap
+  const W = colW.reduce((a, b) => a + b, 0) + gap * (live.length - 1);
   let ox = 0, g = '';
   live.forEach((p, i) => {
     const b = bbs[i];
-    g += `<text class="fp-title" x="${R(ox)}" y="${R(fs * 1.2)}" font-size="${R(fs * 1.1)}">${esc(p.title)}</text><g transform="translate(${R(ox - b.x0)} ${R(th - b.y0)})">${drawPanel(p, u, false)}</g>`;
-    ox += b.w + gap;
+    g += `<text class="fp-title" x="${R(ox)}" y="${R(fs * 1.2)}" font-size="${R(fs * 1.1)}">${esc(p.title)}</text><g transform="translate(${R(ox - b.x0)} ${R(th - b.y0)})">${drawPanel(p, Math.min(u, 70), false)}</g>`;
+    ox += colW[i] + gap;
   });
-  return svgOpen([-pad, -pad, W + pad * 2, th + maxH + pad * 2 + fs * 2.6], 'Floor plan') + g + scaleBar(0, th + maxH + pad * 0.9, u, '', W) + '</svg>';
+  return svgOpen([-pad, -pad, W + pad * 2, th + maxH + pad * 2 + fs * 2.6], 'Floor plan') + g + scaleBar(0, th + maxH + pad * 0.9, Math.min(u, 70), '', W) + '</svg>';
 }
 
-/* renderPlan(plan) -> every floor and the outdoor area side by side; renderPlan(plan, panelId) -> one panel (ids from planPanels). */
-export function renderPlan(plan, panelId) {
+/* Quarter turn: what was at the top (front) ends up on the right, the yard (back) on the left. */
+function rotate(p) {
+  const H = bounds(p.rooms).y1;
+  const rr = (r) => ({ ...r, x: H - (r.y + r.d), y: r.x, w: r.d, d: r.w });
+  const seg = (s) => (s.dir === 'h' ? { ...s, x: H - s.y, y: s.x, dir: 'v' } : { ...s, x: H - (s.y + s.len), y: s.x, dir: 'h' });
+  return { ...p, rooms: p.rooms.map(rr), context: p.context.map(rr), doors: p.doors.map(seg), windows: p.windows.map(seg) };
+}
+
+/* Narrow screens: same drawings, one under the other, all sized by the widest one, so labels stay as big as a single floor's. */
+function svgStacked(live, bbs) {
+  const W = Math.max(...bbs.map((b) => b.w)), u = Math.max(W, 12), fs = u * 0.032, th = fs * 2.2, pad = u * 0.04, gap = u * 0.08;
+  let oy = 0, g = '';
+  live.forEach((p, i) => {
+    const b = bbs[i], ox = (W - b.w) / 2;
+    g += `<text class="fp-title" x="0" y="${R(oy + fs * 1.2)}" font-size="${R(fs * 1.1)}">${esc(p.title)}</text><g transform="translate(${R(ox - b.x0)} ${R(oy + th - b.y0)})">${drawPanel(p, u, false)}</g>`;
+    oy += th + b.h + gap;
+  });
+  const H = oy - gap;
+  return svgOpen([-pad, -pad, W + pad * 2, H + pad * 2 + fs * 2.6], 'Floor plan') + g + scaleBar(0, H + pad * 0.9, u, '', W) + '</svg>';
+}
+
+/* renderPlan(plan) -> every floor and the outdoor area side by side (stack = true: one under the other);
+   renderPlan(plan, panelId) -> one panel (ids from planPanels). */
+export function renderPlan(plan, panelId, stack = false) {
   const panels = planPanels(plan);
-  if (panelId == null) return svgOverview(panels);
+  if (panelId == null) return svgOverview(panels, stack);
   const p = panels.find((x) => x.id === panelId) || panels[0];
   return p ? svgPanel(p) : '';
 }

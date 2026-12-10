@@ -1,22 +1,265 @@
 {
-  "zpid": "2107090885",
-  "source": "ai",
-  "confidence": 0.25,
-  "note": "Long floor-through; which of the near-identical white-brick rooms is which, and their order, is a guess. Sizes from door/AC-unit scale only.",
-  "floors": [
-    { "level": 0, "label": "Apartment",
-      "rooms": [
-        { "name": "Bedroom 1 (front)", "kind": "bedroom", "x": 0, "y": 0, "w": 16, "d": 12, "seen": true, "photos": [2, 10, 11, 12, 13] },
-        { "name": "Entry", "kind": "hall", "x": 0, "y": 12, "w": 7, "d": 9, "seen": true, "photos": [14, 15] },
-        { "name": "Bathroom", "kind": "bath", "x": 7, "y": 12, "w": 6, "d": 6, "seen": true, "photos": [8, 9] },
-        { "name": "Living room", "kind": "living", "x": 0, "y": 21, "w": 16, "d": 12, "seen": true, "photos": [1, 16, 17, 18, 19] },
-        { "name": "Bedroom 2", "kind": "bedroom", "x": 0, "y": 33, "w": 16, "d": 10, "seen": true, "photos": [3, 20, 21, 23] },
-        { "name": "Bedroom 3 (rear)", "kind": "bedroom", "x": 0, "y": 43, "w": 9, "d": 11, "seen": true, "photos": [4, 22, 24, 25] },
-        { "name": "Kitchen / laundry", "kind": "kitchen", "x": 9, "y": 43, "w": 7, "d": 11, "seen": true, "photos": [5, 6, 7] }
-      ],
-      "doors": [ { "x": 2, "y": 12, "len": 3, "dir": "h" }, { "x": 11, "y": 54, "len": 3, "dir": "h" } ],
-      "windows": [ { "x": 2, "y": 0, "len": 3, "dir": "h" }, { "x": 9, "y": 0, "len": 3, "dir": "h" }, { "x": 3, "y": 54, "len": 3, "dir": "h" } ]
+ "zpid": "2107090885",
+ "source": "ai",
+ "confidence": 0.5,
+ "note": "Ground-floor side-by-side floor-through about 11 ft wide with a 3 ft side hall; order is front bedroom > entry > living > bedroom 2 > bath > bedroom 3 > kitchen with yard door (consistent with photos 2,14,17,24,5). Bedrooms 2 and 3 are only about 8x9 ft because the lot leaves little width; the hall side (left/right) is a guess. Photos 13, 15, 16, 18-20, 22, 23, 25 were not each studied (near-duplicates of the rooms above); photos 0-3 are AI-staged.",
+ "confidenceWhy": [
+  "outline from city lot data (25.5x72 ft building, 2 units/floor, side-by-side ground-floor unit 1R)",
+  "ground floor, street front and rear yard door confirmed by photos 2,5,24 (+0.25)",
+  "every bedroom and the bathroom photographed (+0.1)",
+  "doorway sightlines show order (photos 14,17,24) (+0.1)",
+  "AI staging on photos 0-3 (-0.1)"
+ ],
+ "anchors": {
+  "bldg": "25.5x72",
+  "lot": "25.5x100",
+  "yard": "25.5x28"
+ },
+ "floors": [
+  {
+   "level": 0,
+   "label": "Apartment",
+   "rooms": [
+    {
+     "name": "Bedroom 1 (front)",
+     "kind": "bedroom",
+     "x": 0,
+     "y": 0,
+     "w": 11,
+     "d": 11,
+     "seen": true,
+     "photos": [
+      2,
+      10,
+      11,
+      12,
+      13
+     ]
+    },
+    {
+     "name": "Entry",
+     "kind": "hall",
+     "x": 0,
+     "y": 11,
+     "w": 11,
+     "d": 8,
+     "seen": true,
+     "photos": [
+      14,
+      15
+     ]
+    },
+    {
+     "name": "Living room",
+     "kind": "living",
+     "x": 0,
+     "y": 19,
+     "w": 11,
+     "d": 12,
+     "seen": true,
+     "photos": [
+      1,
+      16,
+      17,
+      18,
+      19
+     ]
+    },
+    {
+     "name": "Hall",
+     "kind": "hall",
+     "x": 0,
+     "y": 31,
+     "w": 3,
+     "d": 25,
+     "seen": false,
+     "photos": []
+    },
+    {
+     "name": "Bedroom 2",
+     "kind": "bedroom",
+     "x": 3,
+     "y": 31,
+     "w": 8,
+     "d": 9,
+     "seen": true,
+     "photos": [
+      3,
+      20,
+      21,
+      23
+     ]
+    },
+    {
+     "name": "Bathroom",
+     "kind": "bath",
+     "x": 3,
+     "y": 40,
+     "w": 5,
+     "d": 7,
+     "seen": true,
+     "photos": [
+      8,
+      9
+     ]
+    },
+    {
+     "name": "Closet / utility",
+     "kind": "closet",
+     "x": 8,
+     "y": 40,
+     "w": 3,
+     "d": 7,
+     "seen": false,
+     "photos": []
+    },
+    {
+     "name": "Bedroom 3 (rear)",
+     "kind": "bedroom",
+     "x": 3,
+     "y": 47,
+     "w": 8,
+     "d": 9,
+     "seen": true,
+     "photos": [
+      4,
+      22,
+      24,
+      25
+     ]
+    },
+    {
+     "name": "Kitchen / laundry",
+     "kind": "kitchen",
+     "x": 0,
+     "y": 56,
+     "w": 11,
+     "d": 14,
+     "seen": true,
+     "photos": [
+      5,
+      6,
+      7
+     ]
+    },
+    {
+     "name": "Rest of building (other unit + stair hall)",
+     "kind": "other",
+     "x": 11,
+     "y": 0,
+     "w": 14.5,
+     "d": 70,
+     "seen": false,
+     "photos": []
     }
-  ],
-  "outdoor": [ { "name": "Backyard", "kind": "yard", "x": 0, "y": 54, "w": 16, "d": 22, "seen": true, "photos": [0, 26, 27, 28, 29, 30] } ]
+   ],
+   "doors": [
+    {
+     "x": 1.9,
+     "y": 11,
+     "len": 2.7,
+     "dir": "h"
+    },
+    {
+     "x": 4,
+     "y": 19,
+     "len": 3,
+     "dir": "h"
+    },
+    {
+     "x": 0.2,
+     "y": 31,
+     "len": 2.6,
+     "dir": "h"
+    },
+    {
+     "x": 3,
+     "y": 32.4,
+     "len": 2.7,
+     "dir": "v"
+    },
+    {
+     "x": 3,
+     "y": 42.3,
+     "len": 2.5,
+     "dir": "v"
+    },
+    {
+     "x": 3,
+     "y": 50.2,
+     "len": 2.7,
+     "dir": "v"
+    },
+    {
+     "x": 0.2,
+     "y": 56,
+     "len": 2.6,
+     "dir": "h"
+    },
+    {
+     "x": 8,
+     "y": 42.3,
+     "len": 2.5,
+     "dir": "v"
+    },
+    {
+     "x": 0,
+     "y": 13.5,
+     "len": 3,
+     "dir": "v"
+    },
+    {
+     "x": 1.8,
+     "y": 70,
+     "len": 3,
+     "dir": "h"
+    }
+   ],
+   "windows": [
+    {
+     "x": 2.8,
+     "y": 0,
+     "len": 5.5,
+     "dir": "h"
+    },
+    {
+     "x": 11,
+     "y": 34.3,
+     "len": 2.5,
+     "dir": "v"
+    },
+    {
+     "x": 11,
+     "y": 50.3,
+     "len": 2.5,
+     "dir": "v"
+    },
+    {
+     "x": 11,
+     "y": 23.8,
+     "len": 2.5,
+     "dir": "v"
+    }
+   ]
+  }
+ ],
+ "outdoor": [
+  {
+   "name": "Backyard",
+   "kind": "yard",
+   "x": 0,
+   "y": 70,
+   "w": 25.5,
+   "d": 28,
+   "seen": true,
+   "photos": [
+    0,
+    26,
+    27,
+    28,
+    29,
+    30
+   ]
+  }
+ ]
 }

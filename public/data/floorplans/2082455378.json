@@ -2,19 +2,76 @@
   "zpid": "2082455378",
   "source": "ai",
   "confidence": 0.3,
-  "note": "Upper-floor apartment in a new elevator building; living room extent, bedroom sizes and the juliet balcony location guessed; no private yard.",
+  "note": "Second-floor unit in a 7-floor elevator building (lot data: 20 ft front, ~4 units per floor), so the unit width (~18 ft) and depth (~36 ft) are guesses from room proportions. Two juliet balconies on the street side (photos 0, 5). No private yard; the ground-level yard behind the building is not this unit's. Photo 4 is the facade (assigned to no room).",
+  "confidenceWhy": [
+    "start 0.15",
+    "+0.1 both bedrooms and the bath photographed",
+    "+0.1 adjacency (bedroom visible through doorway from living room, photo 1)",
+    "no +0.25: unit position within the floor is unconfirmed and building footprint is shared with ~4 units per floor"
+  ],
+  "anchors": {
+    "bldg": "20x61",
+    "lot": "40x100",
+    "yard": "20x39 (building yard, not private)"
+  },
   "floors": [
     {
       "level": 0,
-      "label": "Apartment",
+      "label": "Apartment 2D",
       "rooms": [
+        {
+          "name": "Living room",
+          "kind": "living",
+          "x": 0,
+          "y": 0,
+          "w": 11,
+          "d": 16,
+          "seen": true,
+          "photos": [
+            1
+          ]
+        },
+        {
+          "name": "Bedroom 2 (balcony)",
+          "kind": "bedroom",
+          "x": 11,
+          "y": 0,
+          "w": 7,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            5
+          ]
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 0,
+          "y": 16,
+          "w": 11,
+          "d": 9,
+          "seen": true,
+          "photos": [
+            0
+          ]
+        },
+        {
+          "name": "Hall",
+          "kind": "hall",
+          "x": 11,
+          "y": 12,
+          "w": 7,
+          "d": 16,
+          "seen": false,
+          "photos": []
+        },
         {
           "name": "Bedroom 1",
           "kind": "bedroom",
           "x": 0,
-          "y": 0,
+          "y": 25,
           "w": 11,
-          "d": 12,
+          "d": 11,
           "seen": true,
           "photos": [
             2
@@ -24,8 +81,8 @@
           "name": "Bathroom",
           "kind": "bath",
           "x": 11,
-          "y": 0,
-          "w": 5,
+          "y": 28,
+          "w": 7,
           "d": 8,
           "seen": true,
           "photos": [
@@ -33,63 +90,55 @@
           ]
         },
         {
-          "name": "Kitchen",
-          "kind": "kitchen",
+          "name": "Rest of building (core, other units)",
+          "kind": "other",
           "x": 0,
-          "y": 12,
-          "w": 16,
-          "d": 8,
-          "seen": true,
-          "photos": [
-            0
-          ]
-        },
-        {
-          "name": "Living room",
-          "kind": "living",
-          "x": 0,
-          "y": 20,
-          "w": 16,
-          "d": 14,
-          "seen": true,
-          "photos": [
-            1
-          ]
-        },
-        {
-          "name": "Bedroom 2",
-          "kind": "bedroom",
-          "x": 0,
-          "y": 34,
-          "w": 12,
-          "d": 11,
-          "seen": true,
-          "photos": [
-            5
-          ]
+          "y": 36,
+          "w": 20,
+          "d": 25,
+          "seen": false,
+          "photos": []
         }
       ],
       "doors": [
         {
           "x": 11,
-          "y": 4,
+          "y": 12.65,
           "len": 2.7,
           "dir": "v"
         },
         {
-          "x": 5,
+          "x": 13.15,
           "y": 12,
-          "len": 4,
+          "len": 2.7,
           "dir": "h"
         },
         {
-          "x": 6,
-          "y": 34,
+          "x": 11,
+          "y": 19.15,
+          "len": 2.7,
+          "dir": "v"
+        },
+        {
+          "x": 11,
+          "y": 25.2,
+          "len": 2.6,
+          "dir": "v"
+        },
+        {
+          "x": 13.15,
+          "y": 28,
           "len": 2.7,
           "dir": "h"
         }
       ],
       "windows": [
+        {
+          "x": 0,
+          "y": 25,
+          "len": 4,
+          "dir": "v"
+        },
         {
           "x": 4,
           "y": 0,
@@ -97,8 +146,8 @@
           "dir": "h"
         },
         {
-          "x": 4,
-          "y": 45,
+          "x": 12,
+          "y": 0,
           "len": 4,
           "dir": "h"
         }
@@ -107,16 +156,38 @@
   ],
   "outdoor": [
     {
-      "name": "Juliet balcony",
+      "name": "Juliet balcony (living)",
       "kind": "patio",
       "x": 4,
-      "y": 45,
+      "y": -1,
+      "w": 5,
+      "d": 1,
+      "seen": true,
+      "photos": [
+        0
+      ]
+    },
+    {
+      "name": "Juliet balcony (bedroom 2)",
+      "kind": "patio",
+      "x": 12,
+      "y": -1,
       "w": 4,
       "d": 1,
       "seen": true,
       "photos": [
         5
       ]
+    },
+    {
+      "name": "Ground-level yard behind building (not private)",
+      "kind": "yard",
+      "x": 0,
+      "y": 61,
+      "w": 20,
+      "d": 39,
+      "seen": false,
+      "photos": []
     }
   ]
 }

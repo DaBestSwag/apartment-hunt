@@ -282,11 +282,25 @@ body.mapmode main { padding-bottom: 16px; }
 .mini .t { font-weight: 600; font-size: 14px; letter-spacing: -.01em; }
 .mini .s { color: var(--muted); font-size: 12.5px; display: flex; gap: 8px; align-items: center; }
 .dotc { width: 9px; height: 9px; border-radius: 50%; background: var(--c); display: inline-block; }
+.grab { display: none; }
+/* Phones / narrow windows: the map fills the screen under the header and the listings become a bottom sheet (peek / half / full).
+   app.js sets the sheet's translateY (drag, spring, persisted snap); --hid is how much of the sheet is below the screen edge. */
 @media (max-width: 860px) {
-  .mapwrap, .mapwrap:has(.maplist .collapse[aria-expanded="false"]) { grid-template-columns: minmax(0, 1fr); height: auto; }
-  .map { height: 55dvh; }
-  .maplist { overflow: visible; }
-  .maplist .collapsible { flex: none; }
+  body.mapmode { padding-bottom: 0; }
+  body.mapmode main { padding: 0; }
+  .mapwrap, .mapwrap:has(.maplist .collapse[aria-expanded="false"]) { display: block; position: relative; isolation: isolate; overflow: hidden; height: calc(100dvh - var(--bar-h)); }
+  .map { height: 100%; border-radius: 0; box-shadow: none; }
+  .maplist { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; height: calc(100% - 16px); padding: 0 0 env(safe-area-inset-bottom); border-radius: 22px 22px 0 0; overflow: hidden; will-change: transform;
+    transform: translateY(calc(100% - 86px - env(safe-area-inset-bottom)));
+    background: color-mix(in srgb, var(--card) 88%, transparent); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
+    box-shadow: 0 -6px 28px rgba(0,0,0,.18), 0 0 0 1px var(--line); }
+  .grab { display: block; flex-shrink: 0; height: 22px; position: relative; touch-action: none; cursor: grab; }
+  .grab::after { content: ""; position: absolute; left: 50%; top: 8px; width: 38px; height: 5px; margin-left: -19px; border-radius: 3px; background: color-mix(in srgb, var(--muted) 55%, transparent); }
+  .maplist .section-head { margin: 0 max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)); touch-action: none; }
+  .maplist .collapsible, .maplist .collapsible[data-open="false"] { grid-template-rows: 1fr; flex: 1; }
+  .maplist .collapsible[data-open="false"] > .inner { opacity: 1; }
+  .maplist .collapsible > .inner { overflow-y: auto; overscroll-behavior: contain; padding: 4px max(12px, env(safe-area-inset-right)) calc(4px + var(--hid, 0px)) max(12px, env(safe-area-inset-left)); margin: 0; -webkit-overflow-scrolling: touch; }
+  .leaflet-bottom { bottom: calc(86px + env(safe-area-inset-bottom)); } /* keep the OSM attribution above the peeking sheet */
 }
 .pin { display: block; width: 18px; height: 18px; margin: 2px; border-radius: 50%; background: var(--c); box-shadow: 0 2px 6px rgba(0,0,0,.45); transition: transform .2s var(--ease); }
 .pin:hover { transform: scale(1.15); }
@@ -305,6 +319,21 @@ body.mapmode main { padding-bottom: 16px; }
 .pop h4 { margin: 0; font-size: 15px; letter-spacing: -.01em; }
 .leaflet-container a.zlink { color: var(--accent); }
 .leaflet-popup-close-button { width: 36px !important; height: 36px !important; font-size: 22px !important; line-height: 36px !important; color: #fff !important; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+
+@media (max-width: 860px) {
+  .leaflet-popup-content { width: min(270px, calc(100vw - 64px)) !important; }
+  .leaflet-popup-content .chips-row { row-gap: 5px; }
+  .leaflet-top, .leaflet-bottom { z-index: 650; } /* popups (700) cover the zoom/subway buttons and attribution instead of fighting them */
+}
+@media (pointer: coarse) {
+  .pin::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; } /* 36px touch target around the 18px dot */
+  .pin { position: relative; }
+  .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+  .leaflet-touch .leaflet-bar a:first-child { border-radius: 10px 10px 0 0; } .leaflet-touch .leaflet-bar a:last-child { border-radius: 0 0 10px 10px; }
+  .leaflet-touch .leaflet-control-zoom-in, .leaflet-touch .leaflet-control-zoom-out { font-size: 24px; text-indent: 1px; }
+  .leaflet-popup-close-button { width: 44px !important; height: 44px !important; line-height: 44px !important; }
+  .row, .card, .mini { -webkit-user-select: none; user-select: none; }
+}
 
 /* Lightbox */
 .lb { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; }
@@ -349,7 +378,7 @@ body.mapmode main { padding-bottom: 16px; }
 /* Context menu (right-click / long-press) */
 .cmenu { position: fixed; z-index: 70; width: 268px; max-width: calc(100vw - 16px); padding: 8px; border-radius: 16px; display: flex; flex-direction: column; gap: 8px;
   background: color-mix(in srgb, var(--card) 82%, transparent); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); box-shadow: var(--shadow-lift), 0 0 0 1px var(--line); }
-.cm-sec { display: flex; flex-direction: column; gap: 4px; overflow: hidden; transition: opacity .2s var(--ease), max-height .2s var(--ease); max-height: 90px; }
+.cm-sec { display: flex; flex-direction: column; gap: 4px; overflow: hidden; transition: opacity .2s var(--ease), max-height .2s var(--ease); max-height: 240px; } /* tall enough for pills that wrap to two 44px rows on touch */
 .cm-sec.gone { opacity: 0; max-height: 0; pointer-events: none; margin-top: -8px; }
 .cm-lbl { color: var(--muted); font-size: 12px; font-weight: 700; padding: 0 2px; }
 .cm-pills { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -463,3 +492,37 @@ body.mapmode main { padding-bottom: 16px; }
 .near { min-height: 0; }
 .near .rb { vertical-align: -2px; margin: 0 2px; font-size: 11px; }
 .near:empty { display: none; }
+
+/* ---------- Phone polish ---------- */
+@media (pointer: coarse) {
+  .editing .inl, .inl { font-size: 16px; -webkit-user-select: text; user-select: text; } /* 16px+ keeps iOS from zooming the page on focus */
+}
+@media (max-width: 860px) {
+  .board { scroll-snap-type: x mandatory; scroll-padding: 0 2px; overscroll-behavior-x: contain; }
+  .board.dragging { scroll-snap-type: none; }
+  .col { scroll-snap-stop: always; }
+}
+@media (max-width: 560px) {
+  .bar { gap: 8px 12px; padding-top: calc(8px + env(safe-area-inset-top)); padding-bottom: 8px; }
+  .bar-top { flex-basis: 100%; min-width: 0; }
+  .brand { min-width: 0; }
+  .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seg { min-width: 0; }
+  .hide-sm { display: none; }
+  /* List: filters become one swipeable row; row buttons sit at the bottom so the address gets the full width */
+  .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
+  .filters::-webkit-scrollbar { display: none; }
+  .filters .grp { flex-shrink: 0; margin-right: 6px; }
+  .row > .edit-btn, .row > .fp-btn { top: auto; bottom: 8px; }
+  .row h3, .row.has-fp h3 { padding-right: 0; }
+  /* Floor plan dialog and gallery: floors stack top to bottom (renderPlan(..., true)) so the room labels stay readable at phone width */
+  .fpdlg { width: 100%; }
+  .fp-stage { height: auto; min-height: 0; overflow: visible; }
+  .fp-stage:has(.fp-img) { height: min(56dvh, 460px); overflow: auto; }
+  .fp-stage > svg { height: auto; }
+  .lb-stage { height: 78dvh; }
+  .lb-plan { max-height: 100%; }
+  .lb-plan .fp-svg { max-height: none; }
+  .lb-close { right: max(14px, env(safe-area-inset-right)); }
+  .lb-prev { left: max(8px, env(safe-area-inset-left)); } .lb-next { right: max(8px, env(safe-area-inset-right)); }
+}

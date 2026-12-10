@@ -1,164 +1,184 @@
 {
-  "zpid": "446982752",
-  "source": "ai",
-  "confidence": 0.25,
-  "note": "Photo set mixed with other units; only 3 bedrooms/1 bath photographed, hallway layout and room order guessed; living/dining depth from sofa + door scale.",
-  "floors": [
+ "zpid": "446982752",
+ "source": "ai",
+ "confidence": 0.3,
+ "note": "Unit #1A assumed to be the whole ground floor (18x43 interior); 3 units on 2 floors means it could be a half floor, which would shrink every room. Zillow set mixes photos of other units, so bedroom-to-photo matching (photos 3, 4, 5) is a guess. Photos are virtually staged.",
+ "confidenceWhy": [
+  "outline from city lot data (20x45 ft building, 2 floors, 3 units; unit #1 = ground floor, assumed floor-through)",
+  "unit position backed by backyard view from rear bedroom (photo 3) and garden description",
+  "-0.1 virtual staging and photos mixed with other units; hall and room order not visible in any photo"
+ ],
+ "anchors": {
+  "bldg": "20x45",
+  "lot": "20x100",
+  "yard": "20x55"
+ },
+ "floors": [
+  {
+   "level": 0,
+   "label": "Garden apartment",
+   "rooms": [
     {
-      "level": 0,
-      "label": "Apartment",
-      "rooms": [
-        {
-          "name": "Bedroom 3",
-          "kind": "bedroom",
-          "x": 0,
-          "y": 0,
-          "w": 11,
-          "d": 11,
-          "seen": true,
-          "photos": [
-            5
-          ]
-        },
-        {
-          "name": "Bath",
-          "kind": "bath",
-          "x": 11,
-          "y": 0,
-          "w": 7,
-          "d": 8,
-          "seen": true,
-          "photos": [
-            6
-          ]
-        },
-        {
-          "name": "Hall",
-          "kind": "hall",
-          "x": 11,
-          "y": 8,
-          "w": 7,
-          "d": 14,
-          "seen": false
-        },
-        {
-          "name": "Living / dining",
-          "kind": "living",
-          "x": 0,
-          "y": 11,
-          "w": 11,
-          "d": 17,
-          "seen": true,
-          "photos": [
-            1
-          ]
-        },
-        {
-          "name": "Kitchen",
-          "kind": "kitchen",
-          "x": 11,
-          "y": 22,
-          "w": 7,
-          "d": 8,
-          "seen": true,
-          "photos": [
-            2
-          ]
-        },
-        {
-          "name": "Hall (rear)",
-          "kind": "hall",
-          "x": 11,
-          "y": 30,
-          "w": 7,
-          "d": 9,
-          "seen": false
-        },
-        {
-          "name": "Bedroom 2",
-          "kind": "bedroom",
-          "x": 0,
-          "y": 28,
-          "w": 11,
-          "d": 11,
-          "seen": true,
-          "photos": [
-            4
-          ]
-        },
-        {
-          "name": "Rear bedroom",
-          "kind": "bedroom",
-          "x": 0,
-          "y": 39,
-          "w": 18,
-          "d": 11,
-          "seen": true,
-          "photos": [
-            3
-          ]
-        }
-      ],
-      "doors": [
-        {
-          "x": 11,
-          "y": 14,
-          "len": 3,
-          "dir": "v"
-        },
-        {
-          "x": 11,
-          "y": 24,
-          "len": 3,
-          "dir": "v"
-        },
-        {
-          "x": 11,
-          "y": 32,
-          "len": 3,
-          "dir": "v"
-        },
-        {
-          "x": 5,
-          "y": 39,
-          "len": 3,
-          "dir": "h"
-        }
-      ],
-      "windows": [
-        {
-          "x": 3,
-          "y": 0,
-          "len": 4,
-          "dir": "h"
-        },
-        {
-          "x": 3,
-          "y": 50,
-          "len": 6,
-          "dir": "h"
-        },
-        {
-          "x": 11,
-          "y": 31,
-          "len": 3,
-          "dir": "v"
-        }
-      ]
-    }
-  ],
-  "outdoor": [
+     "name": "Living / dining",
+     "kind": "living",
+     "x": 1,
+     "y": 1,
+     "w": 18,
+     "d": 14,
+     "seen": true,
+     "photos": [
+      1
+     ]
+    },
     {
-      "name": "Backyard with gazebo",
-      "kind": "yard",
-      "x": 0,
-      "y": 50,
-      "w": 18,
-      "d": 25,
-      "seen": true,
-      "photos": [
-        0
-      ]
+     "name": "Kitchen",
+     "kind": "kitchen",
+     "x": 1,
+     "y": 15,
+     "w": 8,
+     "d": 8,
+     "seen": true,
+     "photos": [
+      2
+     ]
+    },
+    {
+     "name": "Hall",
+     "kind": "hall",
+     "x": 9,
+     "y": 15,
+     "w": 3,
+     "d": 18,
+     "seen": false,
+     "photos": []
+    },
+    {
+     "name": "Bathroom",
+     "kind": "bath",
+     "x": 12,
+     "y": 15,
+     "w": 7,
+     "d": 7,
+     "seen": true,
+     "photos": [
+      6
+     ]
+    },
+    {
+     "name": "Bedroom 3",
+     "kind": "bedroom",
+     "x": 12,
+     "y": 22,
+     "w": 7,
+     "d": 11,
+     "seen": true,
+     "photos": [
+      5
+     ]
+    },
+    {
+     "name": "Bedroom 2",
+     "kind": "bedroom",
+     "x": 1,
+     "y": 23,
+     "w": 8,
+     "d": 10,
+     "seen": true,
+     "photos": [
+      4
+     ]
+    },
+    {
+     "name": "Rear bedroom (primary)",
+     "kind": "bedroom",
+     "x": 1,
+     "y": 33,
+     "w": 18,
+     "d": 11,
+     "seen": true,
+     "photos": [
+      3
+     ]
     }
-  ]
+   ],
+   "doors": [
+    {
+     "x": 9,
+     "y": 15,
+     "len": 3,
+     "dir": "h"
+    },
+    {
+     "x": 12,
+     "y": 16,
+     "len": 2.5,
+     "dir": "v"
+    },
+    {
+     "x": 12,
+     "y": 25,
+     "len": 2.7,
+     "dir": "v"
+    },
+    {
+     "x": 9,
+     "y": 27,
+     "len": 2.7,
+     "dir": "v"
+    },
+    {
+     "x": 9,
+     "y": 33,
+     "len": 3,
+     "dir": "h"
+    },
+    {
+     "x": 2,
+     "y": 44,
+     "len": 3,
+     "dir": "h"
+    },
+    {
+     "x": 8,
+     "y": 1,
+     "len": 3,
+     "dir": "h"
+    }
+   ],
+   "windows": [
+    {
+     "x": 4,
+     "y": 1,
+     "len": 10,
+     "dir": "h"
+    },
+    {
+     "x": 4,
+     "y": 44,
+     "len": 4,
+     "dir": "h"
+    },
+    {
+     "x": 12,
+     "y": 44,
+     "len": 4,
+     "dir": "h"
+    }
+   ]
+  }
+ ],
+ "outdoor": [
+  {
+   "name": "Backyard with gazebo",
+   "kind": "yard",
+   "x": 0,
+   "y": 45,
+   "w": 20,
+   "d": 55,
+   "seen": true,
+   "photos": [
+    0
+   ]
+  }
+ ]
 }

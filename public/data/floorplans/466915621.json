@@ -1,149 +1,185 @@
 {
-  "zpid": "466915621",
-  "source": "ai",
-  "confidence": 0.25,
-  "note": "Upper-floor unit in an elevator building (off market); bedroom 2 not photographed, size guessed. Shared roof deck (photos 5-6) and basement laundry (photo 11) are building amenities.",
-  "floors": [
+ "zpid": "466915621",
+ "source": "ai",
+ "confidence": 0.3,
+ "note": "Lot data NOT used (it matched the corner lot at 187 Irving, so building size and unit count are unknown): outline comes from photos only. Unit 4D in an elevator building (off market). Bedroom 2 not photographed, placed by guess. Walk-in closet (photo 12) has a window and could itself be the second bedroom. Shared roof deck (photos 5, 6) and basement laundry (photo 11) are building amenities; photo 13 is a map.",
+ "confidenceWhy": [
+  "no usable outline: lot data rejected, so no +0.25",
+  "+0.1 adjacency visible: entry/kitchen room shows doors to living and bedroom on one wall and bath + walk-in closet on the other (photo 0)",
+  "+0.1 sizes cross-checked (queen bed 60 in and door 30 in widths in photos 3/9; sofa + coffee table in photos 1/2), bedroom 1, bath and closet photographed",
+  "bedroom 2 unseen; building width unknown"
+ ],
+ "anchors": {
+  "note": "lot data not used (wrong lot)"
+ },
+ "floors": [
+  {
+   "level": 0,
+   "label": "Apartment (4D)",
+   "rooms": [
     {
-      "level": 0,
-      "label": "Apartment (4D)",
-      "rooms": [
-        {
-          "name": "Living room",
-          "kind": "living",
-          "x": 0,
-          "y": 0,
-          "w": 14,
-          "d": 12,
-          "seen": true,
-          "photos": [
-            1,
-            2
-          ]
-        },
-        {
-          "name": "Bedroom 1",
-          "kind": "bedroom",
-          "x": 14,
-          "y": 0,
-          "w": 12,
-          "d": 12,
-          "seen": true,
-          "photos": [
-            3,
-            7,
-            9
-          ]
-        },
-        {
-          "name": "Dining / kitchen / entry",
-          "kind": "dining",
-          "x": 0,
-          "y": 12,
-          "w": 14,
-          "d": 14,
-          "seen": true,
-          "photos": [
-            0,
-            4,
-            8
-          ]
-        },
-        {
-          "name": "Bath",
-          "kind": "bath",
-          "x": 14,
-          "y": 12,
-          "w": 6,
-          "d": 7,
-          "seen": true,
-          "photos": [
-            10
-          ]
-        },
-        {
-          "name": "Walk-in closet",
-          "kind": "closet",
-          "x": 20,
-          "y": 12,
-          "w": 6,
-          "d": 7,
-          "seen": true,
-          "photos": [
-            12
-          ]
-        },
-        {
-          "name": "Bedroom 2",
-          "kind": "bedroom",
-          "x": 14,
-          "y": 19,
-          "w": 12,
-          "d": 7,
-          "seen": false
-        }
-      ],
-      "doors": [
-        {
-          "x": 14,
-          "y": 5,
-          "len": 3,
-          "dir": "v"
-        },
-        {
-          "x": 14,
-          "y": 13,
-          "len": 3,
-          "dir": "v"
-        },
-        {
-          "x": 14,
-          "y": 21,
-          "len": 3,
-          "dir": "v"
-        },
-        {
-          "x": 15,
-          "y": 12,
-          "len": 2.5,
-          "dir": "h"
-        },
-        {
-          "x": 21,
-          "y": 12,
-          "len": 2.5,
-          "dir": "h"
-        }
-      ],
-      "windows": [
-        {
-          "x": 2,
-          "y": 0,
-          "len": 9,
-          "dir": "h"
-        },
-        {
-          "x": 16,
-          "y": 0,
-          "len": 8,
-          "dir": "h"
-        }
-      ]
-    }
-  ],
-  "outdoor": [
+     "name": "Living room",
+     "kind": "living",
+     "x": 4,
+     "y": 0,
+     "w": 14,
+     "d": 14,
+     "seen": true,
+     "photos": [
+      1,
+      2
+     ]
+    },
     {
-      "name": "Shared roof deck",
-      "kind": "patio",
-      "x": 30,
-      "y": 0,
-      "w": 20,
-      "d": 14,
-      "seen": true,
-      "photos": [
-        5,
-        6
-      ]
+     "name": "Bedroom 1",
+     "kind": "bedroom",
+     "x": 4,
+     "y": 14,
+     "w": 14,
+     "d": 14,
+     "seen": true,
+     "photos": [
+      3,
+      7,
+      9
+     ]
+    },
+    {
+     "name": "Entry / kitchen / dining",
+     "kind": "dining",
+     "x": 18,
+     "y": 0,
+     "w": 10,
+     "d": 20,
+     "seen": true,
+     "photos": [
+      0,
+      4,
+      8
+     ]
+    },
+    {
+     "name": "Bath",
+     "kind": "bath",
+     "x": 28,
+     "y": 0,
+     "w": 6,
+     "d": 7,
+     "seen": true,
+     "photos": [
+      10
+     ]
+    },
+    {
+     "name": "Walk-in closet",
+     "kind": "closet",
+     "x": 28,
+     "y": 7,
+     "w": 6,
+     "d": 7,
+     "seen": true,
+     "photos": [
+      12
+     ]
+    },
+    {
+     "name": "Linen / hall",
+     "kind": "hall",
+     "x": 28,
+     "y": 14,
+     "w": 6,
+     "d": 6,
+     "seen": false,
+     "photos": []
+    },
+    {
+     "name": "Bedroom 2 (unseen)",
+     "kind": "bedroom",
+     "x": 18,
+     "y": 20,
+     "w": 16,
+     "d": 8,
+     "seen": false,
+     "photos": []
     }
-  ]
+   ],
+   "doors": [
+    {
+     "x": 18,
+     "y": 9,
+     "len": 3,
+     "dir": "v"
+    },
+    {
+     "x": 18,
+     "y": 15,
+     "len": 3,
+     "dir": "v"
+    },
+    {
+     "x": 28,
+     "y": 2,
+     "len": 2.5,
+     "dir": "v"
+    },
+    {
+     "x": 28,
+     "y": 9,
+     "len": 2.5,
+     "dir": "v"
+    },
+    {
+     "x": 23,
+     "y": 20,
+     "len": 3,
+     "dir": "h"
+    },
+    {
+     "x": 22,
+     "y": 0,
+     "len": 3,
+     "dir": "h"
+    }
+   ],
+   "windows": [
+    {
+     "x": 4,
+     "y": 2,
+     "len": 10,
+     "dir": "v"
+    },
+    {
+     "x": 4,
+     "y": 17,
+     "len": 9,
+     "dir": "v"
+    }
+   ]
+  }
+ ],
+ "outdoor": [
+  {
+   "name": "Balcony (assumed off living room)",
+   "kind": "patio",
+   "x": 0,
+   "y": 2,
+   "w": 4,
+   "d": 10,
+   "seen": false,
+   "photos": []
+  },
+  {
+   "name": "Shared roof deck (building amenity)",
+   "kind": "patio",
+   "x": 40,
+   "y": 0,
+   "w": 20,
+   "d": 14,
+   "seen": true,
+   "photos": [
+    5,
+    6
+   ]
+  }
+ ]
 }

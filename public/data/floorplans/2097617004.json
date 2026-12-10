@@ -1,33 +1,214 @@
 {
-  "zpid": "2097617004",
-  "source": "ai",
-  "confidence": 0.3,
-  "note": "Floor-through railroad; 2BR/2BA but only 4 distinct sleeping/living rooms identifiable and 1 bath photographed; room order and which room is bedroom 2 vs a den are uncertain, bath 2 unseen",
-  "floors": [
-    { "level": 0, "label": "Apartment",
-      "rooms": [
-        { "name": "Front bedroom", "kind": "bedroom", "x": 0, "y": 0, "w": 16, "d": 12, "seen": true, "photos": [4, 5] },
-        { "name": "Living / dining", "kind": "living", "x": 0, "y": 12, "w": 16, "d": 14, "seen": true, "photos": [6] },
-        { "name": "Kitchen", "kind": "kitchen", "x": 0, "y": 26, "w": 16, "d": 9, "seen": true, "photos": [1, 2] },
-        { "name": "Bedroom 2", "kind": "bedroom", "x": 0, "y": 35, "w": 9, "d": 11, "seen": true, "photos": [3] },
-        { "name": "Bathroom 1", "kind": "bath", "x": 9, "y": 35, "w": 7, "d": 6, "seen": true, "photos": [7] },
-        { "name": "Bathroom 2", "kind": "bath", "x": 9, "y": 41, "w": 7, "d": 5, "seen": false, "photos": [] },
-        { "name": "Rear room (yard access)", "kind": "other", "x": 0, "y": 46, "w": 16, "d": 11, "seen": true, "photos": [8] }
-      ],
-      "doors": [
-        { "x": 6, "y": 12, "len": 3, "dir": "h" },
-        { "x": 6, "y": 26, "len": 5, "dir": "h" },
-        { "x": 6, "y": 35, "len": 3, "dir": "h" },
-        { "x": 11, "y": 35, "len": 2.5, "dir": "h" },
-        { "x": 10, "y": 46, "len": 3, "dir": "h" },
-        { "x": 6, "y": 57, "len": 4, "dir": "h" }
-      ],
-      "windows": [
-        { "x": 3, "y": 0, "len": 3, "dir": "h" },
-        { "x": 10, "y": 0, "len": 3, "dir": "h" },
-        { "x": 0, "y": 48, "len": 3, "dir": "v" }
-      ]
+ "zpid": "2097617004",
+ "source": "ai",
+ "confidence": 0.5,
+ "note": "Floor-through railroad about 11 ft wide (unit 1L = left side, side-by-side with 1R). Room sequence is read from photo sightlines (entry room > middle room > kitchen > hall > bedroom > rear room with yard doors). Bath 2 is not in any photo (sheet says 2 baths), so it is a guess; bedroom count: 2 beds listed but 3 sleeping-size rooms are photographed, one is probably a dining/office. Photo 9 is a map, not a room.",
+ "confidenceWhy": [
+  "outline from city lot data (25x55 ft building, 2 units/floor, side-by-side floor-through, unit 1L)",
+  "position (floor-through, ground floor, street windows front and yard doors rear) confirmed by photos 4,5,8",
+  "room order visible through arches and doors (photos 1, 2, 4, 6) (+0.1)",
+  "bath 2 not photographed so no bed/bath bonus",
+  "no 2-reference size agreement, no staging penalty"
+ ],
+ "anchors": {
+  "bldg": "25x55",
+  "lot": "25x100",
+  "yard": "25x45"
+ },
+ "floors": [
+  {
+   "level": 0,
+   "label": "Apartment",
+   "rooms": [
+    {
+     "name": "Front room (entry)",
+     "kind": "living",
+     "x": 0,
+     "y": 0,
+     "w": 11,
+     "d": 11,
+     "seen": true,
+     "photos": [
+      4,
+      5
+     ]
+    },
+    {
+     "name": "Middle room",
+     "kind": "bedroom",
+     "x": 0,
+     "y": 11,
+     "w": 11,
+     "d": 11,
+     "seen": true,
+     "photos": [
+      6
+     ]
+    },
+    {
+     "name": "Kitchen",
+     "kind": "kitchen",
+     "x": 0,
+     "y": 22,
+     "w": 11,
+     "d": 8,
+     "seen": true,
+     "photos": [
+      1,
+      2
+     ]
+    },
+    {
+     "name": "Bath",
+     "kind": "bath",
+     "x": 0,
+     "y": 30,
+     "w": 4.5,
+     "d": 7,
+     "seen": true,
+     "photos": [
+      7
+     ]
+    },
+    {
+     "name": "Hall",
+     "kind": "hall",
+     "x": 4.5,
+     "y": 30,
+     "w": 2.5,
+     "d": 7,
+     "seen": false,
+     "photos": []
+    },
+    {
+     "name": "Bath 2 (not seen)",
+     "kind": "bath",
+     "x": 7,
+     "y": 30,
+     "w": 4,
+     "d": 7,
+     "seen": false,
+     "photos": []
+    },
+    {
+     "name": "Bedroom (closet)",
+     "kind": "bedroom",
+     "x": 0,
+     "y": 37,
+     "w": 11,
+     "d": 8,
+     "seen": true,
+     "photos": [
+      3
+     ]
+    },
+    {
+     "name": "Rear room (yard doors)",
+     "kind": "bedroom",
+     "x": 0,
+     "y": 45,
+     "w": 11,
+     "d": 9,
+     "seen": true,
+     "photos": [
+      8
+     ]
+    },
+    {
+     "name": "Rest of building (other unit + stair hall)",
+     "kind": "other",
+     "x": 11,
+     "y": 0,
+     "w": 14,
+     "d": 54,
+     "seen": false,
+     "photos": []
     }
-  ],
-  "outdoor": [ { "name": "Backyard", "kind": "yard", "x": 0, "y": 57, "w": 16, "d": 25, "seen": true, "photos": [0] } ]
+   ],
+   "doors": [
+    {
+     "x": 4,
+     "y": 11,
+     "len": 3,
+     "dir": "h"
+    },
+    {
+     "x": 3.5,
+     "y": 22,
+     "len": 4,
+     "dir": "h"
+    },
+    {
+     "x": 4.7,
+     "y": 30,
+     "len": 2.1,
+     "dir": "h"
+    },
+    {
+     "x": 4.5,
+     "y": 32.3,
+     "len": 2.5,
+     "dir": "v"
+    },
+    {
+     "x": 7,
+     "y": 32.3,
+     "len": 2.5,
+     "dir": "v"
+    },
+    {
+     "x": 4.7,
+     "y": 37,
+     "len": 2.1,
+     "dir": "h"
+    },
+    {
+     "x": 4,
+     "y": 45,
+     "len": 3,
+     "dir": "h"
+    },
+    {
+     "x": 0,
+     "y": 0.7,
+     "len": 3,
+     "dir": "v"
+    },
+    {
+     "x": 3.8,
+     "y": 54,
+     "len": 3.5,
+     "dir": "h"
+    }
+   ],
+   "windows": [
+    {
+     "x": 2.5,
+     "y": 0,
+     "len": 6,
+     "dir": "h"
+    },
+    {
+     "x": 0.4,
+     "y": 54,
+     "len": 2.5,
+     "dir": "h"
+    }
+   ]
+  }
+ ],
+ "outdoor": [
+  {
+   "name": "Backyard",
+   "kind": "yard",
+   "x": 0,
+   "y": 54,
+   "w": 25,
+   "d": 45,
+   "seen": true,
+   "photos": [
+    0
+   ]
+  }
+ ]
 }

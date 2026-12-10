@@ -1,160 +1,197 @@
 {
-  "zpid": "32011244",
-  "source": "ai",
-  "confidence": 0.3,
-  "note": "Bathroom not photographed (placed beside bedroom 2, size guessed); room depths estimated from door/counter heights; assumes front-to-back railroad order with kitchen at the yard end.",
-  "floors": [
+ "zpid": "32011244",
+ "source": "ai",
+ "confidence": 0.4,
+ "note": "Garden floor-through of a 2-unit house. Order living-dining-bedrooms-kitchen is inferred; bathroom and the 'third room' (office) not photographed, placed by guess; kitchen shown as a long galley running front-to-back from its rear door.",
+ "confidenceWhy": [
+  "outline from city lot data (19.67x55 ft building, 2 floors, 2 units = floor-through)",
+  "unit position confirmed: description says garden apartment, kitchen has rear door to the yard (photos 0, 1)",
+  "+0.1 adjacency visible: dining opens to living (photos 2, 3), hall doorway seen in photo 3",
+  "-0.1 wide-angle, edited photos; bath and office unseen"
+ ],
+ "anchors": {
+  "bldg": "19.67x55",
+  "lot": "19.67x100",
+  "yard": "19.67x45"
+ },
+ "floors": [
+  {
+   "level": 0,
+   "label": "Garden apartment",
+   "rooms": [
     {
-      "level": 0,
-      "label": "Apartment",
-      "rooms": [
-        {
-          "name": "Bedroom 1",
-          "kind": "bedroom",
-          "x": 0,
-          "y": 0,
-          "w": 16,
-          "d": 12,
-          "seen": true,
-          "photos": [
-            4
-          ]
-        },
-        {
-          "name": "Bedroom 2",
-          "kind": "bedroom",
-          "x": 0,
-          "y": 12,
-          "w": 10,
-          "d": 11,
-          "seen": true,
-          "photos": [
-            5
-          ]
-        },
-        {
-          "name": "Bathroom",
-          "kind": "bath",
-          "x": 10,
-          "y": 12,
-          "w": 6,
-          "d": 7,
-          "seen": false,
-          "photos": []
-        },
-        {
-          "name": "Hall",
-          "kind": "hall",
-          "x": 10,
-          "y": 19,
-          "w": 6,
-          "d": 4,
-          "seen": false,
-          "photos": []
-        },
-        {
-          "name": "Living room",
-          "kind": "living",
-          "x": 0,
-          "y": 23,
-          "w": 16,
-          "d": 12,
-          "seen": true,
-          "photos": [
-            3
-          ]
-        },
-        {
-          "name": "Dining room",
-          "kind": "dining",
-          "x": 0,
-          "y": 35,
-          "w": 16,
-          "d": 10,
-          "seen": true,
-          "photos": [
-            2
-          ]
-        },
-        {
-          "name": "Kitchen",
-          "kind": "kitchen",
-          "x": 0,
-          "y": 45,
-          "w": 16,
-          "d": 10,
-          "seen": true,
-          "photos": [
-            1
-          ]
-        }
-      ],
-      "doors": [
-        {
-          "x": 10,
-          "y": 14,
-          "len": 2.7,
-          "dir": "v"
-        },
-        {
-          "x": 5,
-          "y": 12,
-          "len": 2.7,
-          "dir": "h"
-        },
-        {
-          "x": 6,
-          "y": 23,
-          "len": 3,
-          "dir": "h"
-        },
-        {
-          "x": 5,
-          "y": 35,
-          "len": 6,
-          "dir": "h"
-        },
-        {
-          "x": 5,
-          "y": 45,
-          "len": 4,
-          "dir": "h"
-        },
-        {
-          "x": 6,
-          "y": 55,
-          "len": 3,
-          "dir": "h"
-        }
-      ],
-      "windows": [
-        {
-          "x": 3,
-          "y": 0,
-          "len": 3,
-          "dir": "h"
-        },
-        {
-          "x": 10,
-          "y": 0,
-          "len": 3,
-          "dir": "h"
-        }
-      ]
-    }
-  ],
-  "outdoor": [
+     "name": "Living room",
+     "kind": "living",
+     "x": 1,
+     "y": 1,
+     "w": 17.67,
+     "d": 13,
+     "seen": true,
+     "photos": [
+      3
+     ]
+    },
     {
-      "name": "Backyard",
-      "kind": "yard",
-      "x": 0,
-      "y": 55,
-      "w": 16,
-      "d": 30,
-      "seen": true,
-      "photos": [
-        0
-      ]
+     "name": "Dining room",
+     "kind": "dining",
+     "x": 1,
+     "y": 14,
+     "w": 17.67,
+     "d": 11,
+     "seen": true,
+     "photos": [
+      2
+     ]
+    },
+    {
+     "name": "Bedroom 1",
+     "kind": "bedroom",
+     "x": 1,
+     "y": 25,
+     "w": 9.5,
+     "d": 11,
+     "seen": true,
+     "photos": [
+      4
+     ]
+    },
+    {
+     "name": "Bedroom 2",
+     "kind": "bedroom",
+     "x": 1,
+     "y": 36,
+     "w": 9.5,
+     "d": 13,
+     "seen": true,
+     "photos": [
+      5
+     ]
+    },
+    {
+     "name": "Third room (office)",
+     "kind": "other",
+     "x": 1,
+     "y": 49,
+     "w": 9.5,
+     "d": 5,
+     "seen": false,
+     "photos": []
+    },
+    {
+     "name": "Hall",
+     "kind": "hall",
+     "x": 10.5,
+     "y": 25,
+     "w": 3.5,
+     "d": 15,
+     "seen": false,
+     "photos": []
+    },
+    {
+     "name": "Bathroom",
+     "kind": "bath",
+     "x": 14,
+     "y": 25,
+     "w": 4.67,
+     "d": 7,
+     "seen": false,
+     "photos": []
+    },
+    {
+     "name": "Closet / utility",
+     "kind": "closet",
+     "x": 14,
+     "y": 32,
+     "w": 4.67,
+     "d": 8,
+     "seen": false,
+     "photos": []
+    },
+    {
+     "name": "Kitchen",
+     "kind": "kitchen",
+     "x": 10.5,
+     "y": 40,
+     "w": 8.17,
+     "d": 14,
+     "seen": true,
+     "photos": [
+      1
+     ]
     }
-  ]
+   ],
+   "doors": [
+    {
+     "x": 11,
+     "y": 25,
+     "len": 3,
+     "dir": "h"
+    },
+    {
+     "x": 10.5,
+     "y": 27,
+     "len": 2.7,
+     "dir": "v"
+    },
+    {
+     "x": 10.5,
+     "y": 36.5,
+     "len": 2.7,
+     "dir": "v"
+    },
+    {
+     "x": 14,
+     "y": 27,
+     "len": 2.5,
+     "dir": "v"
+    },
+    {
+     "x": 10.5,
+     "y": 50,
+     "len": 2.5,
+     "dir": "v"
+    },
+    {
+     "x": 12,
+     "y": 54,
+     "len": 3,
+     "dir": "h"
+    },
+    {
+     "x": 5,
+     "y": 14,
+     "len": 7,
+     "dir": "h"
+    }
+   ],
+   "windows": [
+    {
+     "x": 3,
+     "y": 1,
+     "len": 3,
+     "dir": "h"
+    },
+    {
+     "x": 11,
+     "y": 1,
+     "len": 3,
+     "dir": "h"
+    }
+   ]
+  }
+ ],
+ "outdoor": [
+  {
+   "name": "Backyard",
+   "kind": "yard",
+   "x": 0,
+   "y": 55,
+   "w": 19.67,
+   "d": 45,
+   "seen": true,
+   "photos": [
+    0
+   ]
+  }
+ ]
 }

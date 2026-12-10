@@ -1,27 +1,153 @@
 {
-  "zpid": "466944819",
-  "source": "ai",
-  "confidence": 0.2,
-  "note": "Only 5 photos (no bathroom wide shot, no entry); positions of bedrooms, bath and entry are guessed, bedroom 1 appears open to the living area",
-  "floors": [
-    { "level": 0, "label": "Apartment",
-      "rooms": [
-        { "name": "Living / kitchen", "kind": "living", "x": 0, "y": 0, "w": 13, "d": 24, "seen": true, "photos": [0, 1] },
-        { "name": "Bedroom 1", "kind": "bedroom", "x": 13, "y": 0, "w": 11, "d": 9, "seen": true, "photos": [0, 2] },
-        { "name": "Bathroom", "kind": "bath", "x": 13, "y": 9, "w": 5, "d": 6, "seen": true, "photos": [4] },
-        { "name": "Bedroom 2", "kind": "bedroom", "x": 13, "y": 15, "w": 11, "d": 9, "seen": true, "photos": [3] }
-      ],
-      "doors": [
-        { "x": 13, "y": 3, "len": 5, "dir": "v" },
-        { "x": 13, "y": 10, "len": 2.5, "dir": "v" },
-        { "x": 13, "y": 18, "len": 2.5, "dir": "v" },
-        { "x": 5, "y": 24, "len": 3, "dir": "h" }
-      ],
-      "windows": [
-        { "x": 24, "y": 2, "len": 6, "dir": "v" },
-        { "x": 24, "y": 17, "len": 5, "dir": "v" }
-      ]
+ "zpid": "466944819",
+ "source": "ai",
+ "confidence": 0.4,
+ "note": "Unit 3FF = 3rd-floor front unit; has no yard (the yard shown is the building's ground-level yard behind it, not unit space). Entry, bath and kitchen/living position are inferred from 5 photos; bedroom 1 appears open to the living area (alcove). Both bedrooms are shown with front windows only because no other exposure is visible.",
+ "confidenceWhy": [
+  "outline from city lot data (25x62 ft building, 4 floors, 8 units = 2 per floor; front unit, 3rd floor)",
+  "unit position backed by the unit name (3FF) and street-facing tall window walls (photos 2, 3)",
+  "+0.1 both bedrooms and the bath photographed",
+  "-0.1 virtual staging and wide/tall-lens shots; room layout behind the kitchen not visible"
+ ],
+ "anchors": {
+  "bldg": "25x62",
+  "lot": "25x100",
+  "yard": "25x38"
+ },
+ "floors": [
+  {
+   "level": 0,
+   "label": "3rd floor, front unit",
+   "rooms": [
+    {
+     "name": "Bedroom 1 (alcove)",
+     "kind": "bedroom",
+     "x": 1,
+     "y": 1,
+     "w": 11,
+     "d": 10,
+     "seen": true,
+     "photos": [
+      0,
+      2
+     ]
+    },
+    {
+     "name": "Bedroom 2",
+     "kind": "bedroom",
+     "x": 12,
+     "y": 1,
+     "w": 12,
+     "d": 10,
+     "seen": true,
+     "photos": [
+      3
+     ]
+    },
+    {
+     "name": "Bath",
+     "kind": "bath",
+     "x": 1,
+     "y": 11,
+     "w": 6,
+     "d": 7,
+     "seen": true,
+     "photos": [
+      4
+     ]
+    },
+    {
+     "name": "Entry hall",
+     "kind": "hall",
+     "x": 1,
+     "y": 18,
+     "w": 6,
+     "d": 12,
+     "seen": false,
+     "photos": []
+    },
+    {
+     "name": "Living / kitchen",
+     "kind": "living",
+     "x": 7,
+     "y": 11,
+     "w": 17,
+     "d": 19,
+     "seen": true,
+     "photos": [
+      0,
+      1
+     ]
+    },
+    {
+     "name": "Rest of building (rear unit, stairs)",
+     "kind": "other",
+     "x": 1,
+     "y": 31,
+     "w": 23,
+     "d": 30,
+     "seen": false,
+     "photos": []
     }
-  ],
-  "outdoor": []
+   ],
+   "doors": [
+    {
+     "x": 2,
+     "y": 30,
+     "len": 3,
+     "dir": "h"
+    },
+    {
+     "x": 3,
+     "y": 18,
+     "len": 2.5,
+     "dir": "h"
+    },
+    {
+     "x": 7,
+     "y": 19,
+     "len": 3,
+     "dir": "v"
+    },
+    {
+     "x": 7.5,
+     "y": 11,
+     "len": 4,
+     "dir": "h"
+    },
+    {
+     "x": 15,
+     "y": 11,
+     "len": 3,
+     "dir": "h"
+    }
+   ],
+   "windows": [
+    {
+     "x": 2,
+     "y": 1,
+     "len": 8,
+     "dir": "h"
+    },
+    {
+     "x": 14,
+     "y": 1,
+     "len": 8,
+     "dir": "h"
+    }
+   ]
+  }
+ ],
+ "outdoor": [
+  {
+   "name": "Backyard (ground level, not part of unit)",
+   "kind": "yard",
+   "x": 0,
+   "y": 62,
+   "w": 25,
+   "d": 38,
+   "seen": false,
+   "photos": []
+  }
+ ]
 }

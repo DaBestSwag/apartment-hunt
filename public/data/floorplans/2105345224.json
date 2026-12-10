@@ -1,30 +1,161 @@
 {
-  "zpid": "2105345224",
-  "source": "ai",
-  "confidence": 0.3,
-  "note": "Photos are virtually staged; hallway/bath position and exact room sizes guessed from sightlines",
-  "floors": [
-    { "level": 0, "label": "Apartment",
-      "rooms": [
-        { "name": "Front bedroom", "kind": "bedroom", "x": 0, "y": 0, "w": 15, "d": 11, "seen": true, "photos": [4] },
-        { "name": "Living / kitchen", "kind": "living", "x": 0, "y": 11, "w": 15, "d": 16, "seen": true, "photos": [1, 2] },
-        { "name": "Bathroom", "kind": "bath", "x": 0, "y": 27, "w": 6, "d": 8, "seen": true, "photos": [5] },
-        { "name": "Hall", "kind": "hall", "x": 6, "y": 27, "w": 9, "d": 8, "seen": true, "photos": [1] },
-        { "name": "Rear bedroom", "kind": "bedroom", "x": 0, "y": 35, "w": 15, "d": 11, "seen": true, "photos": [3] }
-      ],
-      "doors": [
-        { "x": 5, "y": 11, "len": 3, "dir": "h" },
-        { "x": 8, "y": 27, "len": 3, "dir": "h" },
-        { "x": 6, "y": 29, "len": 2.5, "dir": "v" },
-        { "x": 8, "y": 35, "len": 3, "dir": "h" },
-        { "x": 11, "y": 46, "len": 3, "dir": "h" }
-      ],
-      "windows": [
-        { "x": 3, "y": 0, "len": 3, "dir": "h" },
-        { "x": 9, "y": 0, "len": 3, "dir": "h" },
-        { "x": 3, "y": 46, "len": 3, "dir": "h" }
-      ]
+ "zpid": "2105345224",
+ "source": "ai",
+ "confidence": 0.5,
+ "note": "Side-by-side floor-through about 11.5 ft wide. Biggest unknown: where the bathroom sits relative to the living room (photo 5 bath and photo 1 entry door are placed in a small band by the front bedroom); the Zillow listing text gives no layout detail. Photos 1,2,3,4,5 are AI-staged.",
+ "confidenceWhy": [
+  "outline from city lot data (25x57 ft building, 2 units/floor, side-by-side unit 1R)",
+  "rear position confirmed by yard door and tree-view window in photo 3 and yard photo 0",
+  "every bedroom and the bathroom photographed (+0.1)",
+  "doorway sightline from living to rear bedroom (photos 1,2) (+0.1)",
+  "AI staging (-0.1)"
+ ],
+ "anchors": {
+  "bldg": "25x57",
+  "lot": "25x89.3",
+  "yard": "25x32.3"
+ },
+ "floors": [
+  {
+   "level": 0,
+   "label": "Apartment",
+   "rooms": [
+    {
+     "name": "Front bedroom",
+     "kind": "bedroom",
+     "x": 0,
+     "y": 0,
+     "w": 11.5,
+     "d": 13,
+     "seen": true,
+     "photos": [
+      4
+     ]
+    },
+    {
+     "name": "Bathroom",
+     "kind": "bath",
+     "x": 0,
+     "y": 13,
+     "w": 5.5,
+     "d": 7,
+     "seen": true,
+     "photos": [
+      5
+     ]
+    },
+    {
+     "name": "Hall",
+     "kind": "hall",
+     "x": 5.5,
+     "y": 13,
+     "w": 6,
+     "d": 7,
+     "seen": false,
+     "photos": []
+    },
+    {
+     "name": "Living / kitchen",
+     "kind": "living",
+     "x": 0,
+     "y": 20,
+     "w": 11.5,
+     "d": 23,
+     "seen": true,
+     "photos": [
+      1,
+      2
+     ]
+    },
+    {
+     "name": "Rear bedroom",
+     "kind": "bedroom",
+     "x": 0,
+     "y": 43,
+     "w": 11.5,
+     "d": 13,
+     "seen": true,
+     "photos": [
+      3
+     ]
+    },
+    {
+     "name": "Rest of building (other unit + stair hall)",
+     "kind": "other",
+     "x": 11.5,
+     "y": 0,
+     "w": 13.5,
+     "d": 56,
+     "seen": false,
+     "photos": []
     }
-  ],
-  "outdoor": [ { "name": "Backyard patio", "kind": "yard", "x": 0, "y": 46, "w": 15, "d": 22, "seen": true, "photos": [0] } ]
+   ],
+   "doors": [
+    {
+     "x": 7,
+     "y": 13,
+     "len": 3,
+     "dir": "h"
+    },
+    {
+     "x": 5.5,
+     "y": 15.3,
+     "len": 2.5,
+     "dir": "v"
+    },
+    {
+     "x": 6.8,
+     "y": 20,
+     "len": 3.5,
+     "dir": "h"
+    },
+    {
+     "x": 4.3,
+     "y": 43,
+     "len": 3,
+     "dir": "h"
+    },
+    {
+     "x": 0,
+     "y": 20.8,
+     "len": 3,
+     "dir": "v"
+    },
+    {
+     "x": 1.9,
+     "y": 56,
+     "len": 3,
+     "dir": "h"
+    }
+   ],
+   "windows": [
+    {
+     "x": 2.8,
+     "y": 0,
+     "len": 6,
+     "dir": "h"
+    },
+    {
+     "x": 6.5,
+     "y": 56,
+     "len": 3,
+     "dir": "h"
+    }
+   ]
+  }
+ ],
+ "outdoor": [
+  {
+   "name": "Backyard",
+   "kind": "yard",
+   "x": 0,
+   "y": 56,
+   "w": 25,
+   "d": 32.3,
+   "seen": true,
+   "photos": [
+    0
+   ]
+  }
+ ]
 }

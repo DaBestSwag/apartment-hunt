@@ -1,19 +1,31 @@
 {
   "zpid": "2069082818",
   "source": "ai",
-  "confidence": 0.3,
-  "note": "Ground-floor floor-through; room order inferred (front bedroom to rear bedroom with yard door); hallway, W/D and second bath position guessed.",
+  "confidence": 0.5,
+  "note": "Railroad floor-through, ~11 ft wide (front window pair, two units per floor side by side). Which side (left or right) is unknown, so the neighbour half is drawn as unseen. Photos look AI-enhanced; hall widths and bath order guessed. Photo 8 is the facade (assigned to no room). Parlor-level stoop in photo 8 suggests the yard may sit a half-floor below.",
+  "confidenceWhy": [
+    "start 0.15",
+    "+0.25 PLUTO outline (25x65, 3 floors, 6 units = 2 per floor) and ground-floor position confirmed by photos (street windows front, yard rear)",
+    "+0.1 every bedroom and bath photographed",
+    "+0.1 adjacency visible down the corridor (photos 1, 2)",
+    "-0.1 heavy AI staging"
+  ],
+  "anchors": {
+    "bldg": "25x65",
+    "lot": "25x100",
+    "yard": "25x35"
+  },
   "floors": [
     {
       "level": 0,
-      "label": "Garden floor",
+      "label": "Ground floor (1A)",
       "rooms": [
         {
           "name": "Front bedroom",
           "kind": "bedroom",
           "x": 0,
           "y": 0,
-          "w": 12,
+          "w": 11,
           "d": 13,
           "seen": true,
           "photos": [
@@ -21,10 +33,34 @@
           ]
         },
         {
+          "name": "Living room",
+          "kind": "living",
+          "x": 0,
+          "y": 13,
+          "w": 11,
+          "d": 10,
+          "seen": true,
+          "photos": [
+            2
+          ]
+        },
+        {
+          "name": "Kitchen",
+          "kind": "kitchen",
+          "x": 0,
+          "y": 23,
+          "w": 11,
+          "d": 13,
+          "seen": true,
+          "photos": [
+            1
+          ]
+        },
+        {
           "name": "Bath (tub)",
           "kind": "bath",
-          "x": 12,
-          "y": 0,
+          "x": 0,
+          "y": 36,
           "w": 6,
           "d": 8,
           "seen": true,
@@ -35,43 +71,20 @@
         {
           "name": "Hall",
           "kind": "hall",
-          "x": 12,
-          "y": 8,
-          "w": 6,
-          "d": 16,
-          "seen": false
-        },
-        {
-          "name": "Living room",
-          "kind": "living",
-          "x": 0,
-          "y": 13,
-          "w": 12,
-          "d": 11,
-          "seen": true,
-          "photos": [
-            2
-          ]
-        },
-        {
-          "name": "Kitchen",
-          "kind": "kitchen",
-          "x": 0,
-          "y": 24,
-          "w": 12,
-          "d": 10,
-          "seen": true,
-          "photos": [
-            1
-          ]
+          "x": 6,
+          "y": 36,
+          "w": 5,
+          "d": 8,
+          "seen": false,
+          "photos": []
         },
         {
           "name": "Bath (shower)",
           "kind": "bath",
-          "x": 12,
-          "y": 24,
+          "x": 0,
+          "y": 44,
           "w": 6,
-          "d": 6,
+          "d": 7,
           "seen": true,
           "photos": [
             6
@@ -80,55 +93,84 @@
         {
           "name": "Hall (rear)",
           "kind": "hall",
-          "x": 12,
-          "y": 30,
-          "w": 6,
-          "d": 4,
-          "seen": false
+          "x": 6,
+          "y": 44,
+          "w": 5,
+          "d": 7,
+          "seen": false,
+          "photos": []
         },
         {
           "name": "Rear bedroom",
           "kind": "bedroom",
           "x": 0,
-          "y": 34,
-          "w": 18,
+          "y": 51,
+          "w": 11,
           "d": 12,
           "seen": true,
           "photos": [
             3
           ]
+        },
+        {
+          "name": "Rest of building (other units / stair hall)",
+          "kind": "other",
+          "x": 11,
+          "y": 0,
+          "w": 14,
+          "d": 64,
+          "seen": false,
+          "photos": []
         }
       ],
       "doors": [
         {
-          "x": 12,
-          "y": 4,
-          "len": 2.5,
-          "dir": "v"
-        },
-        {
-          "x": 12,
-          "y": 16,
-          "len": 3,
-          "dir": "v"
-        },
-        {
-          "x": 12,
-          "y": 26,
-          "len": 2.5,
-          "dir": "v"
-        },
-        {
-          "x": 6,
-          "y": 34,
-          "len": 3,
+          "x": 4.15,
+          "y": 13,
+          "len": 2.7,
           "dir": "h"
         },
         {
-          "x": 12,
-          "y": 38,
-          "len": 3,
+          "x": 4.15,
+          "y": 23,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 7.15,
+          "y": 36,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 6,
+          "y": 38.65,
+          "len": 2.7,
           "dir": "v"
+        },
+        {
+          "x": 7.15,
+          "y": 44,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 6,
+          "y": 46.15,
+          "len": 2.7,
+          "dir": "v"
+        },
+        {
+          "x": 7.15,
+          "y": 51,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 4,
+          "y": 63,
+          "len": 3,
+          "dir": "h"
         }
       ],
       "windows": [
@@ -139,20 +181,20 @@
           "dir": "h"
         },
         {
-          "x": 7,
+          "x": 6,
           "y": 0,
           "len": 3,
           "dir": "h"
         },
         {
           "x": 0,
-          "y": 16,
+          "y": 15,
           "len": 3,
           "dir": "v"
         },
         {
           "x": 4,
-          "y": 46,
+          "y": 63,
           "len": 3,
           "dir": "h"
         }
@@ -164,9 +206,9 @@
       "name": "Paved backyard",
       "kind": "yard",
       "x": 0,
-      "y": 46,
-      "w": 18,
-      "d": 28,
+      "y": 64,
+      "w": 25,
+      "d": 35,
       "seen": true,
       "photos": [
         0,

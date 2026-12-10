@@ -1,110 +1,156 @@
 {
   "zpid": "2078599515",
   "source": "ai",
-  "confidence": 0.25,
-  "note": "Photos 2 and 3 are one bedroom (with closet); bedroom 2 and layout of bath/hall unseen and guessed; yard assumed behind kitchen/bedroom.",
+  "confidence": 0.45,
+  "note": "Narrow railroad ~11 ft wide, ground floor (two units per floor side by side; side unknown). Order living, bedroom 1, kitchen, bath, bedroom 2 follows photo 3 (kitchen seen through bedroom 1 door); bedroom 2 and bath position guessed. Wide-angle lens exaggerates room size.",
+  "confidenceWhy": [
+    "start 0.15",
+    "+0.25 PLUTO outline (25x55, 3 floors, 6 units) and ground-floor position confirmed by barred street windows and the garden view",
+    "+0.1 every bedroom and the bath photographed",
+    "+0.1 adjacency visible through the bedroom door (photo 3)",
+    "-0.1 wide-angle lens and AI-looking staging"
+  ],
+  "anchors": {
+    "bldg": "25x55",
+    "lot": "25x100",
+    "yard": "25x45 (private part not delimited)"
+  },
   "floors": [
     {
       "level": 0,
-      "label": "Garden apartment",
+      "label": "Garden apartment 1B",
       "rooms": [
         {
           "name": "Living room",
           "kind": "living",
           "x": 0,
           "y": 0,
-          "w": 12,
-          "d": 14,
+          "w": 11,
+          "d": 12,
           "seen": true,
           "photos": [
             0
           ]
         },
         {
-          "name": "Bath",
-          "kind": "bath",
-          "x": 12,
-          "y": 0,
-          "w": 8,
-          "d": 7,
+          "name": "Bedroom 1",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 12,
+          "w": 11,
+          "d": 11,
           "seen": true,
           "photos": [
-            5
+            3
           ]
-        },
-        {
-          "name": "Bedroom 2",
-          "kind": "bedroom",
-          "x": 12,
-          "y": 7,
-          "w": 8,
-          "d": 7,
-          "seen": false
         },
         {
           "name": "Kitchen",
           "kind": "kitchen",
           "x": 0,
-          "y": 14,
-          "w": 10,
-          "d": 12,
+          "y": 23,
+          "w": 11,
+          "d": 11,
           "seen": true,
           "photos": [
             1
           ]
         },
         {
-          "name": "Bedroom 1",
-          "kind": "bedroom",
-          "x": 10,
-          "y": 14,
-          "w": 10,
-          "d": 12,
+          "name": "Bathroom",
+          "kind": "bath",
+          "x": 0,
+          "y": 34,
+          "w": 5,
+          "d": 8,
           "seen": true,
           "photos": [
-            2,
-            3
+            5
           ]
+        },
+        {
+          "name": "Hall",
+          "kind": "hall",
+          "x": 5,
+          "y": 34,
+          "w": 6,
+          "d": 8,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Bedroom 2",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 42,
+          "w": 11,
+          "d": 11,
+          "seen": true,
+          "photos": [
+            2
+          ]
+        },
+        {
+          "name": "Rest of building (other units / stair hall)",
+          "kind": "other",
+          "x": 11,
+          "y": 0,
+          "w": 14,
+          "d": 54,
+          "seen": false,
+          "photos": []
         }
       ],
       "doors": [
         {
-          "x": 12,
-          "y": 3,
-          "len": 2.5,
-          "dir": "v"
-        },
-        {
-          "x": 12,
-          "y": 9,
-          "len": 2.5,
-          "dir": "v"
-        },
-        {
-          "x": 10,
-          "y": 18,
+          "x": 4.15,
+          "y": 12,
           "len": 2.7,
-          "dir": "v"
+          "dir": "h"
+        },
+        {
+          "x": 4.15,
+          "y": 23,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 6.65,
+          "y": 34,
+          "len": 2.7,
+          "dir": "h"
         },
         {
           "x": 5,
-          "y": 14,
+          "y": 36.65,
           "len": 2.7,
+          "dir": "v"
+        },
+        {
+          "x": 6.65,
+          "y": 42,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 1,
+          "y": 53,
+          "len": 3,
           "dir": "h"
         }
       ],
       "windows": [
         {
-          "x": 2,
+          "x": 3,
           "y": 0,
-          "len": 4,
+          "len": 3,
           "dir": "h"
         },
         {
-          "x": 13,
-          "y": 26,
+          "x": 0,
+          "y": 45,
           "len": 3,
-          "dir": "h"
+          "dir": "v"
         }
       ]
     }
@@ -114,9 +160,9 @@
       "name": "Private backyard",
       "kind": "yard",
       "x": 0,
-      "y": 26,
-      "w": 20,
-      "d": 20,
+      "y": 54,
+      "w": 25,
+      "d": 45,
       "seen": true,
       "photos": [
         4

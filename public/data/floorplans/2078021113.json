@@ -1,12 +1,24 @@
 {
   "zpid": "2078021113",
   "source": "ai",
-  "confidence": 0.25,
-  "note": "Second bedroom, upper bathroom and the yard not shown (yard noted in sheet; no pics); photos look partly staged/AI so sizes are rough; only a half bath photographed in the basement.",
+  "confidence": 0.4,
+  "note": "Duplex: main level over a full-footprint basement (listing). ~12 ft wide half of the 25x70 building (two units per floor). Bedroom 2 and the upper bath are not photographed; order of kitchen, bedroom 2 and living room is inferred from sight-lines in photos 0-2. Photos heavily staged.",
+  "confidenceWhy": [
+    "start 0.15",
+    "+0.25 PLUTO outline (25x70, 3 floors, 6 units); ground-floor unit with yard door confirmed by photo 2 and listing",
+    "+0.1 adjacency (doorways in photos 0, 1, basement vista in 4)",
+    "-0.1 heavy AI staging/wide lens",
+    "no bed/bath bonus: bedroom 2 and upper bath unseen"
+  ],
+  "anchors": {
+    "bldg": "25x70",
+    "lot": "25x100",
+    "yard": "25x30"
+  },
   "floors": [
     {
       "level": 0,
-      "label": "Apartment",
+      "label": "Main level",
       "rooms": [
         {
           "name": "Bedroom 1",
@@ -14,39 +26,49 @@
           "x": 0,
           "y": 0,
           "w": 12,
-          "d": 12,
+          "d": 13,
           "seen": true,
           "photos": [
             3
           ]
         },
         {
-          "name": "Bedroom 2",
-          "kind": "bedroom",
-          "x": 12,
-          "y": 0,
-          "w": 8,
-          "d": 12,
-          "seen": false,
-          "photos": []
-        },
-        {
           "name": "Bathroom",
           "kind": "bath",
-          "x": 12,
-          "y": 12,
-          "w": 8,
-          "d": 7,
+          "x": 0,
+          "y": 13,
+          "w": 5,
+          "d": 9,
           "seen": false,
           "photos": []
         },
         {
-          "name": "Kitchen / living area",
+          "name": "Hall",
+          "kind": "hall",
+          "x": 5,
+          "y": 13,
+          "w": 7,
+          "d": 9,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Bedroom 2",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 22,
+          "w": 12,
+          "d": 13,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Kitchen",
           "kind": "kitchen",
           "x": 0,
-          "y": 12,
+          "y": 35,
           "w": 12,
-          "d": 14,
+          "d": 12,
           "seen": true,
           "photos": [
             0,
@@ -57,31 +79,60 @@
           "name": "Living room",
           "kind": "living",
           "x": 0,
-          "y": 26,
-          "w": 20,
-          "d": 12,
+          "y": 47,
+          "w": 12,
+          "d": 21,
           "seen": true,
           "photos": [
-            2
+            2,
+            1
           ]
+        },
+        {
+          "name": "Rest of building (other units / stair hall)",
+          "kind": "other",
+          "x": 12,
+          "y": 0,
+          "w": 13,
+          "d": 68,
+          "seen": false,
+          "photos": []
         }
       ],
       "doors": [
         {
-          "x": 8,
-          "y": 12,
+          "x": 7.15,
+          "y": 13,
           "len": 2.7,
           "dir": "h"
         },
         {
-          "x": 12,
-          "y": 5,
+          "x": 5,
+          "y": 16.15,
           "len": 2.7,
           "dir": "v"
         },
         {
-          "x": 9,
-          "y": 38,
+          "x": 7.15,
+          "y": 22,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 4.65,
+          "y": 35,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 4.65,
+          "y": 47,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 3,
+          "y": 68,
           "len": 3,
           "dir": "h"
         }
@@ -94,10 +145,10 @@
           "dir": "h"
         },
         {
-          "x": 8,
-          "y": 38,
+          "x": 0,
+          "y": 40,
           "len": 3,
-          "dir": "h"
+          "dir": "v"
         }
       ]
     },
@@ -106,42 +157,93 @@
       "label": "Basement",
       "rooms": [
         {
-          "name": "Basement living / dining",
+          "name": "Basement living room",
           "kind": "basement",
           "x": 0,
           "y": 0,
-          "w": 14,
-          "d": 38,
+          "w": 12,
+          "d": 30,
           "seen": true,
           "photos": [
             4
           ]
         },
         {
-          "name": "Basement bathroom",
+          "name": "Basement dining",
+          "kind": "dining",
+          "x": 0,
+          "y": 30,
+          "w": 12,
+          "d": 20,
+          "seen": true,
+          "photos": [
+            4
+          ]
+        },
+        {
+          "name": "Basement half bath",
           "kind": "bath",
-          "x": 14,
-          "y": 0,
+          "x": 0,
+          "y": 50,
           "w": 6,
           "d": 7,
           "seen": true,
           "photos": [
             5
           ]
+        },
+        {
+          "name": "Utility / storage",
+          "kind": "other",
+          "x": 6,
+          "y": 50,
+          "w": 6,
+          "d": 7,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Basement rear",
+          "kind": "basement",
+          "x": 0,
+          "y": 57,
+          "w": 12,
+          "d": 11,
+          "seen": false,
+          "photos": []
         }
       ],
-      "doors": [],
+      "doors": [
+        {
+          "x": 4.65,
+          "y": 30,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 1.65,
+          "y": 50,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 1.65,
+          "y": 57,
+          "len": 2.7,
+          "dir": "h"
+        }
+      ],
       "windows": []
     }
   ],
   "outdoor": [
     {
-      "name": "Backyard",
+      "name": "Backyard (shared with the other ground-floor unit)",
       "kind": "yard",
       "x": 0,
-      "y": 38,
-      "w": 20,
-      "d": 20,
+      "y": 69,
+      "w": 25,
+      "d": 30,
       "seen": false,
       "photos": []
     }

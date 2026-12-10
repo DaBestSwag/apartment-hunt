@@ -1,174 +1,218 @@
 {
-  "zpid": "2082818907",
-  "source": "ai",
-  "confidence": 0.3,
-  "note": "Floor-through (bedroom, kitchen/baths, living, rear bedroom with yard door) inferred; a lower-level lounge appears in photo 6 although the sheet says no basement, so it is shown tentatively.",
-  "floors": [
+ "zpid": "2082818907",
+ "source": "ai",
+ "confidence": 0.5,
+ "note": "Side-by-side floor-through (about 11.5 ft wide) fitted to the 25x55 lot. Biggest uncertainty: both baths are drawn on the main floor, but the full bath tile matches the lower-level lounge floor and its mirror shows a white room, so they could be downstairs. Lower lounge is not in the sheet (no basement noted); shown tentatively, extent guessed. Photos 0,2,3,5,6 are AI-staged.",
+ "confidenceWhy": [
+  "outline from city lot data (25x55 ft building, 6 units / 3 floors = 2 per floor, side-by-side floor-through unit 1B)",
+  "every bedroom and bathroom photographed (+0.1)",
+  "room order visible through the pocket doors and long sightlines (photos 0, 1, 5) (+0.1)",
+  "AI staging on photos 0,2,3,5,6 (-0.1)",
+  "room sizes only roughly checked against doors/bed (no 2-reference agreement), no points for that"
+ ],
+ "anchors": {
+  "bldg": "25x55",
+  "lot": "25x100",
+  "yard": "25x45"
+ },
+ "floors": [
+  {
+   "level": 0,
+   "label": "Main floor",
+   "rooms": [
     {
-      "level": 0,
-      "label": "Main floor",
-      "rooms": [
-        {
-          "name": "Front bedroom",
-          "kind": "bedroom",
-          "x": 0,
-          "y": 0,
-          "w": 16,
-          "d": 11,
-          "seen": true,
-          "photos": [
-            2
-          ]
-        },
-        {
-          "name": "Kitchen",
-          "kind": "kitchen",
-          "x": 0,
-          "y": 11,
-          "w": 9,
-          "d": 12,
-          "seen": true,
-          "photos": [
-            1
-          ]
-        },
-        {
-          "name": "Bath (tub)",
-          "kind": "bath",
-          "x": 9,
-          "y": 11,
-          "w": 7,
-          "d": 7,
-          "seen": true,
-          "photos": [
-            7
-          ]
-        },
-        {
-          "name": "Half bath",
-          "kind": "bath",
-          "x": 9,
-          "y": 18,
-          "w": 7,
-          "d": 5,
-          "seen": true,
-          "photos": [
-            8
-          ]
-        },
-        {
-          "name": "Living room",
-          "kind": "living",
-          "x": 0,
-          "y": 23,
-          "w": 16,
-          "d": 14,
-          "seen": true,
-          "photos": [
-            0,
-            5
-          ]
-        },
-        {
-          "name": "Rear bedroom",
-          "kind": "bedroom",
-          "x": 0,
-          "y": 37,
-          "w": 16,
-          "d": 11,
-          "seen": true,
-          "photos": [
-            3
-          ]
-        }
-      ],
-      "doors": [
-        {
-          "x": 5,
-          "y": 11,
-          "len": 3,
-          "dir": "h"
-        },
-        {
-          "x": 9,
-          "y": 14,
-          "len": 2.5,
-          "dir": "v"
-        },
-        {
-          "x": 9,
-          "y": 19,
-          "len": 2.5,
-          "dir": "v"
-        },
-        {
-          "x": 7,
-          "y": 37,
-          "len": 3,
-          "dir": "h"
-        },
-        {
-          "x": 10,
-          "y": 48,
-          "len": 3,
-          "dir": "h"
-        }
-      ],
-      "windows": [
-        {
-          "x": 4,
-          "y": 0,
-          "len": 6,
-          "dir": "h"
-        },
-        {
-          "x": 3,
-          "y": 48,
-          "len": 3,
-          "dir": "h"
-        }
-      ]
+     "name": "Front bedroom",
+     "kind": "bedroom",
+     "x": 0,
+     "y": 0,
+     "w": 11.5,
+     "d": 12,
+     "seen": true,
+     "photos": [
+      2
+     ]
     },
     {
-      "level": -1,
-      "label": "Lower level (unconfirmed)",
-      "rooms": [
-        {
-          "name": "Lower lounge",
-          "kind": "basement",
-          "x": 0,
-          "y": 8,
-          "w": 12,
-          "d": 30,
-          "seen": true,
-          "photos": [
-            6
-          ]
-        }
-      ],
-      "doors": [],
-      "windows": [
-        {
-          "x": 5,
-          "y": 8,
-          "len": 2,
-          "dir": "h"
-        }
-      ]
-    }
-  ],
-  "outdoor": [
+     "name": "Kitchen",
+     "kind": "kitchen",
+     "x": 0,
+     "y": 12,
+     "w": 8.5,
+     "d": 9,
+     "seen": true,
+     "photos": [
+      1
+     ]
+    },
     {
-      "name": "Backyard (likely shared)",
-      "kind": "yard",
-      "x": 0,
-      "y": 48,
-      "w": 16,
-      "d": 26,
-      "seen": true,
-      "photos": [
-        4
-      ]
+     "name": "Hall",
+     "kind": "hall",
+     "x": 8.5,
+     "y": 12,
+     "w": 3,
+     "d": 15,
+     "seen": false,
+     "photos": []
+    },
+    {
+     "name": "Bath (tub)",
+     "kind": "bath",
+     "x": 0,
+     "y": 21,
+     "w": 5,
+     "d": 6,
+     "seen": true,
+     "photos": [
+      7
+     ]
+    },
+    {
+     "name": "Half bath",
+     "kind": "bath",
+     "x": 5,
+     "y": 21,
+     "w": 3.5,
+     "d": 6,
+     "seen": true,
+     "photos": [
+      8
+     ]
+    },
+    {
+     "name": "Living room",
+     "kind": "living",
+     "x": 0,
+     "y": 27,
+     "w": 11.5,
+     "d": 14,
+     "seen": true,
+     "photos": [
+      0,
+      5
+     ]
+    },
+    {
+     "name": "Rear bedroom",
+     "kind": "bedroom",
+     "x": 0,
+     "y": 41,
+     "w": 11.5,
+     "d": 13,
+     "seen": true,
+     "photos": [
+      3
+     ]
+    },
+    {
+     "name": "Rest of building (other unit + stair hall)",
+     "kind": "other",
+     "x": 11.5,
+     "y": 0,
+     "w": 13.5,
+     "d": 54,
+     "seen": false,
+     "photos": []
     }
-  ]
+   ],
+   "doors": [
+    {
+     "x": 8.7,
+     "y": 12,
+     "len": 2.6,
+     "dir": "h"
+    },
+    {
+     "x": 8.5,
+     "y": 15,
+     "len": 3,
+     "dir": "v"
+    },
+    {
+     "x": 1.2,
+     "y": 21,
+     "len": 2.7,
+     "dir": "h"
+    },
+    {
+     "x": 8.5,
+     "y": 22.8,
+     "len": 2.5,
+     "dir": "v"
+    },
+    {
+     "x": 8.7,
+     "y": 27,
+     "len": 2.6,
+     "dir": "h"
+    },
+    {
+     "x": 3.8,
+     "y": 41,
+     "len": 4,
+     "dir": "h"
+    },
+    {
+     "x": 1.9,
+     "y": 54,
+     "len": 3,
+     "dir": "h"
+    }
+   ],
+   "windows": [
+    {
+     "x": 3.3,
+     "y": 0,
+     "len": 5,
+     "dir": "h"
+    },
+    {
+     "x": 7.1,
+     "y": 54,
+     "len": 3,
+     "dir": "h"
+    }
+   ]
+  },
+  {
+   "level": -1,
+   "label": "Lower level (unconfirmed)",
+   "rooms": [
+    {
+     "name": "Lower lounge",
+     "kind": "basement",
+     "x": 0,
+     "y": 14,
+     "w": 11.5,
+     "d": 26,
+     "seen": true,
+     "photos": [
+      6
+     ]
+    }
+   ],
+   "doors": [],
+   "windows": [
+    {
+     "x": 4.8,
+     "y": 40,
+     "len": 2,
+     "dir": "h"
+    }
+   ]
+  }
+ ],
+ "outdoor": [
+  {
+   "name": "Backyard (likely shared)",
+   "kind": "yard",
+   "x": 0,
+   "y": 54,
+   "w": 25,
+   "d": 45,
+   "seen": true,
+   "photos": [
+    4
+   ]
+  }
+ ]
 }

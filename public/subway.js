@@ -37,7 +37,7 @@
       L.polyline(c, { pane: 'subway', renderer: canvas, color: ln.color || '#808183', weight: 4, opacity: 1, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(group);
     });
     data.stations.forEach(function (s) {
-      var m = L.circleMarker([s.lat, s.lng], { pane: 'subway', renderer: canvas, radius: 4.5, color: '#1c1c1e', weight: 2, fillColor: '#fff', fillOpacity: 1, bubblingMouseEvents: false });
+      var m = L.circleMarker([s.lat, s.lng], { pane: 'subway', renderer: canvas, radius: 4.5, color: '#1c1c1e', weight: 2, fillColor: '#fff', fillOpacity: 1, interactive: false }); // not tappable: a tap near a pin must never land on a station
       m.bindTooltip(label(s), { permanent: true, direction: 'right', offset: [7, 0], className: 'sw-tip', opacity: 1, interactive: false });
       m.addTo(group);
     });

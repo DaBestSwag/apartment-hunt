@@ -1,30 +1,179 @@
 {
   "zpid": "2076359107",
   "source": "ai",
-  "confidence": 0.25,
-  "note": "3BR/1BA railroad-style; photos are unfurnished with few wide shots, so room order and sizes are guessed, which bedroom is which is uncertain",
+  "confidence": 0.3,
+  "note": "Listing says photos are of a similar unit, so room order is inferred. Narrow railroad (~11 ft wide, two units per floor side by side; R1 = right, floor 1 assumed). Which of photos 4/6 is bedroom 3 is uncertain.",
+  "confidenceWhy": [
+    "start 0.15",
+    "+0.1 PLUTO outline (25x60, 2 floors, 4 units) fits narrow rooms in photos, but unit position unconfirmed (photos are of a similar unit)",
+    "+0.1 adjacency (French-door room opens to next room, photo 3)",
+    "no bonus for bed/bath photos: they may belong to a different unit"
+  ],
+  "anchors": {
+    "bldg": "25x60",
+    "lot": "25x100",
+    "yard": "25x40"
+  },
   "floors": [
-    { "level": 0, "label": "Apartment",
+    {
+      "level": 0,
+      "label": "Apartment R1",
       "rooms": [
-        { "name": "Front bedroom", "kind": "bedroom", "x": 0, "y": 0, "w": 16, "d": 10, "seen": true, "photos": [1] },
-        { "name": "Bedroom 2", "kind": "bedroom", "x": 0, "y": 10, "w": 9, "d": 10, "seen": true, "photos": [3, 4] },
-        { "name": "Bathroom", "kind": "bath", "x": 9, "y": 10, "w": 7, "d": 7, "seen": true, "photos": [7] },
-        { "name": "Hall", "kind": "hall", "x": 9, "y": 17, "w": 7, "d": 3, "seen": false, "photos": [] },
-        { "name": "Kitchen / living", "kind": "kitchen", "x": 0, "y": 20, "w": 16, "d": 16, "seen": true, "photos": [0, 5] },
-        { "name": "Bedroom 3", "kind": "bedroom", "x": 0, "y": 36, "w": 16, "d": 10, "seen": true, "photos": [6] }
+        {
+          "name": "Front bedroom",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 0,
+          "w": 11,
+          "d": 12,
+          "seen": true,
+          "photos": [
+            1
+          ]
+        },
+        {
+          "name": "Bedroom 2",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 12,
+          "w": 11,
+          "d": 9,
+          "seen": true,
+          "photos": [
+            3
+          ]
+        },
+        {
+          "name": "Kitchen / living",
+          "kind": "kitchen",
+          "x": 0,
+          "y": 21,
+          "w": 11,
+          "d": 20,
+          "seen": true,
+          "photos": [
+            0,
+            5
+          ]
+        },
+        {
+          "name": "Bathroom",
+          "kind": "bath",
+          "x": 0,
+          "y": 41,
+          "w": 6,
+          "d": 8,
+          "seen": true,
+          "photos": [
+            7
+          ]
+        },
+        {
+          "name": "Hall",
+          "kind": "hall",
+          "x": 6,
+          "y": 41,
+          "w": 5,
+          "d": 8,
+          "seen": false,
+          "photos": []
+        },
+        {
+          "name": "Bedroom 3",
+          "kind": "bedroom",
+          "x": 0,
+          "y": 49,
+          "w": 11,
+          "d": 9,
+          "seen": true,
+          "photos": [
+            4,
+            6
+          ]
+        },
+        {
+          "name": "Rest of building (other units / stair hall)",
+          "kind": "other",
+          "x": 11,
+          "y": 0,
+          "w": 14,
+          "d": 59,
+          "seen": false,
+          "photos": []
+        }
       ],
       "doors": [
-        { "x": 5, "y": 10, "len": 3, "dir": "h" },
-        { "x": 9, "y": 12, "len": 2.5, "dir": "v" },
-        { "x": 11, "y": 20, "len": 3, "dir": "h" },
-        { "x": 6, "y": 36, "len": 3, "dir": "h" }
+        {
+          "x": 4.15,
+          "y": 12,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 4.15,
+          "y": 21,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 7.15,
+          "y": 41,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 6,
+          "y": 43.65,
+          "len": 2.7,
+          "dir": "v"
+        },
+        {
+          "x": 7.15,
+          "y": 49,
+          "len": 2.7,
+          "dir": "h"
+        },
+        {
+          "x": 4,
+          "y": 58,
+          "len": 3,
+          "dir": "h"
+        }
       ],
       "windows": [
-        { "x": 3, "y": 0, "len": 3, "dir": "h" },
-        { "x": 10, "y": 0, "len": 3, "dir": "h" },
-        { "x": 7, "y": 46, "len": 3, "dir": "h" }
+        {
+          "x": 2,
+          "y": 0,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 6,
+          "y": 0,
+          "len": 3,
+          "dir": "h"
+        },
+        {
+          "x": 5,
+          "y": 58,
+          "len": 3,
+          "dir": "h"
+        }
       ]
     }
   ],
-  "outdoor": [ { "name": "Backyard", "kind": "yard", "x": 0, "y": 46, "w": 16, "d": 25, "seen": true, "photos": [2] } ]
+  "outdoor": [
+    {
+      "name": "Backyard",
+      "kind": "yard",
+      "x": 0,
+      "y": 59,
+      "w": 25,
+      "d": 40,
+      "seen": true,
+      "photos": [
+        2
+      ]
+    }
+  ]
 }
