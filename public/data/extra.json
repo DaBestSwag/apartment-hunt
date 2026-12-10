@@ -59,7 +59,10 @@
   ],
   "lat": 40.69108,
   "lng": -73.91383,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "ai": {
+   "why": "Listing says: \"PLEASE NOTE: Photos may be of a similar unit and have been virtually staged to illustrate potential interior design possibilities and are of\""
+  }
  },
  "446999924": {
   "photos": [
@@ -138,7 +141,10 @@
   ],
   "lat": 40.69557,
   "lng": -73.906364,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "ai": {
+   "why": "Listing says: \"PLEASE NOTE: Photos may be of a similar unit and have been virtually staged to illustrate potential interior design possibilities and are of\""
+  }
  },
  "466888282": {
   "photos": [
@@ -209,7 +215,10 @@
   ],
   "lat": 40.701927,
   "lng": -73.919205,
-  "status": "OTHER"
+  "status": "OTHER",
+  "ai": {
+   "why": "Listing says: \"**Some images may be enhanced using AI**\""
+  }
  },
  "466944819": {
   "photos": [
@@ -221,7 +230,10 @@
   ],
   "lat": 40.700443,
   "lng": -73.92736,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "ai": {
+   "why": "Listing says: \"PLEASE NOTE: Photos may be of a similar unit and have been virtually staged to illustrate potential interior design possibilities and are of\""
+  }
  },
  "466996788": {
   "photos": [
@@ -366,7 +378,10 @@
   ],
   "lat": 40.700336,
   "lng": -73.92746,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "ai": {
+   "why": "Listing says: \"PLEASE NOTE: Photos may be of a similar unit and have been virtually staged to illustrate potential interior design possibilities and are of\""
+  }
  },
  "2082455378": {
   "photos": [
@@ -513,7 +528,10 @@
   ],
   "lat": 40.70255,
   "lng": -73.92008,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "ai": {
+   "why": "Listing says: \"Virtually staged by the Pear Marketing Team to showcase the apartment's full potential while preserving an accurate representation of the sp\""
+  }
  },
  "2111954012": {
   "photos": [
@@ -547,5 +565,5 @@
   "lng": -73.929924,
   "status": "FOR_RENT"
  },
- "_generated": "2026-12-10T04:12:00.892Z"
+ "_generated": "2026-12-10T04:27:43.482Z"
 }

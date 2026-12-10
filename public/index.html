@@ -49,6 +49,9 @@
           <button type="button" class="chip-btn" data-k="baths">Baths</button>
           <button type="button" class="chip-btn" data-k="yard">Yard</button>
           <button type="button" class="chip-btn" data-k="basement">Basement</button>
+          <button type="button" class="chip-btn" data-k="ysize">Yard size</button>
+          <button type="button" class="chip-btn" data-k="bsize">Basement size</button>
+          <button type="button" class="chip-btn" data-k="lsize">Living room size</button>
         </div>
         <button type="button" class="btn icon" id="sort-dir" aria-label="Toggle sort direction">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
@@ -114,6 +117,38 @@
   </button>
   <div class="lb-count"></div>
 </div>
+
+<dialog id="edit-dlg" class="edlg" aria-labelledby="ed-title">
+  <form method="dialog" novalidate>
+    <div class="edit-head">
+      <h2 id="ed-title">Edit listing</h2>
+      <p class="sub">Saved on this device only. The sheet isn't changed.</p>
+    </div>
+    <div class="edit-body">
+      <p id="ed-ai" class="aiwhy" hidden></p>
+      <label class="fld"><span>Address</span><input name="address" type="text" autocomplete="off"></label>
+      <label class="fld"><span>Price</span><input name="price" type="text" autocomplete="off" autocapitalize="off" placeholder="$3,500/mo or Off market"></label>
+      <div class="trio">
+        <label class="fld"><span>Rooms</span><input name="rooms" type="text" inputmode="decimal" autocomplete="off"><small class="err" data-err="rooms"></small></label>
+        <label class="fld"><span>Baths</span><input name="baths" type="text" inputmode="decimal" autocomplete="off"><small class="err" data-err="baths"></small></label>
+        <label class="fld"><span>Walk miles</span><input name="mi" type="text" inputmode="decimal" autocomplete="off"><small class="err" data-err="mi"></small></label>
+      </div>
+      <div class="fld"><span>Yard</span><div class="seg" id="seg-yard" style="--n:4"><span class="ind"></span><button type="button" data-y="Yes">Yes</button><button type="button" data-y="Maybe">Maybe</button><button type="button" data-y="No">No</button><button type="button" data-y="">?</button></div></div>
+      <div class="fld"><span>Yard size<em id="g-ysize"></em></span><div class="seg" id="seg-ysize" style="--n:4"><span class="ind"></span><button type="button" data-y="Big">Big</button><button type="button" data-y="Mid">Mid</button><button type="button" data-y="Small">Small</button><button type="button" data-y="N/A">N/A</button></div></div>
+      <div class="fld"><span>Basement</span><div class="seg" id="seg-basement" style="--n:4"><span class="ind"></span><button type="button" data-y="Yes">Yes</button><button type="button" data-y="Maybe">Maybe</button><button type="button" data-y="No">No</button><button type="button" data-y="">?</button></div></div>
+      <div class="fld"><span>Basement size<em id="g-bsize"></em></span><div class="seg" id="seg-bsize" style="--n:4"><span class="ind"></span><button type="button" data-y="Big">Big</button><button type="button" data-y="Mid">Mid</button><button type="button" data-y="Small">Small</button><button type="button" data-y="N/A">N/A</button></div></div>
+      <div class="fld"><span>Living room size<em id="g-lsize"></em></span><div class="seg" id="seg-lsize" style="--n:4"><span class="ind"></span><button type="button" data-y="Big">Big</button><button type="button" data-y="Mid">Mid</button><button type="button" data-y="Small">Small</button><button type="button" data-y="N/A">N/A</button></div></div>
+      <label class="fld"><span>Notes</span><textarea name="notes" rows="3"></textarea></label>
+      <label class="fld"><span>Zillow link</span><input name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"><small class="err" data-err="link"></small></label>
+    </div>
+    <div class="edit-foot">
+      <button type="button" class="btn danger" id="ed-reset">Reset to sheet</button>
+      <span class="grow"></span>
+      <button type="button" class="btn" id="ed-cancel" autofocus>Cancel</button>
+      <button type="submit" class="btn primary" id="ed-save">Save</button>
+    </div>
+  </form>
+</dialog>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>

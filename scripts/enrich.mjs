@@ -48,6 +48,12 @@ async function fetchListing(zpid) {
   const photos = [...new Set([...json.matchAll(/fp\/([a-f0-9]{32})-/g)].map((x) => x[1]))];
   const out = { photos, lat: prop.latitude, lng: prop.longitude };
   if (prop.homeStatus) out.status = prop.homeStatus;
+  // AI / virtual-staging warning: the listing text admits it, or Zillow marks a photo as digitally altered.
+  const desc = String(prop.description || '');
+  const hit = desc.match(/[^.!?\n]*(\bAI\b|artificial intelligence|virtual(?:ly)?[ -]?stag\w*|digitally (?:altered|enhanced|staged)|render(?:ed|ing)s?\b)[^.!?\n]*/i);
+  const altered = (json.match(/"digitallyAltered":"?(true|yes)"?/gi) || []).length;
+  if (hit) out.ai = { why: `Listing says: "${hit[0].trim().slice(0, 140)}"` };
+  else if (altered) out.ai = { why: `Zillow marks ${altered} photo${altered > 1 ? 's' : ''} as digitally altered` };
   return out;
 }
 

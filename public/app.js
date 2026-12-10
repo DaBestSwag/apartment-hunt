@@ -26,6 +26,7 @@ const prefs = {
 };
 let board = store.get('board', {});
 let collapsed = store.get('collapsed', {});
+let edits = store.get('edits', {}); // { [listingId]: { field: value } } — this browser only, never written to the sheet
 
 /* ---------- CSV ---------- */
 function parseCSV(text) {
@@ -47,6 +48,45 @@ function parseCSV(text) {
 }
 const ynm = (v) => { const s = String(v || '').trim().toLowerCase(); return s === 'yes' ? 'Yes' : s === 'no' ? 'No' : s === 'maybe' ? 'Maybe' : ''; };
 const num = (v) => { const n = parseFloat(String(v ?? '').replace(/[^\d.]/g, '')); return Number.isFinite(n) ? n : null; };
+
+/* Editable fields -> the raw listing property each one overrides. Numeric fields are re-derived like the CSV parser does. */
+const RAW = { address: 'address', price: 'priceRaw', rooms: 'roomsRaw', baths: 'bathsRaw', mi: 'miRaw', yard: 'yard', basement: 'basement', notes: 'notes', link: 'link' };
+const byId = (id) => listings.find((l) => l.id === id);
+/* Sizes (Big/Mid/Small/N/A) aren't in the sheet: an owner choice lives in edits, otherwise we guess from the notes. */
+const SZ = ['ysize', 'bsize', 'lsize'];
+const SZV = { Big: 3, Mid: 2, Small: 1 };
+const SZNAME = { ysize: 'Yard size', bsize: 'Basement size', lsize: 'Living room size' };
+const SUBJ = { ysize: /^(yard|backyard|outdoor|patio|garden|terrace)s?$/, bsize: /^(basement|cellar)s?$/, lsize: /^(living|livingroom)s?$/ };
+const SIZEW = [[/^(big|large|huge|spacious|massive)$/, 'Big'], [/^(medium|mid|decent|ok|okay)$/, 'Mid'], [/^(small|tiny|little)$/, 'Small']];
+function guessSize(notes, k) {
+  for (const clause of notes.toLowerCase().split(/[-–—,;\n]/)) {
+    const t = clause.split(/[^a-z']+/).filter(Boolean);
+    const subs = t.flatMap((w, i) => (SUBJ[k].test(w) ? [i] : []));
+    let best = null;
+    t.forEach((w, j) => {
+      const s = SIZEW.find(([re]) => re.test(w));
+      if (s) subs.forEach((i) => { const d = Math.abs(i - j); if (!best || d < best.d) best = { d, v: s[1] }; });
+    });
+    if (best) return best.v;
+  }
+  return '';
+}
+const AI_RE = /\bAI\b|virtual(ly)?[ -]?stag|digitally (altered|enhanced)|render(ed|ing)s?\b/i;
+const aiWhy = (l) => (extra[l.zpid]?.ai ? extra[l.zpid].ai.why || 'Photos may be AI-generated or edited' : AI_RE.test(l.notes) ? 'Your notes mention AI/staging' : '');
+function refresh(l) {
+  for (const k in RAW) l[RAW[k]] = edits[l.id]?.[k] ?? l.base[k];
+  l.price = /\$/.test(l.priceRaw) ? num(l.priceRaw) : null;
+  l.rooms = num(l.roomsRaw); l.baths = num(l.bathsRaw); l.mi = num(l.miRaw);
+  l.guess = {};
+  for (const k of SZ) {
+    const e = edits[l.id]?.[k], g = e ? '' : guessSize(l.notes, k);
+    l[k] = e || g || 'N/A'; l.guess[k] = !!g;
+  }
+}
+function initListing(l) {
+  l.base = Object.fromEntries(Object.entries(RAW).map(([k, f]) => [k, l[f]]));
+  refresh(l);
+}
 
 function toListings(csv) {
   const rows = parseCSV(csv);
@@ -84,13 +124,28 @@ const photosOf = (l) => extra[l.zpid]?.photos || [];
 const geoCache = store.get('geo', {});
 const posOf = (l) => {
   const e = extra[l.zpid];
-  if (e && Number.isFinite(e.lat) && Number.isFinite(e.lng)) return [e.lat, e.lng];
+  if (e && !edits[l.id]?.address && Number.isFinite(e.lat) && Number.isFinite(e.lng)) return [e.lat, e.lng];
   const g = geoCache[l.address];
   return g ? [g.lat, g.lng] : null;
 };
 
 /* ---------- Small renderers ---------- */
-const chip = (label, v) => `<span class="chip ${v ? v.toLowerCase() : 'unknown'}">${label}: ${v || '?'}</span>`;
+const chev8 = '<svg class="cv" width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// Chips are buttons: tapping one opens the Yes/Maybe/No (or Big/Mid/Small/N-A) popover; see onAction.
+const chip = (l, k) => {
+  const v = l[k], name = k === 'yard' ? 'Yard' : 'Basement';
+  return `<button type="button" class="chip edit ${v ? v.toLowerCase() : 'unknown'}" data-lid="${esc(l.id)}" data-f="${k}" aria-haspopup="menu" aria-label="${name}: ${v || 'unknown'}. Change">${name}: ${v || '?'}${chev8}</button>`;
+};
+const sizeChip = (l, k) => {
+  const v = l[k], g = l.guess[k];
+  return `<button type="button" class="chip edit size ${v === 'N/A' ? 'na' : v.toLowerCase()}${g ? ' guess' : ''}" data-lid="${esc(l.id)}" data-f="${k}" aria-haspopup="menu" aria-label="${SZNAME[k]}: ${v}${g ? ' (guessed from notes)' : ''}. Change"${g ? ' title="Guessed from notes — tap to set"' : ''}>${k === 'lsize' ? 'Living room: ' : ''}<span class="sv"><span>${v}</span></span>${chev8}</button>`;
+};
+const chipsRow = (l) => `<div class="chips-row"><span class="cgrp">${chip(l, 'yard')}${sizeChip(l, 'ysize')}</span><span class="cgrp">${chip(l, 'basement')}${sizeChip(l, 'bsize')}</span><span class="cgrp">${sizeChip(l, 'lsize')}</span></div>`;
+const pencil = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+const editBtn = (l) => `<button type="button" class="edit-btn" data-edit="${esc(l.id)}" aria-label="Edit listing">${pencil}</button>`;
+const edMark = (l) => (edits[l.id] ? '<span class="edmark" title="Changed on this device — Reset in Edit" role="img" aria-label="Edited on this device"></span>' : '');
+const aiChip = (l) => { const w = aiWhy(l); return w ? `<span class="aichip" title="${esc(w)}" role="img" aria-label="AI warning: ${esc(w)}">⚠ AI</span>` : ''; };
+const title = (l) => `${aiChip(l)}${esc(l.address)}${edMark(l)}`;
 const priceHtml = (l) => (l.price != null ? `<span class="price">${esc(l.priceRaw)}</span>` : `<span class="price off">${esc(l.priceRaw || 'No price')}</span>`);
 const bedbath = (l) => {
   const r = l.rooms != null ? `${l.rooms} bd` : l.roomsRaw ? esc(l.roomsRaw) : '';
@@ -98,7 +153,7 @@ const bedbath = (l) => {
   return [r, b].filter(Boolean).join(' · ');
 };
 const miHtml = (l) => (l.mi != null ? `${l.mi} mi to park` : '');
-const zlink = (l) => `<a class="zlink" href="${esc(l.link)}" target="_blank" rel="noopener">View on Zillow ↗</a>`;
+const zlink = (l) => !l.link ? '' : `<a class="zlink" href="${esc(l.link)}" target="_blank" rel="noopener">View on Zillow ↗</a>`;
 const photoHtml = (l, size = thumb) => {
   const p = photosOf(l);
   if (!p.length) return `<div class="ph none"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9H3z"/></svg><span>No photos</span></div>`;
@@ -113,10 +168,10 @@ function rowEl(l) {
   e = document.createElement('article');
   e.className = 'row' + (l.price == null ? ' off' : '');
   e.dataset.id = l.id;
-  e.innerHTML = `${photoHtml(l)}<div class="info"><h3>${esc(l.address)}</h3>
+  e.innerHTML = `${photoHtml(l)}<div class="info"><h3>${title(l)}</h3>
     <div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span><span class="sub">${miHtml(l)}</span></div>
-    <div class="chips-row">${chip('Yard', l.yard)}${chip('Basement', l.basement)}</div>
-    ${notesHtml(l)}${zlink(l)}</div>`;
+    ${chipsRow(l)}
+    ${notesHtml(l)}${zlink(l)}</div>${editBtn(l)}`;
   rowCache.set(l.id, e);
   return e;
 }
@@ -128,9 +183,9 @@ function cardEl(l) {
   e.className = 'card';
   e.dataset.id = l.id;
   e.innerHTML = `${photoHtml(l, mid)}<span class="handle" aria-label="Drag to move">${gripSvg}</span>
-    <div class="body"><h4>${esc(l.address)}</h4>
+    <div class="body"><h4>${title(l)}</h4>${editBtn(l)}
     <div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span><span class="sub">${miHtml(l)}</span></div>
-    <div class="chips-row">${chip('Yard', l.yard)}${chip('Basement', l.basement)}</div>${notesHtml(l)}</div>`;
+    ${chipsRow(l)}${notesHtml(l)}</div>`;
   cardCache.set(l.id, e);
   return e;
 }
@@ -144,7 +199,7 @@ function miniEl(l) {
   e.dataset.id = l.id;
   const p = photosOf(l);
   e.innerHTML = `<div class="ph ${p.length ? '' : 'none'}">${p.length ? `<img src="${thumb(p[0])}" alt="" loading="lazy">` : ''}</div>
-    <div><div class="t">${esc(l.address)}</div><div class="s"><span class="dotc" style="--c:${colorVar(l.yard)}"></span>${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}</div></div>`;
+    <div><div class="t">${aiChip(l)}${esc(l.address)}${edMark(l)}</div><div class="s"><span class="dotc" style="--c:${colorVar(l.yard)}"></span>${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}</div></div>`;
   miniCache.set(l.id, e);
   return e;
 }
@@ -217,9 +272,10 @@ const VAL = { Yes: 2, Maybe: 1, No: 0 };
 function sortedFiltered() {
   const { key, dir } = prefs.sort;
   const f = prefs.filters;
-  const items = listings.filter((l) => (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement)));
+  const items = listings.filter((l) => (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement))
+    && (!f.ai?.length || !!aiWhy(l) === (f.ai[0] === 'only')));
   const m = dir === 'asc' ? 1 : -1;
-  const val = (l) => (key === 'yard' || key === 'basement' ? (l[key] in VAL ? VAL[l[key]] : null) : l[key]);
+  const val = (l) => (key === 'yard' || key === 'basement' ? (l[key] in VAL ? VAL[l[key]] : null) : SZ.includes(key) ? SZV[l[key]] ?? null : l[key]);
   return items
     .map((l, i) => [l, i])
     .sort(([a, ai], [b, bi]) => {
@@ -253,15 +309,18 @@ function renderList() {
 function buildFilters() {
   $('#filters').innerHTML = ['yard', 'basement'].map((k) =>
     `<div class="grp"><span class="tool-label" style="min-width:0">${k === 'yard' ? 'Yard' : 'Basement'}</span>${['Yes', 'Maybe', 'No'].map((v) =>
-      `<button type="button" class="chip-btn" data-c="${v.toLowerCase()}" data-f="${k}" data-v="${v}">${v}</button>`).join('')}</div>`).join('');
+      `<button type="button" class="chip-btn" data-c="${v.toLowerCase()}" data-f="${k}" data-v="${v}">${v}</button>`).join('')}</div>`).join('')
+    + `<div class="grp"><span class="tool-label" style="min-width:0">AI</span>${[['hide', 'Hide AI'], ['only', 'Only AI']].map(([v, t]) =>
+      `<button type="button" class="chip-btn" data-f="ai" data-v="${v}">${t}</button>`).join('')}</div>`;
   syncFilters();
 }
+prefs.filters.ai ||= [];
 const syncFilters = () => $$('#filters .chip-btn').forEach((b) => b.classList.toggle('on', prefs.filters[b.dataset.f].includes(b.dataset.v)));
 $('#filters').addEventListener('click', (e) => {
   const b = e.target.closest('.chip-btn');
   if (!b) return;
   const a = prefs.filters[b.dataset.f], i = a.indexOf(b.dataset.v);
-  i < 0 ? a.push(b.dataset.v) : a.splice(i, 1);
+  if (b.dataset.f === 'ai') { a.length = 0; if (i < 0) a.push(b.dataset.v); } else i < 0 ? a.push(b.dataset.v) : a.splice(i, 1);
   store.set('filters', prefs.filters);
   syncFilters(); renderList();
 });
@@ -311,7 +370,7 @@ function renderBoard() {
   setSeg($('#group-seg'), 'g', prefs.group);
   $('#board-hint').textContent = prefs.group === 'progress'
     ? 'Drag a card by its handle to move it between columns or reorder it.'
-    : `Columns come from the sheet's ${prefs.group === 'yard' ? 'Yard' : 'Basement'} column. You can reorder within a column; edit the sheet to move a listing between columns.`;
+    : `Columns come from each listing's ${prefs.group === 'yard' ? 'Yard' : 'Basement'} value. Reorder within a column, or tap the chip on a card to move it to another column.`;
   const empty = $('#board-empty');
   empty.hidden = listings.length > 0 || loading;
   empty.innerHTML = emptyText(false);
@@ -449,22 +508,28 @@ function wireCarousel(car) {
   }, { passive: true });
 }
 function popupHtml(l) {
-  return `<div class="pop">${popPhotos(l)}<h4>${esc(l.address)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
-    <div class="sub">${miHtml(l)}</div><div class="chips-row">${chip('Yard', l.yard)}${chip('Basement', l.basement)}</div>${notesHtml(l)}${zlink(l)}</div>`;
+  return `<div class="pop">${popPhotos(l)}<h4>${title(l)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
+    <div class="sub">${miHtml(l)}</div>${chipsRow(l)}${notesHtml(l)}<div class="pfoot">${zlink(l)}${editBtn(l)}</div></div>`;
 }
+function wirePopup(el) {
+  $$('.ph[data-lb]', el).forEach((p) => p.addEventListener('click', (ev) => { ev.stopPropagation(); wireLb(p); }));
+  $$('.pcar', el).forEach(wireCarousel);
+}
+const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: `<span class="pin" style="--c:${pinColor(l.yard)}"></span>` });
 function ensureMap() {
   if (map) return;
   // Slower, finer zoom: default wheel is 60px per level, which jumps too fast on trackpads/mice.
   map = L.map('map', { zoomControl: true, zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 200, wheelDebounceTime: 60 }).setView(PARK, 15);
   tiles = tileLayer().addTo(map);
+  new ResizeObserver(() => map.invalidateSize()).observe($('#map')); // collapse, resize, view switch: keep tiles filling the box
   const parkIcon = L.divIcon({ className: '', iconSize: [32, 32], iconAnchor: [16, 16],
     html: '<span class="parkpin"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M12 2 6 10h3l-4 6h5v6h4v-6h5l-4-6h3z"/></svg></span>' });
   L.marker(PARK, { icon: parkIcon, zIndexOffset: 1000, title: 'Maria Hernandez Park' }).addTo(map).bindPopup('<b>Maria Hernandez Park</b><br><span class="sub">MH Park</span>');
   markerLayer = L.layerGroup().addTo(map);
   map.on('popupopen', (e) => {
     const el = e.popup.getElement();
-    $$('.ph[data-lb]', el).forEach((p) => p.addEventListener('click', (ev) => { ev.stopPropagation(); wireLb(p); }));
-    $$('.pcar', el).forEach(wireCarousel);
+    wirePopup(el);
+    el.addEventListener('click', onAction); // Leaflet popups may swallow clicks before they reach document
     const id = [...markers].find(([, m]) => m === e.popup._source)?.[0];
     if (id) selectMini(id);
   });
@@ -477,13 +542,12 @@ function selectMini(id) {
 function addMarker(l) {
   const p = posOf(l);
   if (!p || markers.has(l.id)) return false;
-  const icon = L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: `<span class="pin" style="--c:${pinColor(l.yard)}"></span>` });
-  const m = L.marker(p, { icon, title: l.address }).bindPopup(popupHtml(l), { maxWidth: 240 });
+  const m = L.marker(p, { icon: pinIcon(l), title: l.address }).bindPopup(popupHtml(l), { maxWidth: 240 });
   m.addTo(markerLayer);
   markers.set(l.id, m);
   return true;
 }
-function renderMap() {
+function renderMini() {
   const list = $('#maplist');
   $('#map-count').textContent = listings.length;
   const empty = $('#map-empty');
@@ -494,6 +558,22 @@ function renderMap() {
     $$(':scope > *', list).forEach((c) => { if (!want.includes(c)) c.remove(); });
     want.forEach((e) => list.appendChild(e));
   });
+  selectMini(selected);
+}
+// After an edit: refresh just this listing's marker (pin colour, popup, position) without closing an open popup.
+function updateMarker(l) {
+  if (!map) return;
+  const m = markers.get(l.id), p = posOf(l);
+  if (m && p) {
+    m.setLatLng(p); m.setIcon(pinIcon(l)); m.setPopupContent(popupHtml(l));
+    if (m.isPopupOpen()) wirePopup(m.getPopup().getElement());
+    return;
+  }
+  if (m) { markerLayer.removeLayer(m); markers.delete(l.id); }
+  if (p) addMarker(l); else if (prefs.view === 'map') geocodeMissing();
+}
+function renderMap() {
+  renderMini();
   if (!map || prefs.view !== 'map') return;
   markerLayer.clearLayers(); markers.clear();
   listings.forEach(addMarker);
@@ -550,6 +630,7 @@ function showView(v, first = false) {
   setSeg($('#tabs'), 'v', v);
   const next = $('#view-' + v), prev = shownView && shownView !== v ? $('#view-' + shownView) : null;
   const enter = () => {
+    document.body.classList.toggle('mapmode', v === 'map');
     next.hidden = false;
     if (!first) next.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
     if (v === 'map') { ensureMap(); renderMap(); setTimeout(() => map.invalidateSize(), 0); }
@@ -560,6 +641,142 @@ function showView(v, first = false) {
   } else enter();
 }
 $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.v !== prefs.view) showView(b.dataset.v); });
+
+/* ---------- Editing (saved in this browser only, in ah.edits) ---------- */
+function saveEdits(l, vals) {
+  const ed = { ...edits[l.id] };
+  for (const [k, v] of Object.entries(vals)) { if (v === l.base[k]) delete ed[k]; else ed[k] = v; }
+  if (Object.keys(ed).length) edits[l.id] = ed; else delete edits[l.id];
+  store.set('edits', edits);
+  refresh(l); updateListing(l);
+}
+function resetEdits(l) {
+  delete edits[l.id];
+  store.set('edits', edits);
+  refresh(l); updateListing(l);
+}
+// Rebuild this listing's cached elements, then re-apply sort/filter/grouping (FLIP animates any move).
+function updateListing(l) {
+  rowCache.delete(l.id); cardCache.delete(l.id); miniCache.delete(l.id);
+  renderList(); renderBoard(); renderMini(); updateMarker(l);
+  [rowCache, cardCache, miniCache].forEach((c) => c.get(l.id)?.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 260, easing: EASE }));
+}
+
+/* Chip popover */
+const cpop = document.createElement('div');
+cpop.className = 'cpop'; cpop.hidden = true; cpop.setAttribute('role', 'menu');
+document.body.appendChild(cpop);
+const ck = '<svg class="ck" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>';
+let cpopFor = null;
+function openChipPop(chip) {
+  const l = byId(chip.dataset.lid), k = chip.dataset.f;
+  if (!l) return;
+  if (cpopFor?.chip === chip) return closeChipPop();
+  const sz = SZ.includes(k);
+  const opts = (sz ? ['Big', 'Mid', 'Small', 'N/A'] : ['Yes', 'Maybe', 'No']).map((v) => [v, v]);
+  if (!sz) opts.push(['', 'Clear']);
+  cpop.innerHTML = opts.map(([v, t]) => `<button type="button" role="menuitem" data-v="${v}" class="${v && v === l[k] ? 'on' : ''}"${!v && !l[k] ? ' disabled' : ''}>`
+    + `<span class="dotc" style="--c:${sz ? (v === 'N/A' ? 'var(--unk)' : 'var(--accent)') : v ? colorVar(v) : 'transparent'}"></span>${t}${ck}</button>`).join('');
+  cpopFor = { l, k, chip };
+  cpop.hidden = false;
+  const r = chip.getBoundingClientRect(), w = cpop.offsetWidth, h = cpop.offsetHeight;
+  const left = Math.min(Math.max(8, r.left), innerWidth - w - 8);
+  const below = r.bottom + 6 + h <= innerHeight - 8;
+  cpop.style.left = left + 'px';
+  cpop.style.top = (below ? r.bottom + 6 : Math.max(8, r.top - 6 - h)) + 'px';
+  cpop.style.transformOrigin = `${Math.min(w, Math.max(0, r.left + r.width / 2 - left))}px ${below ? '0' : '100%'}`;
+  cpop.getAnimations().forEach((a) => a.cancel());
+  cpop.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE });
+  $('.on, button:not(:disabled)', cpop)?.focus({ preventScroll: true });
+}
+function closeChipPop() {
+  if (!cpopFor) return;
+  cpopFor = null;
+  const a = cpop.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.9)' }], { duration: 140, easing: EASE, fill: 'forwards' });
+  a.onfinish = () => { cpop.hidden = true; a.cancel(); };
+}
+cpop.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-v]');
+  if (!b || b.disabled || !cpopFor) return;
+  const { l, k } = cpopFor;
+  closeChipPop();
+  saveEdits(l, { [k]: b.dataset.v });
+});
+document.addEventListener('pointerdown', (e) => { if (cpopFor && !cpop.contains(e.target) && !e.target.closest('.chip.edit')) closeChipPop(); }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeChipPop(); });
+addEventListener('scroll', closeChipPop, true);
+addEventListener('resize', closeChipPop);
+
+function onAction(e) {
+  const c = e.target.closest('.chip.edit'), b = e.target.closest('[data-edit]');
+  if (!c && !b) return;
+  e.stopPropagation();
+  if (c) openChipPop(c); else openEdit(b.dataset.edit);
+}
+document.addEventListener('click', onAction);
+
+/* Edit dialog */
+const dlg = $('#edit-dlg'), form = $('form', dlg), ef = form.elements;
+const NUMF = ['rooms', 'baths', 'mi'];
+const SEGS = { yard: 'yard', basement: 'basement', ysize: 'ysize', bsize: 'bsize', lsize: 'lsize' };
+const segVal = (k) => $(`#seg-${k} .on`)?.dataset.y ?? '';
+let editing = null, initSz = {}, dlgClosing = false;
+function openEdit(id) {
+  const l = byId(id);
+  if (!l) return;
+  closeChipPop();
+  editing = l;
+  const raw = (k) => l[RAW[k]];
+  ['price', 'rooms', 'baths', 'mi', 'notes', 'link'].forEach((k) => { ef[k].value = raw(k); });
+  ef.address.value = l.address === '(no address)' ? '' : l.address;
+  for (const k in SEGS) setSeg($(`#seg-${k}`), 'y', l[k]);
+  initSz = Object.fromEntries(SZ.map((k) => [k, l[k]]));
+  SZ.forEach((k) => { $(`#g-${k}`).textContent = l.guess[k] ? ' · guessed from notes' : ''; });
+  const why = aiWhy(l);
+  $('#ed-ai').hidden = !why;
+  $('#ed-ai').textContent = why ? `⚠ AI warning: ${why}` : '';
+  $('#ed-reset').disabled = !edits[l.id];
+  validate();
+  dlg.showModal();
+}
+function validate() {
+  let ok = true;
+  const bad = {};
+  NUMF.forEach((k) => { const v = ef[k].value.trim(); bad[k] = v && !/^(\d+\.?\d*|\.\d+)$/.test(v) && v !== editing[RAW[k]] ? 'Numbers only' : ''; });
+  const lk = ef.link.value.trim();
+  bad.link = lk && !/^https?:\/\//i.test(lk) && lk !== editing.link ? 'Link should start with https://' : '';
+  for (const k in bad) { ef[k].setAttribute('aria-invalid', !!bad[k]); $(`[data-err="${k}"]`).textContent = bad[k]; if (bad[k]) ok = false; }
+  $('#ed-save').disabled = !ok;
+  return ok;
+}
+function closeDlg() {
+  if (!dlg.open || dlgClosing) return;
+  dlgClosing = true; dlg.classList.add('closing');
+  const done = (e) => {
+    if (e.target !== dlg) return;
+    dlg.removeEventListener('animationend', done);
+    dlg.close(); dlg.classList.remove('closing'); dlgClosing = false;
+  };
+  dlg.addEventListener('animationend', done);
+}
+dlg.addEventListener('cancel', (e) => { e.preventDefault(); closeDlg(); });
+dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDlg(); });
+$('#ed-cancel').addEventListener('click', closeDlg);
+$('#ed-reset').addEventListener('click', () => { resetEdits(editing); closeDlg(); });
+form.addEventListener('input', validate);
+form.addEventListener('click', (e) => {
+  const b = e.target.closest('.seg button');
+  if (b) setSeg(b.closest('.seg'), 'y', b.dataset.y);
+});
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!validate()) return;
+  const v = (k) => ef[k].value.trim();
+  const vals = { address: v('address') || '(no address)', price: v('price'), rooms: v('rooms'), baths: v('baths'), mi: v('mi'), notes: v('notes'), link: v('link'), yard: segVal('yard'), basement: segVal('basement') };
+  SZ.forEach((k) => { if (segVal(k) !== initSz[k]) vals[k] = segVal(k); }); // untouched sizes stay guesses
+  saveEdits(editing, vals);
+  closeDlg();
+});
 
 /* ---------- Data loading ---------- */
 function renderAll() {
@@ -576,6 +793,7 @@ async function load() {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const next = toListings(await res.text());
     extra = ex;
+    next.forEach(initListing);
     listings = next;
     rowCache.clear(); cardCache.clear(); miniCache.clear();
     updatedAt = new Date(); loadError = null;
@@ -589,6 +807,7 @@ $('#refresh').addEventListener('click', load);
 $('#retry').addEventListener('click', load);
 
 /* ---------- Init ---------- */
+new ResizeObserver(() => document.documentElement.style.setProperty('--bar-h', $('.bar').offsetHeight + 'px')).observe($('.bar'));
 buildFilters();
 setSeg($('#group-seg'), 'g', prefs.group);
 showView(prefs.view, true);
