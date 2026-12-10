@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const EXTRA = join(ROOT, 'public', 'data', 'extra.json');
 const OUT = join(ROOT, 'public', 'data', 'anchors.json');
-const CSV_URL =
-  'https://docs.google.com/spreadsheets/d/e/2PACX-1vS0bCbNHwNL_ahOEH1tlMmiJ5dE4_KgdLTGcgEqFV-K-hCmipzRMgFnuUY0jAAuXpb-HKH22wOUP5Lu/pub?gid=1976365824&single=true&output=csv';
+const LISTINGS = new URL('../public/data/listings.csv', import.meta.url);
+const ADDITIONS = 'https://apartment-hunt.evanhaacke.workers.dev/api/listings';
 const PLUTO = 'https://data.cityofnewyork.us/resource/64uk-42ks.json';
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
@@ -155,7 +155,7 @@ if (process.argv[2] === '--bot') {
 }
 
 const extra = JSON.parse(await readFile(EXTRA, 'utf8'));
-const csvRows = parseCSV(await (await fetch(CSV_URL)).text());
+const csvRows = parseCSV(await readFile(LISTINGS, 'utf8'));
 const hdr = csvRows[0].map((h) => h.trim().toLowerCase());
 const li = hdr.indexOf('link'), ai = hdr.indexOf('address');
 const addrByZpid = {};
@@ -163,6 +163,9 @@ for (const r of csvRows.slice(1)) {
   const z = (r[li] || '').match(/(\d+)_zpid/)?.[1];
   if (z) addrByZpid[z] = (r[ai] || '').trim();
 }
+const response = await fetch(ADDITIONS);
+if (!response.ok) throw new Error(`Cloudflare listings HTTP ${response.status}`);
+for (const listing of await response.json()) if (/^\d+$/.test(listing.id)) addrByZpid[listing.id] = listing.address;
 let zpids = Object.keys(extra).filter((k) => /^\d+$/.test(k));
 if (process.argv.length > 2) zpids = process.argv.slice(2);
 

@@ -1,6 +1,6 @@
 // Apartment Hunt dashboard — vanilla JS, no build step.
 import { renderPlan, planPanels, planSummary } from './floorplan.js';
-const SHEET_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS0bCbNHwNL_ahOEH1tlMmiJ5dE4_KgdLTGcgEqFV-K-hCmipzRMgFnuUY0jAAuXpb-HKH22wOUP5Lu/pub?gid=1976365824&single=true&output=csv';
+import { listingSource } from './listing-source.js';
 const PARK = [40.7031656, -73.923867];
 const PROG = ['To contact', 'Contacted', 'Touring', 'Applied', 'Pass'];
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
@@ -34,7 +34,7 @@ let board = store.get('board', {});
 let collapsed = store.get('collapsed', {});
 collapsed.mapfilters ??= true; collapsed.mapsort ??= true; // the map list's filter and sort drawers start closed
 const sheetNew = collapsed.maplist === undefined; // first visit on a phone: start with the map showing and the sheet peeking
-let edits = store.get('edits', {}); // { [listingId]: { field: value } } — this browser only, never written to the sheet
+let edits = store.get('edits', {}); // { [listingId]: { field: value } }, cached from Cloudflare
 
 /* ---------- CSV ---------- */
 function parseCSV(text) {
@@ -138,6 +138,15 @@ function toListings(csv) {
   return out;
 }
 
+function fromCloudListing(record) {
+  const { id, url: link, address, price, rooms, baths, yard, basement, notes } = record;
+  return {
+    id, zpid: /^\d+$/.test(id) ? id : '', link, address,
+    priceRaw: price, roomsRaw: rooms, bathsRaw: baths, miRaw: '',
+    pri: '', shared: '', yard: ynm(yard), basement: ynm(basement), notes,
+  };
+}
+
 /* ---------- Photos / geo ---------- */
 const thumb = (h) => `https://photos.zillowstatic.com/fp/${h}-cc_ft_384.webp`;
 const mid = (h) => `https://photos.zillowstatic.com/fp/${h}-cc_ft_768.webp`;
@@ -205,7 +214,7 @@ const fpIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stro
 const fpBtn = (l) => (planOf(l) ? `<button type="button" class="fp-btn" data-fp="${esc(l.id)}" aria-label="Floor plan: ${esc(l.address)}" title="Floor plan">${fpIcon}</button>` : '');
 const FLAGS = ['mine', 'dismissed', 'reviewed']; // not edits to the listing itself
 const isEdited = (l) => Object.entries(edits[l.id] || {}).some(([k, v]) => v != null && !FLAGS.includes(k));
-const edMark = (l) => (isEdited(l) ? '<span class="edmark" title="Changed on this device — Reset in Edit" role="img" aria-label="Edited on this device"></span>' : '');
+const edMark = (l) => (isEdited(l) ? '<span class="edmark" title="Reset edits in Edit listing" role="img" aria-label="Edited listing"></span>' : '');
 const aiChip = (l) => { const w = aiWhy(l); return w ? `<span class="aichip" title="${esc(w)}" role="img" aria-label="AI warning: ${esc(w)}">⚠ AI</span>` : ''; };
 const title = (l) => `${aiChip(l)}${esc(l.address)}${edMark(l)}`;
 const priceHtml = (l) => (l.price != null ? `<span class="price" data-ed="price">${esc(l.priceRaw)}</span>` : `<span class="price off" data-ed="price">${esc(l.priceRaw || 'No price')}</span>`);
@@ -221,9 +230,11 @@ const streetEasyPath = (l) => {
 };
 const listingLinks = (l) => {
   const link = (url, site) => `<a href="${esc(url)}" target="_blank" rel="noopener">View on ${site} ↗</a>`;
-  const zillow = /^https?:\/\//i.test(l.link || '') ? link(l.link, 'Zillow') : '';
+  const primary = listingSource(l.link);
+  const zillow = /^https?:\/\//i.test(l.link || '') && primary?.site !== 'StreetEasy' ? link(l.link, 'Zillow') : '';
   const path = streetEasyPath(l);
-  const streetEasy = path ? link(`https://streeteasy.com${path}`, 'StreetEasy') : '';
+  const streetEasyUrl = primary?.site === 'StreetEasy' ? primary.url : path ? `https://streeteasy.com${path}` : '';
+  const streetEasy = streetEasyUrl ? link(streetEasyUrl, 'StreetEasy') : '';
   return zillow || streetEasy ? `<div class="listing-links">${zillow}${streetEasy}</div>` : '';
 };
 const photoHtml = (l, size = thumb) => {
@@ -358,11 +369,11 @@ function setSeg(seg, attr, val) {
 /* ---------- Header ---------- */
 function renderHeader() {
   $('#count').textContent = `${listings.length} listing${listings.length === 1 ? '' : 's'}`;
-  $('#updated').innerHTML = updatedAt ? `Updated <span class="hide-sm">from sheet </span>${updatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : loading ? 'Loading…' : 'Not loaded';
+  $('#updated').textContent = updatedAt ? `Updated ${updatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : loading ? 'Loading…' : 'Not loaded';
   $('#refresh').classList.toggle('spin', loading);
   $('#refresh').title = `${$('#count').textContent} · ${$('#updated').textContent}`; // the header text is hidden; hover Refresh to see it
   $('#error').hidden = !loadError;
-  if (loadError) $('#error-msg').textContent = `Couldn't load the sheet (${loadError}).`;
+  if (loadError) $('#error-msg').textContent = `Couldn't load the listings (${loadError}).`;
 }
 
 /* ---------- List view ---------- */
@@ -393,7 +404,7 @@ function sortItems(items) {
 }
 function emptyText(filteredOut) {
   return filteredOut ? 'No listings match these filters. Tap an active filter to clear it.'
-    : 'No listings yet. Tap <b>+ Add listing</b> in the top bar to add one to the sheet.';
+    : 'No listings yet. Tap <b>+ Add listing</b> in the top bar.';
 }
 function renderList() {
   const items = sortedFiltered();
@@ -514,6 +525,7 @@ function renderBoard() {
   $$('#board .cards').forEach((el) => {
     sortables.push(Sortable.create(el, {
       group: prefs.group === 'progress' || prefs.group === 'pri' ? prefs.group : { name: 'g-' + el.dataset.col, pull: false, put: false },
+      disabled: !ownerKey(),
       handle: '.handle', animation: 240, easing: 'cubic-bezier(.2,.9,.3,1.2)',
       ghostClass: 'ghost', chosenClass: 'chosen', dragClass: 'drag', fallbackOnBody: true,
       forceFallback: matchMedia('(pointer: coarse)').matches, // touch: pointer-event drag straight from the handle (native drag needs a long-press, and iOS is flaky)
@@ -1132,6 +1144,7 @@ function applyEdit(l, mutate) {
   updateListing(l, SNAP_F.every((f, i) => l[f] === before[i] || CHIP_F.has(f)));
 }
 function saveEdits(l, vals) {
+  if (!needOwner()) return;
   applyEdit(l, () => {
     const ed = { ...edits[l.id] };
     // Back to the sheet's value = null, not a removed field: sync never deletes, so a removed field would come back from the other device.
@@ -1141,6 +1154,7 @@ function saveEdits(l, vals) {
   });
 }
 function resetEdits(l) {
+  if (!needOwner()) return;
   applyEdit(l, () => { // every edit goes back to the sheet's value (null, see saveEdits); "on my list" stays
     if (edits[l.id]) edits[l.id] = Object.fromEntries(Object.entries(edits[l.id]).map(([k, v]) => [k, FLAGS.includes(k) ? v : null]));
     store.set('edits', edits);
@@ -1202,7 +1216,7 @@ const ck = '<svg class="ck" width="14" height="14" viewBox="0 0 24 24" fill="non
 let cpopFor = null;
 function openChipPop(chip) {
   const l = byId(chip.dataset.lid), k = chip.dataset.f;
-  if (!l) return;
+  if (!l || !needOwner()) return;
   if (cpopFor?.chip === chip) return closeChipPop();
   const sz = SZ.includes(k), pri = k === 'pri';
   const opts = (sz ? ['Big', 'Med', 'Small', 'N/A'] : pri ? PRI : ['Yes', 'Maybe', 'No']).map((v) => [v, v]);
@@ -1254,7 +1268,7 @@ const priceOk = (v) => !v || /\d/.test(v) || /^(off market|no price|n\/?a|tbd|ca
 let inl = null;
 function startInline(el) {
   const f = el.dataset.ed, host = el.closest('[data-id], .pop[data-lid]'), l = host && byId(host.dataset.id || host.dataset.lid);
-  if (!l || inl || !INL_NAME[f]) return;
+  if (!l || inl || !INL_NAME[f] || !needOwner()) return;
   closeChipPop(); closeCmenu();
   const multi = f === 'notes', cur = f === 'address' ? (l.address === '(no address)' ? '' : l.address) : f === 'price' ? l.priceRaw : l.notes;
   const ed = document.createElement(multi ? 'textarea' : 'input');
@@ -1412,7 +1426,7 @@ const segVal = (k) => $(`#seg-${k} .on`)?.dataset.y ?? '';
 let editing = null, initSz = {}, dlgClosing = false;
 function openEdit(id) {
   const l = byId(id);
-  if (!l) return;
+  if (!l || !needOwner()) return;
   closeChipPop();
   editing = l;
   const raw = (k) => l[RAW[k]];
@@ -1553,10 +1567,10 @@ function botListing(b) {
     miRaw: s(b.mi), mi: num(b.mi), pri: '', shared: '', yard: ynm(b.yard), basement: ynm(b.basement), notes: s(b.why),
   };
 }
-// Add a bot find to your list (or put it back). The pin turns from a square into a dot right away; the 4pm scan also moves its sheet row.
+// Add a Cloudflare bot find to your list (or put it back).
 function setMine(id, on) {
   const l = anyById(id);
-  if (!l?.bot || isMine(l) === on) return;
+  if (!l?.bot || isMine(l) === on || !needOwner()) return;
   edits[id] = { ...edits[id], mine: on }; store.set('edits', edits);
   listings = on ? [...listings, l] : listings.filter((x) => x !== l);
   bots = on ? bots.filter((x) => x !== l) : [...bots, l];
@@ -1575,7 +1589,7 @@ function setMine(id, on) {
 // Reviewed clears a StreetEasy flag on every device; Undo in the toast puts it back.
 function markReviewed(id, on) {
   const l = [...listings, ...bots].find((x) => x.id === id);
-  if (!l) return;
+  if (!l || !needOwner()) return;
   edits[id] = { ...edits[id], reviewed: on }; store.set('edits', edits);
   const html = seNote(l);
   $$(`.senote[data-sid="${CSS.escape(id)}"]`).forEach((p) => { p.outerHTML = html; }); // in place, so an open popup keeps its photo
@@ -1595,7 +1609,7 @@ document.addEventListener('click', (e) => {
 let dismissedL = null;
 function dismiss(id, on) {
   const l = on ? bots.find((x) => x.id === id) : dismissedL;
-  if (!l) return;
+  if (!l || !needOwner()) return;
   edits[id] = { ...edits[id], dismissed: on }; store.set('edits', edits);
   const m = markers.get(id);
   if (on) {
@@ -1726,6 +1740,7 @@ for (const f of ['name', 'addr']) {
 }
 let pGen = 0; // bumps whenever the dialog opens or closes
 function openPlace(id) {
+  if (!needOwner()) return;
   pGen++;
   const p = id ? places[id] : null;
   placeFor = id;
@@ -1779,25 +1794,139 @@ pform.addEventListener('submit', async (e) => {
 function renderAll() {
   renderHeader(); renderList(); renderBoard(); renderMap();
 }
+
+const addDialog = $('#add-dlg'), addForm = $('form', addDialog), addFields = addForm.elements;
+const addDetails = $('.add-details', addDialog), addSave = $('#add-save'), addError = $('#add-error');
+let pendingSource = null, savingListing = false;
+const ownerKey = () => store.get('key', '') || '';
+const unlockMessage = 'Open your private edit link to unlock this device.';
+const needOwner = () => {
+  if (ownerKey()) return true;
+  toast(unlockMessage);
+  return false;
+};
+const sameSource = (listing, source) => listing.id === source.id
+  || listingSource(listing.link)?.id === source.id
+  || (source.site === 'StreetEasy' && `se:${streetEasyPath(listing)}` === source.id);
+
+function closeAdd() {
+  if (savingListing || addDialog.classList.contains('closing')) return;
+  addDialog.classList.add('closing');
+  const animation = addDialog.getAnimations().find((item) => item.animationName === 'dlg-out');
+  const finish = () => { addDialog.close(); addDialog.classList.remove('closing'); };
+  if (animation) animation.finished.then(finish, finish);
+  else finish();
+}
+
+$('#add').addEventListener('click', () => {
+  addForm.reset();
+  pendingSource = null;
+  addDetails.hidden = true;
+  addSave.textContent = 'Review details';
+  addSave.disabled = !ownerKey();
+  addError.textContent = ownerKey() ? '' : unlockMessage;
+  addDialog.showModal();
+  addFields.url.focus();
+});
+$('#add-cancel').addEventListener('click', closeAdd);
+addDialog.addEventListener('cancel', (event) => { event.preventDefault(); closeAdd(); });
+addDialog.addEventListener('click', (event) => { if (event.target === addDialog) closeAdd(); });
+addFields.url.addEventListener('input', () => {
+  pendingSource = null;
+  addDetails.hidden = true;
+  addSave.textContent = 'Review details';
+  addFields.url.removeAttribute('aria-invalid');
+  if (ownerKey()) addError.textContent = '';
+});
+addForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (savingListing || !ownerKey()) return;
+  const showError = (message, field) => {
+    addError.textContent = message;
+    if (field) { field.setAttribute('aria-invalid', 'true'); field.focus(); }
+  };
+  addError.textContent = '';
+  const source = listingSource(addFields.url.value);
+  if (!source) return showError('Paste a full Zillow home or StreetEasy listing link.', addFields.url);
+  if (listings.some((listing) => sameSource(listing, source))) return showError('This listing is already on your list.', addFields.url);
+  if (pendingSource?.id !== source.id) {
+    const known = bots.find((listing) => sameSource(listing, source));
+    pendingSource = source;
+    addFields.address.value = known?.address || source.address;
+    addFields.price.value = known?.price ?? '';
+    addFields.rooms.value = known?.roomsRaw || '';
+    addFields.baths.value = known?.bathsRaw || '';
+    addFields.yard.value = known?.yard || '';
+    addFields.basement.value = known?.basement || '';
+    addFields.notes.value = known?.notes || '';
+    addDetails.hidden = false;
+    addSave.textContent = 'Save listing';
+    addFields.address.focus();
+    return;
+  }
+  if (!addFields.address.value.trim()) return showError('Enter the full listing address.', addFields.address);
+  addFields.address.removeAttribute('aria-invalid');
+  const data = Object.fromEntries(new FormData(addForm));
+  const price = data.price.trim();
+  if (price && !/^\$?\s*\d[\d,]*(?:\.\d{1,2})?(?:\/mo)?$/i.test(price)) return showError('Enter the monthly rent as a number.', addFields.price);
+  addFields.price.removeAttribute('aria-invalid');
+  for (const name of ['rooms', 'baths']) {
+    if (data[name].trim() && !/^\d+(?:\.\d+)?$/.test(data[name].trim())) return showError('Enter a number or leave this field blank.', addFields[name]);
+    addFields[name].removeAttribute('aria-invalid');
+  }
+  data.price = price ? '$' + price.replace(/^\$\s*/, '').replace(/\/mo$/i, '') + '/mo' : '';
+  data.url = source.url;
+  savingListing = true;
+  addFields.url.readOnly = true;
+  addSave.disabled = true;
+  addSave.textContent = 'Saving…';
+  let saved;
+  try {
+    const response = await fetch('/api/listings', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-edit-key': ownerKey() }, body: JSON.stringify(data),
+    });
+    const result = await response.json();
+    if (!response.ok) return showError(result.error || 'Cloudflare could not save this listing.');
+    saved = result;
+  } catch {
+    return showError('Could not reach Cloudflare. Check your connection and retry.');
+  } finally {
+    savingListing = false;
+    addFields.url.readOnly = false;
+    addSave.disabled = false;
+    addSave.textContent = 'Save listing';
+  }
+  const listing = fromCloudListing(saved);
+  initListing(listing);
+  const bot = bots.find((item) => sameSource(item, source));
+  if (bot) { bots = bots.filter((item) => item !== bot); miniCache.delete(bot.id); }
+  listings = [...listings, listing];
+  renderAll();
+  closeAdd();
+  toast('Listing saved to Cloudflare');
+});
+
 async function load() {
   if (loading) return;
   loading = true; renderHeader();
   try {
-    // Floor plans are small: fetch every one in parallel with the sheet so buttons and last-slides are known before the first render.
-    const [res, ex, botRaw, seRaw] = await Promise.all([
-      fetch(SHEET_CSV, { cache: 'no-store' }),
+    // Load the original Cloudflare-hosted listings and the listings subsequently saved in KV.
+    const [res, ex, botRaw, seRaw, added] = await Promise.all([
+      fetch('data/listings.csv', { cache: 'no-cache' }),
       fetch('data/extra.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
         .then(async (j) => { await Promise.all(Object.keys(j).filter((z) => /^\d+$/.test(z)).map((z) => loadPlan(z, j[z]?.photos?.length || 0))); return j; }),
       fetch('api/bot', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // the site still works if the scan has never run
       fetch('data/streeteasy.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+      fetch('/api/listings', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('Cloudflare HTTP ' + r.status); return r.json(); }),
     ]);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const next = toListings(await res.text());
+    const initialIds = new Set(next.map((listing) => listing.id));
+    for (const record of added) if (!initialIds.has(record.id)) next.push(fromCloudListing(record));
     extra = ex;
     for (const [z, v] of Object.entries(seRaw || {})) if (v && typeof v === 'object') extra[z] = { ...extra[z], se: v };
     next.forEach(initListing);
-    // Bot finds already in your sheet are skipped: the sheet row wins. Each one brings its own photos and coordinates.
-    // A find already moved into your sheet still lends it its photos, map position and floor plan.
+    // Existing listings win over duplicate bot finds but can still borrow their photos, coordinates and floor plans.
     const have = new Set(next.map((l) => l.id)), found = [], withPlan = [];
     for (const b of Array.isArray(botRaw) ? botRaw : []) {
       const l = botListing(b);
@@ -1809,7 +1938,7 @@ async function load() {
       initListing(l); found.push(l);
     }
     await Promise.all(withPlan.map((z) => loadPlan(z, extra[z].photos.length, `api/fp/${z}`)));
-    next.forEach(refresh); // sheet rows that just borrowed bot photos
+    next.forEach(refresh); // listings that just borrowed bot photos
     listings = [...next, ...found.filter(isMine)];
     bots = found.filter((l) => !isMine(l) && edits[l.id]?.dismissed !== true); // dismissed finds stay hidden (synced)
     rowCache.clear(); cardCache.clear(); miniCache.clear();

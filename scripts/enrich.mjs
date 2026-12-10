@@ -1,10 +1,10 @@
-// Build-time enrichment: fetch the sheet CSV, then each Zillow listing page, and save photos + coords.
+// Build-time enrichment: read current listing IDs, then save Zillow photos and coordinates.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const CSV_URL =
-  'https://docs.google.com/spreadsheets/d/e/2PACX-1vS0bCbNHwNL_ahOEH1tlMmiJ5dE4_KgdLTGcgEqFV-K-hCmipzRMgFnuUY0jAAuXpb-HKH22wOUP5Lu/pub?gid=1976365824&single=true&output=csv';
+const LISTINGS = new URL('../public/data/listings.csv', import.meta.url);
+const ADDITIONS = 'https://apartment-hunt.evanhaacke.workers.dev/api/listings';
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'data', 'extra.json');
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
@@ -60,11 +60,15 @@ async function fetchListing(zpid) {
   return out;
 }
 
-const csv = await (await fetch(CSV_URL)).text();
+const response = await fetch(ADDITIONS);
+if (!response.ok) throw new Error(`Cloudflare listings HTTP ${response.status}`);
+const added = await response.json();
+const csv = await readFile(LISTINGS, 'utf8');
 const rows = parseCSV(csv);
 const hdr = rows[0].map((h) => h.trim().toLowerCase());
 const li = hdr.indexOf('link');
-const zpids = [...new Set(rows.slice(1).map((r) => (r[li] || '').match(/(\d+)_zpid/)?.[1]).filter(Boolean))];
+const links = [...rows.slice(1).map((r) => r[li] || ''), ...added.map((item) => item.url)];
+const zpids = [...new Set(links.map((link) => link.match(/(\d+)_zpid/)?.[1]).filter(Boolean))];
 
 let extra = {};
 try { extra = JSON.parse(await readFile(OUT, 'utf8')); } catch {}

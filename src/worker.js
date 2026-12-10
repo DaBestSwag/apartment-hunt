@@ -1,12 +1,44 @@
-// Apartment Hunt worker: serves the static site, adds sync.js to the page, and stores the shared edits.
+import { addedListing } from '../public/listing-source.js';
+
+// Apartment Hunt worker: serves the static site, adds sync.js to the page, and stores listings and edits.
 // GET /api/state  -> { data, ts } (anyone with the link can read; the site is public anyway)
 // PUT /api/state  -> needs header X-Edit-Key matching the EDIT_KEY secret
 // GET /api/bot    -> the daily scan's listings (KV key "bot"), [] if none
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+const listingsPrefix = 'listing:';
+const canEdit = (req, env) => !!env.EDIT_KEY && req.headers.get('x-edit-key') === env.EDIT_KEY;
+
+async function listings(req, env) {
+  if (req.method === 'GET') {
+    const result = [];
+    let cursor;
+    do {
+      const page = await env.STATE.list({ prefix: listingsPrefix, cursor, limit: 100 });
+      if (page.keys.length) {
+        const records = await env.STATE.get(page.keys.map(({ name }) => name), 'json');
+        result.push(...[...records.values()].filter(Boolean));
+      }
+      cursor = page.list_complete ? undefined : page.cursor;
+    } while (cursor);
+    return json(result);
+  }
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+  if (!canEdit(req, env)) return json({ error: 'Unlock this device to add a listing.' }, 403);
+  let listing;
+  try { listing = addedListing(await req.json()); } catch { /* invalid JSON */ }
+  if (!listing) return json({ error: 'Enter a supported listing link and address.' }, 400);
+  const key = listingsPrefix + listing.id;
+  if (await env.STATE.get(key)) return json({ error: 'This listing is already saved.' }, 409);
+  await env.STATE.put(key, JSON.stringify(listing));
+  return json(listing, 201);
+}
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === '/api/listings') {
+      try { return await listings(req, env); } catch { return json({ error: 'Cloudflare could not load or save the listings. Try again.' }, 503); }
+    }
     // Bot-found listings: written once a day by the scan (wrangler kv key put bot ...), read-only here.
     if (url.pathname === '/api/bot') return req.method === 'GET' ? json((await env.STATE.get('bot', 'json')) || []) : json({ error: 'method' }, 405);
     // Floor plans for bot finds (KV key "fp:<zpid>", written by the scan); 204 when there's none, so the page logs no errors.
@@ -15,7 +47,7 @@ export default {
     if (url.pathname === '/api/state') {
       if (req.method === 'GET') return json((await env.STATE.get('state', 'json')) || { data: null, ts: 0 });
       if (req.method === 'PUT') {
-        if (!env.EDIT_KEY || req.headers.get('x-edit-key') !== env.EDIT_KEY) return json({ error: 'locked' }, 403);
+        if (!canEdit(req, env)) return json({ error: 'locked' }, 403);
         let body;
         try { body = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
         if (!body || !body.data || typeof body.data !== 'object' || Array.isArray(body.data) || !Number.isFinite(body.ts)) return json({ error: 'bad shape' }, 400);

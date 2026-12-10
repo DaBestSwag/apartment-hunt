@@ -1,6 +1,5 @@
-// Sync: your edits keep saving in this browser (localStorage) AND, on a device unlocked with the edit key,
-// go to the site's shared copy so phone and laptop match. Nothing here ever deletes a local edit:
-// local and shared copies are merged field by field. Where both hold the same field, the side that synced last wins.
+// Cloudflare holds the shared copy. This browser caches it and queues changes awaiting Cloudflare.
+// Local and shared copies are merged field by field. When values conflict, the newer timestamp wins.
 // Because nothing is ever deleted, the app "un-sets" a field by storing null (or false for flags), never by removing it.
 (() => {
   const KEYS = ['edits', 'board', 'places']; // what syncs; view/sort/filters/collapse stay per device
@@ -35,26 +34,46 @@
   const sorted = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
   const same = (x, y) => JSON.stringify(sorted(x)) === JSON.stringify(sorted(y));
 
-  let pushT = null, pulling = false;
+  const status = (text) => {
+    const el = document.querySelector('#sync-status');
+    if (el) { el.textContent = text; el.hidden = !text; }
+  };
+  let pushT = null, pulling = false, pushing = false, revision = 0;
   async function push() {
-    if (!key()) return;
+    if (!key() || pushing) return;
+    pushing = true;
+    const sentRevision = revision;
     const ts = Date.now();
     try {
       const r = await fetch('/api/state', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-edit-key': key() }, body: JSON.stringify({ data: local(), ts }) });
-      if (r.ok) write('syncTs', ts);
-      else if (r.status === 403) console.warn('Sync: edit key not accepted; edits stay in this browser only.');
-    } catch { /* offline: the browser copy still has everything; next change or pull retries */ }
+      if (r.ok && sentRevision === revision) {
+        write('pendingSync', false); write('syncTs', ts); status('');
+      } else if (r.status === 403) status('Edits are waiting to sync. Open your private edit link to unlock this device.');
+      else if (!r.ok) status('Edits are waiting to sync. Cloudflare did not accept the save yet.');
+    } catch {
+      status('Edits are waiting to sync. Check your connection.');
+    } finally {
+      pushing = false;
+      if (sentRevision !== revision) schedulePush();
+    }
   }
   const schedulePush = () => { clearTimeout(pushT); pushT = setTimeout(push, 800); };
 
   // Any app write to a synced key -> mark it newer and push it.
   Storage.prototype.setItem = function (k, v) {
     rawSet.call(this, k, v);
-    if (this === LS && KEYS.some((s) => k === P + s) && !pulling) { rawSet.call(LS, P + 'syncTs', JSON.stringify(Date.now())); schedulePush(); }
+    if (this === LS && KEYS.some((s) => k === P + s) && !pulling) {
+      revision++;
+      write('pendingSync', true);
+      write('syncTs', Date.now());
+      schedulePush();
+    }
   };
 
   const busy = () => document.querySelector('dialog[open], .inl, .editing, .sortable-chosen, #lb:not([hidden]), .cpop:not([hidden]), .cmenu:not([hidden]), .leaflet-popup');
   async function pull(first) {
+    if (pushing) return;
+    if (!first && key() && read('pendingSync', false)) return push();
     let remote;
     try { const r = await fetch('/api/state', { cache: 'no-store' }); if (!r.ok) return; remote = await r.json(); } catch { return; }
     const mine = local();
@@ -77,6 +96,7 @@
   }
 
   pull(true);
+  window.addEventListener('online', () => pull(false));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull(false); });
   setInterval(() => { if (document.visibilityState === 'visible') pull(false); }, 30000);
 })();
