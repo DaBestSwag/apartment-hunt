@@ -200,7 +200,9 @@ const pencil = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stro
 const editBtn = (l) => `<button type="button" class="edit-btn" data-edit="${esc(l.id)}" aria-label="Edit listing">${pencil}</button>`;
 const fpIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 10h7M14 3v6h7M10 21v-6M14 15h7"/></svg>';
 const fpBtn = (l) => (planOf(l) ? `<button type="button" class="fp-btn" data-fp="${esc(l.id)}" aria-label="Floor plan: ${esc(l.address)}" title="Floor plan">${fpIcon}</button>` : '');
-const edMark = (l) => (Object.keys(edits[l.id] || {}).some((k) => k !== 'mine') ? '<span class="edmark" title="Changed on this device — Reset in Edit" role="img" aria-label="Edited on this device"></span>' : '');
+const FLAGS = ['mine', 'dismissed']; // not edits to the listing itself
+const isEdited = (l) => Object.entries(edits[l.id] || {}).some(([k, v]) => v != null && !FLAGS.includes(k));
+const edMark = (l) => (isEdited(l) ? '<span class="edmark" title="Changed on this device — Reset in Edit" role="img" aria-label="Edited on this device"></span>' : '');
 const aiChip = (l) => { const w = aiWhy(l); return w ? `<span class="aichip" title="${esc(w)}" role="img" aria-label="AI warning: ${esc(w)}">⚠ AI</span>` : ''; };
 const title = (l) => `${aiChip(l)}${esc(l.address)}${edMark(l)}`;
 const priceHtml = (l) => (l.price != null ? `<span class="price" data-ed="price">${esc(l.priceRaw)}</span>` : `<span class="price off" data-ed="price">${esc(l.priceRaw || 'No price')}</span>`);
@@ -725,6 +727,7 @@ function ensureMap() {
   const zoomCls = () => map.getContainer().classList.toggle('far', map.getZoom() < 15); // zoomed out: pills hide (hover shows one)
   map.on('zoomend', zoomCls); zoomCls();
   map.on('zoomend', layoutPills);
+  map.on('moveend', () => { try { const c = map.getCenter(); sessionStorage.setItem('ah.mapview', JSON.stringify([c.lat, c.lng, map.getZoom()])); } catch { /* private mode */ } });
   map.attributionControl.setPrefix(false); // just the required map credits: one line instead of two on a phone
 }
 /* Keep a popup inside the map: show it below the pin when it would run off the top, slide it sideways when it would run off an edge
@@ -870,6 +873,11 @@ function syncMarkers() {
   want.forEach((l) => addMarker(l));
 }
 function fitMap() {
+  if (!fitted) { // sync just reloaded the page for another device's edit: put the map back where you had it, don't zoom out to everything
+    let v = null;
+    try { if (sessionStorage.getItem('ah.syncReload')) v = JSON.parse(sessionStorage.getItem('ah.mapview')); sessionStorage.removeItem('ah.syncReload'); } catch { /* private mode */ }
+    if (Array.isArray(v) && v.every(Number.isFinite)) { map.invalidateSize(); map.setView([v[0], v[1]], v[2], { animate: false }); fitted = true; return; }
+  }
   if (fitted && !shownOnMap().length) return;
   const pts = [PARK, ...shownOnMap().map(posOf).filter(Boolean)];
   map.invalidateSize();
@@ -1034,13 +1042,17 @@ function applyEdit(l, mutate) {
 function saveEdits(l, vals) {
   applyEdit(l, () => {
     const ed = { ...edits[l.id] };
-    for (const [k, v] of Object.entries(vals)) { if (v === l.base[k]) delete ed[k]; else ed[k] = v; }
-    if (Object.keys(ed).length) edits[l.id] = ed; else delete edits[l.id];
+    // Back to the sheet's value = null, not a removed field: sync never deletes, so a removed field would come back from the other device.
+    for (const [k, v] of Object.entries(vals)) { if (v !== l.base[k]) ed[k] = v; else if (k in ed) ed[k] = null; }
+    if (Object.keys(ed).length) edits[l.id] = ed;
     store.set('edits', edits);
   });
 }
 function resetEdits(l) {
-  applyEdit(l, () => { const m = edits[l.id]?.mine; if (m != null) edits[l.id] = { mine: m }; else delete edits[l.id]; store.set('edits', edits); }); // Reset keeps "on my list"
+  applyEdit(l, () => { // every edit goes back to the sheet's value (null, see saveEdits); "on my list" stays
+    if (edits[l.id]) edits[l.id] = Object.fromEntries(Object.entries(edits[l.id]).map(([k, v]) => [k, FLAGS.includes(k) ? v : null]));
+    store.set('edits', edits);
+  });
 }
 const sizeState = (root) => root && Object.fromEntries(['ysize', 'shared', 'bsize'].map((k) => { const c = $(`[data-f="${k}"]`, root); return [k, c && { hid: c.classList.contains('hid'), w: c.offsetWidth }]; }));
 // Fade/scale a size chip in or out when its Yard/Basement flips to or from "No" (the new chip is already in its final state).
@@ -1321,7 +1333,7 @@ function openEdit(id) {
   const why = aiWhy(l);
   $('#ed-ai').hidden = !why;
   $('#ed-ai').textContent = why ? `⚠ AI warning: ${why}` : '';
-  $('#ed-reset').disabled = !edits[l.id];
+  $('#ed-reset').disabled = !isEdited(l);
   validate();
   dlg.showModal();
 }

@@ -1,6 +1,7 @@
 // Sync: your edits keep saving in this browser (localStorage) AND, on a device unlocked with the edit key,
 // go to the site's shared copy so phone and laptop match. Nothing here ever deletes a local edit:
-// local and shared copies are merged field by field, and the newer side wins only where both changed the same thing.
+// local and shared copies are merged field by field. Where both hold the same field, the side that synced last wins.
+// Because nothing is ever deleted, the app "un-sets" a field by storing null (or false for flags), never by removing it.
 (() => {
   const KEYS = ['edits', 'board', 'places']; // what syncs; view/sort/filters/collapse stay per device
   const LS = localStorage, P = 'ah.';
@@ -29,7 +30,10 @@
     }
     return out;
   };
-  const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  // Compare ignoring key order: two devices can hold the same fields in a different order, and treating that as a
+  // difference made them upload to each other forever.
+  const sorted = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
+  const same = (x, y) => JSON.stringify(sorted(x)) === JSON.stringify(sorted(y));
 
   let pushT = null, pulling = false;
   async function push() {
@@ -49,7 +53,7 @@
     if (this === LS && KEYS.some((s) => k === P + s) && !pulling) { rawSet.call(LS, P + 'syncTs', JSON.stringify(Date.now())); schedulePush(); }
   };
 
-  const busy = () => document.querySelector('dialog[open], .inl, .editing, .sortable-chosen, #lb:not([hidden]), .cpop:not([hidden]), .cmenu:not([hidden])');
+  const busy = () => document.querySelector('dialog[open], .inl, .editing, .sortable-chosen, #lb:not([hidden]), .cpop:not([hidden]), .cmenu:not([hidden]), .leaflet-popup');
   async function pull(first) {
     let remote;
     try { const r = await fetch('/api/state', { cache: 'no-store' }); if (!r.ok) return; remote = await r.json(); } catch { return; }
@@ -66,7 +70,9 @@
     KEYS.forEach((k) => write(k, merged[k]));
     write('syncTs', Math.max(remote.ts, localTs()));
     pulling = false;
-    if (remoteMissing) await push();
+    // Reload straight away (no waiting on an upload, during which a tap could overwrite what was just merged).
+    // The fresh page's first pull uploads anything the shared copy is still missing, and the app puts the map back where it was.
+    try { sessionStorage.setItem('ah.syncReload', '1'); } catch { /* private mode */ }
     location.reload();
   }
 

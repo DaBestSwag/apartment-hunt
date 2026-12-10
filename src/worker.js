@@ -21,10 +21,14 @@ export default {
         if (!body || !body.data || typeof body.data !== 'object' || Array.isArray(body.data) || !Number.isFinite(body.ts)) return json({ error: 'bad shape' }, 400);
         if (JSON.stringify(body).length > 1_000_000) return json({ error: 'too big' }, 413);
         // Keep the previous copy so a bad write can be undone by hand.
-        const prev = await env.STATE.get('state');
-        if (prev) await env.STATE.put('state.prev', prev);
-        await env.STATE.put('state', JSON.stringify({ data: body.data, ts: body.ts }));
-        return json({ ok: true, ts: body.ts });
+        try {
+          const prev = await env.STATE.get('state');
+          const next = JSON.stringify({ data: body.data, ts: body.ts });
+          if (prev && prev.slice(0, prev.lastIndexOf(',"ts":')) === next.slice(0, next.lastIndexOf(',"ts":'))) return json({ ok: true, ts: body.ts }); // nothing changed: don't spend writes or lose the backup
+          if (prev) await env.STATE.put('state.prev', prev);
+          await env.STATE.put('state', next);
+          return json({ ok: true, ts: body.ts });
+        } catch { return json({ error: 'storage' }, 503); } // e.g. the daily write limit: the browser keeps its copy and retries
       }
       return json({ error: 'method' }, 405);
     }
