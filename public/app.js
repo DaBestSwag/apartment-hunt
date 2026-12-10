@@ -185,7 +185,7 @@ const sizeChip = (l, k) => {
 const peopleSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
 // "Shared" only when the yard is shared and Yard isn't "No"; otherwise kept in the row, collapsed, so it can fade in and out.
 const sharedChip = (l) => { const hid = !l.sharedOn || l.yard === 'No'; return `<span class="chip shared${hid ? ' hid' : ''}" data-f="shared"${hid ? ' aria-hidden="true"' : ' role="img" aria-label="Shared yard"'} title="${esc(l.sharedWhy)}">${peopleSvg}Shared</span>`; };
-const chipsRow = (l) => `<div class="chips-row"><span class="cgrp">${chip(l, 'yard')}${sharedChip(l)}${sizeChip(l, 'ysize')}</span><span class="cgrp">${chip(l, 'basement')}${sizeChip(l, 'bsize')}</span><span class="cgrp">${sizeChip(l, 'lsize')}</span></div>`;
+const chipsRow = (l) => `<div class="chips-row"><span class="cgrp">${chip(l, 'yard')}${sizeChip(l, 'ysize')}${sharedChip(l)}</span><span class="cgrp">${chip(l, 'basement')}${sizeChip(l, 'bsize')}</span><span class="cgrp">${sizeChip(l, 'lsize')}</span></div>`;
 const pencil = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 const editBtn = (l) => `<button type="button" class="edit-btn" data-edit="${esc(l.id)}" aria-label="Edit listing">${pencil}</button>`;
 const fpIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 10h7M14 3v6h7M10 21v-6M14 15h7"/></svg>';
@@ -1168,7 +1168,7 @@ function fpShow(tab, animate) {
   if (plan.source === 'listing') {
     const p = photosOf(l);
     fpStage.innerHTML = `<img class="fp-img" src="${full(p[p.length - 1])}" alt="Floor plan from the listing" draggable="false">`;
-  } else fpStage.innerHTML = renderPlan(plan, tab);
+  } else fpStage.innerHTML = renderPlan(plan); // every floor + outdoor side by side on one page
   setSeg(fpTabs, 't', tab);
   if (animate) fpStage.firstElementChild?.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE });
 }
@@ -1183,7 +1183,7 @@ function openFloorplan(id, tab) {
   const hasPh = panels.some((p) => p.rooms.some((r) => r.photos?.length));
   $('#fp-info').innerHTML = ai ? `<p class="fp-sum">${esc(planSummary(plan))}</p>${plan.note ? `<p class="fp-note">${esc(plan.note)}</p>` : ''}<p class="fp-note">Sizes are estimated from the photos${hasPh ? '. Tap a room to see its photos.' : '.'}</p>`
     : '<p class="fp-note">Tap the plan to zoom in or out.</p>';
-  fpTabs.hidden = panels.length < 2;
+  fpTabs.hidden = true;
   fpTabs.style.setProperty('--n', panels.length);
   fpTabs.innerHTML = '<span class="ind"></span>' + panels.map((p) => `<button type="button" role="tab" data-t="${p.id}">${esc(p.title)}</button>`).join('');
   fpShow(panels.some((p) => p.id === tab) ? tab : panels[0]?.id, false);

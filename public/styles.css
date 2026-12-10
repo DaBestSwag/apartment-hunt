@@ -414,7 +414,7 @@ body.mapmode main { padding-bottom: 16px; }
 .pfoot { flex-wrap: wrap; }
 .pfoot .fp-btn { margin-left: auto; }
 .pfoot .fp-btn + .edit-btn { margin-left: 6px; }
-.fpdlg { width: min(780px, calc(100vw - 24px)); }
+.fpdlg { width: min(1100px, calc(100vw - 24px)); }
 .fpw { display: flex; flex-direction: column; width: 100%; min-height: 0; }
 .fp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 16px 8px 20px; }
 .fp-ht { min-width: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
@@ -422,7 +422,7 @@ body.mapmode main { padding-bottom: 16px; }
 .fp-body { overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .fp-tabs { flex: none; width: 100%; max-width: 440px; min-width: 0; }
 .fp-stage { position: relative; height: min(56vh, 520px); min-height: 240px; flex: none; background: var(--card); border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); padding: 8px; overflow: auto; }
-.fp-stage > svg { height: 100%; }
+.fp-stage > svg { display: block; width: 100%; height: 100%; }
 .fp-img { display: block; width: 100%; height: 100%; object-fit: contain; cursor: zoom-in; transition: width .28s var(--ease), height .28s var(--ease); user-select: none; -webkit-user-drag: none; }
 .fp-img.zoom { width: 220%; height: 220%; cursor: zoom-out; }
 .fp-info { display: flex; flex-direction: column; gap: 4px; }
