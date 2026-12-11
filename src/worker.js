@@ -24,7 +24,7 @@ const editValue = (value, field) => {
   return isText(value);
 };
 const mapPlace = (p) => record(p, () => true) && (p.gone === true
-  || (isText(p.name) && isText(p.addr) && ['friend', 'bar', 'food', 'other'].includes(p.type)
+  || (isText(p.name) && isText(p.addr) && ['friend', 'bar', 'club', 'food', 'other'].includes(p.type)
     && Number.isFinite(p.lat) && Math.abs(p.lat) <= 90 && Number.isFinite(p.lng) && Math.abs(p.lng) <= 180));
 const checks = {
   edits: (edits) => record(edits, (fields) => record(fields, editValue)),
