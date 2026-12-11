@@ -684,7 +684,7 @@ function popupHtml(l) {
   if (!isMine(l)) { // a bot find: read-only, with one action
     const ro = (k, name) => `<span class="chip ${l[k] ? l[k].toLowerCase() : 'unknown'}">${name}: ${l[k] || '?'}</span>`;
     return `<div class="pop bot" data-lid="${esc(l.id)}">${popPhotos(l)}<h4>${esc(l.address)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
-    <div class="sub miline"><span class="botlbl">Found by daily scan</span>${miHtml(l)}</div><div class="sub near"></div><div class="chips-row">${ro('yard', 'Yard')}${ro('basement', 'Basement')}</div>${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}
+    <div class="sub miline"><span class="botlbl">${l.saved ? 'From your StreetEasy saves' : 'Found by daily scan'}</span>${miHtml(l)}</div><div class="sub near"></div><div class="chips-row">${ro('yard', 'Yard')}${ro('basement', 'Basement')}</div>${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}${seNote(l)}
     <div class="pfoot">${listingLinks(l)}${fpBtn(l)}<button type="button" class="unadopt" data-dismiss="${esc(l.id)}" title="Hide this find">Dismiss</button><button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button></div></div>`;
   }
   return `<div class="pop" data-lid="${esc(l.id)}">${popPhotos(l)}<h4 data-ed="address">${title(l)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
@@ -1630,7 +1630,7 @@ function botListing(b) {
   return {
     id: zpid, zpid, bot: true, link: s(b.link) || `https://www.zillow.com/homedetails/${zpid}_zpid/`, address: s(b.address) || '(no address)',
     priceRaw: price, price: /\$/.test(price) ? num(price) : null, roomsRaw: s(b.beds), rooms: num(b.beds), bathsRaw: s(b.baths), baths: num(b.baths),
-    miRaw: s(b.mi), mi: num(b.mi), pri: '', shared: '', yard: ynm(b.yard), basement: ynm(b.basement), notes: s(b.why),
+    miRaw: s(b.mi), mi: num(b.mi), pri: '', shared: '', yard: ynm(b.yard), basement: ynm(b.basement), notes: s(b.why), saved: !!b.saved,
   };
 }
 // Add a Cloudflare bot find to your list (or put it back).
