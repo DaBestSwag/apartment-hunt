@@ -365,7 +365,7 @@ function miniEl(l) {
   e.className = 'mini';
   e.dataset.id = l.id;
   const p = photosOf(l);
-  e.innerHTML = `<div class="ph ${p.length ? '' : 'none'}">${p.length ? `<img src="${thumb(p[0])}" alt="" loading="lazy">` : ''}</div>
+  e.innerHTML = `<div class="ph ${p.length ? '' : 'none'}">${p.length ? `<img src="${thumb(p[0])}" alt="" loading="lazy" decoding="async">` : ''}</div>
     <div><div class="t">${aiChip(l)}${esc(l.address)}${edMark(l)}</div><div class="s">${isMine(l) ? priDot(l.pri) : '<span class="sqc" title="Found by the daily scan"></span>'}${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}</div></div>`;
   miniCache.set(l.id, e);
   return e;

@@ -760,3 +760,7 @@ body.mapmode main { padding-bottom: 16px; }
 .histbar svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 /* Phone: the bottom sheet owns the bottom edge, so undo / redo float at the top right, under the Mine / Bot / Both row */
 @media (max-width: 860px) { .histbar { bottom: auto; top: calc(var(--bar-h) + 52px); right: 10px; } .histbar button { width: 36px; height: 36px; } }
+/* Smoothness: rows off screen skip layout and paint until scrolled near, so switching tabs, collapsing the map list and
+   opening the phone sheet don't lay out 40-60 listings in one frame. "auto" remembers each row's real height once seen. */
+#view-list .row { content-visibility: auto; contain-intrinsic-size: auto 150px; }
+.maplist .mini { content-visibility: auto; contain-intrinsic-size: auto 68px; }

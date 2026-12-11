@@ -1,7 +1,7 @@
 import { addedListing, listingSource } from '../public/listing-source.js';
 
 // Apt.ai worker: serves the static site, adds sync.js to the page, and stores listings and edits.
-// GET /api/state  -> { data, ts } (anyone with the link can read; the site is public anyway)
+// GET /api/state  -> { data, ts } (anyone with the link can read; the site is public anyway); ?ts=N -> { same, ts } when unchanged
 // PUT /api/state  -> saves shared listing edits and places
 // GET /api/bot    -> the daily scan's listings (KV key "bot"), [] if none
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -33,20 +33,30 @@ const checks = {
   places: (places) => record(places, mapPlace),
 };
 
+// Every added listing, read from KV "listing:<id>" keys. Slow (a KV list, and lists are capped per day), so only used to
+// (re)build the "listings" index key, which page loads read in one go.
+async function scanListings(env) {
+  const result = [];
+  let cursor;
+  do {
+    const page = await env.STATE.list({ prefix: listingsPrefix, cursor, limit: 100 });
+    if (page.keys.length) {
+      const records = await env.STATE.get(page.keys.map(({ name }) => name), 'json');
+      result.push(...[...records.values()].filter(Boolean));
+    }
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return result;
+}
+const listingsIndex = async (env) => {
+  const idx = await env.STATE.get('listings', 'json');
+  if (Array.isArray(idx)) return idx;
+  const all = await scanListings(env);
+  await env.STATE.put('listings', JSON.stringify(all));
+  return all;
+};
 async function listings(req, env) {
-  if (req.method === 'GET') {
-    const result = [];
-    let cursor;
-    do {
-      const page = await env.STATE.list({ prefix: listingsPrefix, cursor, limit: 100 });
-      if (page.keys.length) {
-        const records = await env.STATE.get(page.keys.map(({ name }) => name), 'json');
-        result.push(...[...records.values()].filter(Boolean));
-      }
-      cursor = page.list_complete ? undefined : page.cursor;
-    } while (cursor);
-    return json(result);
-  }
+  if (req.method === 'GET') return json(await listingsIndex(env));
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
   if (!hasJson(req)) return json({ error: 'Send a JSON listing.' }, 415);
   let listing;
@@ -55,6 +65,8 @@ async function listings(req, env) {
   const key = listingsPrefix + listing.id;
   if (await env.STATE.get(key)) return json({ error: 'This listing is already saved.' }, 409);
   await env.STATE.put(key, JSON.stringify(listing));
+  const idx = await listingsIndex(env); // a fresh rebuild may already hold it (or may not yet: KV lists lag a little)
+  if (!idx.some((l) => l.id === listing.id)) await env.STATE.put('listings', JSON.stringify([...idx, listing]));
   return json(listing, 201);
 }
 
@@ -170,7 +182,12 @@ export default {
     const fp = url.pathname.match(/^\/api\/fp\/(\d+)$/);
     if (fp) { const v = await env.STATE.get('fp:' + fp[1]); return v ? new Response(v, { headers: { 'content-type': 'application/json', 'cache-control': 'no-cache' } }) : new Response(null, { status: 204 }); }
     if (url.pathname === '/api/state') {
-      if (req.method === 'GET') return json((await env.STATE.get('state', 'json')) || { data: null, ts: 0 });
+      if (req.method === 'GET') {
+        const st = (await env.STATE.get('state', 'json')) || { data: null, ts: 0 };
+        // ?ts=<the copy this device already has>: unchanged -> just the ts (the 30-second check then moves ~40 bytes, not the whole copy)
+        const have = url.searchParams.get('ts');
+        return have && st.data && have === String(st.ts) ? json({ same: true, ts: st.ts }) : json(st);
+      }
       if (req.method === 'PUT') {
         if (!hasJson(req)) return json({ error: 'Send JSON edits.' }, 415);
         let body;

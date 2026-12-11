@@ -93,7 +93,11 @@
     if (pushing) return;
     // Always read the shared copy first, even with edits waiting: pushing blind would overwrite other devices' edits.
     let remote;
-    try { const r = await fetch('/api/state', { cache: 'no-store' }); if (!r.ok) return; remote = await r.json(); } catch { return; }
+    // Ask only for changes: with an agreed copy ("base") on hand, an unchanged server answers { same } and base stands in for its data.
+    const haveBase = read('syncBase', null), haveTs = baseTs();
+    const q = haveBase && Number.isFinite(haveTs) ? '?ts=' + haveTs : '';
+    try { const r = await fetch('/api/state' + q, { cache: 'no-store' }); if (!r.ok) return; remote = await r.json(); } catch { return; }
+    if (remote?.same) { if (remote.ts !== haveTs) return; remote = { data: haveBase, ts: haveTs }; }
     if (pushing) return;
     const mine = local();
     const hasLocal = KEYS.some((k) => Object.keys(mine[k] || {}).length);
