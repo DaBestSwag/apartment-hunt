@@ -241,7 +241,7 @@ const peopleSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" s
 // "Shared" only when the yard is shared and Yard isn't "No"; otherwise kept in the row, collapsed, so it can fade in and out.
 const sharedChip = (l) => { const hid = !l.sharedOn || l.yard === 'No'; return `<span class="chip shared${hid ? ' hid' : ''}" data-f="shared"${hid ? ' aria-hidden="true"' : ' role="img" aria-label="Shared yard"'} title="Shared yard: ${esc(l.sharedWhy)}">${peopleSvg}</span>`; };
 /* Feature chips (cards, rows, popups): one per thing, its glyph plus its size (Big green, Med yellow, Small red).
-   Yes = solid, Maybe or not checked yet = striped, No = grey with a slash. Dishwasher and washer/dryer are just the glyph.
+   Yes = solid (green until a size is set), Maybe or not checked yet = striped, No = grey with a slash. Dishwasher and washer/dryer are just the glyph.
    The size slot keeps the width of "Small" in every state, so a chip never changes size. */
 const FC = {
   yard: { name: 'Yard', ico: 'yard', sz: 'ysize' }, basement: { name: 'Basement', ico: 'base', sz: 'bsize' },
@@ -251,7 +251,7 @@ const SZT = { Big: ['var(--yes)', 'var(--yes-t)'], Med: ['var(--maybe)', 'var(--
 const fchip = (l, k, ro) => {
   const f = FC[k], v = l[k], st = k === 'lsize' || v === 'Yes' ? 'yes' : v === 'No' ? 'no' : 'maybe';
   const size = f.sz && st !== 'no' && SZV[l[f.sz]] ? l[f.sz] : '', guess = !!(size && l.guess?.[f.sz]);
-  const [c, t] = st === 'no' ? ['var(--unk)', 'var(--unk-t)'] : f.sz ? SZT[size] || ['var(--unk)', 'var(--unk-t)'] : st === 'yes' ? SZT.Big : ['var(--unk)', 'var(--unk-t)'];
+  const [c, t] = st === 'no' ? ['var(--unk)', 'var(--unk-t)'] : f.sz ? SZT[size] || (st === 'yes' && k !== 'lsize' ? SZT.Big : ['var(--unk)', 'var(--unk-t)']) : st === 'yes' ? SZT.Big : ['var(--unk)', 'var(--unk-t)'];
   const label = `${f.name}: ${[k === 'lsize' ? '' : v || 'not checked', size].filter(Boolean).join(', ') || 'size not set'}`;
   const why = l.amWhy?.[k] || (guess ? 'size guessed from your notes' : '');
   const tag = ro ? 'span' : 'button';
@@ -856,9 +856,9 @@ function wireCarousel(car) {
 }
 const plusSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 function popupHtml(l) {
-  if (!isMine(l)) { // a bot find: read-only, with one action
+  if (!isMine(l)) { // a bot find: its dropdowns work (edits stay if you add it), plus Dismiss / Add to my list
     return `<div class="pop bot" data-lid="${esc(l.id)}">${popPhotos(l)}<h4>${esc(l.address)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
-    <div class="sub miline"><span class="botlbl">${l.saved ? 'From your StreetEasy saves' : 'Found by daily scan'}</span>${miHtml(l)}</div><div class="sub near"></div><div class="chips-row">${fchip(l, 'yard', 1)}${fchip(l, 'basement', 1)}${fchip(l, 'dw', 1)}${fchip(l, 'wd', 1)}</div>${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}${seNote(l)}
+    <div class="sub miline"><span class="botlbl">${l.saved ? 'From your StreetEasy saves' : 'Found by daily scan'}</span>${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}${seNote(l)}
     <div class="pfoot">${listingLinks(l)}${fpBtn(l)}${isRemoved(l) ? restoreBtn(l) : `<button type="button" class="unadopt" data-dismiss="${esc(l.id)}" title="Hide this find">Dismiss</button><button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button>`}</div></div>`;
   }
   return `<div class="pop" data-lid="${esc(l.id)}">${popPhotos(l)}<h4 data-ed="address">${title(l)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
@@ -1157,7 +1157,7 @@ function updateMarker(l, chipOnly) {
     m.setLatLng(p);
     const pin = $('.pin', m.getElement() || document.createElement('i'));
     if (pin) {
-      pin.style.setProperty('--c', priColor(l.pri)); pin.classList.toggle('blk', !l.pri);
+      if (isMine(l)) { pin.style.setProperty('--c', priColor(l.pri)); pin.classList.toggle('blk', !l.pri); } // a bot find keeps its purple diamond
       const pill = $('.pinpill', m.getElement()), t = document.createElement('template'); t.innerHTML = pillHtml(l);
       if (pill && pill.innerHTML !== t.content.firstElementChild.innerHTML) pill.replaceWith(t.content.firstElementChild); // a size/yard edit recolours its icon
       const pp = $('.pricepill', m.getElement()); if (pp && pp.textContent !== kPrice(l)) pp.textContent = kPrice(l); // a rent edit
@@ -1464,7 +1464,7 @@ document.body.appendChild(cpop);
 const ck = '<svg class="ck" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>';
 let cpopFor = null;
 function openChipPop(chip) {
-  const l = byId(chip.dataset.lid), k = chip.dataset.f;
+  const l = anyById(chip.dataset.lid), k = chip.dataset.f; // bot finds too: their dropdowns work before Add to my list
   if (!l) return;
   if (cpopFor?.chip === chip) return closeChipPop();
   const pri = k === 'pri', f = FC[k], groups = []; // [field, [[value, label]...]]; a line between groups
