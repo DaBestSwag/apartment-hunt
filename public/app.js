@@ -561,6 +561,7 @@ let lbPhotos = [], lbIdx = 0, lbOrigin = null, lbReturn = null; // lbReturn: reo
 const aiTag = (p) => `<span class="fp-ai">AI estimate · confidence ${Math.round((p.confidence || 0) * 100)}%</span>`;
 function lbShow(i, dir = 0) {
   lbIdx = (i + lbPhotos.length) % lbPhotos.length;
+  zReset(); lbTap = null;
   const h = lbPhotos[lbIdx], isPlan = typeof h !== 'string' && !!h.plan, other = typeof h !== 'string' && !isPlan;
   lbImg.hidden = isPlan; lbPlan.hidden = !isPlan;
   if (isPlan) lbPlan.innerHTML = `${renderPlan(h.plan, undefined, narrowMQ.matches)}<div class="fp-meta">${aiTag(h.plan)}<span>${esc(planSummary(h.plan))}</span></div>`;
@@ -605,7 +606,7 @@ function closeLightbox() {
   const a = lbStage.animate([{ transform: 'none', opacity: 1 }, { transform: t, opacity: 0 }], { duration: 240, easing: EASE, fill: 'forwards' });
   $('.lb-bg', lb).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: EASE, fill: 'forwards' });
   $$('.lb-btn, .lb-count', lb).forEach((b) => b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: EASE, fill: 'forwards' }));
-  a.onfinish = () => { lb.hidden = true; lbBehind(false); lbClosing = false; lb.getAnimations({ subtree: true }).forEach((x) => x.cancel());
+  a.onfinish = () => { lb.hidden = true; lbBehind(false); lbClosing = false; zReset(); lb.getAnimations({ subtree: true }).forEach((x) => x.cancel());
     if (lbReturn) { const r = lbReturn; lbReturn = null; openFloorplan(r.id, r.tab); } else lbOrigin?.focus?.({ preventScroll: true }); };
 }
 $('.lb-close', lb).addEventListener('click', closeLightbox);
@@ -619,14 +620,103 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowLeft') lbShow(lbIdx - 1, -1);
   else if (e.key === 'ArrowRight') lbShow(lbIdx + 1, 1);
 });
-let sx = null;
-lbStage.addEventListener('pointerdown', (e) => { sx = e.clientX; });
-lbStage.addEventListener('pointerup', (e) => {
-  if (sx == null) return;
-  const dx = e.clientX - sx; sx = null;
-  if (Math.abs(dx) > 50) lbShow(lbIdx + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+/* Photo zoom: pinch, double-tap/double-click, scroll wheel, + / - / 0 keys. Zoomed in, one finger pans (with a little
+   momentum); at normal size a swipe still changes photo. The image may grow past the stage, up to the screen edges. */
+const ZMAX = 5;
+let zs = 1, zx = 0, zy = 0;
+const zApply = (anim) => {
+  lbImg.style.transition = anim ? `transform .32s ${EASE}` : 'none';
+  lbImg.style.transform = zs === 1 && !zx && !zy ? '' : `translate(${zx}px, ${zy}px) scale(${zs})`;
+  lbImg.classList.toggle('zoomed', zs > 1);
+};
+const zClamp = () => {
+  zs = Math.min(ZMAX, Math.max(1, zs));
+  const mx = Math.max(0, (lbImg.offsetWidth * zs - innerWidth) / 2), my = Math.max(0, (lbImg.offsetHeight * zs - innerHeight) / 2);
+  zx = Math.min(mx, Math.max(-mx, zx)); zy = Math.min(my, Math.max(-my, zy));
+};
+const zCenter = () => { const r = lbStage.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+function zoomAt(ns, px, py, anim) { // keep the point under the finger/cursor still while the scale changes
+  const [cx, cy] = zCenter(), k = Math.min(ZMAX, Math.max(1, ns)) / zs;
+  zx = px - cx - (px - cx - zx) * k; zy = py - cy - (py - cy - zy) * k; zs *= k;
+  if (zs <= 1.01) { zs = 1; zx = zy = 0; }
+  zClamp(); zApply(anim);
+}
+const zReset = () => { zs = 1; zx = zy = 0; zApply(false); };
+const zSync = () => { // a gesture that starts mid-animation picks up from what's on screen
+  if (!lbImg.style.transform) return;
+  const m = new DOMMatrix(getComputedStyle(lbImg).transform); zs = m.a; zx = m.e; zy = m.f; zApply(false);
+};
+const ptrs = new Map();
+let g = null, lbTap = null, lbMoved = false;
+const pinchOf = () => { const [a, b] = [...ptrs.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+lbStage.addEventListener('pointerdown', (e) => {
+  if (e.button > 0) return;
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  lbMoved = false;
+  if (lbImg.hidden || e.target !== lbImg && ptrs.size === 1) { g = { swipe: true, sx: e.clientX, sy: e.clientY }; return; }
+  try { lbImg.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ } // on the photo, not the stage: a captured click must not read as a tap on the background (which closes)
+  zSync();
+  if (ptrs.size === 2) { const p = pinchOf(); g = { pinch: true, d: p.d, x: p.x, y: p.y, s: zs }; }
+  else g = { sx: e.clientX, sy: e.clientY, x0: zx, y0: zy, hist: [[e.timeStamp, e.clientX, e.clientY]] };
 });
-lbStage.addEventListener('pointercancel', () => { sx = null; });
+lbStage.addEventListener('pointermove', (e) => {
+  if (!ptrs.has(e.pointerId) || !g) return;
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (g.pinch && ptrs.size === 2) {
+    const p = pinchOf();
+    zx += p.x - g.x; zy += p.y - g.y; g.x = p.x; g.y = p.y; // two fingers also pan
+    const [cx, cy] = zCenter(), ns = Math.min(ZMAX * 1.2, Math.max(0.8, g.s * p.d / g.d)), k = ns / zs; // a little give past the limits
+    zx = p.x - cx - (p.x - cx - zx) * k; zy = p.y - cy - (p.y - cy - zy) * k; zs = ns;
+    lbMoved = true; zApply(false);
+  } else if (!g.pinch && !g.swipe && zs > 1) {
+    const dx = e.clientX - g.sx, dy = e.clientY - g.sy;
+    if (Math.hypot(dx, dy) > 4) lbMoved = true;
+    zx = g.x0 + dx; zy = g.y0 + dy; zApply(false);
+    g.hist.push([e.timeStamp, e.clientX, e.clientY]); if (g.hist.length > 5) g.hist.shift();
+  } else if (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > 8) lbMoved = true;
+});
+function lbUp(e) {
+  if (!ptrs.delete(e.pointerId) || !g) return;
+  if (g.pinch) {
+    if (ptrs.size === 1) { const [p] = ptrs.values(); zSync(); g = { sx: p.x, sy: p.y, x0: zx, y0: zy, hist: [] }; } // keep panning with the finger left
+    else g = null;
+    if (zs < 1.01) { zs = 1; zx = zy = 0; }
+    zClamp(); zApply(true); return;
+  }
+  const o = g; g = null;
+  if (e.type === 'pointercancel') return;
+  const dx = e.clientX - o.sx, dy = e.clientY - o.sy;
+  if (!lbMoved && !o.swipe) { // a tap on the photo: two quick ones toggle zoom at that point
+    const t = e.timeStamp;
+    if (lbTap && t - lbTap.t < 320 && Math.hypot(e.clientX - lbTap.x, e.clientY - lbTap.y) < 30) {
+      lbTap = null;
+      if (zs > 1) { zs = 1; zx = zy = 0; zApply(true); } else zoomAt(2.5, e.clientX, e.clientY, true);
+    } else lbTap = { t, x: e.clientX, y: e.clientY };
+    return;
+  }
+  if (zs > 1 && !o.swipe) { // carry the flick's speed a little further, then settle inside the edges
+    const h = o.hist, a = h[0], b = h[h.length - 1], dt = b && a ? b[0] - a[0] : 0;
+    if (dt > 0 && e.timeStamp - b[0] < 80) { const f = 0.998 / (1 - 0.998) / 1000; zx += (b[1] - a[1]) / dt * 1000 * f; zy += (b[2] - a[2]) / dt * 1000 * f; }
+    zClamp(); zApply(true); return;
+  }
+  if (zs === 1 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) lbShow(lbIdx + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+}
+lbStage.addEventListener('pointerup', lbUp);
+lbStage.addEventListener('pointercancel', lbUp);
+lbStage.addEventListener('click', (e) => { if (lbMoved) { e.stopImmediatePropagation(); lbMoved = false; } }, true); // a pan that ends off the photo isn't a "close" tap
+lbStage.addEventListener('wheel', (e) => {
+  if (lbImg.hidden) return;
+  e.preventDefault();
+  zSync();
+  zoomAt(zs * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0025)), e.clientX, e.clientY, false); // ctrlKey = trackpad pinch
+}, { passive: false });
+document.addEventListener('keydown', (e) => {
+  if (lb.hidden || lbImg.hidden) return;
+  const [cx, cy] = zCenter();
+  if (e.key === '+' || e.key === '=') zoomAt(zs * 1.5, cx, cy, true);
+  else if (e.key === '-') zoomAt(zs / 1.5, cx, cy, true);
+  else if (e.key === '0') { zs = 1; zx = zy = 0; zApply(true); }
+});
 function wireLb(el) {
   const l = anyById(el.dataset.lb);
   if (l) openLightbox(slidesOf(l), +el.dataset.i || 0, el);
