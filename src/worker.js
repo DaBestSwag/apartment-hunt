@@ -1,6 +1,6 @@
 import { addedListing, listingSource } from '../public/listing-source.js';
 
-// Apartment Hunt worker: serves the static site, adds sync.js to the page, and stores listings and edits.
+// Apt.ai worker: serves the static site, adds sync.js to the page, and stores listings and edits.
 // GET /api/state  -> { data, ts } (anyone with the link can read; the site is public anyway)
 // PUT /api/state  -> saves shared listing edits and places
 // GET /api/bot    -> the daily scan's listings (KV key "bot"), [] if none
@@ -76,19 +76,15 @@ async function helperOk(req, env) {
   if (t && env.LOOKUP_TOKEN && t === env.LOOKUP_TOKEN) return true;
   return keyIn(t, hashList(env.HELPER_HASHES));
 }
-// Evan's own devices: an owner key (opened once as /#owner=<key>, kept in that browser), checked against OWNER_HASHES like the helper.
-const ownerOk = (req, env) => keyIn(bearer(req), hashList(env.OWNER_HASHES));
-
-/* Owner feedback for the Mac's feedback watcher (scripts/feedbackWatch.mjs reads KV with wrangler):
+/* Feedback for the Mac's feedback watcher (scripts/feedbackWatch.mjs reads KV with wrangler). Open to anyone (Evan's choice, like NBA Scores):
+   the watcher's runs treat each note as a request about the site only. At most FB_PER_DAY notes a day (KV feedback-rate:<date>) so nobody can flood it.
    KV feedback:<id> = { id, text, createdAt, done, context?, hasScreenshot }, feedback-shot:<id> = JPEG data URL, feedback-rev = bumped on every new note.
-   GET /api/feedback/check -> { owner } (is this device's key good?)  POST /api/feedback { text, screenshot?, context? } (owner only). */
+   POST /api/feedback { text, screenshot?, context? } */
 const SHOT = /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/]+=*$/;
+const FB_PER_DAY = 40;
 async function feedback(req, env, url) {
-  const owner = await ownerOk(req, env);
-  if (url.pathname === '/api/feedback/check') return json({ owner });
   if (url.pathname !== '/api/feedback') return json({ error: 'not found' }, 404);
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
-  if (!owner) return json({ error: 'auth' }, 401);
   if (!hasJson(req)) return json({ error: 'Send JSON.' }, 415);
   if (+(req.headers.get('content-length') || 0) > 2_200_000) return json({ error: 'too big' }, 413);
   const raw = await req.text();
@@ -100,6 +96,9 @@ async function feedback(req, env, url) {
   const shot = b.screenshot == null ? null : b.screenshot;
   if (shot !== null && (typeof shot !== 'string' || shot.length > 2_000_000 || !SHOT.test(shot))) return json({ error: 'bad screenshot' }, 400);
   const context = b.context && typeof b.context === 'object' && !Array.isArray(b.context) && JSON.stringify(b.context).length <= 2000 ? b.context : undefined;
+  const rateKey = 'feedback-rate:' + new Date().toISOString().slice(0, 10), sent = +(await env.STATE.get(rateKey)) || 0;
+  if (sent >= FB_PER_DAY) return json({ error: 'Too many notes today. Try again tomorrow.' }, 429);
+  await env.STATE.put(rateKey, String(sent + 1), { expirationTtl: 2 * 86400 });
   const id = `${Date.now()}-${[...crypto.getRandomValues(new Uint8Array(6))].map((x) => 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]).join('')}`;
   if (shot) await env.STATE.put('feedback-shot:' + id, shot);
   await env.STATE.put('feedback:' + id, JSON.stringify({ id, text, createdAt: new Date().toISOString(), done: false, context, hasScreenshot: !!shot }));

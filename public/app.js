@@ -1,4 +1,4 @@
-// Apartment Hunt dashboard — vanilla JS, no build step.
+// Apt.ai (apartment hunt) dashboard — vanilla JS, no build step.
 import { renderPlan, planPanels, planSummary } from './floorplan.js';
 import { listingSource } from './listing-source.js';
 const PARK = [40.7031656, -73.923867];
@@ -2370,20 +2370,10 @@ showView(prefs.view, true);
 renderHeader();
 load();
 
-/* ---------- Feedback (owner only) ----------
-   Open /#owner=<key> once on a device to turn the button on (the key stays in this browser only; the address bar is cleaned right away).
+/* ---------- Feedback ----------
    A note + screenshot goes to /api/feedback; the Mac's feedback watcher builds it. No connection: it waits in this browser and sends later. */
-const fbKey = { get: () => store.get('owner', ''), set: (k) => store.set('owner', k) };
+store.set('owner', ''); // leftover from the short-lived owner link
 const fbOpen = $('#fb-open'), fbDlg = $('#fb-dlg'), fbForm = $('form', fbDlg), fbBox = $('.fb-shot', fbDlg), fbSend = $('#fb-send');
-{
-  const m = location.hash.match(/^#owner=([\w-]{20,200})$/);
-  if (m) { fbKey.set(m[1]); history.replaceState(null, '', location.pathname + location.search); }
-  fbOpen.hidden = !fbKey.get(); // known right away, so the top bar never shifts after load
-  if (fbKey.get()) fetch('api/feedback/check', { headers: { authorization: 'Bearer ' + fbKey.get() }, cache: 'no-store' }).then((r) => r.json()).then((r) => {
-    if (r.owner === false) { fbKey.set(''); fbOpen.hidden = true; if (m) toast('That owner link is not valid'); }
-    else if (m) toast('Feedback button is on for this device');
-  }).catch(() => {});
-}
 let fbShot = null, fbGen = 0, fbClosing = false;
 async function takeShot() {
   const { domToJpeg } = await import('https://unpkg.com/modern-screenshot@4.6.8/dist/index.mjs');
@@ -2424,13 +2414,12 @@ function closeFeedback() {
 }
 const fbOutbox = { get: () => store.get('fbOutbox', []), set: (v) => store.set('fbOutbox', v) };
 async function postFeedback(note) {
-  const r = await fetch('api/feedback', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + fbKey.get() }, body: JSON.stringify(note) });
-  if (r.status === 401) { fbKey.set(''); fbOpen.hidden = true; throw Object.assign(new Error('This device is no longer allowed to send feedback.'), { final: true }); }
+  const r = await fetch('api/feedback', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(note) });
   if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error || 'Could not send'), { final: r.status < 500 });
 }
 async function flushFeedback() {
   let box = fbOutbox.get();
-  while (box.length && navigator.onLine && fbKey.get()) {
+  while (box.length && navigator.onLine) {
     try { await postFeedback(box[0]); } catch (e) { if (!e.final) return; }
     box = box.slice(1); fbOutbox.set(box);
     if (!box.length) toast('Saved feedback sent');
