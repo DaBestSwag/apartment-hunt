@@ -578,6 +578,7 @@ body.mapmode main { padding-bottom: 16px; }
 .adopt { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--accent); color: #fff;
   font: 600 13px var(--font); cursor: pointer; transition: transform .12s var(--ease), filter .2s; }
 .adopt:hover { filter: brightness(1.08); }
+.info > .adopt { align-self: flex-start; margin-top: 8px; } /* Restore under a removed listing's row: compact, not full width */
 .adopt:active, .unadopt:active { transform: scale(.96); }
 .unadopt { margin-left: auto; min-height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--fill); color: var(--muted); font: 600 12px var(--font); cursor: pointer; transition: transform .12s var(--ease); }
 .unadopt + .fp-btn, .unadopt + .edit-btn { margin-left: 0; }

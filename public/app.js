@@ -20,6 +20,7 @@ const store = {
 /* ---------- State ---------- */
 let listings = [];
 let bots = []; // the daily scan's finds (/api/bot) not on your list yet: square pins on the map only
+let removed = []; // your removed listings + dismissed bot finds (edits[id].dismissed); shown only under the Removed filter, where Restore brings them back
 let extra = {};
 let updatedAt = null;
 let loadError = null;
@@ -63,7 +64,10 @@ const num = (v) => { const n = parseFloat(String(v ?? '').replace(/[^\d.]/g, '')
 /* Editable fields -> the raw listing property each one overrides. Numeric fields are re-derived like the CSV parser does. */
 const RAW = { address: 'address', price: 'priceRaw', rooms: 'roomsRaw', baths: 'bathsRaw', mi: 'miRaw', yard: 'yard', basement: 'basement', shared: 'shared', notes: 'notes', link: 'link', pri: 'pri' };
 const byId = (id) => listings.find((l) => l.id === id);
-const anyById = (id) => byId(id) || bots.find((l) => l.id === id);
+const anyById = (id) => byId(id) || bots.find((l) => l.id === id) || removed.find((l) => l.id === id);
+const isRemoved = (l) => edits[l.id]?.dismissed === true;
+const rmOn = () => !!prefs.filters?.rm?.length;
+const restoreBtn = (l) => `<button type="button" class="adopt" data-restore="${esc(l.id)}">Restore</button>`;
 // A bot find becomes yours with edits[id].mine = true (synced like any edit). Un-adding sets false, never deletes: sync would re-add a deleted field.
 const isMine = (l) => !l.bot || edits[l.id]?.mine === true;
 /* Sizes (Big/Med/Small/N/A) aren't in the sheet: an owner choice lives in edits, otherwise we guess from the notes. */
@@ -272,7 +276,7 @@ function rowEl(l) {
   e.innerHTML = `${photoHtml(l)}<div class="info"><h3 data-ed="address">${title(l)}</h3>
     <div class="line">${priChip(l)}${priceHtml(l)}<span class="sub">${bedbath(l)}</span><span class="sub">${miHtml(l)}</span></div>
     ${chipsRow(l)}
-    ${notesHtml(l)}${listingLinks(l)}</div>${editBtn(l)}${fpBtn(l)}`;
+    ${notesHtml(l)}${listingLinks(l)}${isRemoved(l) ? restoreBtn(l) : ''}</div>${editBtn(l)}${fpBtn(l)}`;
   rowCache.set(l.id, e);
   return e;
 }
@@ -388,7 +392,8 @@ function passes(l) {
     && (!f.ai?.length || !!aiWhy(l) === (f.ai[0] === 'only')) && (!f.ys?.length || l.sharedOn === (f.ys[0] === 'shared'))
     && (!f.rv?.length || needsCheck(l));
 }
-const sortedFiltered = () => sortItems(listings.filter(passes));
+const listPool = () => (rmOn() ? removed : listings);
+const sortedFiltered = () => sortItems(listPool().filter(passes));
 // Shared by the List view and the map's list.
 function sortItems(items) {
   const { key, dir } = prefs.sort;
@@ -406,13 +411,15 @@ function sortItems(items) {
     .map(([l]) => l);
 }
 function emptyText(filteredOut) {
+  if (rmOn()) return 'Nothing removed. Turn off the <b>Removed</b> filter to see your listings.';
   return filteredOut ? 'No listings match these filters. Tap an active filter to clear it.'
     : 'No listings yet. Tap <b>+ Add listing</b> in the top bar.';
 }
 function renderList() {
   const items = sortedFiltered();
   const list = $('#list');
-  $('#list-count').textContent = items.length === listings.length ? listings.length : `${items.length} of ${listings.length}`;
+  const pool = listPool();
+  $('#list-count').textContent = items.length === pool.length ? pool.length : `${items.length} of ${pool.length}`;
   flip(list, () => {
     const want = items.map(rowEl);
     $$(':scope > *', list).forEach((c) => { if (!want.includes(c)) c.remove(); });
@@ -420,7 +427,7 @@ function renderList() {
   });
   const empty = $('#list-empty');
   empty.hidden = items.length > 0 || (loading && !listings.length);
-  if (!empty.hidden) empty.innerHTML = emptyText(listings.length > 0);
+  if (!empty.hidden) empty.innerHTML = emptyText(pool.length > 0);
   syncSort();
 }
 function syncSort() {
@@ -437,11 +444,11 @@ function buildFilters() {
       `<button type="button" class="chip-btn" data-f="ys" data-v="${v}">${t}</button>`).join('')}</div>`
     + `<div class="grp"><span class="tool-label" style="min-width:0">AI</span>${[['hide', 'Hide AI'], ['only', 'Only AI']].map(([v, t]) =>
       `<button type="button" class="chip-btn" data-f="ai" data-v="${v}">${t}</button>`).join('')}</div>`
-    + `<div class="grp"><button type="button" class="chip-btn" data-c="maybe" data-f="rv" data-v="on">⚠ To check</button></div>`;
+    + `<div class="grp"><button type="button" class="chip-btn" data-c="maybe" data-f="rv" data-v="on">⚠ To check</button><button type="button" class="chip-btn" data-f="rm" data-v="on">Removed</button></div>`;
   $$('.filters').forEach((el) => { el.innerHTML = html; });
   syncFilters();
 }
-prefs.filters.ai ||= []; prefs.filters.ys ||= []; prefs.filters.pri ||= []; prefs.filters.rv ||= [];
+prefs.filters.ai ||= []; prefs.filters.ys ||= []; prefs.filters.pri ||= []; prefs.filters.rv ||= []; prefs.filters.rm ||= [];
 const syncFilters = () => {
   $$('.filters .chip-btn').forEach((b) => { const on = prefs.filters[b.dataset.f].includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   const n = Object.values(prefs.filters).reduce((a, v) => a + (v?.length || 0), 0), c = $('#mapf-n');
@@ -685,10 +692,10 @@ function popupHtml(l) {
     const ro = (k, name) => `<span class="chip ${l[k] ? l[k].toLowerCase() : 'unknown'}">${name}: ${l[k] || '?'}</span>`;
     return `<div class="pop bot" data-lid="${esc(l.id)}">${popPhotos(l)}<h4>${esc(l.address)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
     <div class="sub miline"><span class="botlbl">${l.saved ? 'From your StreetEasy saves' : 'Found by daily scan'}</span>${miHtml(l)}</div><div class="sub near"></div><div class="chips-row">${ro('yard', 'Yard')}${ro('basement', 'Basement')}</div>${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}${seNote(l)}
-    <div class="pfoot">${listingLinks(l)}${fpBtn(l)}<button type="button" class="unadopt" data-dismiss="${esc(l.id)}" title="Hide this find">Dismiss</button><button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button></div></div>`;
+    <div class="pfoot">${listingLinks(l)}${fpBtn(l)}${isRemoved(l) ? restoreBtn(l) : `<button type="button" class="unadopt" data-dismiss="${esc(l.id)}" title="Hide this find">Dismiss</button><button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button>`}</div></div>`;
   }
   return `<div class="pop" data-lid="${esc(l.id)}">${popPhotos(l)}<h4 data-ed="address">${title(l)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
-    <div class="sub miline">${priChip(l)}${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${notesHtml(l)}<div class="pfoot">${listingLinks(l)}<button type="button" class="unadopt" data-remove="${esc(l.id)}" title="Remove this listing">Remove</button>${fpBtn(l)}${editBtn(l)}</div></div>`;
+    <div class="sub miline">${priChip(l)}${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${notesHtml(l)}<div class="pfoot">${listingLinks(l)}${isRemoved(l) ? restoreBtn(l) : `<button type="button" class="unadopt" data-remove="${esc(l.id)}" title="Remove this listing">Remove</button>`}${fpBtn(l)}${editBtn(l)}</div></div>`;
 }
 function wirePopup(el) {
   $$('.ph[data-lb]', el).forEach((p) => p.addEventListener('click', (ev) => { ev.stopPropagation(); wireLb(p); }));
@@ -770,7 +777,7 @@ const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor
   ? `<span class="pin in${l.pri ? '' : ' blk'}" style="--c:${priColor(l.pri)}"></span>`
   : '<span class="pin sq in"></span>') + pillHtml(l) }); // bot find: a purple diamond (blue squares are the map's subway entrances)
 // What the map shows, per the Mine / Bot / Both switch. Things you added from the bot count as yours.
-const srcSet = () => (prefs.src === 'mine' ? listings : prefs.src === 'bot' ? bots : [...listings, ...bots]);
+const srcSet = () => (rmOn() ? removed : prefs.src === 'mine' ? listings : prefs.src === 'bot' ? bots : [...listings, ...bots]);
 const shownOnMap = () => srcSet().filter(passes);
 function ensureMap() {
   if (map) return;
@@ -951,7 +958,7 @@ function renderMini() {
   $('#map-count').textContent = shown.length === all ? all : `${shown.length} of ${all}`;
   const empty = $('#map-empty');
   empty.hidden = shown.length > 0 || loading;
-  empty.innerHTML = all ? emptyText(true) : prefs.src === 'bot' && listings.length ? 'No bot finds yet. The daily scan adds them at 4pm.' : emptyText(false);
+  empty.innerHTML = all || rmOn() ? emptyText(true) : prefs.src === 'bot' && listings.length ? 'No bot finds yet. The daily scan adds them at 4pm.' : emptyText(false);
   flip(list, () => {
     const want = shown.map(miniEl);
     $$(':scope > *', list).forEach((c) => { if (!want.includes(c)) c.remove(); });
@@ -1542,7 +1549,7 @@ dlg.addEventListener('cancel', (e) => { e.preventDefault(); closeDlg(); });
 dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDlg(); });
 $('#ed-cancel').addEventListener('click', closeDlg);
 $('#ed-reset').addEventListener('click', () => { resetEdits(editing); closeDlg(); });
-$('#ed-remove').addEventListener('click', () => { const id = editing?.id; closeDlg(); if (id) removeListing(id, true); });
+$('#ed-remove').addEventListener('click', () => { const id = editing?.id; closeDlg(); if (id) hideItem(id, 'Removed'); });
 form.addEventListener('input', validate);
 form.addEventListener('click', (e) => {
   const b = e.target.closest('.seg button');
@@ -1672,62 +1679,43 @@ document.addEventListener('click', (e) => {
   e.stopPropagation();
   markReviewed(b.dataset.reviewed, true);
 }, true);
-// Dismiss hides a bot find on every device (edits[id].dismissed, synced); Undo in the toast brings it back.
-let dismissedL = null;
-function dismiss(id, on) {
-  const l = on ? bots.find((x) => x.id === id) : dismissedL;
+// Dismiss (a bot find) and Remove (your listing) both set edits[id].dismissed, synced to every device. The item moves to
+// `removed`: the Removed filter shows it with a Restore button, and Undo in the toast restores it straight away.
+const fadeOut = [{ transform: 'none', opacity: 1 }, { transform: 'scale(.3)', opacity: 0 }];
+function hideItem(id, msg) {
+  const l = listings.find((x) => x.id === id) || bots.find((x) => x.id === id);
   if (!l) return;
-  edits[id] = { ...edits[id], dismissed: on }; store.set('edits', edits);
-  const m = markers.get(id);
-  if (on) {
-    bots = bots.filter((x) => x !== l); dismissedL = l;
-    if (m) {
-      m.closePopup();
-      const pin = $('.pin', m.getElement());
-      const a = pin?.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(.3)', opacity: 0 }], { duration: 220, easing: EASE, fill: 'forwards' });
-      const rm = () => { if (edits[id]?.dismissed !== true) return; markerLayer.removeLayer(m); markers.delete(id); layoutPills(); }; // Undo during the fade keeps it
-      if (a) a.onfinish = rm; else rm();
-    }
-    toast('Dismissed', () => dismiss(id, false));
-  } else {
-    bots = [...bots, l]; dismissedL = null;
-    const pin = m && $('.pin', m.getElement());
-    if (pin) pin.getAnimations().forEach((x) => x.cancel());
-    if (pin) pin.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: EASE }); // still fading out: grow it back
-    else syncMarkers(); // back on the map only if the Mine/Bot switch and filters show it
-  }
-  miniCache.delete(id); renderMini();
-}
-// Remove hides one of your listings on every device (same synced edits[id].dismissed flag as Dismiss); Undo in the toast brings it back.
-let removedL = null;
-function removeListing(id, on) {
-  const l = on ? listings.find((x) => x.id === id) : removedL;
-  if (!l) return;
-  edits[id] = { ...edits[id], dismissed: on }; store.set('edits', edits);
-  const m = markers.get(id);
+  edits[id] = { ...edits[id], dismissed: true }; store.set('edits', edits);
+  listings = listings.filter((x) => x !== l); bots = bots.filter((x) => x !== l); removed = [...removed, l];
   rowCache.delete(id); cardCache.delete(id); miniCache.delete(id);
-  if (on) {
-    listings = listings.filter((x) => x !== l); removedL = l;
-    if (m) {
-      m.closePopup();
-      const pin = $('.pin', m.getElement());
-      const a = pin?.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(.3)', opacity: 0 }], { duration: 220, easing: EASE, fill: 'forwards' });
-      const rm = () => { if (edits[id]?.dismissed !== true) return; markerLayer.removeLayer(m); markers.delete(id); layoutPills(); }; // Undo during the fade keeps it
-      if (a) a.onfinish = rm; else rm();
-    }
-    toast('Removed', () => removeListing(id, false));
-  } else {
-    listings = [...listings, l]; removedL = null;
-    const pin = m && $('.pin', m.getElement());
-    if (pin) { pin.getAnimations().forEach((x) => x.cancel()); pin.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: EASE }); }
+  const m = markers.get(id);
+  if (m) {
+    m.closePopup(); m.setPopupContent(popupHtml(l));
+    const a = $('.pin', m.getElement())?.animate(fadeOut, { duration: 220, easing: EASE, fill: 'forwards' });
+    const rm = () => { if (!isRemoved(l) || rmOn()) return; markerLayer.removeLayer(m); markers.delete(id); layoutPills(); }; // Undo during the fade keeps it
+    if (a) a.onfinish = rm; else rm();
   }
-  renderHeader(); renderList(); renderBoard(); renderMini(); syncMarkers();
+  renderHeader(); renderList(); renderBoard(); renderMini();
+  toast(msg, () => restoreItem(id, true));
+}
+function restoreItem(id, undo) {
+  const l = removed.find((x) => x.id === id);
+  if (!l) return;
+  edits[id] = { ...edits[id], dismissed: false }; store.set('edits', edits);
+  removed = removed.filter((x) => x !== l);
+  if (isMine(l)) listings = [...listings, l]; else bots = [...bots, l];
+  rowCache.delete(id); cardCache.delete(id); miniCache.delete(id);
+  const m = markers.get(id), pin = m && $('.pin', m.getElement());
+  if (m) { m.closePopup(); m.setPopupContent(popupHtml(l)); }
+  if (pin) { pin.getAnimations().forEach((x) => x.cancel()); if (undo) pin.animate(fadeOut.slice().reverse(), { duration: 220, easing: EASE }); } // still fading out: grow it back
+  renderHeader(); renderList(); renderBoard(); renderMini(); syncMarkers(); // under the Removed filter it leaves the view; otherwise it's back on the map
+  if (!undo) toast('Restored', () => hideItem(id, isMine(l) ? 'Removed' : 'Dismissed'));
 }
 document.addEventListener('click', (e) => {
-  const r = e.target.closest('[data-remove]');
+  const r = e.target.closest('[data-remove], [data-restore]');
   if (!r || Date.now() - lpAt < 900) return;
   e.stopPropagation();
-  removeListing(r.dataset.remove, true);
+  if (r.dataset.restore) restoreItem(r.dataset.restore); else hideItem(r.dataset.remove, 'Removed');
 }, true);
 const toastEl = document.createElement('div');
 toastEl.className = 'toast'; toastEl.hidden = true; toastEl.setAttribute('role', 'status');
@@ -1745,7 +1733,7 @@ function toast(msg, undo) {
 document.addEventListener('click', (e) => {
   const d = e.target.closest('[data-dismiss]');
   if (d && Date.now() - lpAt < 900) return; // a long-press just opened the menu: that release isn't a tap
-  if (d) { e.stopPropagation(); dismiss(d.dataset.dismiss, true); }
+  if (d) { e.stopPropagation(); hideItem(d.dataset.dismiss, 'Dismissed'); }
 }, true);
 document.addEventListener('click', (e) => {
   const a = e.target.closest('[data-adopt], [data-unadopt]');
@@ -2029,7 +2017,8 @@ async function load() {
     }
     await Promise.all(withPlan.map((z) => loadPlan(z, extra[z].photos.length, `api/fp/${z}`)));
     next.forEach(refresh); // listings that just borrowed bot photos
-    listings = [...next, ...found.filter(isMine)].filter((l) => edits[l.id]?.dismissed !== true); // removed listings stay hidden (synced)
+    listings = [...next, ...found.filter(isMine)].filter((l) => !isRemoved(l)); // removed listings stay hidden (synced)
+    removed = [...next, ...found].filter(isRemoved);
     bots = found.filter((l) => !isMine(l) && edits[l.id]?.dismissed !== true); // dismissed finds stay hidden (synced)
     rowCache.clear(); cardCache.clear(); miniCache.clear();
     updatedAt = new Date(); loadError = null;
