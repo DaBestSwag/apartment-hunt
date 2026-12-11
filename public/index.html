@@ -45,6 +45,7 @@
 <main>
   <section id="view-list" class="view" hidden>
     <div class="toolbar">
+      <label class="lsearch"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Search address, notes, price" aria-label="Search listings" autocomplete="off" enterkeyhint="search"></label>
       <div class="tool-row">
         <span class="tool-label">Sort</span>
         <div class="chips scroll sort-chips" id="sort-chips">
@@ -103,6 +104,7 @@
           <button class="chip-btn fbtn" type="button" data-collapse="mapsort" aria-expanded="false">Sort</button>
           <button class="chip-btn fbtn" type="button" data-collapse="mapfilters" aria-expanded="false">Filters<span class="fn" id="mapf-n"></span></button>
         </div>
+        <label class="lsearch"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Search address, notes, price" aria-label="Search listings" autocomplete="off" enterkeyhint="search"></label>
         <div class="collapsible fbox" data-collapsible="mapsort" data-open="false"><div class="inner">
           <div class="tool-row sortrow"><div class="chips scroll sort-chips" id="map-sort-chips"></div><button type="button" class="btn icon sort-dir" id="map-sort-dir" aria-label="Toggle sort direction"></button></div>
         </div></div>
@@ -162,6 +164,12 @@
         <div class="add-options">
           <label class="fld"><span>Yard</span><select name="yard"><option value="">Unknown</option><option>Yes</option><option>Maybe</option><option>No</option></select></label>
           <label class="fld"><span>Basement</span><select name="basement"><option value="">Unknown</option><option>Yes</option><option>Maybe</option><option>No</option></select></label>
+        </div>
+        <div class="fld"><span>Priority</span><div class="seg" data-add="pri" style="--n:5"><span class="ind"></span><button type="button" data-y="P1">P1</button><button type="button" data-y="P2">P2</button><button type="button" data-y="P3">P3</button><button type="button" data-y="P4">P4</button><button type="button" data-y="">None</button></div></div>
+        <div class="add-sizes">
+          <div class="fld"><span>Yard size</span><div class="seg" data-add="ysize" style="--n:4"><span class="ind"></span><button type="button" data-y="Big">Big</button><button type="button" data-y="Med">Med</button><button type="button" data-y="Small">Small</button><button type="button" data-y="">?</button></div></div>
+          <div class="fld"><span>Basement size</span><div class="seg" data-add="bsize" style="--n:4"><span class="ind"></span><button type="button" data-y="Big">Big</button><button type="button" data-y="Med">Med</button><button type="button" data-y="Small">Small</button><button type="button" data-y="">?</button></div></div>
+          <div class="fld"><span>Living room size</span><div class="seg" data-add="lsize" style="--n:4"><span class="ind"></span><button type="button" data-y="Big">Big</button><button type="button" data-y="Med">Med</button><button type="button" data-y="Small">Small</button><button type="button" data-y="">?</button></div></div>
         </div>
         <label class="fld"><span>Notes</span><textarea name="notes" rows="2" maxlength="4000"></textarea></label>
       </div>

@@ -412,9 +412,12 @@ function renderHeader() {
 /* ---------- List view ---------- */
 const VAL = { Yes: 2, Maybe: 1, No: 0 };
 // One set of filters for the List tab and the map (pins + its side list).
+// Search box (map list and List view share it): every word typed must appear in the address, notes or price.
+let query = [];
+const matchesQuery = (l) => { if (!query.length) return true; const hay = `${l.address} ${l.notes || ''} ${l.priceRaw || ''} ${l.price || ''}`.toLowerCase().replace(/[#,]/g, ''); return query.every((w) => hay.includes(w)); };
 function passes(l) {
   const f = prefs.filters;
-  return (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement)) && (!f.pri.length || f.pri.includes(l.pri || 'Untagged'))
+  return matchesQuery(l) && (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement)) && (!f.pri.length || f.pri.includes(l.pri || 'Untagged'))
     && (!f.ai?.length || !!aiWhy(l) === (f.ai[0] === 'only')) && (!f.ys?.length || l.sharedOn === (f.ys[0] === 'shared'))
     && (!f.rv?.length || needsCheck(l));
 }
@@ -437,6 +440,7 @@ function sortItems(items) {
     .map(([l]) => l);
 }
 function emptyText(filteredOut) {
+  if (query.length) return `Nothing matches “${esc(query.join(' '))}”. Clear the search to see everything.`;
   if (rmOn()) return 'Nothing removed. Turn off the <b>Removed</b> filter to see your listings.';
   return filteredOut ? 'No listings match these filters. Tap an active filter to clear it.'
     : 'No listings yet. Tap <b>+ Add listing</b> in the top bar.';
@@ -487,6 +491,11 @@ $$('.filters').forEach((el) => el.addEventListener('click', (e) => {
   if (b.dataset.f === 'ai' || b.dataset.f === 'ys') { a.length = 0; if (i < 0) a.push(b.dataset.v); } else i < 0 ? a.push(b.dataset.v) : a.splice(i, 1);
   store.set('filters', prefs.filters);
   syncFilters(); renderList(); renderMini(); syncMarkers();
+}));
+$$('.lsearch input').forEach((inp, _, all) => inp.addEventListener('input', () => {
+  query = inp.value.toLowerCase().replace(/[#,$]/g, '').split(/\s+/).filter(Boolean);
+  all.forEach((o) => { if (o !== inp) o.value = inp.value; });
+  renderList(); renderMini(); syncMarkers();
 }));
 // The map's list gets the same sort controls as the List view; one saved sort drives both.
 $('#map-sort-chips').innerHTML = $('#sort-chips').innerHTML;
@@ -2082,8 +2091,12 @@ function closeAdd() {
   else finish();
 }
 
+// Priority and sizes in the Add form: saved as your edits on the new listing ("?" / None = not set; sizes then come from the notes).
+const addSegs = () => $$('.seg[data-add]', addForm);
+addForm.addEventListener('click', (e) => { const b = e.target.closest('.seg[data-add] button'); if (b) setSeg(b.closest('.seg'), 'y', b.dataset.y); });
 $('#add').addEventListener('click', () => {
   addForm.reset();
+  addSegs().forEach((s) => setSeg(s, 'y', ''));
   pendingSource = null; lookupGen++; touched.clear(); setStatus('');
   addDetails.hidden = true;
   addSave.textContent = 'Review details';
@@ -2167,6 +2180,8 @@ addForm.addEventListener('submit', async (event) => {
     addSave.textContent = 'Save listing';
   }
   const listing = fromCloudListing(saved);
+  const picked = Object.fromEntries(addSegs().map((s) => [s.dataset.add, $('.on', s)?.dataset.y || '']).filter(([, v]) => v));
+  if (Object.keys(picked).length) { edits[listing.id] = { ...edits[listing.id], ...picked }; store.set('edits', edits); }
   await withLookup(listing); // its photos and pin show right away, not only after a reload
   initListing(listing);
   const bot = bots.find((item) => sameSource(item, source));

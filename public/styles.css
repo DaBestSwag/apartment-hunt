@@ -112,6 +112,13 @@ body.mapmode main { padding-bottom: 16px; }
 .hint { color: var(--muted); font-size: 13px; min-height: 18px; }
 
 .section-head { display: flex; align-items: center; gap: 6px; margin: 6px 0 8px; }
+/* Search box: list and map share one query. */
+.lsearch { position: relative; display: flex; align-items: center; margin: 0 0 8px; }
+.lsearch svg { position: absolute; left: 11px; color: #8e8e93; pointer-events: none; }
+.lsearch input { width: 100%; height: 38px; border: 0; border-radius: 11px; padding: 0 12px 0 34px; background: var(--fill); color: var(--text); font: 500 16px var(--font); outline: none; transition: box-shadow .2s var(--ease); }
+.lsearch input:focus { box-shadow: 0 0 0 2px var(--accent); }
+.lsearch input::placeholder { color: #8e8e93; }
+.toolbar > .lsearch { margin: 0; max-width: 420px; }
 .section-head h2 { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
 .badge { color: var(--muted); font-weight: 600; font-size: 14px; margin-left: 4px; }
 .collapse {
@@ -227,6 +234,7 @@ body.mapmode main { padding-bottom: 16px; }
 .trio .fld { gap: 5px; }
 .add-details { display: grid; gap: 12px; animation: dlg-in .2s var(--ease); }
 .add-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.add-sizes { display: grid; gap: 10px; }
 .add-options select { width: 100%; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 12px; background: var(--fill); color: var(--text); font: 16px var(--font); }
 #add-save { min-width: 132px; }
 .edlg .seg { flex: none; width: 100%; min-width: 0; }
