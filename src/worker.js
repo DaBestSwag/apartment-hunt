@@ -65,11 +65,21 @@ async function listings(req, env) {
    PUT  /api/lookup/<id>           -> the helper's result, Bearer LOOKUP_TOKEN */
 const DAY = 86400000;
 const lookupId = (id) => /^\d{1,20}$/.test(id) || /^se:\/(?:building\/[\w-]+(?:\/[\w-]+)?|(?:rental|sale)\/\d+)$/.test(id);
-const helperOk = (req, env) => !!env.LOOKUP_TOKEN && req.headers.get('authorization') === `Bearer ${env.LOOKUP_TOKEN}`;
+// A home computer's helper: the PC's password (secret LOOKUP_TOKEN), or a password whose SHA-256 fingerprint is listed in HELPER_HASHES
+// (wrangler.jsonc vars, comma-separated). A fingerprint can sit in the repo safely; the Mac keeps its own password and never sends it.
+async function helperOk(req, env) {
+  const m = (req.headers.get('authorization') || '').match(/^Bearer (\S{20,200})$/);
+  if (!m) return false;
+  if (env.LOOKUP_TOKEN && m[1] === env.LOOKUP_TOKEN) return true;
+  const hashes = String(env.HELPER_HASHES || '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
+  if (!hashes.length) return false;
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[1])));
+  return hashes.includes([...d].map((x) => x.toString(16).padStart(2, '0')).join(''));
+}
 async function lookups(req, env, url) {
   const queue = async () => ((await env.STATE.get('lk.queue', 'json')) || []).filter((q) => Date.now() - q.t < 120000); // a request nobody took in 2 minutes is dropped
   if (url.pathname === '/api/lookup-queue') {
-    if (!helperOk(req, env)) return json({ error: 'auth' }, 401);
+    if (!(await helperOk(req, env))) return json({ error: 'auth' }, 401);
     return json(await queue());
   }
   if (url.pathname === '/api/lookup' && req.method === 'POST') {
@@ -90,7 +100,7 @@ async function lookups(req, env, url) {
   const m = [null, id];
   if (req.method === 'GET') return json((await env.STATE.get('lk:' + m[1], 'json')) || { state: 'none' });
   if (req.method !== 'PUT') return json({ error: 'method' }, 405);
-  if (!helperOk(req, env)) return json({ error: 'auth' }, 401);
+  if (!(await helperOk(req, env))) return json({ error: 'auth' }, 401);
   let r; try { r = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
   const s = (v, n) => (typeof v === 'string' ? v.slice(0, n) : ''), num = (v) => (Number.isFinite(v) ? v : null);
   const out = r?.error ? { state: 'done', error: s(r.error, 200), t: Date.now() } : {
@@ -108,7 +118,7 @@ export default {
     if (url.pathname === '/api/status') {
       if (req.method === 'GET') return json((await env.STATE.get('status', 'json')) || {});
       if (req.method !== 'PUT') return json({ error: 'method' }, 405);
-      if (!helperOk(req, env)) return json({ error: 'auth' }, 401);
+      if (!(await helperOk(req, env))) return json({ error: 'auth' }, 401);
       let b; try { b = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
       if (!record(b, (v, k) => /^\d{1,20}$/.test(k) && record(v, () => true) && isText(v.s) && v.s.length <= 40 && Number.isFinite(v.t))) return json({ error: 'bad shape' }, 400);
       try { await env.STATE.put('status', JSON.stringify(b)); } catch { return json({ error: 'storage' }, 503); }
