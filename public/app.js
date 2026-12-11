@@ -1469,12 +1469,10 @@ function openChipPop(chip) {
   if (cpopFor?.chip === chip) return closeChipPop();
   const pri = k === 'pri', f = FC[k], groups = []; // [field, [[value, label]...]]; a line between groups
   if (pri) groups.push(['pri', [...PRI.map((v) => [v, v]), ['', 'Untagged']]]);
-  else {
-    if (k !== 'lsize') groups.push([k, [...(f.sz ? YNM : ['Yes', 'No']).map((v) => [v, v]), ['', f.sz ? 'Clear' : 'Not sure']]]);
-    if (f.sz) groups.push([f.sz, SIZES.map((v) => [v, v])]);
-  }
+  else if (f.sz) groups.push([f.sz, SIZES.map((v) => [v, v])]); // yard / basement / living room: just the size (a yard size also means Yes, N/A means none)
+  else groups.push([k, [['Yes', 'Yes'], ['No', 'No'], ['', 'Not sure']]]);
   const dot = (gk, v) => (gk === 'pri' ? priDot(v) : `<span class="dotc" style="--c:${SZ.includes(gk) ? SZT[v]?.[0] || 'var(--unk)' : v ? colorVar(v) : 'transparent'}"></span>`);
-  cpop.innerHTML = groups.map(([gk, opts]) => opts.map(([v, t]) => `<button type="button" role="menuitem" data-k="${gk}" data-v="${v}" class="${(gk === 'pri' ? v === l.pri : v && v === l[gk]) ? 'on' : ''}"${gk !== 'pri' && !v && !l[gk] ? ' disabled' : ''}>`
+  cpop.innerHTML = groups.map(([gk, opts]) => opts.map(([v, t]) => `<button type="button" role="menuitem" data-k="${gk}" data-v="${v}" class="${(gk === 'pri' ? v === l.pri : FC[k]?.sz && k !== 'lsize' ? (l[k] === 'No' ? v === 'N/A' : l[k] === 'Yes' && v !== 'N/A' && v === l[gk]) : v && v === l[gk]) ? 'on' : ''}"${gk !== 'pri' && !v && !l[gk] ? ' disabled' : ''}>`
     + `${dot(gk, v)}${t}${ck}</button>`).join('')).join('<div class="cpsep" role="separator"></div>');
   cpopFor = { l, k, chip };
   cpop.hidden = false;
@@ -1497,9 +1495,10 @@ function closeChipPop() {
 cpop.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-v]');
   if (!b || b.disabled || !cpopFor) return;
-  const { l } = cpopFor;
+  const { l, k } = cpopFor, v = b.dataset.v, vals = { [b.dataset.k]: v };
+  if (FC[k]?.sz && k !== 'lsize') vals[k] = v === 'N/A' ? 'No' : 'Yes'; // picking a yard/basement size settles whether there is one
   closeChipPop();
-  saveEdits(l, { [b.dataset.k]: b.dataset.v });
+  saveEdits(l, vals);
 });
 document.addEventListener('pointerdown', (e) => { if (cpopFor && !cpop.contains(e.target) && !e.target.closest('.chip.edit')) closeChipPop(); }, true);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeChipPop(); });
