@@ -688,7 +688,7 @@ function popupHtml(l) {
     <div class="pfoot">${listingLinks(l)}${fpBtn(l)}<button type="button" class="unadopt" data-dismiss="${esc(l.id)}" title="Hide this find">Dismiss</button><button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button></div></div>`;
   }
   return `<div class="pop" data-lid="${esc(l.id)}">${popPhotos(l)}<h4 data-ed="address">${title(l)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
-    <div class="sub miline">${priChip(l)}${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${notesHtml(l)}<div class="pfoot">${listingLinks(l)}${l.bot ? `<button type="button" class="unadopt" data-unadopt="${esc(l.id)}" title="Move back to the bot finds">Remove</button>` : ''}${fpBtn(l)}${editBtn(l)}</div></div>`;
+    <div class="sub miline">${priChip(l)}${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${notesHtml(l)}<div class="pfoot">${listingLinks(l)}<button type="button" class="unadopt" data-remove="${esc(l.id)}" title="Remove this listing">Remove</button>${fpBtn(l)}${editBtn(l)}</div></div>`;
 }
 function wirePopup(el) {
   $$('.ph[data-lb]', el).forEach((p) => p.addEventListener('click', (ev) => { ev.stopPropagation(); wireLb(p); }));
@@ -1542,6 +1542,7 @@ dlg.addEventListener('cancel', (e) => { e.preventDefault(); closeDlg(); });
 dlg.addEventListener('click', (e) => { if (e.target === dlg) closeDlg(); });
 $('#ed-cancel').addEventListener('click', closeDlg);
 $('#ed-reset').addEventListener('click', () => { resetEdits(editing); closeDlg(); });
+$('#ed-remove').addEventListener('click', () => { const id = editing?.id; closeDlg(); if (id) removeListing(id, true); });
 form.addEventListener('input', validate);
 form.addEventListener('click', (e) => {
   const b = e.target.closest('.seg button');
@@ -1697,6 +1698,37 @@ function dismiss(id, on) {
   }
   miniCache.delete(id); renderMini();
 }
+// Remove hides one of your listings on every device (same synced edits[id].dismissed flag as Dismiss); Undo in the toast brings it back.
+let removedL = null;
+function removeListing(id, on) {
+  const l = on ? listings.find((x) => x.id === id) : removedL;
+  if (!l) return;
+  edits[id] = { ...edits[id], dismissed: on }; store.set('edits', edits);
+  const m = markers.get(id);
+  rowCache.delete(id); cardCache.delete(id); miniCache.delete(id);
+  if (on) {
+    listings = listings.filter((x) => x !== l); removedL = l;
+    if (m) {
+      m.closePopup();
+      const pin = $('.pin', m.getElement());
+      const a = pin?.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(.3)', opacity: 0 }], { duration: 220, easing: EASE, fill: 'forwards' });
+      const rm = () => { if (edits[id]?.dismissed !== true) return; markerLayer.removeLayer(m); markers.delete(id); layoutPills(); }; // Undo during the fade keeps it
+      if (a) a.onfinish = rm; else rm();
+    }
+    toast('Removed', () => removeListing(id, false));
+  } else {
+    listings = [...listings, l]; removedL = null;
+    const pin = m && $('.pin', m.getElement());
+    if (pin) { pin.getAnimations().forEach((x) => x.cancel()); pin.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: EASE }); }
+  }
+  renderHeader(); renderList(); renderBoard(); renderMini(); syncMarkers();
+}
+document.addEventListener('click', (e) => {
+  const r = e.target.closest('[data-remove]');
+  if (!r || Date.now() - lpAt < 900) return;
+  e.stopPropagation();
+  removeListing(r.dataset.remove, true);
+}, true);
 const toastEl = document.createElement('div');
 toastEl.className = 'toast'; toastEl.hidden = true; toastEl.setAttribute('role', 'status');
 document.body.appendChild(toastEl);
@@ -1997,7 +2029,7 @@ async function load() {
     }
     await Promise.all(withPlan.map((z) => loadPlan(z, extra[z].photos.length, `api/fp/${z}`)));
     next.forEach(refresh); // listings that just borrowed bot photos
-    listings = [...next, ...found.filter(isMine)];
+    listings = [...next, ...found.filter(isMine)].filter((l) => edits[l.id]?.dismissed !== true); // removed listings stay hidden (synced)
     bots = found.filter((l) => !isMine(l) && edits[l.id]?.dismissed !== true); // dismissed finds stay hidden (synced)
     rowCache.clear(); cardCache.clear(); miniCache.clear();
     updatedAt = new Date(); loadError = null;
