@@ -747,3 +747,4 @@ body.mapmode main { padding-bottom: 16px; }
 .chip.shared { padding: 0 6px; }
 .cpop .cpsep { height: 1px; margin: 4px 8px; background: var(--line); }
 .fchip .nosz { opacity: .45; font-weight: 600; }
+.relisttag { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: rgba(48,209,88,.16); color: #30d158; font-size: 11.5px; font-weight: 700; }

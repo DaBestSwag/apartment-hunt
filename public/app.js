@@ -265,15 +265,17 @@ const trashIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" s
 const editBtn = (l) => `<button type="button" class="edit-btn" data-edit="${esc(l.id)}" aria-label="Edit listing">${pencil}</button>`;
 const fpIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 10h7M14 3v6h7M10 21v-6M14 15h7"/></svg>';
 const fpBtn = (l) => (planOf(l) ? `<button type="button" class="fp-btn" data-fp="${esc(l.id)}" aria-label="Floor plan: ${esc(l.address)}" title="Floor plan">${fpIcon}</button>` : '');
-const FLAGS = ['mine', 'dismissed', 'reviewed']; // not edits to the listing itself
+const FLAGS = ['mine', 'dismissed', 'reviewed', 'backSeen', 'relistSeen']; // not edits to the listing itself
 const isEdited = (l) => Object.entries(edits[l.id] || {}).some(([k, v]) => v != null && !FLAGS.includes(k));
 const edMark = (l) => (isEdited(l) ? '<span class="edmark" title="Reset edits in Edit listing" role="img" aria-label="Edited listing"></span>' : '');
 const aiChip = (l) => { const w = aiWhy(l); return w ? `<span class="aichip" title="${esc(w)}" role="img" aria-label="AI warning: ${esc(w)}">⚠ AI</span>` : ''; };
 const title = (l) => `${aiChip(l)}${esc(l.address)}${edMark(l)}`;
 // Off market: the price says so, or the computer's status check found it no longer for rent on Zillow (/api/status). Shown as a red X on the pin.
 let zstatus = {};
-const isOff = (l) => /off.?market|rented/i.test(l.priceRaw || '') || (!!l.zpid && !!zstatus[l.zpid] && !/^(FOR_RENT|FOR_SALE|UNKNOWN)$/.test(zstatus[l.zpid].s));
-const priceHtml = (l) => (l.price != null ? `<span class="price" data-ed="price">${esc(l.priceRaw)}</span>${isOff(l) ? '<span class="offtag">Off market</span>' : ''}` : `<span class="price off" data-ed="price">${esc(l.priceRaw || 'No price')}</span>`);
+// A relisted listing (l.relist: the same apartment back on Zillow under a new ID) goes by the new listing's status.
+const isOff = (l) => { const z = l.relist?.zpid || l.zpid; return /off.?market|rented/i.test(l.priceRaw || '') || (!!z && !!zstatus[z] && !/^(FOR_RENT|FOR_SALE|UNKNOWN)$/.test(zstatus[z].s)); };
+const relistTag = (l) => (l.relist && !isOff(l) ? `<span class="relisttag" title="Back on Zillow as ${esc(l.relist.address)}">Relisted</span>` : '');
+const priceHtml = (l) => (l.price != null ? `<span class="price" data-ed="price">${esc(l.priceRaw)}</span>${isOff(l) ? '<span class="offtag">Off market</span>' : relistTag(l)}` : `<span class="price off" data-ed="price">${esc(l.priceRaw || 'No price')}</span>`);
 const bedbath = (l) => {
   const r = l.rooms != null ? `${l.rooms} bd` : l.roomsRaw ? esc(l.roomsRaw) : '';
   const b = l.baths != null ? `${l.baths} ba` : l.bathsRaw ? esc(l.bathsRaw) : '';
@@ -1816,6 +1818,16 @@ fpStage.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key ===
 
 /* ---------- Bot finds ---------- */
 // One /api/bot entry -> the same shape toListings makes, flagged .bot. Its "why" (what the scan saw) shows as the notes.
+// The listing a bot find re-lists: at least 3 shared photos, and at least half of the smaller photo set (one shared building shot isn't enough).
+function relistOf(b, ls) {
+  const p = new Set(extra[b.zpid]?.photos || []);
+  if (p.size < 3) return null;
+  return ls.find((l) => {
+    const q = l.zpid && l.zpid !== b.zpid ? extra[l.zpid]?.photos || [] : [];
+    const n = q.filter((h) => p.has(h)).length;
+    return n >= 3 && n * 2 >= Math.min(p.size, q.length);
+  }) || null;
+}
 function botListing(b) {
   const zpid = String(b?.zpid || '').match(/^\d+$/)?.[0];
   if (!zpid) return null;
@@ -2281,6 +2293,10 @@ async function load() {
       if (!l) continue;
       if (!extra[l.zpid]?.photos?.length) extra[l.zpid] = { ...extra[l.zpid], photos: Array.isArray(b.photos) ? b.photos.filter((h) => /^[a-f0-9]{32}$/.test(h)) : [], lat: parseFloat(b.lat), lng: parseFloat(b.lng) };
       takeAm(l.zpid, b);
+      // Relisted: a find that shares most of its photos with one of your listings is that apartment back on Zillow under a new ID.
+      // It doesn't get its own pin: your listing takes its link and rent (your own edits still win) and its market status.
+      const was = !have.has(l.id) && !isMine(l) && relistOf(l, next);
+      if (was) { was.relist = l; was.base.link = l.link; if (l.priceRaw) was.base.price = l.priceRaw; continue; }
       if (!plans[l.zpid]) withPlan.push(l.zpid);
       if (have.has(l.id)) continue;
       have.add(l.id);
@@ -2295,6 +2311,11 @@ async function load() {
       const z = zstatus[l.zpid];
       if (!z?.back || !isRemoved(l) || edits[l.id]?.backSeen === String(z.back)) continue;
       edits[l.id] = { ...edits[l.id], dismissed: false, backSeen: String(z.back) };
+      backAgain.push(l);
+    }
+    for (const l of next) { // relisted: a removed listing comes back once per relisting, same as above
+      if (!l.relist || !isRemoved(l) || edits[l.id]?.relistSeen === l.relist.zpid) continue;
+      edits[l.id] = { ...edits[l.id], dismissed: false, relistSeen: l.relist.zpid };
       backAgain.push(l);
     }
     if (backAgain.length) store.set('edits', edits);
