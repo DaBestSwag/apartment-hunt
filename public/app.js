@@ -2030,27 +2030,27 @@ function guessFromText(desc) {
   const quote = hit ? `Listing says: "${hit.length > 220 ? hit.slice(0, 217) + '…' : hit}"` : '';
   return { yard, basement, quote };
 }
-function applyLookup(r) {
+function applyLookup(r, site) {
   const put = (n, v) => { if (v != null && v !== '' && !touched.has(n)) addFields[n].value = v; };
   put('address', r.address); put('price', r.price != null ? String(r.price) : ''); put('rooms', r.beds != null ? String(r.beds) : ''); put('baths', r.baths != null ? String(r.baths) : '');
   const g = guessFromText(r.desc || '');
   put('yard', g.yard); put('basement', g.basement); put('notes', g.quote);
   const off = r.status && !/FOR_RENT|FOR_SALE/.test(r.status);
   setStatus(off ? `Filled in from Zillow. Heads up: Zillow lists it as ${r.status.replace(/_/g, ' ').toLowerCase()}.` : 'Filled in from Zillow. Check it, then save.', off ? 'warn' : 'ok');
+  if (site === 'StreetEasy' && !off) setStatus('Filled in from the same apartment on Zillow. Check it, then save.', 'ok');
 }
 async function startLookup(source) {
   const gen = ++lookupGen;
-  if (source.site !== 'Zillow') return setStatus('StreetEasy links can\'t be read automatically yet. Fill in the details.', 'warn');
   setStatus('Looking it up on your computer…', 'busy');
   try {
     let r = await (await fetch('/api/lookup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: source.url }) })).json();
     for (let i = 0; r.state === 'pending' && i < 25; i++) { // about 30 seconds
       await new Promise((ok) => setTimeout(ok, 1200));
       if (gen !== lookupGen) return;
-      r = await (await fetch(`/api/lookup/${source.id}`, { cache: 'no-store' })).json();
+      r = await (await fetch(`/api/lookup/${encodeURIComponent(source.id)}`, { cache: 'no-store' })).json();
     }
     if (gen !== lookupGen) return;
-    if (r.state === 'done' && !r.error) applyLookup(r);
+    if (r.state === 'done' && !r.error) applyLookup(r, source.site);
     else setStatus(r.error ? `Couldn't read it: ${r.error}. Fill in the details.` : 'Your computers didn\'t answer (PC and Mac off or asleep?). Fill in the details.', 'warn');
   } catch { if (gen === lookupGen) setStatus('Couldn\'t reach the site to look it up. Fill in the details.', 'warn'); }
 }
@@ -2178,9 +2178,15 @@ async function load() {
     for (const record of Array.isArray(added) ? added : []) if (!initialIds.has(record.id)) next.push(fromCloudListing(record));
     extra = ex;
     // Listings added through the form: photos and map position from the computer's lookup (KV lk:<zpid>), when there was one.
-    const addedIds = new Set((Array.isArray(added) ? added : []).map((r) => r.id).filter((id) => /^\d+$/.test(id) && !extra[id]?.photos?.length));
-    await Promise.all([...addedIds].map(async (id) => {
-      try { const r = await (await fetch(`/api/lookup/${id}`)).json(); if (r.photos?.length) extra[id] = { ...extra[id], photos: r.photos, lat: r.lat, lng: r.lng }; } catch { /* no lookup: no photos, as before */ }
+    // A StreetEasy add takes the Zillow ID the lookup found, so it gets Zillow's photos too.
+    const addedIds = new Set((Array.isArray(added) ? added : []).map((r) => r.id));
+    await Promise.all(next.filter((l) => addedIds.has(l.id) && !extra[l.zpid]?.photos?.length).map(async (l) => {
+      try {
+        const r = await (await fetch(`/api/lookup/${encodeURIComponent(l.id)}`)).json();
+        if (!r.photos?.length || !r.zpid) return;
+        l.zpid ||= r.zpid;
+        if (l.zpid === r.zpid) extra[r.zpid] = { ...extra[r.zpid], photos: r.photos, lat: r.lat, lng: r.lng };
+      } catch { /* no lookup: no photos, as before */ }
     }));
     for (const [z, v] of Object.entries(seRaw || {})) if (v && typeof v === 'object') extra[z] = { ...extra[z], se: v };
     next.forEach(initListing);

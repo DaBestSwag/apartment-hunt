@@ -1,6 +1,7 @@
 // Reads Zillow listings for the site's Add form. Zillow blocks Cloudflare's servers but not a home connection, so this runs on
 // Evan's PC and Mac: every few seconds it asks the site for pasted links (GET /api/lookup-queue), reads each public listing page,
-// and sends back price, beds, baths, address, description, photos and coordinates (PUT /api/lookup/<zpid>).
+// and sends back price, beds, baths, address, description, photos and coordinates (PUT /api/lookup/<id>).
+// StreetEasy blocks scripts, so a StreetEasy link is looked up as the same address + unit on Zillow (same company, same listings).
 // Run: node scripts/lookup-helper.mjs   (token in ~/.apartment-hunt-lookup-token or AH_LOOKUP_TOKEN; same value as the worker's LOOKUP_TOKEN secret)
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -13,11 +14,29 @@ const auth = { authorization: `Bearer ${TOKEN}` };
 const EVERY = 4000; // ms between checks (each check is one storage read on the site; the free plan allows 100,000 a day)
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
-export async function readZillow(zpid) {
-  const r = await fetch(`https://www.zillow.com/homedetails/${zpid}_zpid/`, { redirect: 'follow', signal: AbortSignal.timeout(20000), headers: {
+export const readZillow = (zpid) => readZillowUrl(`https://www.zillow.com/homedetails/${zpid}_zpid/`);
+// StreetEasy /building/<number-street-...-borough>/<unit>  ->  Zillow's address search, which jumps straight to that unit's page.
+export function zillowUrlForStreetEasy(seUrl) {
+  const m = new URL(seUrl).pathname.match(/^\/building\/([\w-]+)\/([\w-]+)$/);
+  if (!m) return null; // a bare building or a /rental/<number> link has no unit address to search for
+  const words = m[1].split('-'), boroughs = ['brooklyn', 'queens', 'manhattan', 'bronx', 'ridgewood', 'staten'];
+  const b = words.findIndex((w) => boroughs.includes(w));
+  const street = b > 0 ? words.slice(0, b) : words, place = b > 0 ? words.slice(b) : ['brooklyn'];
+  return `https://www.zillow.com/homes/${[...street, m[2], ...place, 'ny'].join('-')}_rb/`;
+}
+export async function readStreetEasy(seUrl) {
+  const z = zillowUrlForStreetEasy(seUrl);
+  if (!z) return { error: 'That StreetEasy link has no unit address to look up' };
+  const out = await readZillowUrl(z);
+  return out.error === 'not a single listing' ? { error: "Couldn't find this apartment on Zillow" } : out;
+}
+async function readZillowUrl(url) {
+  const r = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(20000), headers: {
     'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
     accept: 'text/html,application/xhtml+xml', 'accept-language': 'en-US,en;q=0.9' } });
   if (!r.ok) return { error: `Zillow answered ${r.status}` };
+  const zpid = r.url.match(/(\d+)_zpid/)?.[1];
+  if (!zpid) return { error: 'not a single listing' }; // an address search that didn't land on one unit
   const html = await r.text();
   const raw = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)?.[1];
   if (!raw) return { error: /captcha|press & hold/i.test(html) ? 'Zillow asked for a robot check' : 'Zillow page had no listing data' };
@@ -26,7 +45,7 @@ export async function readZillow(zpid) {
   if (!p) return { error: 'Zillow page had no listing data' };
   const a = p.address || {};
   return {
-    address: [a.streetAddress, a.city && `${a.city}, ${a.state || ''} ${a.zipcode || ''}`.trim()].filter(Boolean).join(', '),
+    zpid, address: [a.streetAddress, a.city && `${a.city}, ${a.state || ''} ${a.zipcode || ''}`.trim()].filter(Boolean).join(', '),
     price: p.price ?? null, beds: p.bedrooms ?? null, baths: p.bathrooms ?? null, desc: p.description || '',
     lat: p.latitude ?? null, lng: p.longitude ?? null, status: p.homeStatus || '',
     photos: (p.responsivePhotos || p.originalPhotos || []).map((x) => (x.key || x.url || '').match(/[a-f0-9]{32}/)?.[0]).filter(Boolean),
@@ -36,11 +55,11 @@ export async function readZillow(zpid) {
 async function tick() {
   const q = await (await fetch(`${SITE}/api/lookup-queue`, { headers: auth, signal: AbortSignal.timeout(10000) })).json();
   if (!Array.isArray(q)) throw new Error(q?.error || 'bad queue');
-  for (const { zpid } of q) {
+  for (const { id, url } of q) {
     let out;
-    try { out = await readZillow(zpid); } catch (e) { out = { error: `Could not reach Zillow (${e.message})` }; }
-    log(zpid, out.error || `${out.address} $${out.price} ${out.beds}bd ${out.baths}ba, ${out.photos.length} photos`);
-    await fetch(`${SITE}/api/lookup/${zpid}`, { method: 'PUT', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(out) });
+    try { out = /^\d+$/.test(id) ? await readZillow(id) : await readStreetEasy(url); } catch (e) { out = { error: `Could not reach Zillow (${e.message})` }; }
+    log(id, out.error || `${out.address} $${out.price} ${out.beds}bd ${out.baths}ba, ${out.photos.length} photos`);
+    await fetch(`${SITE}/api/lookup/${encodeURIComponent(id)}`, { method: 'PUT', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(out) });
   }
 }
 
