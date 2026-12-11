@@ -279,7 +279,7 @@ const photoHtml = (l, size = thumb) => {
 
 // Why a yard is tagged shared, in plain sight under the notes: the listing's own words. Nothing when your own notes already say it
 // (the reason is right there), when you set Shared yourself, or when the tag is off.
-const sharedWhyHtml = (l) => (l.sharedOn && l.yard !== 'No' && l.sharedAuto && !l.sharedAuto.startsWith('Your notes') ? `${peopleSvg}<span>Shared yard · ${esc(l.sharedAuto)}</span>` : '');
+const sharedWhyHtml = (l) => (l.sharedOn && l.yard !== 'No' && l.sharedAuto && !l.sharedAuto.startsWith('Your notes') && !saidAlready(l.sharedAuto.replace(/^Listing says:\s*/i, ''), l.notes) ? `${peopleSvg}<span>Shared yard · ${esc(l.sharedAuto)}</span>` : '');
 const sharedNote = (l) => { const s = sharedWhyHtml(l); return `<p class="autonote${s ? '' : ' hid'}">${s}</p>`; };
 // Flagged where StreetEasy disagrees with the site, until you press Reviewed (edits[id].reviewed, synced like Dismiss).
 const needsCheck = (l) => { const r = extra[l.zpid]?.se?.review; return typeof r === 'string' && !!r && edits[l.id]?.reviewed !== true; };
@@ -287,12 +287,21 @@ const needsCheck = (l) => { const r = extra[l.zpid]?.se?.review; return typeof r
 const seNote = (l) => {
   const s = extra[l.zpid]?.se, list = (a) => (Array.isArray(a) ? a.map((x) => String(x).toLowerCase()).join(', ') : '');
   if (!streetEasyPath(l)) return '';
-  const parts = [s.private && `private outdoor space (${list(s.private)})`, s.shared && `shared outdoor space (${list(s.shared)})`, s.deal && `deal: ${s.deal}`].filter(Boolean);
   const flag = needsCheck(l), rv = flag ? `<b class="rv">⚠ Check: ${esc(s.review)}.</b> ` : '';
+  const before = `${l.notes} ${flag ? s.review : ''} ${l.sharedAuto || ''}`;
+  const parts = [s.private && `private outdoor space (${list(s.private)})`, s.shared && `shared outdoor space (${list(s.shared)})`, s.deal && `deal: ${s.deal}`].filter((x) => x && !saidAlready(x, before));
+  if (!parts.length && rv) return `<p class="autonote senote review" data-sid="${esc(l.id)}"><span>${rv}<button type="button" class="rv-btn" data-reviewed="${esc(l.id)}">Reviewed</button></span></p>`;
   const btn = flag ? ` <button type="button" class="rv-btn" data-reviewed="${esc(l.id)}">Reviewed</button>` : '';
   return parts.length ? `<p class="autonote senote${rv ? ' review' : ''}" data-sid="${esc(l.id)}"><span>${rv}StreetEasy lists: ${esc(parts.join(' · '))}${btn}</span></p>` : '';
 };
 const notesHtml = (l) => `<p class="notes${l.notes ? '' : ' empty'}" data-ed="notes">${l.notes ? esc(l.notes) : 'Add note'}</p>${sharedNote(l)}${seNote(l)}`; // empty = faint placeholder, double-click to add
+// Same words twice: an auto line whose words are already in your notes (or in a line above it) adds nothing.
+const words = (t) => String(t).toLowerCase().replace(/<[^>]*>/g, ' ').replace(/[^a-z0-9$]+/g, ' ').trim();
+const FILLER = new Set(['outdoor', 'space', 'lists', 'says', 'listing', 'the', 'a', 'an', 'and', 'of', 'with', 'in', 'deal']);
+const saidAlready = (line, before) => {
+  const have = new Set(words(before).split(' ')), need = words(line).split(' ').filter((w) => w && !FILLER.has(w));
+  return need.length > 0 && need.every((w) => have.has(w)); // every real word of it is already on screen above
+};
 const rowCache = new Map(), cardCache = new Map(), miniCache = new Map();
 function rowEl(l) {
   let e = rowCache.get(l.id);
@@ -899,20 +908,36 @@ function layoutPills() {
       if (r.width) taken.push([r.left - c.left + o0.x - 14, r.top - c.top + o0.y, r.right - c.left + o0.x, r.bottom - c.top + o0.y]);
     });
     const rank = (l) => (l.pri ? +l.pri[1] : isMine(l) ? 5 : 9);
-    items.map((o) => ({ ...o, pill: $('.pinpill', o.el) })).filter((o) => o.pill).sort((a, b) => rank(a.l) - rank(b.l)).forEach(({ pill, p, ox, oy }) => {
-      const w = pill.children.length * 17 + 6, h = 19, g = 14, x = p.x + ox, y = p.y + oy;
-      const spots = [[g, -h / 2], [-g - w, -h / 2], [-w / 2, g], [-w / 2, -g - h], [g - 2, g - 4], [g - 2, 4 - g - h], [2 - g - w, g - 4], [2 - g - w, 4 - g - h]];
-      const s = spots.find(([dx, dy]) => { const r = [x + dx - 1, y + dy - 1, x + dx + w + 1, y + dy + h + 1]; return !taken.some((t) => hit(r, t)); });
-      const [dx, dy] = s || spots[0];
-      pill.classList.toggle('off', !s);
-      pill.style.setProperty('--dx', dx + ox + 'px'); pill.style.setProperty('--dy', dy + oy + 'px');
+    // Spots in order: right, left, below, above, then corners. OPP[i] is the spot across the pin from spot i (where the rent pill goes).
+    const spotsFor = (w, h, g) => [[g, -h / 2], [-g - w, -h / 2], [-w / 2, g], [-w / 2, -g - h], [g - 2, g - 4], [g - 2, 4 - g - h], [2 - g - w, g - 4], [2 - g - w, 4 - g - h]];
+    const OPP = [1, 0, 3, 2, 7, 6, 5, 4];
+    const free = (x, y, w, h, [dx, dy]) => !taken.some((t) => hit([x + dx - 1, y + dy - 1, x + dx + w + 1, y + dy + h + 1], t));
+    const place = (el, x, y, w, h, ox, oy, s) => {
+      const [dx, dy] = s || [0, 0];
+      el.classList.toggle('off', !s);
+      el.style.setProperty('--dx', dx + ox + 'px'); el.style.setProperty('--dy', dy + oy + 'px');
       if (s) taken.push([x + dx, y + dy, x + dx + w, y + dy + h]);
+    };
+    items.map((o) => ({ ...o, pill: $('.pinpill', o.el), price: $('.pricepill', o.el) })).filter((o) => o.pill).sort((a, b) => rank(a.l) - rank(b.l)).forEach(({ pill, price, p, ox, oy }) => {
+      const w = pill.children.length * 17 + 6, h = 19, g = 14, x = p.x + ox, y = p.y + oy;
+      const spots = spotsFor(w, h, g), i = spots.findIndex((s) => free(x, y, w, h, s));
+      place(pill, x, y, w, h, ox, oy, spots[i] || spots[0]);
+      if (i < 0) pill.classList.add('off');
+      if (!price) return;
+      const pw = price.textContent.length * 6.6 + 10, ps = spotsFor(pw, h, g);
+      const want = i < 0 ? [1, 0, 3, 2] : [OPP[i], ...ps.keys()].filter((k) => k !== i); // across from the feature pill first
+      const k = want.find((j) => free(x, y, pw, h, ps[j]));
+      place(price, x, y, pw, h, ox, oy, k == null ? ps[want[0]] : ps[k]);
+      if (k == null) price.classList.add('off');
     });
   });
 }
+// Rent beside each pin, on the side away from its feature pill: $3,400 -> "$3.4k", $4,000 -> "$4k".
+const kPrice = (l) => (l.price > 0 ? '$' + (Math.round(l.price / 100) / 10).toString().replace(/\.0$/, '') + 'k' : '');
+const pricePillHtml = (l) => { const k = kPrice(l); return k ? `<span class="pricepill">${k}</span>` : ''; };
 const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: (isMine(l)
   ? `<span class="pin in${l.pri ? '' : ' blk'}" style="--c:${priColor(l.pri)}"></span>`
-  : '<span class="pin sq in"></span>') + (isOff(l) ? '<span class="pinx" aria-label="Off market"></span>' : '') + pillHtml(l) }); // bot find: a purple diamond (blue squares are the map's subway entrances)
+  : '<span class="pin sq in"></span>') + (isOff(l) ? '<span class="pinx" aria-label="Off market"></span>' : '') + pillHtml(l) + pricePillHtml(l) }); // bot find: a purple diamond (blue squares are the map's subway entrances)
 // What the map shows, per the Mine / Bot / Both switch. Things you added from the bot count as yours.
 const srcSet = () => (rmOn() ? removed : prefs.src === 'mine' ? listings : prefs.src === 'bot' ? bots : [...listings, ...bots]);
 const shownOnMap = () => srcSet().filter(passes);
@@ -1115,6 +1140,7 @@ function updateMarker(l, chipOnly) {
       pin.style.setProperty('--c', priColor(l.pri)); pin.classList.toggle('blk', !l.pri);
       const pill = $('.pinpill', m.getElement()), t = document.createElement('template'); t.innerHTML = pillHtml(l);
       if (pill && pill.innerHTML !== t.content.firstElementChild.innerHTML) pill.replaceWith(t.content.firstElementChild); // a size/yard edit recolours its icon
+      const pp = $('.pricepill', m.getElement()); if (pp && pp.textContent !== kPrice(l)) pp.textContent = kPrice(l); // a rent edit
     } else m.setIcon(pinIcon(l));
     const html = popupHtml(l), pop = m.isPopupOpen() && $('.pop', m.getPopup().getElement());
     if (!pop) { m.setPopupContent(html); return; }

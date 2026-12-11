@@ -665,6 +665,12 @@ body.mapmode main { padding-bottom: 16px; }
 .leaflet-marker-icon .pinpill { position: absolute; left: 11px; top: 11px; transform: translate(var(--dx, 14px), var(--dy, -9.5px)); display: flex; gap: 2px; padding: 2px 4px; border-radius: 999px;
   background: color-mix(in srgb, var(--card) 82%, transparent); box-shadow: 0 1px 4px rgba(0,0,0,.35); pointer-events: none; white-space: nowrap;
   transition: opacity .2s var(--ease), transform .2s var(--ease); }
+/* Rent pill: same material as the feature pill, on the opposite side of the pin */
+.leaflet-marker-icon .pricepill { position: absolute; left: 11px; top: 11px; transform: translate(var(--dx, -40px), var(--dy, -9.5px)); height: 19px; padding: 0 5px; border-radius: 999px; display: flex; align-items: center;
+  background: color-mix(in srgb, var(--card) 82%, transparent); box-shadow: 0 1px 4px rgba(0,0,0,.35); pointer-events: none; white-space: nowrap;
+  color: var(--text); font: 700 11px/1 var(--font); letter-spacing: -.01em; font-variant-numeric: tabular-nums; transition: opacity .2s var(--ease), transform .2s var(--ease); }
+.leaflet-marker-icon .pricepill.off, .map.far .leaflet-marker-icon .pricepill { opacity: 0; }
+.leaflet-marker-icon:hover .pricepill, .map.far .leaflet-marker-icon:hover .pricepill { opacity: 1; }
 .pinpill .fi { width: 15px; height: 15px; fill: none; stroke: var(--c); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .pinpill .fi.mb { stroke-dasharray: 2.5 2.5; stroke-width: 2; opacity: .85; }
 /* .off = no free spot beside its pin (layoutPills); .far = zoomed out. Hovering the pin shows it either way, on top. */
