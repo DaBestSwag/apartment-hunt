@@ -2220,6 +2220,8 @@ async function load() {
     next.forEach(initListing);
     // Existing listings win over duplicate bot finds but can still borrow their photos, coordinates and floor plans.
     const have = new Set(next.map((l) => l.id)), found = [], withPlan = [];
+    // Added listings get their floor plan the same way as bot finds: the nightly scan draws it into KV (fp:<zpid>, /api/fp/<zpid>).
+    for (const l of next) if (addedIds.has(l.id) && l.zpid && extra[l.zpid]?.photos?.length && !plans[l.zpid]) withPlan.push(l.zpid);
     for (const b of Array.isArray(botRaw) ? botRaw : []) {
       const l = botListing(b);
       if (!l) continue;

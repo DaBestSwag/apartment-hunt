@@ -149,6 +149,18 @@ if (process.argv[2] === '--bot') {
     res[b.zpid] = rec;
     console.log(`${b.zpid} ${b.address} pluto=${rec.pluto ? rec.pluto.matchedBy + '/' + rec.pluto.candidates + ' ' + rec.pluto.distM + 'm' : 'MISS'} photos=${rec.bigPhotos.length}`);
   }
+  // Listings Evan added with the Add form: photos, description and position come from the home computer's lookup (/api/lookup/<id>).
+  const site = 'https://apartment-hunt.evanhaacke.workers.dev';
+  for (const a of await (await fetch(`${site}/api/listings`)).json()) {
+    const lk = await (await fetch(`${site}/api/lookup/${encodeURIComponent(a.id)}`)).json().catch(() => ({}));
+    if (!lk.zpid || !lk.photos?.length || res[lk.zpid]) continue;
+    await sleep(600);
+    const rec = { added: true, address: lk.address || a.address, zillow: { description: lk.desc || '' }, beds: lk.beds, baths: lk.baths,
+      photos: lk.photos, bigPhotos: lk.photos.map((h) => `https://photos.zillowstatic.com/fp/${h}-uncropped_scaled_within_1536_1152.jpg`) };
+    try { rec.pluto = await findPluto(rec.address || '', +lk.lat, +lk.lng); } catch (err) { rec.pluto = null; rec.plutoError = err.message; }
+    res[lk.zpid] = rec;
+    console.log(`${lk.zpid} ${rec.address} (added) pluto=${rec.pluto ? rec.pluto.matchedBy + '/' + rec.pluto.candidates + ' ' + rec.pluto.distM + 'm' : 'MISS'} photos=${rec.bigPhotos.length}`);
+  }
   await writeFile(outFile, JSON.stringify(res, null, 1));
   console.log('wrote', outFile);
   process.exit(0);
