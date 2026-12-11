@@ -1,9 +1,27 @@
 {
+ "30628521": {
+  "path": "/building/428-irving-avenue-brooklyn/garden",
+  "private": [
+   "Backyard, per the listing text"
+  ]
+ },
  "216120744": {
   "path": "/building/1094-madison-street-brooklyn/1a",
   "private": [
    "Balcony"
   ]
+ },
+ "413282879": {
+  "path": "/building/-74-palmetto-street-brooklyn/4l",
+  "private": [
+   "Balcony",
+   "Roof deck",
+   "Roof rights"
+  ],
+  "shared": [
+   "Roof deck"
+  ],
+  "deal": "1 month free, 18-month lease (net $3,919)"
  },
  "446982752": {
   "path": "/building/1213-jefferson-avenue-brooklyn/1a",
@@ -40,7 +58,8 @@
   "private": [
    "Garden",
    "Terrace"
-  ]
+  ],
+  "deal": "2 months free, 12-month lease (net $3,208)"
  },
  "466482005": {
   "path": "/building/368-weirfield-street-brooklyn/1a",
@@ -56,6 +75,17 @@
   ],
   "shared": [
    "Courtyard"
+  ]
+ },
+ "466802598": {
+  "path": "/building/bower/515",
+  "private": [
+   "Roof rights"
+  ],
+  "shared": [
+   "Courtyard",
+   "Garden",
+   "Roof deck"
   ]
  },
  "466867575": {
@@ -110,6 +140,17 @@
   "path": "/building/417-suydam-street-brooklyn/1a",
   "private": [
    "Terrace"
+  ],
+  "deal": "1 month free, 10-month lease (net $3,690)"
+ },
+ "2069572543": {
+  "path": "/building/123-melrose-street-brooklyn/413",
+  "shared": [
+   "Courtyard",
+   "Deck",
+   "Garden",
+   "Patio",
+   "Roof deck"
   ]
  },
  "2076359107": {
@@ -126,6 +167,12 @@
   ],
   "review": "site says the yard is shared, StreetEasy lists a private garden"
  },
+ "2078599515": {
+  "path": "/building/211-himrod-street-brooklyn/1b",
+  "private": [
+   "Backyard, per the listing text"
+  ]
+ },
  "2078903058": {
   "path": "/building/609-seneca-avenue-ridgewood/1r",
   "private": [
@@ -137,6 +184,16 @@
   "path": "/building/22-starr-street-brooklyn/1b",
   "shared": [
    "Courtyard"
+  ],
+  "deal": "1.5 months free, 15-month lease (net $3,983)"
+ },
+ "2082403317": {
+  "path": "/building/54-noll-street-brooklyn/512",
+  "shared": [
+   "Deck",
+   "Garden",
+   "Patio",
+   "Roof deck"
   ]
  },
  "2082455378": {
@@ -149,7 +206,7 @@
   ]
  },
  "2082818907": {
-  "path": "/building/259-jefferson-street-brooklyn/1b",
+  "path": "/building/259-jefferson-street-brooklyn/1a",
   "private": [
    "Garden",
    "Terrace"
@@ -191,12 +248,10 @@
   ]
  },
  "2099036985": {
-  "path": "/building/145-bleecker-street-brooklyn/1r",
-  "private": [
-   "Terrace"
-  ],
+  "path": "/building/145-bleecker-street-brooklyn/1l",
   "shared": [
-   "Courtyard"
+   "Courtyard",
+   "Backyard shared with only 1 neighbor"
   ]
  },
  "2099156016": {

@@ -256,7 +256,7 @@ const needsCheck = (l) => { const r = extra[l.zpid]?.se?.review; return typeof r
 const seNote = (l) => {
   const s = extra[l.zpid]?.se, list = (a) => (Array.isArray(a) ? a.map((x) => String(x).toLowerCase()).join(', ') : '');
   if (!streetEasyPath(l)) return '';
-  const parts = [s.private && `private outdoor space (${list(s.private)})`, s.shared && `shared outdoor space (${list(s.shared)})`].filter(Boolean);
+  const parts = [s.private && `private outdoor space (${list(s.private)})`, s.shared && `shared outdoor space (${list(s.shared)})`, s.deal && `deal: ${s.deal}`].filter(Boolean);
   const flag = needsCheck(l), rv = flag ? `<b class="rv">⚠ Check: ${esc(s.review)}.</b> ` : '';
   const btn = flag ? ` <button type="button" class="rv-btn" data-reviewed="${esc(l.id)}">Reviewed</button>` : '';
   return parts.length ? `<p class="autonote senote${rv ? ' review' : ''}" data-sid="${esc(l.id)}"><span>${rv}StreetEasy lists: ${esc(parts.join(' · '))}${btn}</span></p>` : '';
