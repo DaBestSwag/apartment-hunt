@@ -1,4 +1,4 @@
-import { addedListing } from '../public/listing-source.js';
+import { addedListing, listingSource } from '../public/listing-source.js';
 
 // Apartment Hunt worker: serves the static site, adds sync.js to the page, and stores listings and edits.
 // GET /api/state  -> { data, ts } (anyone with the link can read; the site is public anyway)
@@ -57,9 +57,52 @@ async function listings(req, env) {
   return json(listing, 201);
 }
 
+/* Link lookups. Zillow blocks Cloudflare's servers, so the Add form asks Evan's own computer to read the listing:
+   POST /api/lookup {url}          -> queues the Zillow ID (KV "lk:<zpid>" + list "lk.queue"); a fresh earlier result comes straight back
+   GET  /api/lookup/<zpid>         -> { state: 'pending' | 'done' | 'none', ...details } (the form polls this)
+   GET  /api/lookup-queue          -> pending IDs, for the helper (scripts/lookup-helper.mjs), Bearer LOOKUP_TOKEN
+   PUT  /api/lookup/<zpid>         -> the helper's result, Bearer LOOKUP_TOKEN */
+const DAY = 86400000;
+const helperOk = (req, env) => !!env.LOOKUP_TOKEN && req.headers.get('authorization') === `Bearer ${env.LOOKUP_TOKEN}`;
+async function lookups(req, env, url) {
+  const queue = async () => ((await env.STATE.get('lk.queue', 'json')) || []).filter((q) => Date.now() - q.t < 120000); // a request nobody took in 2 minutes is dropped
+  if (url.pathname === '/api/lookup-queue') {
+    if (!helperOk(req, env)) return json({ error: 'auth' }, 401);
+    return json(await queue());
+  }
+  if (url.pathname === '/api/lookup' && req.method === 'POST') {
+    let body; try { body = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
+    const src = listingSource(body?.url);
+    if (!src || src.site !== 'Zillow') return json({ error: 'Only Zillow links can be looked up.' }, 400);
+    const have = await env.STATE.get('lk:' + src.id, 'json');
+    if (have?.state === 'done' && Date.now() - have.t < DAY) return json(have);
+    const q = (await queue()).filter((x) => x.zpid !== src.id);
+    q.push({ zpid: src.id, t: Date.now() });
+    await env.STATE.put('lk.queue', JSON.stringify(q.slice(-20)));
+    await env.STATE.put('lk:' + src.id, JSON.stringify({ state: 'pending', t: Date.now() }), { expirationTtl: 30 * 86400 });
+    return json({ state: 'pending', zpid: src.id });
+  }
+  const m = url.pathname.match(/^\/api\/lookup\/(\d{1,20})$/);
+  if (!m) return json({ error: 'not found' }, 404);
+  if (req.method === 'GET') return json((await env.STATE.get('lk:' + m[1], 'json')) || { state: 'none' });
+  if (req.method !== 'PUT') return json({ error: 'method' }, 405);
+  if (!helperOk(req, env)) return json({ error: 'auth' }, 401);
+  let r; try { r = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
+  const s = (v, n) => (typeof v === 'string' ? v.slice(0, n) : ''), num = (v) => (Number.isFinite(v) ? v : null);
+  const out = r?.error ? { state: 'done', error: s(r.error, 200), t: Date.now() } : {
+    state: 'done', zpid: m[1], address: s(r?.address, 240), price: num(r?.price), beds: num(r?.beds), baths: num(r?.baths), desc: s(r?.desc, 6000),
+    lat: num(r?.lat), lng: num(r?.lng), status: s(r?.status, 40), photos: Array.isArray(r?.photos) ? r.photos.filter((h) => /^[a-f0-9]{32}$/.test(h)).slice(0, 80) : [], t: Date.now() };
+  await env.STATE.put('lk:' + m[1], JSON.stringify(out), { expirationTtl: 30 * 86400 });
+  await env.STATE.put('lk.queue', JSON.stringify((await queue()).filter((x) => x.zpid !== m[1])));
+  return json({ ok: true });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === '/api/lookup' || url.pathname === '/api/lookup-queue' || url.pathname.startsWith('/api/lookup/')) {
+      try { return await lookups(req, env, url); } catch { return json({ error: 'storage' }, 503); }
+    }
     if (url.pathname === '/api/listings') {
       try { return await listings(req, env); } catch { return json({ error: 'Cloudflare could not load or save the listings. Try again.' }, 503); }
     }

@@ -2014,6 +2014,46 @@ function renderAll() {
 const addDialog = $('#add-dlg'), addForm = $('form', addDialog), addFields = addForm.elements;
 const addDetails = $('.add-details', addDialog), addSave = $('#add-save'), addError = $('#add-error');
 let pendingSource = null, savingListing = false;
+/* Fill the form from the listing itself. Zillow blocks the site's server, so the request goes to Evan's PC/Mac
+   (scripts/lookup-helper.mjs), which reads the page and answers within seconds. Fields you've typed in are never overwritten. */
+const addStatus = $('#add-status');
+let lookupGen = 0;
+const touched = new Set();
+['address', 'price', 'rooms', 'baths', 'yard', 'basement', 'notes'].forEach((n) => addFields[n].addEventListener('input', () => touched.add(n)));
+const setStatus = (msg, kind = '') => { addStatus.hidden = !msg; addStatus.textContent = msg; addStatus.className = 'add-status' + (kind ? ' ' + kind : ''); };
+function guessFromText(desc) {
+  const sentences = desc.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+/);
+  const yardRe = /\b(back ?yard|yard|garden|patio|courtyard|outdoor space|terrace)\b/i;
+  const hit = sentences.find((x) => yardRe.test(x));
+  const yard = !hit ? '' : /\bprivate\b[^.]{0,30}\b(back ?yard|yard|garden|patio|outdoor)/i.test(desc) || /\bback ?yard\b/i.test(hit) && !/\bshared\b/i.test(hit) ? 'Yes' : 'Maybe';
+  const basement = /\b(basement|cellar)\b/i.test(desc) ? 'Maybe' : '';
+  const quote = hit ? `Listing says: "${hit.length > 220 ? hit.slice(0, 217) + '…' : hit}"` : '';
+  return { yard, basement, quote };
+}
+function applyLookup(r) {
+  const put = (n, v) => { if (v != null && v !== '' && !touched.has(n)) addFields[n].value = v; };
+  put('address', r.address); put('price', r.price != null ? String(r.price) : ''); put('rooms', r.beds != null ? String(r.beds) : ''); put('baths', r.baths != null ? String(r.baths) : '');
+  const g = guessFromText(r.desc || '');
+  put('yard', g.yard); put('basement', g.basement); put('notes', g.quote);
+  const off = r.status && !/FOR_RENT|FOR_SALE/.test(r.status);
+  setStatus(off ? `Filled in from Zillow. Heads up: Zillow lists it as ${r.status.replace(/_/g, ' ').toLowerCase()}.` : 'Filled in from Zillow. Check it, then save.', off ? 'warn' : 'ok');
+}
+async function startLookup(source) {
+  const gen = ++lookupGen;
+  if (source.site !== 'Zillow') return setStatus('StreetEasy links can\'t be read automatically yet. Fill in the details.', 'warn');
+  setStatus('Looking it up on your computer…', 'busy');
+  try {
+    let r = await (await fetch('/api/lookup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: source.url }) })).json();
+    for (let i = 0; r.state === 'pending' && i < 25; i++) { // about 30 seconds
+      await new Promise((ok) => setTimeout(ok, 1200));
+      if (gen !== lookupGen) return;
+      r = await (await fetch(`/api/lookup/${source.id}`, { cache: 'no-store' })).json();
+    }
+    if (gen !== lookupGen) return;
+    if (r.state === 'done' && !r.error) applyLookup(r);
+    else setStatus(r.error ? `Couldn't read it: ${r.error}. Fill in the details.` : 'Your computers didn\'t answer (PC and Mac off or asleep?). Fill in the details.', 'warn');
+  } catch { if (gen === lookupGen) setStatus('Couldn\'t reach the site to look it up. Fill in the details.', 'warn'); }
+}
 const sameSource = (listing, source) => listing.id === source.id
   || listingSource(listing.link)?.id === source.id
   || (source.site === 'StreetEasy' && `se:${streetEasyPath(listing)}` === source.id);
@@ -2029,7 +2069,7 @@ function closeAdd() {
 
 $('#add').addEventListener('click', () => {
   addForm.reset();
-  pendingSource = null;
+  pendingSource = null; lookupGen++; touched.clear(); setStatus('');
   addDetails.hidden = true;
   addSave.textContent = 'Review details';
   addError.textContent = '';
@@ -2040,11 +2080,12 @@ $('#add-cancel').addEventListener('click', closeAdd);
 addDialog.addEventListener('cancel', (event) => { event.preventDefault(); closeAdd(); });
 addDialog.addEventListener('click', (event) => { if (event.target === addDialog) closeAdd(); });
 addFields.url.addEventListener('input', () => {
-  pendingSource = null;
+  pendingSource = null; lookupGen++; setStatus('');
   addDetails.hidden = true;
   addSave.textContent = 'Review details';
   addFields.url.removeAttribute('aria-invalid');
   addError.textContent = '';
+  if (listingSource(addFields.url.value)) addForm.requestSubmit(); // a pasted link goes straight to the details, which fill themselves in
 });
 addForm.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -2069,7 +2110,10 @@ addForm.addEventListener('submit', async (event) => {
     addFields.notes.value = known?.notes || '';
     addDetails.hidden = false;
     addSave.textContent = 'Save listing';
-    addFields.address.focus();
+    touched.clear();
+    if (!known) startLookup(source); else setStatus('Filled in from the daily scan.', 'ok');
+    if (!phoneMQ.matches) addFields.address.focus(); // phone: keep the keyboard down so the filled-in form is visible
+    else document.activeElement?.blur?.();
     return;
   }
   if (!addFields.address.value.trim()) return showError('Enter the full listing address.', addFields.address);
@@ -2133,6 +2177,11 @@ async function load() {
     const initialIds = new Set(next.map((listing) => listing.id));
     for (const record of Array.isArray(added) ? added : []) if (!initialIds.has(record.id)) next.push(fromCloudListing(record));
     extra = ex;
+    // Listings added through the form: photos and map position from the computer's lookup (KV lk:<zpid>), when there was one.
+    const addedIds = new Set((Array.isArray(added) ? added : []).map((r) => r.id).filter((id) => /^\d+$/.test(id) && !extra[id]?.photos?.length));
+    await Promise.all([...addedIds].map(async (id) => {
+      try { const r = await (await fetch(`/api/lookup/${id}`)).json(); if (r.photos?.length) extra[id] = { ...extra[id], photos: r.photos, lat: r.lat, lng: r.lng }; } catch { /* no lookup: no photos, as before */ }
+    }));
     for (const [z, v] of Object.entries(seRaw || {})) if (v && typeof v === 'object') extra[z] = { ...extra[z], se: v };
     next.forEach(initListing);
     // Existing listings win over duplicate bot finds but can still borrow their photos, coordinates and floor plans.

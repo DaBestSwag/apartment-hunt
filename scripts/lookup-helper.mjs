@@ -1,0 +1,53 @@
+// Reads Zillow listings for the site's Add form. Zillow blocks Cloudflare's servers but not a home connection, so this runs on
+// Evan's PC and Mac: every few seconds it asks the site for pasted links (GET /api/lookup-queue), reads each public listing page,
+// and sends back price, beds, baths, address, description, photos and coordinates (PUT /api/lookup/<zpid>).
+// Run: node scripts/lookup-helper.mjs   (token in ~/.apartment-hunt-lookup-token or AH_LOOKUP_TOKEN; same value as the worker's LOOKUP_TOKEN secret)
+import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const SITE = process.env.AH_SITE || 'https://apartment-hunt.evanhaacke.workers.dev';
+const TOKEN = (process.env.AH_LOOKUP_TOKEN || readFileSync(join(homedir(), '.apartment-hunt-lookup-token'), 'utf8')).trim();
+const auth = { authorization: `Bearer ${TOKEN}` };
+const EVERY = 4000; // ms between checks (each check is one storage read on the site; the free plan allows 100,000 a day)
+const log = (...a) => console.log(new Date().toISOString(), ...a);
+
+export async function readZillow(zpid) {
+  const r = await fetch(`https://www.zillow.com/homedetails/${zpid}_zpid/`, { redirect: 'follow', signal: AbortSignal.timeout(20000), headers: {
+    'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
+    accept: 'text/html,application/xhtml+xml', 'accept-language': 'en-US,en;q=0.9' } });
+  if (!r.ok) return { error: `Zillow answered ${r.status}` };
+  const html = await r.text();
+  const raw = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)?.[1];
+  if (!raw) return { error: /captcha|press & hold/i.test(html) ? 'Zillow asked for a robot check' : 'Zillow page had no listing data' };
+  const c = JSON.parse(raw).props?.pageProps?.componentProps?.gdpClientCache;
+  const p = c && Object.values(typeof c === 'string' ? JSON.parse(c) : c).find((v) => v?.property)?.property;
+  if (!p) return { error: 'Zillow page had no listing data' };
+  const a = p.address || {};
+  return {
+    address: [a.streetAddress, a.city && `${a.city}, ${a.state || ''} ${a.zipcode || ''}`.trim()].filter(Boolean).join(', '),
+    price: p.price ?? null, beds: p.bedrooms ?? null, baths: p.bathrooms ?? null, desc: p.description || '',
+    lat: p.latitude ?? null, lng: p.longitude ?? null, status: p.homeStatus || '',
+    photos: (p.responsivePhotos || p.originalPhotos || []).map((x) => (x.key || x.url || '').match(/[a-f0-9]{32}/)?.[0]).filter(Boolean),
+  };
+}
+
+async function tick() {
+  const q = await (await fetch(`${SITE}/api/lookup-queue`, { headers: auth, signal: AbortSignal.timeout(10000) })).json();
+  if (!Array.isArray(q)) throw new Error(q?.error || 'bad queue');
+  for (const { zpid } of q) {
+    let out;
+    try { out = await readZillow(zpid); } catch (e) { out = { error: `Could not reach Zillow (${e.message})` }; }
+    log(zpid, out.error || `${out.address} $${out.price} ${out.beds}bd ${out.baths}ba, ${out.photos.length} photos`);
+    await fetch(`${SITE}/api/lookup/${zpid}`, { method: 'PUT', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(out) });
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { // run directly (not imported)
+  log('lookup helper started for', SITE);
+  for (;;) {
+    try { await tick(); } catch (e) { log('check failed:', e.message); }
+    await new Promise((r) => setTimeout(r, EVERY));
+  }
+}

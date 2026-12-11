@@ -210,6 +210,9 @@ body.mapmode main { padding-bottom: 16px; }
 .phone-preview iframe { display: block; width: min(var(--frame-w), calc(100vw - 40px)); height: min(var(--frame-h), calc(100dvh - 94px)); border: 0; border-radius: 14px; background: var(--bg); transition: width .24s var(--ease), height .24s var(--ease); }
 @media (max-width: 860px) { #open-mobile-preview { display: none; } }
 .edlg form { display: flex; flex-direction: column; width: 100%; min-height: 0; }
+.add-status { margin: 0 0 12px; padding: 8px 12px; border-radius: 12px; font-size: 13px; font-weight: 600; background: var(--fill); color: var(--muted); }
+.add-status.ok { background: rgba(48,209,88,.14); color: #30d158; } .add-status.warn { background: rgba(255,159,10,.14); color: #ff9f0a; }
+.add-status.busy::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: spin .8s linear infinite; }
 .edit-head { padding: 18px 20px 8px; }
 .edit-head h2 { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
 .edit-body { overflow-y: auto; overscroll-behavior: contain; padding: 6px 20px 12px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
