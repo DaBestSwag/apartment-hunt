@@ -6,6 +6,17 @@ const PROG = ['To contact', 'Contacted', 'Touring', 'Applied', 'Pass'];
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
 
 const phoneMQ = matchMedia('(max-width: 860px)'), narrowMQ = matchMedia('(max-width: 560px)'); // phone layout: map bottom sheet; narrow: stacked floor plans
+// iPhone's keyboard covers the bottom of the screen without resizing the page, which hid the bottom-sheet dialogs behind it.
+// Track the visible area and expose it to CSS (--kb: keyboard height, --vvh: visible height).
+if (window.visualViewport) {
+  const vv = visualViewport, rs = document.documentElement.style;
+  const fit = () => {
+    const zoomed = vv.scale > 1.01; // a pinch-zoomed page also shrinks the visible area: that's not a keyboard
+    rs.setProperty('--kb', (zoomed ? 0 : Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop))) + 'px');
+    rs.setProperty('--vvh', Math.round(zoomed ? innerHeight : vv.height) + 'px');
+  };
+  vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit();
+}
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
