@@ -156,6 +156,18 @@ function toListings(csv) {
   return out;
 }
 
+// A listing added through the form: photos and map position from the computer's lookup (KV lk:<id>), when there was one.
+// A StreetEasy add takes the Zillow ID the lookup found, so it gets Zillow's photos too.
+async function withLookup(l) {
+  if (extra[l.zpid]?.photos?.length) return;
+  try {
+    const r = await (await fetch(`/api/lookup/${encodeURIComponent(l.id)}`, { cache: 'no-store' })).json();
+    if (!r.photos?.length || !r.zpid) return;
+    l.zpid ||= r.zpid;
+    if (l.zpid === r.zpid) extra[r.zpid] = { ...extra[r.zpid], photos: r.photos, lat: r.lat, lng: r.lng };
+  } catch { /* no lookup: no photos, as before */ }
+}
+
 function fromCloudListing(record) {
   const { id, url: link, address, price, rooms, baths, yard, basement, notes } = record;
   return {
@@ -2082,13 +2094,15 @@ $('#add').addEventListener('click', () => {
 $('#add-cancel').addEventListener('click', closeAdd);
 addDialog.addEventListener('cancel', (event) => { event.preventDefault(); closeAdd(); });
 addDialog.addEventListener('click', (event) => { if (event.target === addDialog) closeAdd(); });
-addFields.url.addEventListener('input', () => {
+addFields.url.addEventListener('input', (event) => {
   pendingSource = null; lookupGen++; setStatus('');
   addDetails.hidden = true;
   addSave.textContent = 'Review details';
   addFields.url.removeAttribute('aria-invalid');
   addError.textContent = '';
-  if (listingSource(addFields.url.value)) addForm.requestSubmit(); // a pasted link goes straight to the details, which fill themselves in
+  // A pasted (or dropped / autofilled) link goes straight to the details, which fill themselves in. Typing letter by letter waits
+  // for Review details, or a half-typed link like ".../building/1" would jump ahead and the rest of the typing would land in Address.
+  if (event.inputType !== 'insertText' && event.inputType !== 'deleteContentBackward' && listingSource(addFields.url.value)) addForm.requestSubmit();
 });
 addForm.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -2129,7 +2143,8 @@ addForm.addEventListener('submit', async (event) => {
     if (data[name].trim() && !/^\d+(?:\.\d+)?$/.test(data[name].trim())) return showError('Enter a number or leave this field blank.', addFields[name]);
     addFields[name].removeAttribute('aria-invalid');
   }
-  data.price = price ? '$' + price.replace(/^\$\s*/, '').replace(/\/mo$/i, '') + '/mo' : '';
+  const amount = price.replace(/^\$\s*/, '').replace(/\/mo$/i, '');
+  data.price = price ? '$' + (/^\d+$/.test(amount) ? Number(amount).toLocaleString('en-US') : amount) + '/mo' : '';
   data.url = source.url;
   savingListing = true;
   addFields.url.readOnly = true;
@@ -2152,6 +2167,7 @@ addForm.addEventListener('submit', async (event) => {
     addSave.textContent = 'Save listing';
   }
   const listing = fromCloudListing(saved);
+  await withLookup(listing); // its photos and pin show right away, not only after a reload
   initListing(listing);
   const bot = bots.find((item) => sameSource(item, source));
   if (bot) { bots = bots.filter((item) => item !== bot); miniCache.delete(bot.id); }
@@ -2184,14 +2200,7 @@ async function load() {
     // Listings added through the form: photos and map position from the computer's lookup (KV lk:<zpid>), when there was one.
     // A StreetEasy add takes the Zillow ID the lookup found, so it gets Zillow's photos too.
     const addedIds = new Set((Array.isArray(added) ? added : []).map((r) => r.id));
-    await Promise.all(next.filter((l) => addedIds.has(l.id) && !extra[l.zpid]?.photos?.length).map(async (l) => {
-      try {
-        const r = await (await fetch(`/api/lookup/${encodeURIComponent(l.id)}`)).json();
-        if (!r.photos?.length || !r.zpid) return;
-        l.zpid ||= r.zpid;
-        if (l.zpid === r.zpid) extra[r.zpid] = { ...extra[r.zpid], photos: r.photos, lat: r.lat, lng: r.lng };
-      } catch { /* no lookup: no photos, as before */ }
-    }));
+    await Promise.all(next.filter((l) => addedIds.has(l.id)).map(withLookup));
     for (const [z, v] of Object.entries(seRaw || {})) if (v && typeof v === 'object') extra[z] = { ...extra[z], se: v };
     next.forEach(initListing);
     // Existing listings win over duplicate bot finds but can still borrow their photos, coordinates and floor plans.
