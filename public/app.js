@@ -912,23 +912,20 @@ function layoutPills() {
     const spotsFor = (w, h, g) => [[g, -h / 2], [-g - w, -h / 2], [-w / 2, g], [-w / 2, -g - h], [g - 2, g - 4], [g - 2, 4 - g - h], [2 - g - w, g - 4], [2 - g - w, 4 - g - h]];
     const OPP = [1, 0, 3, 2, 7, 6, 5, 4];
     const free = (x, y, w, h, [dx, dy]) => !taken.some((t) => hit([x + dx - 1, y + dy - 1, x + dx + w + 1, y + dy + h + 1], t));
-    const place = (el, x, y, w, h, ox, oy, s) => {
-      const [dx, dy] = s || [0, 0];
-      el.classList.toggle('off', !s);
+    const place = (el, x, y, w, h, ox, oy, [dx, dy], ok) => { // ok = the spot is free; a hidden pill (hover shows it) reserves nothing
+      el.classList.toggle('off', !ok);
       el.style.setProperty('--dx', dx + ox + 'px'); el.style.setProperty('--dy', dy + oy + 'px');
-      if (s) taken.push([x + dx, y + dy, x + dx + w, y + dy + h]);
+      if (ok) taken.push([x + dx, y + dy, x + dx + w, y + dy + h]);
     };
     items.map((o) => ({ ...o, pill: $('.pinpill', o.el), price: $('.pricepill', o.el) })).filter((o) => o.pill).sort((a, b) => rank(a.l) - rank(b.l)).forEach(({ pill, price, p, ox, oy }) => {
       const w = pill.children.length * 17 + 6, h = 19, g = 14, x = p.x + ox, y = p.y + oy;
       const spots = spotsFor(w, h, g), i = spots.findIndex((s) => free(x, y, w, h, s));
-      place(pill, x, y, w, h, ox, oy, spots[i] || spots[0]);
-      if (i < 0) pill.classList.add('off');
+      place(pill, x, y, w, h, ox, oy, spots[i] || spots[0], i >= 0);
       if (!price) return;
       const pw = price.textContent.length * 6.6 + 10, ps = spotsFor(pw, h, g);
       const want = i < 0 ? [1, 0, 3, 2] : [OPP[i], ...ps.keys()].filter((k) => k !== i); // across from the feature pill first
       const k = want.find((j) => free(x, y, pw, h, ps[j]));
-      place(price, x, y, pw, h, ox, oy, k == null ? ps[want[0]] : ps[k]);
-      if (k == null) price.classList.add('off');
+      place(price, x, y, pw, h, ox, oy, ps[k ?? want[0]], k != null);
     });
   });
 }
@@ -2155,6 +2152,8 @@ addForm.addEventListener('submit', async (event) => {
   const source = listingSource(addFields.url.value);
   if (!source) return showError('Paste a full Zillow home or StreetEasy listing link.', addFields.url);
   if (listings.some((listing) => sameSource(listing, source))) return showError('This listing is already on your list.', addFields.url);
+  const gone = removed.find((listing) => sameSource(listing, source));
+  if (gone) { closeAdd(); restoreItem(gone.id); return; } // you removed it earlier: bring that one back (a new copy would stay hidden as removed)
   if (pendingSource?.id !== source.id) {
     const known = bots.find((listing) => sameSource(listing, source));
     pendingSource = source;
@@ -2415,15 +2414,21 @@ function closeFeedback() {
 const fbOutbox = { get: () => store.get('fbOutbox', []), set: (v) => store.set('fbOutbox', v) };
 async function postFeedback(note) {
   const r = await fetch('api/feedback', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(note) });
-  if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error || 'Could not send'), { final: r.status < 500 });
+  if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error || 'Could not send'), { final: r.status < 500, status: r.status });
 }
+let flushing = false;
 async function flushFeedback() {
-  let box = fbOutbox.get();
-  while (box.length && navigator.onLine) {
-    try { await postFeedback(box[0]); } catch (e) { if (!e.final) return; }
-    box = box.slice(1); fbOutbox.set(box);
-    if (!box.length) toast('Saved feedback sent');
-  }
+  if (flushing) return;
+  flushing = true;
+  let sent = 0;
+  try {
+    let box = fbOutbox.get();
+    while (box.length && navigator.onLine) {
+      try { await postFeedback(box[0]); sent++; } catch (e) { if (!e.final || e.status === 429) break; } // 429 = today's cap: keep it for tomorrow
+      box = box.slice(1); fbOutbox.set(box);
+    }
+  } finally { flushing = false; }
+  if (sent) toast(sent === 1 ? 'Saved feedback sent' : `${sent} saved notes sent`);
 }
 fbOpen.addEventListener('click', openFeedback);
 $('#fb-cancel').addEventListener('click', closeFeedback);

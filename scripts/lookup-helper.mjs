@@ -83,7 +83,9 @@ async function checkStatuses() {
     if (!s) { out[id] = old[id] || { s: 'UNKNOWN', t: now }; } // a failed read keeps the last answer
     else if (isOffStatus(s)) out[id] = { s, t: now, off: prev.off || now, ...(prev.back ? { back: prev.back } : {}) };
     else if (s === 'UNKNOWN') out[id] = { ...prev, s, t: now };
-    else out[id] = { s, t: now, ...(prev.off ? { back: now } : prev.back ? { back: prev.back } : {}) }; // off -> for rent again: back = now (the site restores it if removed)
+    // off -> for rent again: back = when that off-market spell began (the site restores it once per return if removed). Not "now": the PC and
+    // the Mac both run this check, and two different times for one return would restore a re-removed listing a second time.
+    else out[id] = { s, t: now, ...(prev.off ? { back: prev.off } : prev.back ? { back: prev.back } : {}) };
     await new Promise((ok) => setTimeout(ok, 1500)); // gentle: one page every 1.5 s
   }
   const r = await fetch(`${SITE}/api/status`, { method: 'PUT', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(out) });
