@@ -13,6 +13,7 @@ const TOKEN = (process.env.AH_LOOKUP_TOKEN || readFileSync(join(homedir(), '.apa
 const auth = { authorization: `Bearer ${TOKEN}` };
 const EVERY = 4000; // ms between checks (each check is one storage read on the site; the free plan allows 100,000 a day)
 const log = (...a) => console.log(new Date().toISOString(), ...a);
+const isOffStatus = (s) => !/^(FOR_RENT|FOR_SALE|UNKNOWN)$/.test(s);
 const STATUS_EVERY = 6 * 3600 * 1000; // re-check every listing's Zillow status this often (off market -> red X on the map)
 
 export const readZillow = (zpid) => readZillowUrl(`https://www.zillow.com/homedetails/${zpid}_zpid/`);
@@ -78,12 +79,17 @@ async function checkStatuses() {
   for (const id of ids) {
     let s = '';
     try { const r = await readZillow(id); s = r.status || ''; if (r.error) log('status', id, r.error); } catch (e) { log('status', id, e.message); }
-    out[id] = s ? { s, t: Date.now() } : old[id] || { s: 'UNKNOWN', t: Date.now() }; // a failed read keeps the last answer
+    const prev = old[id] || {}, now = Date.now();
+    if (!s) { out[id] = old[id] || { s: 'UNKNOWN', t: now }; } // a failed read keeps the last answer
+    else if (isOffStatus(s)) out[id] = { s, t: now, off: prev.off || now, ...(prev.back ? { back: prev.back } : {}) };
+    else if (s === 'UNKNOWN') out[id] = { ...prev, s, t: now };
+    else out[id] = { s, t: now, ...(prev.off ? { back: now } : prev.back ? { back: prev.back } : {}) }; // off -> for rent again: back = now (the site restores it if removed)
     await new Promise((ok) => setTimeout(ok, 1500)); // gentle: one page every 1.5 s
   }
   const r = await fetch(`${SITE}/api/status`, { method: 'PUT', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(out) });
-  const off = Object.entries(out).filter(([, v]) => !/^(FOR_RENT|FOR_SALE|UNKNOWN)$/.test(v.s)).map(([k]) => k);
-  log(`status check: ${ids.size} listings, ${off.length} off market${off.length ? ' (' + off.join(', ') + ')' : ''}, saved ${r.status}`);
+  const off = Object.entries(out).filter(([, v]) => isOffStatus(v.s)).map(([k]) => k);
+  const back = Object.entries(out).filter(([k, v]) => v.back && v.back !== old[k]?.back).map(([k]) => k);
+  log(`status check: ${ids.size} listings, ${off.length} off market${off.length ? ' (' + off.join(', ') + ')' : ''}, ${back.length} back on market${back.length ? ' (' + back.join(', ') + ')' : ''}, saved ${r.status}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { // run directly (not imported)

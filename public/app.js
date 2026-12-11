@@ -1882,7 +1882,7 @@ document.addEventListener('click', (e) => {
 /* ---------- Places: friends' homes, bars, anything. Just icons on the map (hover shows the name).
    Right-click or long-press an icon to edit or delete it. Saved in ah.places and synced like edits; a delete leaves { gone: true }
    so sync can't bring it back. ---------- */
-const PTYPE = { friend: '🏠', bar: '🍺', club: '🪩', food: '🍴', other: '⭐' };
+const PTYPE = { friend: '🏠', bar: '🍺', club: '🎉', food: '🍴', other: '⭐' };
 // Tap a place: a label with its name, address and an Edit button (tap the map to hide it). On a computer, hovering shows just the name.
 const canHover = matchMedia('(hover: hover)').matches;
 let placeTip = null, placeTipFor = null;
@@ -2234,6 +2234,16 @@ async function load() {
     }
     await Promise.all(withPlan.map((z) => loadPlan(z, extra[z].photos.length, `api/fp/${z}`)));
     next.forEach(refresh); // listings that just borrowed bot photos
+    // Back on the market: a removed listing whose Zillow status went off market and then back to for rent (the computer's status
+    // check, every 6 hours) comes back once per return. backSeen remembers that return, so removing it again keeps it removed.
+    backAgain = [];
+    for (const l of [...next, ...found]) {
+      const z = zstatus[l.zpid];
+      if (!z?.back || !isRemoved(l) || edits[l.id]?.backSeen === String(z.back)) continue;
+      edits[l.id] = { ...edits[l.id], dismissed: false, backSeen: String(z.back) };
+      backAgain.push(l);
+    }
+    if (backAgain.length) store.set('edits', edits);
     listings = [...next, ...found.filter(isMine)].filter((l) => !isRemoved(l)); // removed listings stay hidden (synced)
     removed = [...next, ...found].filter(isRemoved);
     bots = found.filter((l) => !isMine(l) && edits[l.id]?.dismissed !== true); // dismissed finds stay hidden (synced)
@@ -2244,7 +2254,9 @@ async function load() {
   }
   loading = false;
   renderAll();
+  if (backAgain.length) toast(backAgain.length === 1 ? `Back on the market: ${backAgain[0].address}` : `${backAgain.length} removed listings are back on the market`);
 }
+let backAgain = [];
 $('#refresh').addEventListener('click', load);
 $('#retry').addEventListener('click', load);
 
