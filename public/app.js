@@ -77,7 +77,9 @@ const RAW = { address: 'address', price: 'priceRaw', rooms: 'roomsRaw', baths: '
 const byId = (id) => listings.find((l) => l.id === id);
 const anyById = (id) => byId(id) || bots.find((l) => l.id === id) || removed.find((l) => l.id === id);
 const isRemoved = (l) => edits[l.id]?.dismissed === true;
-const rmOn = () => !!prefs.filters?.rm?.length;
+const rmOn = () => !!prefs.filters?.rm?.length || !!prefs.filters?.dm?.length;
+// Removed = your listings you removed; Dismissed = daily-scan finds you dismissed (kept, so you can go back for them).
+const rmPool = () => removed.filter((l) => (isMine(l) ? prefs.filters.rm?.length : prefs.filters.dm?.length));
 const restoreBtn = (l) => `<button type="button" class="adopt" data-restore="${esc(l.id)}">Restore</button>`;
 // A bot find becomes yours with edits[id].mine = true (synced like any edit). Un-adding sets false, never deletes: sync would re-add a deleted field.
 const isMine = (l) => !l.bot || edits[l.id]?.mine === true;
@@ -107,7 +109,7 @@ function guessSize(notes, k) {
 }
 const SHARED_RE = /\bshared\b[^.\n-]{0,20}\b(back\s?yard|yard|garden|outdoor|patio)|\b(back\s?yard|yard|garden|patio)\b[^.\n-]{0,25}\bshared\b/i;
 const AI_RE = /\bAI\b|virtual(ly)?[ -]?stag|digitally (altered|enhanced)|render(ed|ing)s?\b/i;
-const aiWhy = (l) => (extra[l.zpid]?.ai ? extra[l.zpid].ai.why || 'Photos may be AI-generated or edited' : AI_RE.test(l.notes) ? 'Your notes mention AI/staging' : '');
+const aiWhy = (l) => (amen[l.zpid]?.ai ? amen[l.zpid].ai.why || 'Marked as AI photos' : extra[l.zpid]?.ai ? extra[l.zpid].ai.why || 'Photos may be AI-generated or edited' : AI_RE.test(l.notes) ? 'Your notes mention AI/staging' : '');
 /* Dishwasher (dw) and washer/dryer (wd): Yes / No / '' (not checked, shows striped). Any laundry in the building counts as Yes. */
 const AM = ['dw', 'wd'];
 const amOk = (a) => a && (a.v === 'Yes' || a.v === 'No') ? { v: a.v, why: String(a.why || '').slice(0, 140) } : null;
@@ -455,7 +457,7 @@ function passes(l) {
     && (!f.ai?.length || !!aiWhy(l) === (f.ai[0] === 'only')) && (!f.ys?.length || l.sharedOn === (f.ys[0] === 'shared'))
     && (!f.rv?.length || needsCheck(l));
 }
-const listPool = () => (rmOn() ? removed : listings);
+const listPool = () => (rmOn() ? rmPool() : listings);
 const sortedFiltered = () => sortItems(listPool().filter(passes));
 // Shared by the List view and the map's list.
 function sortItems(items) {
@@ -475,7 +477,7 @@ function sortItems(items) {
 }
 function emptyText(filteredOut) {
   if (query.length) return `Nothing matches “${esc(query.join(' '))}”. Clear the search to see everything.`;
-  if (rmOn()) return 'Nothing removed. Turn off the <b>Removed</b> filter to see your listings.';
+  if (rmOn()) return `Nothing ${prefs.filters.rm?.length ? 'removed' : 'dismissed'}. Turn off the <b>${prefs.filters.rm?.length ? 'Removed' : 'Dismissed'}</b> filter to see your listings.`;
   return filteredOut ? 'No listings match these filters. Tap an active filter to clear it.'
     : 'No listings yet. Tap <b>+ Add listing</b> in the top bar.';
 }
@@ -508,11 +510,11 @@ function buildFilters() {
       `<button type="button" class="chip-btn" data-f="ys" data-v="${v}">${t}</button>`).join('')}</div>`
     + `<div class="grp"><span class="tool-label" style="min-width:0">AI</span>${[['hide', 'Hide AI'], ['only', 'Only AI']].map(([v, t]) =>
       `<button type="button" class="chip-btn" data-f="ai" data-v="${v}">${t}</button>`).join('')}</div>`
-    + `<div class="grp"><button type="button" class="chip-btn" data-c="maybe" data-f="rv" data-v="on">⚠ To check</button><button type="button" class="chip-btn" data-f="rm" data-v="on">Removed</button></div>`;
+    + `<div class="grp"><button type="button" class="chip-btn" data-c="maybe" data-f="rv" data-v="on">⚠ To check</button><button type="button" class="chip-btn" data-f="rm" data-v="on">Removed</button><button type="button" class="chip-btn" data-f="dm" data-v="on">Dismissed</button></div>`;
   $$('.filters').forEach((el) => { el.innerHTML = html; });
   syncFilters();
 }
-prefs.filters.ai ||= []; prefs.filters.ys ||= []; prefs.filters.pri ||= []; prefs.filters.rv ||= []; prefs.filters.rm ||= [];
+prefs.filters.ai ||= []; prefs.filters.ys ||= []; prefs.filters.pri ||= []; prefs.filters.rv ||= []; prefs.filters.rm ||= []; prefs.filters.dm ||= [];
 const syncFilters = () => {
   $$('.filters .chip-btn').forEach((b) => { const on = prefs.filters[b.dataset.f].includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   const n = Object.values(prefs.filters).reduce((a, v) => a + (v?.length || 0), 0), c = $('#mapf-n');
@@ -961,7 +963,7 @@ const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor
   ? `<span class="pin in${l.pri ? '' : ' blk'}" style="--c:${priColor(l.pri)}"></span>`
   : '<span class="pin sq in"></span>') + (isOff(l) ? '<span class="pinx" aria-label="Off market"></span>' : '') + pillHtml(l) + pricePillHtml(l) }); // bot find: a purple diamond (blue squares are the map's subway entrances)
 // What the map shows, per the Mine / Bot / Both switch. Things you added from the bot count as yours.
-const srcSet = () => (rmOn() ? removed : prefs.src === 'mine' ? listings : prefs.src === 'bot' ? bots : [...listings, ...bots]);
+const srcSet = () => (rmOn() ? rmPool() : prefs.src === 'mine' ? listings : prefs.src === 'bot' ? bots : [...listings, ...bots]);
 const shownOnMap = () => srcSet().filter(passes);
 function ensureMap() {
   if (map) return;
@@ -2309,7 +2311,7 @@ async function load() {
     backAgain = [];
     for (const l of [...next, ...found]) {
       const z = zstatus[l.zpid];
-      if (!z?.back || !isRemoved(l) || edits[l.id]?.backSeen === String(z.back)) continue;
+      if (!z?.back || !isRemoved(l) || !isMine(l) || edits[l.id]?.backSeen === String(z.back)) continue; // a dismissed find stays dismissed (see the Dismissed filter)
       edits[l.id] = { ...edits[l.id], dismissed: false, backSeen: String(z.back) };
       backAgain.push(l);
     }
