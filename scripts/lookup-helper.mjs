@@ -13,6 +13,7 @@ const TOKEN = (process.env.AH_LOOKUP_TOKEN || readFileSync(join(homedir(), '.apa
 const auth = { authorization: `Bearer ${TOKEN}` };
 const EVERY = 4000; // ms between checks (each check is one storage read on the site; the free plan allows 100,000 a day)
 const log = (...a) => console.log(new Date().toISOString(), ...a);
+const STATUS_EVERY = 6 * 3600 * 1000; // re-check every listing's Zillow status this often (off market -> red X on the map)
 
 export const readZillow = (zpid) => readZillowUrl(`https://www.zillow.com/homedetails/${zpid}_zpid/`);
 // StreetEasy /building/<number-street-...-borough>/<unit>  ->  Zillow's address search, which jumps straight to that unit's page.
@@ -63,10 +64,34 @@ async function tick() {
   }
 }
 
+// Every listing on the site (sheet, added through the form, bot finds): is it still for rent on Zillow?
+async function checkStatuses() {
+  const get = async (p) => { const r = await fetch(SITE + p, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error(`${p} answered ${r.status}`); return p.endsWith('.csv') ? r.text() : r.json(); };
+  const [csv, added, bot, old] = await Promise.all([get('/data/listings.csv'), get('/api/listings'), get('/api/bot'), get('/api/status')]);
+  const ids = new Set([...csv.matchAll(/(\d+)_zpid/g)].map((m) => m[1]));
+  for (const r of added) {
+    if (/^\d+$/.test(r.id)) ids.add(r.id);
+    else { try { const lk = await get(`/api/lookup/${encodeURIComponent(r.id)}`); if (lk.zpid) ids.add(lk.zpid); } catch { /* no lookup yet */ } }
+  }
+  for (const b of bot) if (/^\d+$/.test(String(b.zpid))) ids.add(String(b.zpid));
+  const out = {};
+  for (const id of ids) {
+    let s = '';
+    try { const r = await readZillow(id); s = r.status || ''; if (r.error) log('status', id, r.error); } catch (e) { log('status', id, e.message); }
+    out[id] = s ? { s, t: Date.now() } : old[id] || { s: 'UNKNOWN', t: Date.now() }; // a failed read keeps the last answer
+    await new Promise((ok) => setTimeout(ok, 1500)); // gentle: one page every 1.5 s
+  }
+  const r = await fetch(`${SITE}/api/status`, { method: 'PUT', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(out) });
+  const off = Object.entries(out).filter(([, v]) => !/^(FOR_RENT|FOR_SALE|UNKNOWN)$/.test(v.s)).map(([k]) => k);
+  log(`status check: ${ids.size} listings, ${off.length} off market${off.length ? ' (' + off.join(', ') + ')' : ''}, saved ${r.status}`);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { // run directly (not imported)
   log('lookup helper started for', SITE);
+  let lastStatus = 0;
   for (;;) {
     try { await tick(); } catch (e) { log('check failed:', e.message); }
+    if (Date.now() - lastStatus > STATUS_EVERY) { lastStatus = Date.now(); checkStatuses().catch((e) => log('status check failed:', e.message)); }
     await new Promise((r) => setTimeout(r, EVERY));
   }
 }

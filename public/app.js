@@ -235,7 +235,10 @@ const isEdited = (l) => Object.entries(edits[l.id] || {}).some(([k, v]) => v != 
 const edMark = (l) => (isEdited(l) ? '<span class="edmark" title="Reset edits in Edit listing" role="img" aria-label="Edited listing"></span>' : '');
 const aiChip = (l) => { const w = aiWhy(l); return w ? `<span class="aichip" title="${esc(w)}" role="img" aria-label="AI warning: ${esc(w)}">⚠ AI</span>` : ''; };
 const title = (l) => `${aiChip(l)}${esc(l.address)}${edMark(l)}`;
-const priceHtml = (l) => (l.price != null ? `<span class="price" data-ed="price">${esc(l.priceRaw)}</span>` : `<span class="price off" data-ed="price">${esc(l.priceRaw || 'No price')}</span>`);
+// Off market: the price says so, or the computer's status check found it no longer for rent on Zillow (/api/status). Shown as a red X on the pin.
+let zstatus = {};
+const isOff = (l) => /off.?market|rented/i.test(l.priceRaw || '') || (!!l.zpid && !!zstatus[l.zpid] && !/^(FOR_RENT|FOR_SALE|UNKNOWN)$/.test(zstatus[l.zpid].s));
+const priceHtml = (l) => (l.price != null ? `<span class="price" data-ed="price">${esc(l.priceRaw)}</span>${isOff(l) ? '<span class="offtag">Off market</span>' : ''}` : `<span class="price off" data-ed="price">${esc(l.priceRaw || 'No price')}</span>`);
 const bedbath = (l) => {
   const r = l.rooms != null ? `${l.rooms} bd` : l.roomsRaw ? esc(l.roomsRaw) : '';
   const b = l.baths != null ? `${l.baths} ba` : l.bathsRaw ? esc(l.bathsRaw) : '';
@@ -282,7 +285,7 @@ function rowEl(l) {
   let e = rowCache.get(l.id);
   if (e) return e;
   e = document.createElement('article');
-  e.className = 'row' + (l.price == null ? ' off' : '') + (planOf(l) ? ' has-fp' : '');
+  e.className = 'row' + (l.price == null || isOff(l) ? ' off' : '') + (planOf(l) ? ' has-fp' : '');
   e.dataset.id = l.id;
   e.innerHTML = `${photoHtml(l)}<div class="info"><h3 data-ed="address">${title(l)}</h3>
     <div class="line">${priChip(l)}${priceHtml(l)}<span class="sub">${bedbath(l)}</span><span class="sub">${miHtml(l)}</span></div>
@@ -887,7 +890,7 @@ function layoutPills() {
 }
 const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: (isMine(l)
   ? `<span class="pin in${l.pri ? '' : ' blk'}" style="--c:${priColor(l.pri)}"></span>`
-  : '<span class="pin sq in"></span>') + pillHtml(l) }); // bot find: a purple diamond (blue squares are the map's subway entrances)
+  : '<span class="pin sq in"></span>') + (isOff(l) ? '<span class="pinx" aria-label="Off market"></span>' : '') + pillHtml(l) }); // bot find: a purple diamond (blue squares are the map's subway entrances)
 // What the map shows, per the Mine / Bot / Both switch. Things you added from the bot count as yours.
 const srcSet = () => (rmOn() ? removed : prefs.src === 'mine' ? listings : prefs.src === 'bot' ? bots : [...listings, ...bots]);
 const shownOnMap = () => srcSet().filter(passes);
@@ -1362,7 +1365,7 @@ function patchEl(e, l) {
   const nt = $('.notes', e); if (nt && !$('.inl', nt)) { nt.textContent = l.notes || 'Add note'; nt.classList.toggle('empty', !l.notes); }
   const an = $('.autonote', e); if (an) { const s = sharedWhyHtml(l); an.classList.toggle('hid', !s); if (s) an.innerHTML = s; } // keeps its text while it folds away
   const pr = $('.price', e); if (pr && !$('.inl', pr)) { pr.className = l.price != null ? 'price' : 'price off'; pr.textContent = l.price != null ? l.priceRaw : l.priceRaw || 'No price'; }
-  if (e.classList.contains('row')) e.classList.toggle('off', l.price == null);
+  if (e.classList.contains('row')) e.classList.toggle('off', l.price == null || isOff(l));
   const ms = $('.mini .s, .s', e); if (ms && e.classList.contains('mini')) ms.innerHTML = `${priDot(l.pri)}${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}`;
   const t2 = $('.t', e); if (t2) t2.innerHTML = `${aiChip(l)}${esc(l.address)}${edMark(l)}`;
   const d = $('.dotc', e); if (d) d.outerHTML = priDot(l.pri);
@@ -2171,6 +2174,7 @@ async function load() {
       fetch('api/bot', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // the site still works if the scan has never run
       fetch('data/streeteasy.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
       fetch('/api/listings', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // added listings are extras: the site still loads without them
+      fetch('/api/status', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((j) => { zstatus = j && typeof j === 'object' ? j : {}; }),
     ]);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const next = toListings(await res.text());

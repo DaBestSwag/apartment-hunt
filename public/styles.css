@@ -396,6 +396,11 @@ body.mapmode main { padding-bottom: 16px; }
 .chip-btn[data-c="p3"] { --c: var(--p3); } .chip-btn[data-c="p4"] { --c: var(--p4); }
 .chip-btn[data-c^="p"].on { color: #fff; }
 .pin.blk { --c: var(--p0); }
+/* Off market: a red X over the pin (dot or diamond). */
+.pinx { position: absolute; left: 0; top: 0; width: 22px; height: 22px; pointer-events: none; animation: pinIn .28s var(--ease) backwards; }
+.pinx::before, .pinx::after { content: ""; position: absolute; left: -1px; top: 9.5px; width: 24px; height: 3px; border-radius: 2px; background: #ff3b30; box-shadow: 0 0 0 1px rgba(0,0,0,.55); rotate: 45deg; }
+.pinx::after { rotate: -45deg; }
+.offtag { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: rgba(255,59,48,.16); color: #ff453a; font-size: 11.5px; font-weight: 700; }
 @media (prefers-color-scheme: dark) {
   .dotc.blk { box-shadow: 0 0 0 1.5px rgba(255,255,255,.55); }
 }

@@ -104,6 +104,16 @@ async function lookups(req, env, url) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    // Zillow status of every listing ({ "<zpid>": { s: "OFF_MARKET", t } }), checked every few hours by the lookup helper: off-market ones get a red X.
+    if (url.pathname === '/api/status') {
+      if (req.method === 'GET') return json((await env.STATE.get('status', 'json')) || {});
+      if (req.method !== 'PUT') return json({ error: 'method' }, 405);
+      if (!helperOk(req, env)) return json({ error: 'auth' }, 401);
+      let b; try { b = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
+      if (!record(b, (v, k) => /^\d{1,20}$/.test(k) && record(v, () => true) && isText(v.s) && v.s.length <= 40 && Number.isFinite(v.t))) return json({ error: 'bad shape' }, 400);
+      try { await env.STATE.put('status', JSON.stringify(b)); } catch { return json({ error: 'storage' }, 503); }
+      return json({ ok: true });
+    }
     if (url.pathname === '/api/lookup' || url.pathname === '/api/lookup-queue' || url.pathname.startsWith('/api/lookup/')) {
       try { return await lookups(req, env, url); } catch { return json({ error: 'storage' }, 503); }
     }
