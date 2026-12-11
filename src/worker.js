@@ -67,14 +67,44 @@ const DAY = 86400000;
 const lookupId = (id) => /^\d{1,20}$/.test(id) || /^se:\/(?:building\/[\w-]+(?:\/[\w-]+)?|(?:rental|sale)\/\d+)$/.test(id);
 // A home computer's helper: the PC's password (secret LOOKUP_TOKEN), or a password whose SHA-256 fingerprint is listed in HELPER_HASHES
 // (wrangler.jsonc vars, comma-separated). A fingerprint can sit in the repo safely; the Mac keeps its own password and never sends it.
+const bearer = (req) => (req.headers.get('authorization') || '').match(/^Bearer (\S{20,200})$/)?.[1];
+const hashList = (v) => String(v || '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
+const sha256 = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((x) => x.toString(16).padStart(2, '0')).join('');
+const keyIn = async (t, hashes) => !!t && hashes.length > 0 && hashes.includes(await sha256(t));
 async function helperOk(req, env) {
-  const m = (req.headers.get('authorization') || '').match(/^Bearer (\S{20,200})$/);
-  if (!m) return false;
-  if (env.LOOKUP_TOKEN && m[1] === env.LOOKUP_TOKEN) return true;
-  const hashes = String(env.HELPER_HASHES || '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
-  if (!hashes.length) return false;
-  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[1])));
-  return hashes.includes([...d].map((x) => x.toString(16).padStart(2, '0')).join(''));
+  const t = bearer(req);
+  if (t && env.LOOKUP_TOKEN && t === env.LOOKUP_TOKEN) return true;
+  return keyIn(t, hashList(env.HELPER_HASHES));
+}
+// Evan's own devices: an owner key (opened once as /#owner=<key>, kept in that browser), checked against OWNER_HASHES like the helper.
+const ownerOk = (req, env) => keyIn(bearer(req), hashList(env.OWNER_HASHES));
+
+/* Owner feedback for the Mac's feedback watcher (scripts/feedbackWatch.mjs reads KV with wrangler):
+   KV feedback:<id> = { id, text, createdAt, done, context?, hasScreenshot }, feedback-shot:<id> = JPEG data URL, feedback-rev = bumped on every new note.
+   GET /api/feedback/check -> { owner } (is this device's key good?)  POST /api/feedback { text, screenshot?, context? } (owner only). */
+const SHOT = /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/]+=*$/;
+async function feedback(req, env, url) {
+  const owner = await ownerOk(req, env);
+  if (url.pathname === '/api/feedback/check') return json({ owner });
+  if (url.pathname !== '/api/feedback') return json({ error: 'not found' }, 404);
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+  if (!owner) return json({ error: 'auth' }, 401);
+  if (!hasJson(req)) return json({ error: 'Send JSON.' }, 415);
+  if (+(req.headers.get('content-length') || 0) > 2_200_000) return json({ error: 'too big' }, 413);
+  const raw = await req.text();
+  if (raw.length > 2_200_000) return json({ error: 'too big' }, 413);
+  let b;
+  try { b = JSON.parse(raw); } catch { return json({ error: 'bad json' }, 400); }
+  const text = typeof b?.text === 'string' ? b.text.trim() : '';
+  if (!text || text.length > 4000) return json({ error: 'Write a note (up to 4000 characters).' }, 400);
+  const shot = b.screenshot == null ? null : b.screenshot;
+  if (shot !== null && (typeof shot !== 'string' || shot.length > 2_000_000 || !SHOT.test(shot))) return json({ error: 'bad screenshot' }, 400);
+  const context = b.context && typeof b.context === 'object' && !Array.isArray(b.context) && JSON.stringify(b.context).length <= 2000 ? b.context : undefined;
+  const id = `${Date.now()}-${[...crypto.getRandomValues(new Uint8Array(6))].map((x) => 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]).join('')}`;
+  if (shot) await env.STATE.put('feedback-shot:' + id, shot);
+  await env.STATE.put('feedback:' + id, JSON.stringify({ id, text, createdAt: new Date().toISOString(), done: false, context, hasScreenshot: !!shot }));
+  await env.STATE.put('feedback-rev', String(Date.now()));
+  return json({ ok: true, id });
 }
 async function lookups(req, env, url) {
   const queue = async () => ((await env.STATE.get('lk.queue', 'json')) || []).filter((q) => Date.now() - q.t < 120000); // a request nobody took in 2 minutes is dropped
@@ -126,6 +156,9 @@ export default {
     }
     if (url.pathname === '/api/lookup' || url.pathname === '/api/lookup-queue' || url.pathname.startsWith('/api/lookup/')) {
       try { return await lookups(req, env, url); } catch { return json({ error: 'storage' }, 503); }
+    }
+    if (url.pathname === '/api/feedback' || url.pathname.startsWith('/api/feedback/')) {
+      try { return await feedback(req, env, url); } catch { return json({ error: 'Cloudflare could not save the note. Try again.' }, 503); }
     }
     if (url.pathname === '/api/listings') {
       try { return await listings(req, env); } catch { return json({ error: 'Cloudflare could not load or save the listings. Try again.' }, 503); }

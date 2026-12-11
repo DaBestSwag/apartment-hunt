@@ -2369,3 +2369,92 @@ setSeg($('#group-seg'), 'g', prefs.group);
 showView(prefs.view, true);
 renderHeader();
 load();
+
+/* ---------- Feedback (owner only) ----------
+   Open /#owner=<key> once on a device to turn the button on (the key stays in this browser only; the address bar is cleaned right away).
+   A note + screenshot goes to /api/feedback; the Mac's feedback watcher builds it. No connection: it waits in this browser and sends later. */
+const fbKey = { get: () => store.get('owner', ''), set: (k) => store.set('owner', k) };
+const fbOpen = $('#fb-open'), fbDlg = $('#fb-dlg'), fbForm = $('form', fbDlg), fbBox = $('.fb-shot', fbDlg), fbSend = $('#fb-send');
+{
+  const m = location.hash.match(/^#owner=([\w-]{20,200})$/);
+  if (m) { fbKey.set(m[1]); history.replaceState(null, '', location.pathname + location.search); }
+  fbOpen.hidden = !fbKey.get(); // known right away, so the top bar never shifts after load
+  if (fbKey.get()) fetch('api/feedback/check', { headers: { authorization: 'Bearer ' + fbKey.get() }, cache: 'no-store' }).then((r) => r.json()).then((r) => {
+    if (r.owner === false) { fbKey.set(''); fbOpen.hidden = true; if (m) toast('That owner link is not valid'); }
+    else if (m) toast('Feedback button is on for this device');
+  }).catch(() => {});
+}
+let fbShot = null, fbGen = 0, fbClosing = false;
+async function takeShot() {
+  const { domToJpeg } = await import('https://unpkg.com/modern-screenshot@4.6.8/dist/index.mjs');
+  const W = innerWidth, H = innerHeight;
+  // Only what's on screen: the hidden List view, off-screen map tiles and this sheet are skipped. Copying the whole page froze the tab.
+  const keep = (n) => {
+    if (!(n instanceof Element) || n.tagName === 'HEAD' || n.tagName === 'STYLE') return true;
+    if (n.hasAttribute('data-feedback-ignore')) return false;
+    const r = n.getBoundingClientRect();
+    if (!r.width && !r.height && !n.getClientRects().length) return n instanceof SVGElement; // display:none, except SVG <defs>/<path>
+    return r.right > 0 && r.bottom > 0 && r.left < W && r.top < H;
+  };
+  let scale = Math.min(devicePixelRatio || 1, 2, 1400 / W), url = '';
+  for (let i = 0; i < 6; i++) {
+    url = await domToJpeg(document.body, { quality: 0.7, scale, width: W, height: H, font: false, timeout: 6000, filter: keep });
+    if (url.length < 1_900_000) return url;
+    scale *= 0.75;
+  }
+  return null;
+}
+function openFeedback() {
+  const gen = ++fbGen;
+  fbShot = null; fbForm.text.value = ''; fbForm.inc.checked = true; fbBox.classList.remove('off');
+  $('[data-err="fbtext"]', fbDlg).textContent = ''; fbSend.disabled = false; fbSend.textContent = 'Send';
+  fbBox.dataset.state = 'busy'; $('.fb-msg', fbBox).textContent = 'Taking screenshot…'; $('img', fbBox).removeAttribute('src');
+  fbDlg.showModal(); fbForm.text.focus();
+  Promise.race([takeShot(), new Promise((r) => setTimeout(() => r(null), 30000))]).catch(() => null).then((url) => {
+    if (gen !== fbGen) return;
+    fbShot = url;
+    if (url) { $('img', fbBox).src = url; fbBox.dataset.state = 'ok'; }
+    else { fbBox.dataset.state = 'fail'; $('.fb-msg', fbBox).textContent = 'No screenshot this time (the note still sends)'; }
+  });
+}
+function closeFeedback() {
+  if (fbClosing || !fbDlg.open) return;
+  fbClosing = true; fbGen++; fbDlg.classList.add('closing');
+  fbDlg.addEventListener('animationend', () => { fbDlg.close(); fbDlg.classList.remove('closing'); fbClosing = false; }, { once: true });
+}
+const fbOutbox = { get: () => store.get('fbOutbox', []), set: (v) => store.set('fbOutbox', v) };
+async function postFeedback(note) {
+  const r = await fetch('api/feedback', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + fbKey.get() }, body: JSON.stringify(note) });
+  if (r.status === 401) { fbKey.set(''); fbOpen.hidden = true; throw Object.assign(new Error('This device is no longer allowed to send feedback.'), { final: true }); }
+  if (!r.ok) throw Object.assign(new Error((await r.json().catch(() => ({}))).error || 'Could not send'), { final: r.status < 500 });
+}
+async function flushFeedback() {
+  let box = fbOutbox.get();
+  while (box.length && navigator.onLine && fbKey.get()) {
+    try { await postFeedback(box[0]); } catch (e) { if (!e.final) return; }
+    box = box.slice(1); fbOutbox.set(box);
+    if (!box.length) toast('Saved feedback sent');
+  }
+}
+fbOpen.addEventListener('click', openFeedback);
+$('#fb-cancel').addEventListener('click', closeFeedback);
+fbDlg.addEventListener('cancel', (e) => { e.preventDefault(); closeFeedback(); });
+fbDlg.addEventListener('click', (e) => { if (e.target === fbDlg) closeFeedback(); });
+fbForm.inc.addEventListener('change', () => fbBox.classList.toggle('off', !fbForm.inc.checked));
+fbForm.text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); fbForm.requestSubmit(); } });
+fbForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = fbForm.text.value.trim(), err = $('[data-err="fbtext"]', fbDlg);
+  if (!text) { err.textContent = 'Write what to change'; fbForm.text.focus(); return; }
+  const note = { text, screenshot: fbForm.inc.checked ? fbShot : null, context: { view: prefs.view, w: innerWidth, h: innerHeight, ua: navigator.userAgent.slice(0, 200) } };
+  fbSend.disabled = true; fbSend.textContent = 'Sending…';
+  try { await postFeedback(note); closeFeedback(); toast(text.startsWith('$') ? 'Sent, held for your OK' : 'Sent. It will be built on its own'); }
+  catch (e2) {
+    if (e2.final) { err.textContent = e2.message; fbSend.disabled = false; fbSend.textContent = 'Send'; return; }
+    const box = fbOutbox.get();
+    try { localStorage.setItem(storageKey('fbOutbox'), JSON.stringify([...box, note])); } catch { fbOutbox.set([...box, { ...note, screenshot: null }]); } // full storage: keep the note, drop the picture
+    closeFeedback(); toast('No connection. Saved; it sends when you are back online');
+  }
+});
+addEventListener('online', flushFeedback);
+flushFeedback();

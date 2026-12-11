@@ -655,6 +655,15 @@ body.mapmode main { padding-bottom: 16px; }
   background: color-mix(in srgb, var(--card) 80%, transparent); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); box-shadow: var(--shadow-lift), 0 0 0 1px var(--line); }
 .toast button { border: 0; background: none; color: var(--accent); font: 700 14px var(--font); cursor: pointer; padding: 4px 6px; min-height: 32px; }
 @media (pointer: coarse) { .toast button { min-height: 44px; min-width: 44px; } .placepin { position: relative; } .placepin::before { content: ""; position: absolute; inset: -9px; border-radius: 50%; } }
+/* Feedback sheet: the screenshot box keeps one height while it loads, so nothing below it jumps */
+.fb-shot { position: relative; height: 160px; border-radius: 12px; background: var(--fill); overflow: hidden; display: grid; place-items: center; transition: opacity .2s var(--ease); }
+.fb-shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .25s var(--ease); }
+.fb-shot[data-state="ok"] img { opacity: 1; }
+.fb-shot[data-state="ok"] .fb-msg { opacity: 0; }
+.fb-shot .fb-msg { color: var(--muted); font-size: 13px; transition: opacity .2s var(--ease); }
+.fb-shot.off { opacity: .35; }
+.fb-inc { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); min-height: 32px; }
+.fb-inc input { width: 18px; height: 18px; accent-color: var(--accent); }
 #place-dlg, #place-dlg form, #place-dlg .edit-body { overflow: visible; } /* the short Place dialog never scrolls, so suggestions can hang past its edge */
 @media (max-height: 500px) {
   #place-dlg, #place-dlg form { overflow: hidden; }
