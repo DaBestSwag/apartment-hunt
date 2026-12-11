@@ -1,0 +1,162 @@
+{
+ "30602819": {
+  "dw": {
+   "v": "Yes",
+   "why": "Seen in photos: dishwasher beside the oven"
+  }
+ },
+ "216120744": {
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
+  }
+ },
+ "413282879": {
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
+  }
+ },
+ "466234011": {
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
+  }
+ },
+ "466799676": {
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
+  }
+ },
+ "466802598": {
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
+  }
+ },
+ "466889276": {
+  "dw": {
+   "v": "Yes",
+   "why": "Seen in photos: stainless dishwasher beside the sink"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Seen in photos: laundry room with a washer and dryer"
+  }
+ },
+ "466914877": {
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
+  }
+ },
+ "2069572543": {
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
+  }
+ },
+ "2082403317": {
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
+  }
+ },
+ "2085375753": {
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
+  }
+ },
+ "2088767470": {
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  }
+ },
+ "2089839310": {
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
+  }
+ },
+ "2099156016": {
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
+  }
+ },
+ "2101988903": {
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  }
+ },
+ "_checked": {
+  "30602819": "2026-12-11",
+  "32011244": "2026-12-11",
+  "446982752": "2026-12-11",
+  "446999924": "2026-12-11",
+  "457868340": "2026-12-11",
+  "466867575": "2026-12-11",
+  "466889276": "2026-12-11",
+  "466908742": "2026-12-11",
+  "466996788": "2026-12-11",
+  "2066694858": "2026-12-11",
+  "2076359107": "2026-12-11",
+  "2076662656": "2026-12-11",
+  "2078021113": "2026-12-11",
+  "2078599515": "2026-12-11",
+  "2088767470": "2026-12-11",
+  "2089839310": "2026-12-11",
+  "2096577989": "2026-12-11",
+  "2097617004": "2026-12-11",
+  "2099036985": "2026-12-11",
+  "2101988903": "2026-12-11",
+  "2105345224": "2026-12-11",
+  "2111954012": "2026-12-11",
+  "2122897208": "2026-12-11"
+ },
+ "_note": "Dishwasher (dw) / washer-dryer (wd) not in extra.json: daily-scan finds read from Zillow text, and what the photo check saw. _checked = listings already photo-checked (photos only ever add a Yes)."
+}
