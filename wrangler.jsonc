@@ -2,6 +2,7 @@
   "name": "apartment-hunt",
   "compatibility_date": "2026-12-07",
   "main": "src/worker.js",
+  "vars": { "HELPER_HASHES": "f134a87560905c6f82e8a831fb5e2379b5b4701e589466780e0cad2051581171" },
   "kv_namespaces": [{ "binding": "STATE", "id": "274c1f37f94a42538e4012ed50ca64dc" }],
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/", "/index.html", "/api/*"] }
 }
