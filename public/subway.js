@@ -18,7 +18,7 @@
     var b = (s.routes || []).map(function (r) {
       return '<span class="sw-b' + (DARK_TEXT[r] ? ' dk' : '') + '" style="background:' + (COLORS[r] || '#808183') + '">' + esc(r) + '</span>';
     }).join('');
-    return '<span class="sw-name">' + esc(s.name) + '</span><span class="sw-bs">' + b + '</span>';
+    return '<span class="sw-bs" title="' + esc(s.name) + '">' + b + '</span>'; // route bullets only, no station name text
   }
 
   function setup(map, data) {
