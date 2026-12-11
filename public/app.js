@@ -1930,6 +1930,87 @@ function toast(msg, undo) {
   if (undo) $('button', toastEl).onclick = () => { clearTimeout(toastT); undo(); hide(); };
   toastT = setTimeout(hide, 6000);
 }
+
+/* Undo / redo: Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z (or Ctrl+Y), and the floating buttons. Covers every change you make to your
+   listings, finds, board and places (edits / board / places): one step per action, since writes in the same moment count
+   as one. Text fields keep their own typing undo. In memory only: a reload starts a fresh history. */
+const HIST_KEYS = ['edits', 'board', 'places'], undoStack = [], redoStack = [];
+let histStep = null, histOff = 0;
+const rawStoreSet = store.set.bind(store), rawGet = (k) => localStorage.getItem(storageKey(k));
+store.set = (k, v) => {
+  if (HIST_KEYS.includes(k) && !histOff) {
+    if (!histStep) {
+      const step = histStep = {};
+      queueMicrotask(() => { // drop a step that changed nothing; a new action clears redo
+        histStep = null;
+        if (Object.keys(step).every((key) => step[key] === rawGet(key))) return;
+        undoStack.push(step); if (undoStack.length > 200) undoStack.shift();
+        redoStack.length = 0; histBtns();
+      });
+    }
+    if (!(k in histStep)) histStep[k] = rawGet(k);
+  }
+  rawStoreSet(k, v);
+};
+const quiet = (fn) => { histOff++; try { return fn(); } finally { histOff--; } }; // app-made writes (back on the market) aren't your actions
+// Re-read edits / board / places and redraw everything from them, in place (no reload).
+function reapply() {
+  const all = [...new Set([...listings, ...removed, ...bots])], was = new Map(all.map((l) => [l.id, isMine(l)]));
+  edits = store.get('edits', {}); board = store.get('board', {}); places = store.get('places', {});
+  all.forEach(refresh);
+  listings = all.filter((l) => isMine(l) && !isRemoved(l));
+  bots = all.filter((l) => !isMine(l) && !isRemoved(l));
+  removed = all.filter(isRemoved);
+  rowCache.clear(); cardCache.clear(); miniCache.clear(); closeChipPop();
+  for (const l of all) {
+    const m = markers.get(l.id);
+    if (!m) continue;
+    if (was.get(l.id) !== isMine(l)) { markerLayer.removeLayer(m); markers.delete(l.id); } // a find became yours (or back): new pin shape
+    else updateMarker(l);
+  }
+  renderAll(); renderPlaces(); syncMarkers();
+}
+// Going back to an older copy must un-set, not delete, what the step added: sync never deletes, so a missing field would come
+// back from the other device. Edits fields go to null, a place to { gone: true }, a board grouping to null.
+function unsetAdded(k, prev, cur) {
+  const out = { ...prev };
+  for (const id in cur) {
+    if (!(id in out)) out[id] = k === 'places' ? { gone: true } : k === 'board' ? null : Object.fromEntries(Object.keys(cur[id] || {}).map((f) => [f, null]));
+    else if (k === 'edits' && cur[id] && out[id]) for (const f in cur[id]) if (!(f in out[id])) out[id] = { ...out[id], [f]: null };
+  }
+  return out;
+}
+function histGo(from, to, msg) {
+  const step = from.pop();
+  if (!step) return;
+  const back = {}, parse = (v) => { try { return JSON.parse(v) || {}; } catch { return {}; } };
+  quiet(() => { for (const k in step) { back[k] = rawGet(k); store.set(k, unsetAdded(k, parse(step[k]), parse(back[k]))); } });
+  to.push(back);
+  reapply(); histBtns(); toast(msg);
+}
+const undo = () => histGo(undoStack, redoStack, 'Undone');
+const redo = () => histGo(redoStack, undoStack, 'Redone');
+document.addEventListener('keydown', (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k !== 'z' && k !== 'y') return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return; // typing undo stays the field's own
+  if (document.querySelector('dialog[open]')) return;
+  e.preventDefault();
+  if (k === 'y' || e.shiftKey) redo(); else undo();
+});
+const histBar = document.createElement('div');
+histBar.className = 'histbar'; histBar.setAttribute('role', 'toolbar'); histBar.setAttribute('aria-label', 'Undo and redo');
+const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent), modKey = mac ? '\u2318' : 'Ctrl+';
+histBar.innerHTML = `<button type="button" data-h="undo" aria-label="Undo" title="Undo (${modKey}Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>`
+  + `<button type="button" data-h="redo" aria-label="Redo" title="Redo (${mac ? '\u21e7\u2318Z' : 'Ctrl+Y'})"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>`;
+document.body.appendChild(histBar);
+histBar.addEventListener('click', (e) => { const b = e.target.closest('button[data-h]'); if (b && !b.disabled) (b.dataset.h === 'undo' ? undo : redo)(); });
+function histBtns() {
+  $('[data-h="undo"]', histBar).disabled = !undoStack.length;
+  $('[data-h="redo"]', histBar).disabled = !redoStack.length;
+}
+histBtns();
 document.addEventListener('click', (e) => {
   const d = e.target.closest('[data-dismiss]');
   if (d && Date.now() - lpAt < 900) return; // a long-press just opened the menu: that release isn't a tap
@@ -2247,7 +2328,7 @@ addForm.addEventListener('submit', async (event) => {
   }
   const listing = fromCloudListing(saved);
   const picked = Object.fromEntries(addSegs().map((s) => [s.dataset.add, $('.on', s)?.dataset.y || '']).filter(([, v]) => v));
-  if (Object.keys(picked).length) { edits[listing.id] = { ...edits[listing.id], ...picked }; store.set('edits', edits); }
+  if (Object.keys(picked).length) { edits[listing.id] = { ...edits[listing.id], ...picked }; quiet(() => store.set('edits', edits)); }
   await withLookup(listing); // its photos and pin show right away, not only after a reload
   initListing(listing);
   const bot = bots.find((item) => sameSource(item, source));
@@ -2255,6 +2336,8 @@ addForm.addEventListener('submit', async (event) => {
   listings = [...listings, listing];
   renderAll();
   closeAdd();
+  // Undo of an add removes it (it lives on Cloudflare, so it moves to Removed); redo brings it back.
+  undoStack.push({ edits: JSON.stringify({ ...edits, [listing.id]: { ...edits[listing.id], dismissed: true } }) }); redoStack.length = 0; histBtns();
   toast('Listing saved to Cloudflare');
   if (inMobilePreview) window.parent.postMessage('apartment-listing-saved', location.origin);
 });
@@ -2320,7 +2403,7 @@ async function load() {
       edits[l.id] = { ...edits[l.id], dismissed: false, relistSeen: l.relist.zpid };
       backAgain.push(l);
     }
-    if (backAgain.length) store.set('edits', edits);
+    if (backAgain.length) quiet(() => store.set('edits', edits));
     listings = [...next, ...found.filter(isMine)].filter((l) => !isRemoved(l)); // removed listings stay hidden (synced)
     removed = [...next, ...found].filter(isRemoved);
     bots = found.filter((l) => !isMine(l) && edits[l.id]?.dismissed !== true); // dismissed finds stay hidden (synced)

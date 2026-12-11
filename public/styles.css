@@ -748,3 +748,15 @@ body.mapmode main { padding-bottom: 16px; }
 .cpop .cpsep { height: 1px; margin: 4px 8px; background: var(--line); }
 .fchip .nosz { opacity: .45; font-weight: 600; }
 .relisttag { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: rgba(48,209,88,.16); color: #30d158; font-size: 11.5px; font-weight: 700; }
+/* Floating undo / redo, bottom right (above the map's credits line) */
+.histbar { position: fixed; z-index: 1500; right: 16px; bottom: max(34px, env(safe-area-inset-bottom)); display: flex; gap: 2px; padding: 4px; border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 72%, transparent); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--line); box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+.histbar button { width: 38px; height: 38px; border: 0; border-radius: 999px; background: none; color: var(--text); display: grid; place-items: center; cursor: pointer;
+  transition: background-color .15s, opacity .2s, transform .1s ease-out; }
+.histbar button:hover:not(:disabled) { background: var(--line); }
+.histbar button:active:not(:disabled) { transform: scale(.92); }
+.histbar button:disabled { opacity: .3; cursor: default; }
+.histbar svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+/* Phone: the bottom sheet owns the bottom edge, so undo / redo float at the top right, under the Mine / Bot / Both row */
+@media (max-width: 860px) { .histbar { bottom: auto; top: calc(var(--bar-h) + 52px); right: 10px; } .histbar button { width: 36px; height: 36px; } }
