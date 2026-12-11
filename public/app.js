@@ -2020,10 +2020,10 @@ $('#retry').addEventListener('click', load);
   };
   setOrientation(store.get('previewLandscape', false));
   $('#open-mobile-preview').addEventListener('click', () => {
-    if (!frame.hasAttribute('src')) {
+    if (frame.dataset.live !== '1') {
       const url = new URL(location.href);
       url.searchParams.set('mobile-preview', '1');
-      frame.src = url;
+      frame.src = url; frame.dataset.live = '1';
     }
     dialog.showModal();
   });
@@ -2050,6 +2050,7 @@ $('#retry').addEventListener('click', load);
     if (event.origin === location.origin && event.source === frame.contentWindow && event.data === 'apartment-listing-saved') refreshAfterPreview = true;
   });
   dialog.addEventListener('close', () => {
+    frame.src = 'about:blank'; frame.dataset.live = ''; // a hidden preview would keep syncing and leave this page's copy stale
     if (!refreshAfterPreview) return;
     refreshAfterPreview = false;
     edits = store.get('edits', {});

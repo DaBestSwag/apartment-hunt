@@ -74,18 +74,25 @@ export default {
         if (!hasJson(req)) return json({ error: 'Send JSON edits.' }, 415);
         let body;
         try { body = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
-        if (!Number.isFinite(body?.ts) || !record(body.data, (value, name) => Object.hasOwn(checks, name) && checks[name](value))) {
+        // All three parts every time (an empty save would wipe the others); base = the server ts the device built on.
+        const base = body?.base;
+        if (!record(body?.data, (value, name) => Object.hasOwn(checks, name) && checks[name](value)) || !Object.keys(checks).every((k) => k in body.data)
+          || !(base === null || base === undefined || Number.isFinite(base))) {
           return json({ error: 'bad shape' }, 400);
         }
         if (JSON.stringify(body).length > 1_000_000) return json({ error: 'too big' }, 413);
         // Keep the previous copy so a bad write can be undone by hand.
         try {
           const prev = await env.STATE.get('state');
-          const next = JSON.stringify({ data: body.data, ts: body.ts });
-          if (prev && prev.slice(0, prev.lastIndexOf(',"ts":')) === next.slice(0, next.lastIndexOf(',"ts":'))) return json({ ok: true, ts: body.ts }); // nothing changed: don't spend writes or lose the backup
+          const old = prev ? JSON.parse(prev) : null;
+          // Built on an older copy than the one stored: refuse, the device merges and retries. (KV has no atomic
+          // compare-and-set, so two saves in the same instant can still race; this closes the usual gap of seconds to hours.)
+          if (old?.data && base !== old.ts) return json({ error: 'stale', ts: old.ts }, 409);
+          if (old?.data && JSON.stringify(old.data) === JSON.stringify(body.data)) return json({ ok: true, ts: old.ts }); // nothing changed: don't spend writes or lose the backup
+          const ts = Math.max(Date.now(), (Number.isFinite(old?.ts) ? old.ts : 0) + 1); // the server's clock, never a device's
           if (prev) await env.STATE.put('state.prev', prev);
-          await env.STATE.put('state', next);
-          return json({ ok: true, ts: body.ts });
+          await env.STATE.put('state', JSON.stringify({ data: body.data, ts }));
+          return json({ ok: true, ts });
         } catch { return json({ error: 'storage' }, 503); } // e.g. the daily write limit: the browser keeps its copy and retries
       }
       return json({ error: 'method' }, 405);
