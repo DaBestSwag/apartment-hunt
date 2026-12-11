@@ -108,6 +108,11 @@ function guessSize(notes, k) {
 const SHARED_RE = /\bshared\b[^.\n-]{0,20}\b(back\s?yard|yard|garden|outdoor|patio)|\b(back\s?yard|yard|garden|patio)\b[^.\n-]{0,25}\bshared\b/i;
 const AI_RE = /\bAI\b|virtual(ly)?[ -]?stag|digitally (altered|enhanced)|render(ed|ing)s?\b/i;
 const aiWhy = (l) => (extra[l.zpid]?.ai ? extra[l.zpid].ai.why || 'Photos may be AI-generated or edited' : AI_RE.test(l.notes) ? 'Your notes mention AI/staging' : '');
+/* Dishwasher (dw) and washer/dryer (wd): Yes / No / '' (not checked, shows striped). Any laundry in the building counts as Yes. */
+const AM = ['dw', 'wd'];
+const amOk = (a) => a && (a.v === 'Yes' || a.v === 'No') ? { v: a.v, why: String(a.why || '').slice(0, 140) } : null;
+let amen = {}; // data/amenities.json: what the photo check saw, for listings whose text didn't say
+const takeAm = (z, src) => { for (const k of AM) { const a = amOk(src?.[k]); if (z && a && !extra[z]?.[k]) extra[z] = { ...extra[z], [k]: a }; } };
 function refresh(l) {
   for (const k in RAW) l[RAW[k]] = edits[l.id]?.[k] ?? l.base[k];
   // Shared yard: a private yard shows nothing. The listing (extra.json) or the notes can say shared; your own Yes/No override wins.
@@ -117,6 +122,12 @@ function refresh(l) {
   l.sharedWhy = l.shared === 'Yes' ? 'Set by you' + (l.sharedAuto ? ' \u00b7 ' + l.sharedAuto : '') : l.sharedAuto;
   l.price = /\$/.test(l.priceRaw) ? num(l.priceRaw) : null;
   l.rooms = num(l.roomsRaw); l.baths = num(l.bathsRaw); l.mi = num(l.miRaw);
+  l.amWhy = {};
+  for (const k of AM) {
+    const a = extra[l.zpid]?.[k] || amen[l.zpid]?.[k], e = edits[l.id]?.[k];
+    l.base[k] = a?.v || ''; l[k] = e ?? l.base[k];
+    l.amWhy[k] = e != null ? 'set by you' : a?.why || '';
+  }
   l.guess = {};
   for (const k of SZ) {
     const e = edits[l.id]?.[k], g = e ? '' : guessSize(l.notes, k);
@@ -164,7 +175,7 @@ async function withLookup(l) {
     const r = await (await fetch(`/api/lookup/${encodeURIComponent(l.id)}`, { cache: 'no-store' })).json();
     if (!r.photos?.length || !r.zpid) return;
     l.zpid ||= r.zpid;
-    if (l.zpid === r.zpid) extra[r.zpid] = { ...extra[r.zpid], photos: r.photos, lat: r.lat, lng: r.lng };
+    if (l.zpid === r.zpid) { extra[r.zpid] = { ...extra[r.zpid], photos: r.photos, lat: r.lat, lng: r.lng }; takeAm(r.zpid, r); }
   } catch { /* no lookup: no photos, as before */ }
 }
 
@@ -218,10 +229,6 @@ const posOf = (l) => {
 /* ---------- Small renderers ---------- */
 const chev8 = '<svg class="cv" width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 // Chips are buttons: tapping one opens the Yes/Maybe/No (or Big/Med/Small/N-A) popover; see onAction.
-const chip = (l, k) => {
-  const v = l[k], name = k === 'yard' ? 'Yard' : 'Basement';
-  return `<button type="button" class="chip edit ${v ? v.toLowerCase() : 'unknown'}" data-lid="${esc(l.id)}" data-f="${k}" aria-haspopup="menu" aria-label="${name}: ${v || 'unknown'}. Change">${name}: ${v || '?'}${chev8}</button>`;
-};
 /* Priority (P1-P4, '' = untagged): Todoist colours; untagged is black. */
 const PRI = ['P1', 'P2', 'P3', 'P4'];
 const priColor = (v) => `var(--p${v ? v[1] : 0})`;
@@ -230,14 +237,29 @@ const flagSvg = (filled) => `<svg width="11" height="11" viewBox="0 0 24 24" fil
 const priChip = (l) => `<button type="button" class="chip edit pri ${l.pri ? l.pri.toLowerCase() : 'none'}" data-lid="${esc(l.id)}" data-f="pri" aria-haspopup="menu" aria-label="Priority: ${l.pri || 'none'}. Change">${flagSvg(l.pri)}<span>${l.pri || '\u2014'}</span>${chev8}</button>`;
 // A size chip is hidden (not removed, so it can fade) while its Yard/Basement is "No". The stored size is kept.
 const sizeHidden = (l, k) => (k === 'ysize' || k === 'shared' ? l.yard : k === 'bsize' ? l.basement : '') === 'No';
-const sizeChip = (l, k) => {
-  const v = l[k], g = l.guess[k], hid = sizeHidden(l, k);
-  return `<button type="button" class="chip edit size ${v === 'N/A' ? 'na' : v.toLowerCase()}${g ? ' guess' : ''}${hid ? ' hid' : ''}"${hid ? ' disabled aria-hidden="true" tabindex="-1"' : ''} data-lid="${esc(l.id)}" data-f="${k}" aria-haspopup="menu" aria-label="${SZNAME[k]}: ${v}${g ? ' (guessed from notes)' : ''}. Change"${g ? ' title="Guessed from notes — tap to set"' : ''}>${k === 'lsize' ? 'Living room: ' : ''}<span class="sv"><span>${v}</span></span>${chev8}</button>`;
-};
 const peopleSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
 // "Shared" only when the yard is shared and Yard isn't "No"; otherwise kept in the row, collapsed, so it can fade in and out.
-const sharedChip = (l) => { const hid = !l.sharedOn || l.yard === 'No'; return `<span class="chip shared${hid ? ' hid' : ''}" data-f="shared"${hid ? ' aria-hidden="true"' : ' role="img" aria-label="Shared yard"'} title="${esc(l.sharedWhy)}">${peopleSvg}Shared</span>`; };
-const chipsRow = (l) => `<div class="chips-row"><span class="cgrp">${chip(l, 'yard')}${sizeChip(l, 'ysize')}${sharedChip(l)}</span><span class="cgrp">${chip(l, 'basement')}${sizeChip(l, 'bsize')}</span><span class="cgrp">${sizeChip(l, 'lsize')}</span></div>`;
+const sharedChip = (l) => { const hid = !l.sharedOn || l.yard === 'No'; return `<span class="chip shared${hid ? ' hid' : ''}" data-f="shared"${hid ? ' aria-hidden="true"' : ' role="img" aria-label="Shared yard"'} title="Shared yard: ${esc(l.sharedWhy)}">${peopleSvg}</span>`; };
+/* Feature chips (cards, rows, popups): one per thing, its glyph plus its size (Big green, Med yellow, Small red).
+   Yes = solid, Maybe or not checked yet = striped, No = grey with a slash. Dishwasher and washer/dryer are just the glyph.
+   The size slot keeps the width of "Small" in every state, so a chip never changes size. */
+const FC = {
+  yard: { name: 'Yard', ico: 'yard', sz: 'ysize' }, basement: { name: 'Basement', ico: 'base', sz: 'bsize' },
+  lsize: { name: 'Living room', ico: 'living', sz: 'lsize' }, dw: { name: 'Dishwasher', ico: 'dw' }, wd: { name: 'Washer/dryer', ico: 'wd' },
+};
+const SZT = { Big: ['var(--yes)', 'var(--yes-t)'], Med: ['var(--maybe)', 'var(--maybe-t)'], Small: ['var(--no)', 'var(--no-t)'] };
+const fchip = (l, k, ro) => {
+  const f = FC[k], v = l[k], st = k === 'lsize' || v === 'Yes' ? 'yes' : v === 'No' ? 'no' : 'maybe';
+  const size = f.sz && st !== 'no' && SZV[l[f.sz]] ? l[f.sz] : '', guess = !!(size && l.guess?.[f.sz]);
+  const [c, t] = st === 'no' ? ['var(--unk)', 'var(--unk-t)'] : f.sz ? SZT[size] || ['var(--unk)', 'var(--unk-t)'] : st === 'yes' ? SZT.Big : ['var(--unk)', 'var(--unk-t)'];
+  const label = `${f.name}: ${[k === 'lsize' ? '' : v || 'not checked', size].filter(Boolean).join(', ') || 'size not set'}`;
+  const why = l.amWhy?.[k] || (guess ? 'size guessed from your notes' : '');
+  const tag = ro ? 'span' : 'button';
+  return `<${tag} ${ro ? 'role="img"' : 'type="button" aria-haspopup="menu"'} class="chip fchip st-${st}${ro ? '' : ' edit'}${f.sz ? '' : ' solo'}${guess ? ' guess' : ''}" style="--c:${c};--t:${t}" data-lid="${esc(l.id)}" data-f="${k}" aria-label="${esc(label + (ro ? '' : '. Change'))}" title="${esc(why ? `${label} (${why})` : label)}">`
+    + `<svg class="fi" viewBox="0 0 24 24" aria-hidden="true">${ICO[f.ico]}<path class="fx" d="M3.5 20.5 20.5 3.5"/></svg>`
+    + (f.sz ? `<span class="sv"><span${size || st === 'no' ? '' : ' class="nosz"'}>${size || (st === 'no' ? '' : '\u2013')}</span></span>` : '') + (ro ? '' : chev8) + `</${tag}>`;
+};
+const chipsRow = (l) => `<div class="chips-row"><span class="cgrp">${fchip(l, 'yard')}${sharedChip(l)}</span>${fchip(l, 'basement')}${fchip(l, 'lsize')}${fchip(l, 'dw')}${fchip(l, 'wd')}</div>`;
 const pencil = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 const trashIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
 const editBtn = (l) => `<button type="button" class="edit-btn" data-edit="${esc(l.id)}" aria-label="Edit listing">${pencil}</button>`;
@@ -835,9 +857,8 @@ function wireCarousel(car) {
 const plusSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 function popupHtml(l) {
   if (!isMine(l)) { // a bot find: read-only, with one action
-    const ro = (k, name) => `<span class="chip ${l[k] ? l[k].toLowerCase() : 'unknown'}">${name}: ${l[k] || '?'}</span>`;
     return `<div class="pop bot" data-lid="${esc(l.id)}">${popPhotos(l)}<h4>${esc(l.address)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
-    <div class="sub miline"><span class="botlbl">${l.saved ? 'From your StreetEasy saves' : 'Found by daily scan'}</span>${miHtml(l)}</div><div class="sub near"></div><div class="chips-row">${ro('yard', 'Yard')}${ro('basement', 'Basement')}</div>${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}${seNote(l)}
+    <div class="sub miline"><span class="botlbl">${l.saved ? 'From your StreetEasy saves' : 'Found by daily scan'}</span>${miHtml(l)}</div><div class="sub near"></div><div class="chips-row">${fchip(l, 'yard', 1)}${fchip(l, 'basement', 1)}${fchip(l, 'dw', 1)}${fchip(l, 'wd', 1)}</div>${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}${seNote(l)}
     <div class="pfoot">${listingLinks(l)}${fpBtn(l)}${isRemoved(l) ? restoreBtn(l) : `<button type="button" class="unadopt" data-dismiss="${esc(l.id)}" title="Hide this find">Dismiss</button><button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button>`}</div></div>`;
   }
   return `<div class="pop" data-lid="${esc(l.id)}">${popPhotos(l)}<h4 data-ed="address">${title(l)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
@@ -853,6 +874,8 @@ const ICO = {
   yard: '<path d="M12 3 6.5 11h3L6 16h12l-3.5-5h3z"/><path d="M12 16v5"/>',
   base: '<path d="M3 5h5v5h5v5h5v5"/><path d="M3 5v15h18"/>',
   living: '<path d="M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3"/><path d="M2 13a2 2 0 0 1 4 0v2h12v-2a2 2 0 0 1 4 0v5H2z"/><path d="M5 18v2M19 18v2"/>',
+  dw: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 8h16M7 5.5h3"/><path d="M7.5 13.5c1.5-1.2 3-1.2 4.5 0s3 1.2 4.5 0"/>',
+  wd: '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="13.5" r="4.5"/><path d="M7.5 6h.01M10.5 6h.01"/>',
   shared: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20v-1.5A4.5 4.5 0 0 1 7.5 14h3A4.5 4.5 0 0 1 15 18.5V20"/><path d="M16 4.6a3.2 3.2 0 0 1 0 6.3M21 20v-1.5a4.5 4.5 0 0 0-3-4.2"/>',
 };
 const SZC = { Big: 'var(--yes)', Med: 'var(--maybe)', Small: 'var(--no)' };
@@ -1386,7 +1409,7 @@ function resetEdits(l) {
     store.set('edits', edits);
   });
 }
-const sizeState = (root) => root && Object.fromEntries(['ysize', 'shared', 'bsize'].map((k) => { const c = $(`[data-f="${k}"]`, root); return [k, c && { hid: c.classList.contains('hid'), w: c.offsetWidth }]; }));
+const sizeState = (root) => root && Object.fromEntries(['shared'].map((k) => { const c = $(`[data-f="${k}"]`, root); return [k, c && { hid: c.classList.contains('hid'), w: c.offsetWidth }]; }));
 // Fade/scale a size chip in or out when its Yard/Basement flips to or from "No" (the new chip is already in its final state).
 function animSizeChips(root, was) {
   if (!root || !was) return;
@@ -1395,7 +1418,7 @@ function animSizeChips(root, was) {
     if (!c || !w) continue;
     const hid = c.classList.contains('hid');
     if (hid === w.hid) continue;
-    const full = { opacity: 1, transform: 'none', maxWidth: (hid ? w.w : c.offsetWidth) + 'px', paddingLeft: '9px', paddingRight: '9px', marginLeft: '0px' };
+    const full = { opacity: 1, transform: 'none', maxWidth: (hid ? w.w : c.offsetWidth) + 'px', paddingLeft: '6px', paddingRight: '6px', marginLeft: '0px' };
     const gone = { opacity: 0, transform: 'scale(.8)', maxWidth: '0px', paddingLeft: '0px', paddingRight: '0px', marginLeft: '-3px' };
     c.animate(hid ? [full, gone] : [gone, full], { duration: 220, easing: EASE });
   }
@@ -1444,11 +1467,15 @@ function openChipPop(chip) {
   const l = byId(chip.dataset.lid), k = chip.dataset.f;
   if (!l) return;
   if (cpopFor?.chip === chip) return closeChipPop();
-  const sz = SZ.includes(k), pri = k === 'pri';
-  const opts = (sz ? ['Big', 'Med', 'Small', 'N/A'] : pri ? PRI : ['Yes', 'Maybe', 'No']).map((v) => [v, v]);
-  if (pri) opts.push(['', 'Untagged']); else if (!sz) opts.push(['', 'Clear']);
-  cpop.innerHTML = opts.map(([v, t]) => `<button type="button" role="menuitem" data-v="${v}" class="${(pri ? v === l.pri : v && v === l[k]) ? 'on' : ''}"${!pri && !v && !l[k] ? ' disabled' : ''}>`
-    + (pri ? priDot(v) : `<span class="dotc" style="--c:${sz ? ({ Big: 'var(--yes)', Med: 'var(--maybe)', Small: 'var(--no)' })[v] || 'var(--unk)' : v ? colorVar(v) : 'transparent'}"></span>`) + `${t}${ck}</button>`).join('');
+  const pri = k === 'pri', f = FC[k], groups = []; // [field, [[value, label]...]]; a line between groups
+  if (pri) groups.push(['pri', [...PRI.map((v) => [v, v]), ['', 'Untagged']]]);
+  else {
+    if (k !== 'lsize') groups.push([k, [...(f.sz ? YNM : ['Yes', 'No']).map((v) => [v, v]), ['', f.sz ? 'Clear' : 'Not sure']]]);
+    if (f.sz) groups.push([f.sz, SIZES.map((v) => [v, v])]);
+  }
+  const dot = (gk, v) => (gk === 'pri' ? priDot(v) : `<span class="dotc" style="--c:${SZ.includes(gk) ? SZT[v]?.[0] || 'var(--unk)' : v ? colorVar(v) : 'transparent'}"></span>`);
+  cpop.innerHTML = groups.map(([gk, opts]) => opts.map(([v, t]) => `<button type="button" role="menuitem" data-k="${gk}" data-v="${v}" class="${(gk === 'pri' ? v === l.pri : v && v === l[gk]) ? 'on' : ''}"${gk !== 'pri' && !v && !l[gk] ? ' disabled' : ''}>`
+    + `${dot(gk, v)}${t}${ck}</button>`).join('')).join('<div class="cpsep" role="separator"></div>');
   cpopFor = { l, k, chip };
   cpop.hidden = false;
   const r = chip.getBoundingClientRect(), w = cpop.offsetWidth, h = cpop.offsetHeight;
@@ -1470,9 +1497,9 @@ function closeChipPop() {
 cpop.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-v]');
   if (!b || b.disabled || !cpopFor) return;
-  const { l, k } = cpopFor;
+  const { l } = cpopFor;
   closeChipPop();
-  saveEdits(l, { [k]: b.dataset.v });
+  saveEdits(l, { [b.dataset.k]: b.dataset.v });
 });
 document.addEventListener('pointerdown', (e) => { if (cpopFor && !cpop.contains(e.target) && !e.target.closest('.chip.edit')) closeChipPop(); }, true);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeChipPop(); });
@@ -1550,7 +1577,7 @@ document.addEventListener('pointerup', (e) => {
 /* Context menu: right-click (or ~500ms touch long-press) on a pin, mini row, list row or board card.
    Every dropdown option in one place; picks save immediately and update in place; the menu stays open. */
 const SIZES = ['Big', 'Med', 'Small', 'N/A'], YNM = ['Yes', 'Maybe', 'No'];
-const CM = [['pri', 'Priority', [...PRI, ''], (v) => v || 'Untagged'], ['yard', 'Yard', YNM], ['shared', 'Shared yard', ['Yes', 'No', ''], (v) => v || 'Auto'], ['ysize', 'Yard size', SIZES], ['basement', 'Basement', YNM], ['bsize', 'Basement size', SIZES], ['lsize', 'Living room size', SIZES]];
+const CM = [['pri', 'Priority', [...PRI, ''], (v) => v || 'Untagged'], ['yard', 'Yard', YNM], ['shared', 'Shared yard', ['Yes', 'No', ''], (v) => v || 'Auto'], ['ysize', 'Yard size', SIZES], ['basement', 'Basement', YNM], ['bsize', 'Basement size', SIZES], ['lsize', 'Living room size', SIZES], ['dw', 'Dishwasher', ['Yes', 'No', ''], (v) => v || 'Not sure'], ['wd', 'Washer/dryer', ['Yes', 'No', ''], (v) => v || 'Not sure']];
 const cmenu = document.createElement('div');
 cmenu.className = 'cmenu'; cmenu.hidden = true; cmenu.setAttribute('role', 'menu');
 document.body.appendChild(cmenu);
@@ -1654,7 +1681,7 @@ addEventListener('scroll', (e) => { if (!carScroll(e)) lpCancel(); }, true);
 /* Edit dialog */
 const dlg = $('#edit-dlg'), form = $('form', dlg), ef = form.elements;
 const NUMF = ['rooms', 'baths', 'mi'];
-const SEGS = { pri: 'pri', yard: 'yard', shared: 'shared', basement: 'basement', ysize: 'ysize', bsize: 'bsize', lsize: 'lsize' };
+const SEGS = { pri: 'pri', yard: 'yard', shared: 'shared', basement: 'basement', ysize: 'ysize', bsize: 'bsize', lsize: 'lsize', dw: 'dw', wd: 'wd' };
 const segVal = (k) => $(`#seg-${k} .on`)?.dataset.y ?? '';
 let editing = null, initSz = {}, dlgClosing = false;
 function openEdit(id) {
@@ -1724,7 +1751,7 @@ form.addEventListener('submit', (e) => {
   e.preventDefault();
   if (!validate()) return;
   const v = (k) => ef[k].value.trim();
-  const vals = { pri: segVal('pri'), address: v('address') || '(no address)', price: v('price'), rooms: v('rooms'), baths: v('baths'), mi: v('mi'), notes: v('notes'), link: v('link'), yard: segVal('yard'), shared: segVal('shared'), basement: segVal('basement') };
+  const vals = { pri: segVal('pri'), address: v('address') || '(no address)', price: v('price'), rooms: v('rooms'), baths: v('baths'), mi: v('mi'), notes: v('notes'), link: v('link'), yard: segVal('yard'), shared: segVal('shared'), basement: segVal('basement'), dw: segVal('dw'), wd: segVal('wd') };
   SZ.forEach((k) => { if (segVal(k) !== initSz[k]) vals[k] = segVal(k); }); // untouched sizes stay guesses
   saveEdits(editing, vals);
   closeDlg();
@@ -2224,7 +2251,7 @@ async function load() {
   loading = true; renderHeader();
   try {
     // Load the original Cloudflare-hosted listings and the listings subsequently saved in KV.
-    const [res, ex, botRaw, seRaw, added] = await Promise.all([
+    const [res, ex, botRaw, seRaw, added, am] = await Promise.all([
       fetch('data/listings.csv', { cache: 'no-cache' }),
       fetch('data/extra.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
         .then(async (j) => { await Promise.all(Object.keys(j).filter((z) => /^\d+$/.test(z)).map((z) => loadPlan(z, j[z]?.photos?.length || 0))); return j; }),
@@ -2232,7 +2259,9 @@ async function load() {
       fetch('data/streeteasy.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
       fetch('/api/listings', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // added listings are extras: the site still loads without them
       fetch('/api/status', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((j) => { zstatus = j && typeof j === 'object' ? j : {}; }),
+      fetch('data/amenities.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
     ]);
+    amen = am && typeof am === 'object' ? am : {};
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const next = toListings(await res.text());
     const initialIds = new Set(next.map((listing) => listing.id));
@@ -2252,6 +2281,7 @@ async function load() {
       const l = botListing(b);
       if (!l) continue;
       if (!extra[l.zpid]?.photos?.length) extra[l.zpid] = { ...extra[l.zpid], photos: Array.isArray(b.photos) ? b.photos.filter((h) => /^[a-f0-9]{32}$/.test(h)) : [], lat: parseFloat(b.lat), lng: parseFloat(b.lng) };
+      takeAm(l.zpid, b);
       if (!plans[l.zpid]) withPlan.push(l.zpid);
       if (have.has(l.id)) continue;
       have.add(l.id);

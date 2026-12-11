@@ -2,6 +2,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { amenitiesFrom } from './amenities.mjs';
 
 const LISTINGS = new URL('../public/data/listings.csv', import.meta.url);
 const ADDITIONS = 'https://apartment-hunt.evanhaacke.workers.dev/api/listings';
@@ -57,6 +58,9 @@ async function fetchListing(zpid) {
   // Shared yard: only when the listing says so outright (most yards here are private, so no mention = private).
   const sh = desc.match(/[^.!?\n]*\b(shared|common|communal)\s+(back\s?yard|yard|garden|outdoor|patio|courtyard|terrace)[^.!?\n]*|[^.!?\n]*\b(back\s?yard|yard|garden|patio)\s+(is\s+)?shared[^.!?\n]*/i);
   if (sh) out.shared = { why: `Listing says: "${sh[0].trim().slice(0, 140)}"` };
+  const am = amenitiesFrom({ appliances: prop.resoFacts?.appliances, laundry: prop.resoFacts?.laundryFeatures, desc });
+  if (am.dw) out.dw = am.dw;
+  if (am.wd) out.wd = am.wd;
   return out;
 }
 

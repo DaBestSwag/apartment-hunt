@@ -732,3 +732,18 @@ body.mapmode main { padding-bottom: 16px; }
   .maplist .fbtn { padding-inline: 10px; }
   .maplist .fbtn .fn { margin-left: 4px; }
 }
+
+/* Feature chips: glyph + size. Yes solid, Maybe / not checked striped, No grey with a slash through the glyph. */
+.chip.fchip { gap: 3px; padding: 0 7px 0 6px; transition: transform .12s var(--ease), background-color .2s, color .2s; }
+.chip.fchip.solo { padding: 0 6px; }
+.chip.fchip:not(.edit) { cursor: default; }
+.fchip .fi { width: 14px; height: 14px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: opacity .2s; }
+.fchip .fx { opacity: 0; stroke-width: 2.4; transition: opacity .2s; }
+.chip.fchip.st-no { background: color-mix(in srgb, var(--unk) 14%, transparent); }
+.chip.fchip.st-no .fi { opacity: .75; }
+.chip.fchip.st-no .fx { opacity: 1; }
+.chip.fchip.st-maybe { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--c) 34%, transparent) 0 2px, color-mix(in srgb, var(--c) 9%, transparent) 2px 5px); }
+.chip.fchip.guess .sv { font-style: italic; }
+.chip.shared { padding: 0 6px; }
+.cpop .cpsep { height: 1px; margin: 4px 8px; background: var(--line); }
+.fchip .nosz { opacity: .45; font-weight: 600; }

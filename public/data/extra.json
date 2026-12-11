@@ -16,7 +16,11 @@
   ],
   "lat": 40.69113,
   "lng": -73.929436,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "wd": {
+   "v": "Yes",
+   "why": "Listing says: \"--Washer/Dryer in unit\""
+  }
  },
  "30628521": {
   "photos": [
@@ -32,19 +36,40 @@
   ],
   "lat": 40.696354,
   "lng": -73.91019,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
+  }
  },
  "32011244": {
   "photos": [
-   "d0e4d21b372f1efd86d2ec044c8e54bc",
-   "898fa2649b13585b9fb13b837108a3be",
-   "239a3a22e7d942348ad3b906f54995ac",
-   "fa457ec8a4cea24a3174f7f20a3196a5",
-   "faf3ba761c1d713070101f57c9acb1d4",
-   "20fbfeba387b5a563581db95e7a79363"
+   "fc3d37bf6a830cf30be589c216e14732",
+   "7783c33f1931e386a9974905e94d0223",
+   "b1a803ed6dc927112e45ff2643a9fe1b",
+   "bc9d5d26c17dceca234ff5b409ff3466",
+   "4322d622899eef6aa108cf833d0e341e",
+   "158a3446918a5ad4a738de31463c8e5c",
+   "bc22be04b0964a265053e20ed65888d8",
+   "93a98e7a179a4c54febcfe95ee23ad0d",
+   "bb46152bdde313172496bbcca6d775bd",
+   "411181a2eafee6ff3daf478dfe497821",
+   "1d060bcf47edcc186975a73dd554c528",
+   "0f3fe05f6549d7a950692c80385e280b",
+   "9c9b3acabb8fa507ff4086c9085bdfac",
+   "ae0abe9ee921b23afb9eb561c2de5cf9",
+   "865a37e8454c200a423b78c9fcda9326",
+   "cbf6e8da3aa834dcd4760812b1927e58",
+   "b77e10ca01ae8531e19ff79d9e235e38",
+   "a8712ba6fcf807a160a9bc2f473a717a",
+   "53f9881ee92af076790bebf2c879e7c9"
   ],
-  "lat": 40.696255,
-  "lng": -73.90306,
+  "lat": 40.696198,
+  "lng": -73.90296,
   "status": "FOR_RENT"
  },
  "446982752": {
@@ -62,6 +87,10 @@
   "status": "FOR_RENT",
   "ai": {
    "why": "Listing says: \"PLEASE NOTE: Photos may be of a similar unit and have been virtually staged to illustrate potential interior design possibilities and are of\""
+  },
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
   }
  },
  "446999924": {
@@ -81,7 +110,11 @@
   ],
   "lat": 40.693756,
   "lng": -73.9392,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  }
  },
  "457868340": {
   "photos": [
@@ -111,7 +144,11 @@
   ],
   "lat": 40.703636,
   "lng": -73.94167,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  }
  },
  "466291627": {
   "photos": [
@@ -126,7 +163,15 @@
   ],
   "lat": 40.701084,
   "lng": -73.91219,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
+  }
  },
  "466482005": {
   "photos": [
@@ -144,6 +189,14 @@
   "status": "FOR_RENT",
   "ai": {
    "why": "Listing says: \"PLEASE NOTE: Photos may be of a similar unit and have been virtually staged to illustrate potential interior design possibilities and are of\""
+  },
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
   }
  },
  "466888282": {
@@ -160,7 +213,15 @@
   ],
   "lat": 40.692932,
   "lng": -73.9161,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
+  }
  },
  "466889276": {
   "photos": [
@@ -177,27 +238,18 @@
   ],
   "lat": 40.685947,
   "lng": -73.92358,
-  "status": "FOR_RENT",
+  "status": "OTHER",
   "shared": {
    "why": "Listing says: \"Spacious 3BR Duplex with Shared Backyard + Massive Basement in Bed-Stuy\""
   }
  },
  "466908742": {
   "photos": [
-   "4444ca8c4cffc4f5e5bd536f81eab971",
-   "a1f38b91bd0e40f8c1dc400d119a8ea0",
-   "56875a5da29eca24d2e8ba6804379b19",
-   "8c78102db4b17dd7803abe3c7e588d3d",
-   "2051448d25816ef651f9d5e0c3f6a43f",
-   "9f38d32533c975d470d6b634b64fe90c",
-   "cac26d40d7df7f85ed5e3d8dc04de81d",
-   "98da8172332cfd3549c7b7dfa3a03aab",
-   "b3c99e615faa2068474cb127d5be8571",
-   "fe4831c2e83dd8167b017ba59794c75b"
+   "98da8172332cfd3549c7b7dfa3a03aab"
   ],
   "lat": 40.695797,
   "lng": -73.93408,
-  "status": "FOR_RENT"
+  "status": "OTHER"
  },
  "466915621": {
   "photos": [
@@ -221,6 +273,14 @@
   "status": "OTHER",
   "ai": {
    "why": "Listing says: \"**Some images may be enhanced using AI**\""
+  },
+  "dw": {
+   "v": "Yes",
+   "why": "Listing says: \"-Dishwasher\""
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Listing says: \"-Laundry in the building\""
   }
  },
  "466944819": {
@@ -236,6 +296,14 @@
   "status": "FOR_RENT",
   "ai": {
    "why": "Listing says: \"PLEASE NOTE: Photos may be of a similar unit and have been virtually staged to illustrate potential interior design possibilities and are of\""
+  },
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
   }
  },
  "466996788": {
@@ -280,7 +348,15 @@
   ],
   "lat": 40.69127,
   "lng": -73.927734,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
+  }
  },
  "2069082818": {
   "photos": [
@@ -296,7 +372,15 @@
   ],
   "lat": 40.706028,
   "lng": -73.92021,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
+  }
  },
  "2076359107": {
   "photos": [
@@ -382,7 +466,50 @@
   ],
   "lat": 40.703964,
   "lng": -73.909424,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Listing says: \"Laundry in building\""
+  }
+ },
+ "2079022893": {
+  "photos": [
+   "5eaf5e33451abe90f89f802b928ce89e",
+   "c1e6b1c5c7624dbcddd2ca8cb7902ab9",
+   "a1b698f83a4cfed586462e7de4555956",
+   "77338510c651a2a0f574c37e21ebe1e0",
+   "75c62118e12765eb92c7d2d4c89785e1",
+   "50b9ae4db88c2ce83c74e8c1695b3c9b",
+   "17f4ca6fa8c0a32899d9b66e2d649235",
+   "3107efe35efe8350f61f9a66b65dd683",
+   "f58a73ab1f9d63306e06e3e699f8312d",
+   "12e67b85d1b725c8f6b4f9c1f9ad0679",
+   "80d4bc14375132d547a78fa6ac57cb3b",
+   "7982e2355f965ccca3ffdea95e1a7d0e",
+   "e6bad51289038fef29791cdd9c6565f4",
+   "0dc3b0c130e37a6ef6521929d94e57eb",
+   "12f5a187b8a5ceb372eced99fdd7ca02",
+   "2082b023d80f0b16a57d3ff281d5ba58",
+   "7f576be2a9eb073cff5e802f0f1de86c",
+   "15d7f5c4ce7e3289deaf32407dae7661",
+   "04f0d22ed7d7f8da0ad1b92ff9b29c41",
+   "fbcc065ce931641ddeffbe176898590a"
+  ],
+  "lat": 40.706097,
+  "lng": -73.92762,
+  "status": "FOR_RENT",
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
+  }
  },
  "2079440126": {
   "photos": [
@@ -402,6 +529,14 @@
   },
   "shared": {
    "why": "Listing says: \"Bushwick Duplex Spacious Lower Level + Shared Garden\""
+  },
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
   }
  },
  "2082455378": {
@@ -415,7 +550,15 @@
   ],
   "lat": 40.689133,
   "lng": -73.92321,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Listing says: \"Residents enjoy a lineup of practical amenities, including a laundry room, bike storage, and a virtual doorman system fo\""
+  }
  },
  "2082818907": {
   "photos": [
@@ -431,7 +574,15 @@
   ],
   "lat": 40.703472,
   "lng": -73.92744,
-  "status": "FOR_RENT"
+  "status": "OTHER",
+  "dw": {
+   "v": "Yes",
+   "why": "Listing says: \"Modern Kitchen with Dishwasher\""
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Listing says: \"Laundry in Building\""
+  }
  },
  "2097617004": {
   "photos": [
@@ -470,21 +621,36 @@
   ],
   "lat": 40.70197,
   "lng": -73.92586,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Listing says: \"- Laundry in building\""
+  }
  },
  "2099036985": {
   "photos": [
-   "27479971892c1cf4e2455f69359aa195",
-   "cd585397cb930746b6cd906c0ad93de8",
-   "1dc20d3cddf449421c0dc071d642ead7",
-   "9f6b2321348053770118a54300318f08",
-   "d47d73d689372a7f6c5f6ef69687000a",
-   "8dd6f5158df648f268479c6c12b5883e",
-   "1f9f221339a0a9a2973ca896800f2830",
-   "91c44e156acf6040a3d9a20883c677e6",
-   "8cc0c2ad9267408bbd23c7822896556e",
-   "c68180573d05211282e328268cae5406",
-   "3fdb67e377eda2486f00d8b406ce622a"
+   "6aaf44c7a4d9f2ebe46ec66131c5c8a2",
+   "b3b1d642398d09d5b093b91819b4cde1",
+   "2686c20446047d7fbea71f1932b20349",
+   "5d3646b66018bdc997811ded55cf7a9c",
+   "0a5b6e4dbd855da78f67ce51ff862528",
+   "aa3f423ae915990ea118882afe91f7d8",
+   "f4a6cf10ccc05939878a08b2b5bf4532",
+   "8d4d25995ddc9508944cc249072c37d5",
+   "ba128150d7a438a3cf8b8831b8abb6c1",
+   "a7a409c6dddb6cf676afe8d5add4c9ee",
+   "50235f00d31f8b57f44c209a9a6c96b2",
+   "27aaf75a60b651fb5e182bb37794ce23",
+   "c7fcba28f91f2effadcab13e2c3a84e0",
+   "c0d24a678bdad93442fda1113ad00c85",
+   "9a28844a30bf8ec01e5e7b6cb7c6c906",
+   "ba2c3dc39e92bb048dd53a95f644aa7c",
+   "ecc6bf23549668df19f97ba2f620b212",
+   "ad6c94a843b7cd506da9d2c7cfc187af"
   ],
   "lat": 40.69634,
   "lng": -73.92039,
@@ -504,7 +670,15 @@
   ],
   "lat": 40.693672,
   "lng": -73.942375,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
+  }
  },
  "2105345224": {
   "photos": [
@@ -517,7 +691,7 @@
   ],
   "lat": 40.706005,
   "lng": -73.932785,
-  "status": "FOR_RENT"
+  "status": "OTHER"
  },
  "2107090885": {
   "photos": [
@@ -558,6 +732,14 @@
   "status": "FOR_RENT",
   "ai": {
    "why": "Listing says: \"Virtually staged by the Pear Marketing Team to showcase the apartment's full potential while preserving an accurate representation of the sp\""
+  },
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  },
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
   }
  },
  "2111954012": {
@@ -573,7 +755,11 @@
   ],
   "lat": 40.696472,
   "lng": -73.9328,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "wd": {
+   "v": "Yes",
+   "why": "Zillow lists: Dryer"
+  }
  },
  "2122897208": {
   "photos": [
@@ -590,7 +776,11 @@
   ],
   "lat": 40.70021,
   "lng": -73.929924,
-  "status": "FOR_RENT"
+  "status": "FOR_RENT",
+  "dw": {
+   "v": "Yes",
+   "why": "Zillow lists: Dishwasher"
+  }
  },
- "_generated": "2026-12-10T04:57:21.295Z"
+ "_generated": "2026-12-11T18:14:43.011Z"
 }

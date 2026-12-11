@@ -1,6 +1,6 @@
 // Daily bot scan, step 1: paste into a Zillow tab (any zillow.com page) with the browser's JavaScript tool.
 // Runs in the background; poll window.__scan.status until it is 'done' (about 1-3 minutes).
-// Result: window.__scan.items = [{ zpid, link, address, price, beds, baths, lat, lng, mi, isBuilding, desc, photos, homeType, floor }]
+// Result: window.__scan.items = [{ zpid, link, address, price, beds, baths, lat, lng, mi, isBuilding, desc, photos, homeType, floor, appliances, laundry }]
 // - Filters (Evan's): rentals, 2+ bedrooms, up to $4,600/mo, within ~1.5 walking miles of Maria Hernandez Park.
 // - mi = straight-line miles x 1.25 (street-grid walking estimate). Zillow's own yard filter is NOT used: it misses untagged yards.
 // - Photos come ONLY from the listing's own responsivePhotos. Never regex every photo hash on the page:
@@ -48,7 +48,8 @@
           const photos = [...new Set([...JSON.stringify(p.responsivePhotos || []).matchAll(/fp\/([a-f0-9]{32})-/g)].map((m) => m[1]))];
           S.items.push({ zpid: z, link: `https://www.zillow.com/homedetails/${z}_zpid/`, address: r.address || p.streetAddress || '', price: p.price || r.unformattedPrice || null,
             beds: p.bedrooms ?? r.beds, baths: p.bathrooms ?? r.baths, lat: p.latitude ?? lat, lng: p.longitude ?? lng, mi,
-            homeType: p.homeType || '', floor: p.resoFacts?.entryLocation || '', desc: String(p.description || '').slice(0, 4000), photos });
+            homeType: p.homeType || '', floor: p.resoFacts?.entryLocation || '', desc: String(p.description || '').slice(0, 4000), photos,
+            appliances: p.resoFacts?.appliances || [], laundry: p.resoFacts?.laundryFeatures || [] });
         } catch (e) { S.errors.push(z + ': ' + e.message); }
         await sleep(400);
       }

@@ -16,6 +16,7 @@ const choices = {
   ysize: ['', 'Big', 'Med', 'Mid', 'Small', 'N/A'],
   bsize: ['', 'Big', 'Med', 'Mid', 'Small', 'N/A'],
   lsize: ['', 'Big', 'Med', 'Mid', 'Small', 'N/A'],
+  dw: ['', 'Yes', 'No'], wd: ['', 'Yes', 'No'],
 };
 const editValue = (value, field) => {
   if (value === null) return true;
@@ -132,9 +133,10 @@ async function lookups(req, env, url) {
   if (!(await helperOk(req, env))) return json({ error: 'auth' }, 401);
   let r; try { r = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
   const s = (v, n) => (typeof v === 'string' ? v.slice(0, n) : ''), num = (v) => (Number.isFinite(v) ? v : null);
+  const amen = (a) => (a && (a.v === 'Yes' || a.v === 'No') && typeof a.why === 'string' && a.why.length <= 140 ? { v: a.v, why: a.why } : undefined);
   const out = r?.error ? { state: 'done', error: s(r.error, 200), t: Date.now() } : {
     state: 'done', zpid: /^\d{1,20}$/.test(String(r?.zpid)) ? String(r.zpid) : /^\d+$/.test(m[1]) ? m[1] : '', address: s(r?.address, 240), price: num(r?.price), beds: num(r?.beds), baths: num(r?.baths), desc: s(r?.desc, 6000),
-    lat: num(r?.lat), lng: num(r?.lng), status: s(r?.status, 40), photos: Array.isArray(r?.photos) ? r.photos.filter((h) => /^[a-f0-9]{32}$/.test(h)).slice(0, 80) : [], t: Date.now() };
+    lat: num(r?.lat), lng: num(r?.lng), status: s(r?.status, 40), photos: Array.isArray(r?.photos) ? r.photos.filter((h) => /^[a-f0-9]{32}$/.test(h)).slice(0, 80) : [], dw: amen(r?.dw), wd: amen(r?.wd), t: Date.now() };
   await env.STATE.put('lk:' + m[1], JSON.stringify(out), { expirationTtl: 30 * 86400 });
   await env.STATE.put('lk.queue', JSON.stringify((await queue()).filter((x) => x.id !== m[1])));
   return json({ ok: true });

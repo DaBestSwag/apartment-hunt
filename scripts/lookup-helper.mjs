@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { amenitiesFrom } from './amenities.mjs';
 
 const SITE = process.env.AH_SITE || 'https://apartment-hunt.evanhaacke.workers.dev';
 const TOKEN = (process.env.AH_LOOKUP_TOKEN || readFileSync(join(homedir(), '.apartment-hunt-lookup-token'), 'utf8')).trim();
@@ -49,6 +50,7 @@ async function readZillowUrl(url) {
   return {
     zpid, address: [a.streetAddress, a.city && `${a.city}, ${a.state || ''} ${a.zipcode || ''}`.trim()].filter(Boolean).join(', '),
     price: p.price ?? null, beds: p.bedrooms ?? null, baths: p.bathrooms ?? null, desc: p.description || '',
+    ...amenitiesFrom({ appliances: p.resoFacts?.appliances, laundry: p.resoFacts?.laundryFeatures, desc: p.description }),
     lat: p.latitude ?? null, lng: p.longitude ?? null, status: p.homeStatus || '',
     photos: (p.responsivePhotos || p.originalPhotos || []).map((x) => (x.key || x.url || '').match(/[a-f0-9]{32}/)?.[0]).filter(Boolean),
   };

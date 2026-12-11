@@ -24,7 +24,7 @@ A missing key prints "Value not found": treat it as `[]` / `{}`. Write JSON file
 `bot` entry shape (the site reads exactly these):
 ```
 { "zpid": "466867575", "link": "https://www.zillow.com/homedetails/466867575_zpid/", "address": "294 Harman St #1RREAR, Brooklyn, NY 11237",
-  "price": 3299, "beds": 2, "baths": 1, "mi": 0.41, "yard": "Yes", "basement": "No",
+  "price": 3299, "beds": 2, "baths": 1, "mi": 0.41, "yard": "Yes", "basement": "No", "dw": { "v": "Yes", "why": "Zillow lists: Dishwasher" }, "wd": { "v": "Yes", "why": "Zillow laundry: In Unit" },
   "why": "Listing says: \"shared courtyard\"", "lat": 40.69, "lng": -73.91, "photos": ["<32-hex hash>", ...], "added": "2026-12-10" }
 ```
 
@@ -56,6 +56,7 @@ Rentals only, 2+ bedrooms, up to $4,600/month, within about 1.5 walking miles of
      - Put it in `why` after the Zillow reason: `StreetEasy says: "Private outdoor space, Garden"`. If Zillow and StreetEasy disagree, verdict `Maybe` and both quotes.
      - Real page loads only, one at a time. Never `fetch()` StreetEasy from a script (it answers 403). On a CAPTCHA or "Press & Hold" page: stop the StreetEasy part, keep the Zillow verdicts, and say so in the report. No StreetEasy page for the address is normal; skip it.
    - Basement: `Yes` only if text or photos show one; otherwise `No`.
+   - **Dishwasher `dw` and washer/dryer `wd`** (every Yes/Maybe entry): each is `{ "v": "Yes"|"No", "why": "<=140 chars" }` or left out when unknown. Save `window.__scan.items` JSON to the scratchpad and run `amenitiesFrom({ appliances, laundry, desc })` from `scripts/amenities.mjs` on each item in Node; copy its `dw`/`wd` into the entry. Rules it follows: Yes only on positive evidence (Zillow `appliances` / `laundryFeatures`, then the description); any laundry on site is Yes (in unit, in building, shared room, hookups), a laundromat nearby is not; No only on an explicit negative (laundry "None", "no dishwasher", "no laundry"); a dishwasher missing from the list is unknown, not No. For new finds still unknown after the text pass, look at the kitchen/laundry photos and set Yes only if clearly visible (never No from photos), with `why` "Seen in photos".
 6. **Write.**
    - KV `bot`: existing entries + new Yes/Maybe entries. Drop an entry whose zpid is no longer in today's search results **only if** the search returned at least 100 listings (otherwise the search may have been cut short). Preserve the entries protected in step 3.
    - KV `bot.seen`: add every judged zpid with its verdict.
