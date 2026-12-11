@@ -1975,12 +1975,12 @@ async function load() {
         .then(async (j) => { await Promise.all(Object.keys(j).filter((z) => /^\d+$/.test(z)).map((z) => loadPlan(z, j[z]?.photos?.length || 0))); return j; }),
       fetch('api/bot', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // the site still works if the scan has never run
       fetch('data/streeteasy.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
-      fetch('/api/listings', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('Cloudflare HTTP ' + r.status); return r.json(); }),
+      fetch('/api/listings', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // added listings are extras: the site still loads without them
     ]);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const next = toListings(await res.text());
     const initialIds = new Set(next.map((listing) => listing.id));
-    for (const record of added) if (!initialIds.has(record.id)) next.push(fromCloudListing(record));
+    for (const record of Array.isArray(added) ? added : []) if (!initialIds.has(record.id)) next.push(fromCloudListing(record));
     extra = ex;
     for (const [z, v] of Object.entries(seRaw || {})) if (v && typeof v === 'object') extra[z] = { ...extra[z], se: v };
     next.forEach(initListing);

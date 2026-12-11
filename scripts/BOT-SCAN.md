@@ -70,5 +70,8 @@ Rentals only, 2+ bedrooms, up to $4,600/month, within about 1.5 walking miles of
 ## Rules
 
 - The scan updates only the `bot`, `bot.seen`, and `fp:<zpid>` KV keys. The site reads those changes directly.
+- No git commits, pushes or deploys: everything goes through KV.
+- Never write the `state` / `state.prev` KV keys, never send `PUT /api/state` or `POST /api/listings` (both are open on the live site: the scan must not change your edits or add listings).
+- Never delete rows from the sheet's "Me" tab.
 - No paid Anthropic API calls; judge photos yourself.
 - Don't open listings in Evan's logged-in Zillow account beyond reading public pages.
