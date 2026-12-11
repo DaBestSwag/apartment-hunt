@@ -28,12 +28,13 @@
     if (mc !== rc) return mc ? m : r;
     return rWins ? r : m;
   };
-  // { id: { field: value } } (edits, places) field by field; plain values (board columns) whole.
-  const merge3 = (base, mine, remote, rWins) => {
+  // { id: { field: value } } (edits, places) field by field. deep = false (board): each grouping's columns as one unit,
+  // so a card dragged between columns on two devices can't end up in two columns or none.
+  const merge3 = (base, mine, remote, rWins, deep = true) => {
     const out = {};
     for (const id of new Set([...Object.keys(mine || {}), ...Object.keys(remote || {})])) {
       const b = base?.[id], m = mine?.[id], r = remote?.[id];
-      if (isObj(m) && isObj(r)) {
+      if (deep && isObj(m) && isObj(r)) {
         const o = {};
         for (const f of new Set([...Object.keys(m), ...Object.keys(r)])) o[f] = pick(isObj(b) ? b[f] : undefined, m[f], r[f], rWins);
         out[id] = o;
@@ -70,7 +71,7 @@
     } finally {
       pushing = false;
       // Out of date: merge the newer shared copy in, then pull() saves the result. Give up after a few rounds in a row.
-      if (stale) { if (++conflicts <= 3) pull(false); else status('Edits are waiting to sync. Another device keeps saving; reload to retry.'); }
+      if (stale) { if (++conflicts <= 3) pull(false); else status('Edits are waiting to sync. Reload the page to retry.'); }
       else if (sentRevision !== revision) schedulePush();
     }
   }
@@ -101,7 +102,7 @@
     // with edits waiting, treat every field as changed on both sides and let timestamps decide, as before.
     const base = read('syncBase', null) || (read('pendingSync', false) ? {} : mine);
     const rNewer = remote.ts > localTs();
-    const merged = Object.fromEntries(KEYS.map((k) => [k, merge3(base[k] || {}, mine[k] || {}, remote.data[k] || {}, rNewer)]));
+    const merged = Object.fromEntries(KEYS.map((k) => [k, merge3(base[k] || {}, mine[k] || {}, remote.data[k] || {}, rNewer, k !== 'board')]));
     // Upload edits that were saved locally but have not reached Cloudflare.
     const remoteMissing = KEYS.some((k) => !same(merged[k], remote.data[k] || {}));
     const absorb = () => { write('syncBase', remote.data); write('baseTs', remote.ts); }; // only once this page holds the remote copy
