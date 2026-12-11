@@ -490,6 +490,12 @@ body.mapmode main { padding-bottom: 16px; }
 .pfoot { flex-wrap: wrap; }
 .pfoot .fp-btn { margin-left: auto; }
 .pfoot .fp-btn + .edit-btn { margin-left: 6px; }
+/* Popup buttons get their own row under the links: trash on the left, floor plan + edit on the right. */
+.pfoot .listing-links { flex-basis: 100%; }
+.pfoot .rm-btn { margin: 0 auto 0 0; color: var(--muted); }
+.pfoot .rm-btn:hover { color: #ff453a; }
+.pfoot .rm-btn:active { color: #ff453a; transform: scale(.94); }
+.pfoot .rm-btn + .fp-btn, .pfoot .rm-btn + .edit-btn { margin-left: 0; }
 .fpdlg { width: min(1100px, calc(100vw - 24px)); }
 .fpw { display: flex; flex-direction: column; width: 100%; min-height: 0; }
 .fp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 16px 8px 20px; }
