@@ -366,6 +366,7 @@ body.mapmode main { padding-bottom: 16px; }
 .lb-stage { position: relative; width: min(94vw, 1200px); height: 80vh; display: grid; place-items: center; touch-action: pan-y; }
 .lb-stage img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 10px; user-select: none; -webkit-user-drag: none; }
 .lb-stage img { cursor: zoom-in; touch-action: none; transform-origin: center; will-change: transform; } /* pinch/pan handled in app.js */
+#lb, #lb .lb-stage { touch-action: none; } #lb .lb-plan { touch-action: pan-x pan-y; } /* the viewer handles every touch itself */
 .lb-stage img.zoomed { cursor: grab; } .lb-stage img.zoomed:active { cursor: grabbing; }
 .lb-btn { position: absolute; width: 48px; height: 48px; border-radius: 50%; border: 0; background: rgba(255,255,255,.16); color: #fff; display: grid; place-items: center; cursor: pointer;
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); transition: transform .12s var(--ease), background-color .2s; }
@@ -596,6 +597,16 @@ body.mapmode main { padding-bottom: 16px; }
   background: color-mix(in srgb, var(--card) 85%, transparent); box-shadow: 0 2px 6px rgba(0,0,0,.4); transition: transform .2s var(--ease); }
 .placepin.in { animation: pinIn .28s var(--ease) backwards; }
 .placepin:hover { transform: scale(1.15); }
+.leaflet-tooltip.placetip { display: grid; gap: 1px; padding: 6px 10px; border: 0; border-radius: 10px; background: rgba(28,28,30,.86); color: #fff; font: 600 13px var(--font);
+  box-shadow: 0 4px 16px rgba(0,0,0,.35); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); white-space: nowrap; animation: tipIn .18s var(--ease); }
+.leaflet-tooltip.placetip span { font-weight: 500; font-size: 11.5px; color: rgba(255,255,255,.7); }
+.leaflet-tooltip.placetip.sticky { padding: 8px 8px 8px 12px; grid-template-columns: 1fr auto; column-gap: 10px; align-items: center; pointer-events: auto; }
+.placetip.sticky b, .placetip.sticky span { grid-column: 1; }
+.placetip .pt-edit { grid-column: 2; grid-row: 1 / span 2; min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255,255,255,.16); color: #fff; font: 600 12.5px var(--font); cursor: pointer; transition: transform .12s var(--ease), background .2s; }
+.placetip .pt-edit:hover { background: rgba(255,255,255,.26); } .placetip .pt-edit:active { transform: scale(.95); }
+@media (pointer: coarse) { .placetip .pt-edit { min-height: 40px; padding: 0 16px; } }
+.leaflet-tooltip-top.placetip::before { border-top-color: rgba(28,28,30,.86); }
+@keyframes tipIn { from { opacity: 0; } }
 #seg-ptype button { font-size: 13px; }
 @media (max-width: 560px) { .srcctl .seg { width: 180px; } .addplace { padding: 0 10px; } }
 @media (max-width: 360px) { .srcctl .seg { width: 164px; } }

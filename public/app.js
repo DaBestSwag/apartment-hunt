@@ -649,17 +649,19 @@ const zSync = () => { // a gesture that starts mid-animation picks up from what'
 const ptrs = new Map();
 let g = null, lbTap = null, lbMoved = false;
 const pinchOf = () => { const [a, b] = [...ptrs.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
-lbStage.addEventListener('pointerdown', (e) => {
-  if (e.button > 0) return;
+// Listens on the whole viewer, so a pinch works wherever the fingers land (iPhone: fingers just outside the photo used to zoom the page instead).
+lb.addEventListener('pointerdown', (e) => {
+  if (e.button > 0 || e.target.closest('.lb-btn, .lb-plan')) return;
+  if (e.isPrimary) ptrs.clear(); // first finger of a new touch: drop any pointer whose "up" got lost
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   lbMoved = false;
-  if (lbImg.hidden || e.target !== lbImg && ptrs.size === 1) { g = { swipe: true, sx: e.clientX, sy: e.clientY }; return; }
+  if (lbImg.hidden || e.target !== lbImg && ptrs.size === 1 && zs === 1) { g = { swipe: true, sx: e.clientX, sy: e.clientY }; return; }
   try { lbImg.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ } // on the photo, not the stage: a captured click must not read as a tap on the background (which closes)
   zSync();
   if (ptrs.size === 2) { const p = pinchOf(); g = { pinch: true, d: p.d, x: p.x, y: p.y, s: zs }; }
   else g = { sx: e.clientX, sy: e.clientY, x0: zx, y0: zy, hist: [[e.timeStamp, e.clientX, e.clientY]] };
 });
-lbStage.addEventListener('pointermove', (e) => {
+lb.addEventListener('pointermove', (e) => {
   if (!ptrs.has(e.pointerId) || !g) return;
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (g.pinch && ptrs.size === 2) {
@@ -696,15 +698,24 @@ function lbUp(e) {
   }
   if (zs > 1 && !o.swipe) { // carry the flick's speed a little further, then settle inside the edges
     const h = o.hist, a = h[0], b = h[h.length - 1], dt = b && a ? b[0] - a[0] : 0;
-    if (dt > 0 && e.timeStamp - b[0] < 80) { const f = 0.998 / (1 - 0.998) / 1000; zx += (b[1] - a[1]) / dt * 1000 * f; zy += (b[2] - a[2]) / dt * 1000 * f; }
+    if (dt > 12 && e.timeStamp - b[0] < 80) { const f = 0.998 / (1 - 0.998) / 1000; zx += (b[1] - a[1]) / dt * 1000 * f; zy += (b[2] - a[2]) / dt * 1000 * f; }
     zClamp(); zApply(true); return;
   }
   if (zs === 1 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) lbShow(lbIdx + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
 }
-lbStage.addEventListener('pointerup', lbUp);
-lbStage.addEventListener('pointercancel', lbUp);
-lbStage.addEventListener('click', (e) => { if (lbMoved) { e.stopImmediatePropagation(); lbMoved = false; } }, true); // a pan that ends off the photo isn't a "close" tap
-lbStage.addEventListener('wheel', (e) => {
+lb.addEventListener('pointerup', lbUp);
+lb.addEventListener('pointercancel', lbUp);
+// iPhone Safari zooms the page on a pinch unless told not to, even with touch-action: none on the viewer.
+['gesturestart', 'gesturechange'].forEach((t) => lb.addEventListener(t, (e) => e.preventDefault()));
+lb.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || !e.target.closest('.lb-plan')) e.preventDefault(); }, { passive: false });
+// Two fingers on a listing photo (popup, list, board) open it full screen, ready to pinch, instead of zooming the map or page.
+document.addEventListener('touchstart', (e) => {
+  const p = e.touches.length === 2 && lb.hidden && e.target.closest?.('.ph[data-lb]');
+  if (!p) return;
+  e.preventDefault(); e.stopPropagation(); wireLb(p);
+}, { capture: true, passive: false });
+lb.addEventListener('click', (e) => { if (lbMoved) { e.stopImmediatePropagation(); lbMoved = false; } }, true); // a pan that ends off the photo isn't a "close" tap
+lb.addEventListener('wheel', (e) => {
   if (lbImg.hidden) return;
   e.preventDefault();
   zSync();
@@ -914,7 +925,7 @@ function ensureMap() {
     const id = [...markers].find(([, m]) => m === e.popup._source)?.[0];
     if (id) selectMini(id);
   });
-  map.on('click', () => { if (phoneMQ.matches && snap !== 'peek') sheetGo('peek'); });
+  map.on('click', () => { hidePlaceTip(); if (phoneMQ.matches && snap !== 'peek') sheetGo('peek'); });
   map.on('popupclose', (e) => { e.popup._ro?.disconnect(); selectMini(null); });
   map.on('zoomend resize', () => map._popup && placePopup(map._popup, false));
   const controlsResize = new ResizeObserver(() => {
@@ -1835,21 +1846,40 @@ document.addEventListener('click', (e) => {
 /* ---------- Places: friends' homes, bars, anything. Just icons on the map (hover shows the name).
    Right-click or long-press an icon to edit or delete it. Saved in ah.places and synced like edits; a delete leaves { gone: true }
    so sync can't bring it back. ---------- */
-const PTYPE = { friend: '🏠', bar: '🍺', food: '🍴', other: '⭐' };
+const PTYPE = { friend: '🏠', bar: '🍺', club: '🪩', food: '🍴', other: '⭐' };
+// Tap a place: a label with its name, address and an Edit button (tap the map to hide it). On a computer, hovering shows just the name.
+const canHover = matchMedia('(hover: hover)').matches;
+let placeTip = null, placeTipFor = null;
+function showPlaceTip(id, m) {
+  const p = places[id]; if (!p || !map) return;
+  m.closeTooltip();
+  placeTip ||= L.tooltip({ direction: 'top', offset: [0, -14], className: 'placetip sticky', opacity: 1, interactive: true });
+  placeTip.setContent(`<b>${PTYPE[p.type] || PTYPE.other} ${esc(p.name || p.addr || 'Place')}</b>${p.name && p.addr ? `<span>${esc(p.addr)}</span>` : ''}<button type="button" class="pt-edit" data-pedit="${esc(id)}">Edit</button>`);
+  map.openTooltip(placeTip, m.getLatLng()); placeTipFor = id;
+}
+const hidePlaceTip = () => { if (placeTip && map) map.closeTooltip(placeTip); placeTipFor = null; };
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pedit]'); if (!b) return;
+  e.stopPropagation(); hidePlaceTip(); openPlace(b.dataset.pedit);
+}, true);
 let places = store.get('places', {}), placeLayer = null, placeFor = null;
 function renderPlaces() {
   if (!placeLayer) return;
+  hidePlaceTip();
   layoutPills();
   placeLayer.clearLayers();
   for (const [id, p] of Object.entries(places)) {
     if (!p || p.gone || !Number.isFinite(p.lat) || !Number.isFinite(p.lng)) continue;
-    const m = L.marker([p.lat, p.lng], { zIndexOffset: -500, keyboard: false, title: p.name || p.addr || 'Place',
+    const m = L.marker([p.lat, p.lng], { zIndexOffset: -500, keyboard: false, alt: p.name || p.addr || 'Place',
       icon: L.divIcon({ className: '', iconSize: [28, 28], iconAnchor: [14, 14], html: `<span class="placepin in" data-place="${esc(id)}">${PTYPE[p.type] || PTYPE.other}</span>` }) });
+    if (canHover) m.bindTooltip(`<b>${esc(p.name || p.addr || 'Place')}</b>`, { direction: 'top', offset: [0, -14], className: 'placetip', opacity: 1 });
+    m.on('click', () => { if (lpDone) { lpDone = false; return; } if (placeTipFor === id) hidePlaceTip(); else showPlaceTip(id, m); });
+    m.on('mouseover', () => { if (placeTipFor === id) m.closeTooltip(); }); // the full label is already open
     m.on('contextmenu', (e) => { L.DomEvent.preventDefault(e.originalEvent); openPlace(id); });
     m.addTo(placeLayer);
     const el = m.getElement(); // touch: long-press opens the editor (Leaflet only does this itself on some browsers)
-    let t = null;
-    el.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') t = setTimeout(() => { t = null; openPlace(id); }, 500); });
+    let t = null, lpDone = false;
+    el.addEventListener('pointerdown', (e) => { lpDone = false; if (e.pointerType !== 'mouse') t = setTimeout(() => { t = null; lpDone = true; m.closeTooltip(); openPlace(id); }, 500); });
     ['pointerup', 'pointercancel', 'pointermove'].forEach((ev) => el.addEventListener(ev, (e) => { if (ev !== 'pointermove' || Math.abs(e.movementX) + Math.abs(e.movementY) > 6) clearTimeout(t); }));
   }
 }
@@ -1857,7 +1887,7 @@ const pdlg = $('#place-dlg'), pform = $('form', pdlg);
 let ptype = 'friend', pClosing = false, ppos = null; // ppos: coordinates of the last picked suggestion
 /* Search as you type. Name: businesses and spots near the park (OpenStreetMap via Photon). Address: NYC addresses (NYC Planning GeoSearch).
    Arrow keys + Enter or a click picks one; picking a business fills its address and kind too. */
-const KIND = { bar: 'bar', pub: 'bar', biergarten: 'bar', nightclub: 'bar', restaurant: 'food', cafe: 'food', fast_food: 'food', bakery: 'food', ice_cream: 'food' };
+const KIND = { bar: 'bar', pub: 'bar', biergarten: 'bar', nightclub: 'club', restaurant: 'food', cafe: 'food', fast_food: 'food', bakery: 'food', ice_cream: 'food' };
 const title1 = (s) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\bNy\b/g, 'NY');
 const SUGG = {
   name: async (q, sig) => {
