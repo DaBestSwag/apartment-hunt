@@ -597,9 +597,10 @@ body.mapmode main { padding-bottom: 16px; }
 @media (max-width: 560px) { .srcctl .seg { width: 180px; } .addplace { padding: 0 10px; } }
 @media (max-width: 360px) { .srcctl .seg { width: 164px; } }
 
-/* Place dialog: search-as-you-type suggestions; bot squares are always blue */
-.pin.sq { --c: #0a84ff; }
-.sqc { background: #0a84ff; }
+/* Place dialog: search-as-you-type suggestions; bot finds are purple diamonds with a white edge, so they never look like
+   the map's own small blue subway-entrance squares */
+.pin.sq { --c: #bf5af2; rotate: 45deg; width: 14px; height: 14px; margin: 4px; border-radius: 3px; outline: 2px solid #fff; outline-offset: -1px; }
+.sqc { background: #bf5af2; rotate: 45deg; border-radius: 2px; outline: 1.5px solid #fff; outline-offset: -1px; }
 .edlg .fld { position: relative; }
 .sugg { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); display: flex; flex-direction: column; padding: 4px; border-radius: 12px;
   background: var(--card); box-shadow: var(--shadow-lift), 0 0 0 1px var(--line); animation: sugIn .16s var(--ease); }

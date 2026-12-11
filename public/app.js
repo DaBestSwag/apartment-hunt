@@ -768,7 +768,7 @@ function layoutPills() {
 }
 const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: (isMine(l)
   ? `<span class="pin in${l.pri ? '' : ' blk'}" style="--c:${priColor(l.pri)}"></span>`
-  : '<span class="pin sq in"></span>') + pillHtml(l) }); // bot find: a blue square
+  : '<span class="pin sq in"></span>') + pillHtml(l) }); // bot find: a purple diamond (blue squares are the map's subway entrances)
 // What the map shows, per the Mine / Bot / Both switch. Things you added from the bot count as yours.
 const srcSet = () => (prefs.src === 'mine' ? listings : prefs.src === 'bot' ? bots : [...listings, ...bots]);
 const shownOnMap = () => srcSet().filter(passes);
@@ -1436,6 +1436,13 @@ cmenu.addEventListener('keydown', (e) => {
 });
 document.addEventListener('pointerdown', (e) => { if (cmFor && !cmenu.contains(e.target)) closeCmenu(); }, true);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCmenu(); });
+// Escape closes an open map popup, unless something on top of it (photos, a chip menu, a dialog) takes this Escape first.
+// Capture phase: runs before those handlers clear their open state.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !map || !lb.hidden || cpopFor || cmFor || document.querySelector('dialog[open]')) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return; // Escape while typing cancels the edit only
+  map.closePopup();
+}, true);
 const carScroll = (e) => e.target.closest?.('.pcar-track, .cmenu'); // photo carousels scroll themselves; ignore
 addEventListener('scroll', (e) => { if (!carScroll(e)) closeCmenu(); }, true);
 addEventListener('resize', closeCmenu);
