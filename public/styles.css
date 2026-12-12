@@ -770,3 +770,5 @@ body.mapmode main { padding-bottom: 16px; }
 .srcctl .seg { width: 330px; }
 @media (max-width: 560px) { .srcctl .seg { width: 236px; } .srcctl .seg button { font-size: 11.5px; line-height: 1.1; white-space: normal; padding: 0 2px; } }
 @media (max-width: 360px) { .srcctl .seg { width: 210px; } }
+/* Clear all filters: dimmed while no filter is on (same size either way) */
+.chip-btn.clearf:disabled { opacity: .35; cursor: default; pointer-events: none; }
