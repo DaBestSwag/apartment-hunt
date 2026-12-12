@@ -764,3 +764,9 @@ body.mapmode main { padding-bottom: 16px; }
    opening the phone sheet don't lay out 40-60 listings in one frame. "auto" remembers each row's real height once seen. */
 #view-list .row { content-visibility: auto; contain-intrinsic-size: auto 150px; }
 .maplist .mini { content-visibility: auto; contain-intrinsic-size: auto 68px; }
+/* Bot all: every other match is a small plain dot (no rent / feature labels), so a few hundred stay light on the map */
+.pin.dot { --c: #bf5af2; width: 10px; height: 10px; margin: 6px; opacity: .8; box-shadow: 0 0 0 1.5px rgba(255,255,255,.85), 0 1px 3px rgba(0,0,0,.4); }
+/* Four map sources: wider switch; on a phone the two "Bot …" labels wrap to two short lines so it still fits beside + Place */
+.srcctl .seg { width: 330px; }
+@media (max-width: 560px) { .srcctl .seg { width: 236px; } .srcctl .seg button { font-size: 11.5px; line-height: 1.1; white-space: normal; padding: 0 2px; } }
+@media (max-width: 360px) { .srcctl .seg { width: 210px; } }

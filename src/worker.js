@@ -3,7 +3,7 @@ import { addedListing, listingSource } from '../public/listing-source.js';
 // Apt.ai worker: serves the static site, adds sync.js to the page, and stores listings and edits.
 // GET /api/state  -> { data, ts } (anyone with the link can read; the site is public anyway); ?ts=N -> { same, ts } when unchanged
 // PUT /api/state  -> saves shared listing edits and places
-// GET /api/bot    -> the daily scan's listings (KV key "bot"), [] if none
+// GET /api/bot    -> the daily scan's listings (KV key "bot"), [] if none; /api/bot-all -> every match, unjudged (KV "bot.all")
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const listingsPrefix = 'listing:';
 const hasJson = (req) => req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() === 'application/json';
@@ -178,6 +178,8 @@ export default {
     }
     // Bot-found listings: written once a day by the scan (wrangler kv key put bot ...), read-only here.
     if (url.pathname === '/api/bot') return req.method === 'GET' ? json((await env.STATE.get('bot', 'json')) || []) : json({ error: 'method' }, 405);
+    // Every match of the same search, unjudged (KV "bot.all", replaced by each scan): the map's Bot all tab.
+    if (url.pathname === '/api/bot-all') return req.method === 'GET' ? json((await env.STATE.get('bot.all', 'json')) || []) : json({ error: 'method' }, 405);
     // Floor plans for bot finds (KV key "fp:<zpid>", written by the scan); 204 when there's none, so the page logs no errors.
     const fp = url.pathname.match(/^\/api\/fp\/(\d+)$/);
     if (fp) { const v = await env.STATE.get('fp:' + fp[1]); return v ? new Response(v, { headers: { 'content-type': 'application/json', 'cache-control': 'no-cache' } }) : new Response(null, { status: 204 }); }

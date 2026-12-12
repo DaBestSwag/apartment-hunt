@@ -31,6 +31,9 @@ const store = {
 /* ---------- State ---------- */
 let listings = [];
 let bots = []; // the daily scan's finds (/api/bot) not on your list yet: square pins on the map only
+let alls = []; // Bot all: every match of the scan's search (/api/bot-all), unjudged, not yours, not dismissed; small dots, only under Bot all
+let allsGone = []; // Bot all matches you dismissed: hidden everywhere (not under the Dismissed filter); kept only so Undo can bring one back
+const keepShown = new Set(); // finds you added to your list while looking at Bot filtered / Bot all: they stay on that map until a reload
 let removed = []; // your removed listings + dismissed bot finds (edits[id].dismissed); shown only under the Removed filter, where Restore brings them back
 let extra = {};
 let updatedAt = null;
@@ -75,7 +78,7 @@ const num = (v) => { const n = parseFloat(String(v ?? '').replace(/[^\d.]/g, '')
 /* Editable fields -> the raw listing property each one overrides. Numeric fields are re-derived like the CSV parser does. */
 const RAW = { address: 'address', price: 'priceRaw', rooms: 'roomsRaw', baths: 'bathsRaw', mi: 'miRaw', yard: 'yard', basement: 'basement', shared: 'shared', notes: 'notes', link: 'link', pri: 'pri' };
 const byId = (id) => listings.find((l) => l.id === id);
-const anyById = (id) => byId(id) || bots.find((l) => l.id === id) || removed.find((l) => l.id === id);
+const anyById = (id) => byId(id) || bots.find((l) => l.id === id) || alls.find((l) => l.id === id) || removed.find((l) => l.id === id);
 const isRemoved = (l) => edits[l.id]?.dismissed === true;
 const rmOn = () => !!prefs.filters?.rm?.length || !!prefs.filters?.dm?.length;
 // Removed = your listings you removed; Dismissed = daily-scan finds you dismissed (kept, so you can go back for them).
@@ -959,11 +962,14 @@ function layoutPills() {
 // Rent beside each pin, on the side away from its feature pill: $3,400 -> "$3.4k", $4,000 -> "$4k".
 const kPrice = (l) => (l.price > 0 ? '$' + (Math.round(l.price / 100) / 10).toString().replace(/\.0$/, '') + 'k' : '');
 const pricePillHtml = (l) => { const k = kPrice(l); return k ? `<span class="pricepill">${k}</span>` : ''; };
-const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: (isMine(l)
+const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: (l.all && !isMine(l) ? '<span class="pin dot in"></span>' : isMine(l) // Bot all extra: a small dot (same labels as a diamond)
   ? `<span class="pin in${l.pri ? '' : ' blk'}" style="--c:${priColor(l.pri)}"></span>`
   : '<span class="pin sq in"></span>') + (isOff(l) ? '<span class="pinx" aria-label="Off market"></span>' : '') + pillHtml(l) + pricePillHtml(l) }); // bot find: a purple diamond (blue squares are the map's subway entrances)
-// What the map shows, per the Mine / Bot / Both switch. Things you added from the bot count as yours.
-const srcSet = () => (rmOn() ? rmPool() : prefs.src === 'mine' ? listings : prefs.src === 'bot' ? bots : [...listings, ...bots]);
+// What the map shows, per the Mine / Bot filtered / Bot all / Both switch. Things you added from the bot count as yours
+// (and stay on the bot view you added them from until a reload). Bot all = the filtered finds plus every other match.
+const kept = () => listings.filter((l) => keepShown.has(l.id));
+const srcSet = () => (rmOn() ? rmPool() : prefs.src === 'mine' ? listings : prefs.src === 'bot' ? [...bots, ...kept()]
+  : prefs.src === 'all' ? [...bots, ...alls, ...kept()] : [...listings, ...bots]);
 const shownOnMap = () => srcSet().filter(passes);
 function ensureMap() {
   if (map) return;
@@ -981,7 +987,7 @@ function ensureMap() {
   const src = L.control({ position: 'topright' });
   src.onAdd = () => {
     const d = L.DomUtil.create('div', 'srcctl');
-    d.innerHTML = `<nav class="seg" id="src-seg" role="tablist" aria-label="Show on map" style="--n:3"><span class="ind"></span><button type="button" role="tab" data-s="mine" title="Your list (round pins)">Mine</button><button type="button" role="tab" data-s="bot" title="Daily scan finds (square pins)">Bot</button><button type="button" role="tab" data-s="both">Both</button></nav><button type="button" class="addplace" aria-label="Add a place: a friend’s home, a bar, anything">${plusSvg}Place</button>`;
+    d.innerHTML = `<nav class="seg" id="src-seg" role="tablist" aria-label="Show on map" style="--n:4"><span class="ind"></span><button type="button" role="tab" data-s="mine" title="Your list (round pins)">Mine</button><button type="button" role="tab" data-s="bot" title="Daily scan finds with a yard (diamonds)">Bot filtered</button><button type="button" role="tab" data-s="all" title="Every 2+ bedroom under $4,600 within 1.5 mi (small dots), plus the filtered finds">Bot all</button><button type="button" role="tab" data-s="both" title="Your list + Bot filtered">Both</button></nav><button type="button" class="addplace" aria-label="Add a place: a friend’s home, a bar, anything">${plusSvg}Place</button>`;
     L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
     d.addEventListener('click', (e) => {
       if (e.target.closest('.addplace')) return openPlace(null);
@@ -1144,7 +1150,7 @@ function renderMini() {
   $('#map-count').textContent = shown.length === all ? all : `${shown.length} of ${all}`;
   const empty = $('#map-empty');
   empty.hidden = shown.length > 0 || loading;
-  empty.innerHTML = all || rmOn() ? emptyText(true) : prefs.src === 'bot' && listings.length ? 'No bot finds yet. The daily scan adds them at 4pm.' : emptyText(false);
+  empty.innerHTML = all || rmOn() ? emptyText(true) : (prefs.src === 'bot' || prefs.src === 'all') && listings.length ? 'No bot finds yet. The daily scan adds them at 4pm.' : emptyText(false);
   flip(list, () => {
     const want = shown.map(miniEl);
     $$(':scope > *', list).forEach((c) => { if (!want.includes(c)) c.remove(); });
@@ -1847,7 +1853,8 @@ function setMine(id, on) {
   if (!l?.bot || isMine(l) === on) return;
   edits[id] = { ...edits[id], mine: on }; store.set('edits', edits);
   listings = on ? [...listings, l] : listings.filter((x) => x !== l);
-  bots = on ? bots.filter((x) => x !== l) : [...bots, l];
+  if (on) { bots = bots.filter((x) => x !== l); alls = alls.filter((x) => x !== l); } else if (l.all) alls = [...alls, l]; else bots = [...bots, l];
+  if (on && (prefs.src === 'bot' || prefs.src === 'all')) keepShown.add(id); else keepShown.delete(id); // stays on this map (now as yours) until a reload
   rowCache.delete(id); cardCache.delete(id); miniCache.delete(id);
   const m = markers.get(id);
   if (m) {
@@ -1883,10 +1890,11 @@ document.addEventListener('click', (e) => {
 // `removed`: the Removed filter shows it with a Restore button, and Undo in the toast restores it straight away.
 const fadeOut = [{ transform: 'none', opacity: 1 }, { transform: 'scale(.3)', opacity: 0 }];
 function hideItem(id, msg) {
-  const l = listings.find((x) => x.id === id) || bots.find((x) => x.id === id);
+  const l = listings.find((x) => x.id === id) || bots.find((x) => x.id === id) || alls.find((x) => x.id === id);
   if (!l) return;
   edits[id] = { ...edits[id], dismissed: true }; store.set('edits', edits);
-  listings = listings.filter((x) => x !== l); bots = bots.filter((x) => x !== l); removed = [...removed, l];
+  listings = listings.filter((x) => x !== l); bots = bots.filter((x) => x !== l); alls = alls.filter((x) => x !== l); keepShown.delete(id);
+  if (l.all && !isMine(l)) allsGone = [...allsGone, l]; else removed = [...removed, l]; // a Bot all match isn't listed under Dismissed
   rowCache.delete(id); cardCache.delete(id); miniCache.delete(id);
   const m = markers.get(id);
   if (m) {
@@ -1899,11 +1907,11 @@ function hideItem(id, msg) {
   toast(msg, () => restoreItem(id, true));
 }
 function restoreItem(id, undo) {
-  const l = removed.find((x) => x.id === id);
+  const l = removed.find((x) => x.id === id) || allsGone.find((x) => x.id === id);
   if (!l) return;
   edits[id] = { ...edits[id], dismissed: false }; store.set('edits', edits);
-  removed = removed.filter((x) => x !== l);
-  if (isMine(l)) listings = [...listings, l]; else bots = [...bots, l];
+  removed = removed.filter((x) => x !== l); allsGone = allsGone.filter((x) => x !== l);
+  if (isMine(l)) listings = [...listings, l]; else if (l.all) alls = [...alls, l]; else bots = [...bots, l];
   rowCache.delete(id); cardCache.delete(id); miniCache.delete(id);
   const m = markers.get(id), pin = m && $('.pin', m.getElement());
   if (m) { m.closePopup(); m.setPopupContent(popupHtml(l)); }
@@ -1955,12 +1963,14 @@ store.set = (k, v) => {
 const quiet = (fn) => { histOff++; try { return fn(); } finally { histOff--; } }; // app-made writes (back on the market) aren't your actions
 // Re-read edits / board / places and redraw everything from them, in place (no reload).
 function reapply() {
-  const all = [...new Set([...listings, ...removed, ...bots])], was = new Map(all.map((l) => [l.id, isMine(l)]));
+  const all = [...new Set([...listings, ...removed, ...bots, ...alls, ...allsGone])], was = new Map(all.map((l) => [l.id, isMine(l)]));
   edits = store.get('edits', {}); board = store.get('board', {}); places = store.get('places', {});
   all.forEach(refresh);
   listings = all.filter((l) => isMine(l) && !isRemoved(l));
-  bots = all.filter((l) => !isMine(l) && !isRemoved(l));
-  removed = all.filter(isRemoved);
+  bots = all.filter((l) => !l.all && !isMine(l) && !isRemoved(l));
+  alls = all.filter((l) => l.all && !isMine(l) && !isRemoved(l));
+  allsGone = all.filter((l) => l.all && !isMine(l) && isRemoved(l));
+  removed = all.filter((l) => isRemoved(l) && !(l.all && !isMine(l)));
   rowCache.clear(); cardCache.clear(); miniCache.clear(); closeChipPop();
   for (const l of all) {
     const m = markers.get(l.id);
@@ -2276,7 +2286,7 @@ addForm.addEventListener('submit', async (event) => {
   const gone = removed.find((listing) => sameSource(listing, source));
   if (gone) { closeAdd(); restoreItem(gone.id); return; } // you removed it earlier: bring that one back (a new copy would stay hidden as removed)
   if (pendingSource?.id !== source.id) {
-    const known = bots.find((listing) => sameSource(listing, source));
+    const known = [...bots, ...alls].find((listing) => sameSource(listing, source));
     pendingSource = source;
     addFields.address.value = known?.address || source.address;
     addFields.price.value = known?.price ?? '';
@@ -2331,8 +2341,8 @@ addForm.addEventListener('submit', async (event) => {
   if (Object.keys(picked).length) { edits[listing.id] = { ...edits[listing.id], ...picked }; quiet(() => store.set('edits', edits)); }
   await withLookup(listing); // its photos and pin show right away, not only after a reload
   initListing(listing);
-  const bot = bots.find((item) => sameSource(item, source));
-  if (bot) { bots = bots.filter((item) => item !== bot); miniCache.delete(bot.id); }
+  const bot = [...bots, ...alls].find((item) => sameSource(item, source));
+  if (bot) { bots = bots.filter((item) => item !== bot); alls = alls.filter((item) => item !== bot); miniCache.delete(bot.id); }
   listings = [...listings, listing];
   renderAll();
   closeAdd();
@@ -2347,7 +2357,7 @@ async function load() {
   loading = true; renderHeader();
   try {
     // Load the original Cloudflare-hosted listings and the listings subsequently saved in KV.
-    const [res, ex, botRaw, seRaw, added, , am] = await Promise.all([ // the empty slot is /api/status (it sets zstatus itself)
+    const [res, ex, botRaw, seRaw, added, , am, allRaw] = await Promise.all([ // the empty slot is /api/status (it sets zstatus itself)
       fetch('data/listings.csv', { cache: 'no-cache' }),
       fetch('data/extra.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
         .then(async (j) => { await Promise.all(Object.keys(j).filter((z) => /^\d+$/.test(z)).map((z) => loadPlan(z, j[z]?.photos?.length || 0))); return j; }),
@@ -2356,6 +2366,7 @@ async function load() {
       fetch('/api/listings', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // added listings are extras: the site still loads without them
       fetch('/api/status', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((j) => { zstatus = j && typeof j === 'object' ? j : {}; }),
       fetch('data/amenities.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+      fetch('api/bot-all', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // Bot all tab; also holds finds you added from it until the scan copies them into "bot"
     ]);
     amen = am && typeof am === 'object' ? am : {};
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -2387,6 +2398,16 @@ async function load() {
       have.add(l.id);
       initListing(l); found.push(l);
     }
+    // Bot all: every other match of the search, with the scan's AI check (yard, basement, dishwasher, laundry). No floor plans or relist check.
+    const foundAll = [];
+    for (const b of Array.isArray(allRaw) ? allRaw : []) {
+      const l = botListing(b);
+      if (!l || have.has(l.id)) continue;
+      have.add(l.id); l.all = true;
+      if (!extra[l.zpid]?.photos?.length) extra[l.zpid] = { ...extra[l.zpid], photos: Array.isArray(b.photos) ? b.photos.filter((h) => /^[a-f0-9]{32}$/.test(h)) : [], lat: parseFloat(b.lat), lng: parseFloat(b.lng) };
+      takeAm(l.zpid, b); // dishwasher / washer-dryer from the scan's AI check
+      initListing(l); foundAll.push(l);
+    }
     await Promise.all(withPlan.map((z) => loadPlan(z, extra[z].photos.length, `api/fp/${z}`)));
     next.forEach(refresh); // listings that just borrowed bot photos
     // Back on the market: a removed listing whose Zillow status went off market and then back to for rent (the computer's status
@@ -2404,9 +2425,12 @@ async function load() {
       backAgain.push(l);
     }
     if (backAgain.length) quiet(() => store.set('edits', edits));
-    listings = [...next, ...found.filter(isMine)].filter((l) => !isRemoved(l)); // removed listings stay hidden (synced)
-    removed = [...next, ...found].filter(isRemoved);
+    listings = [...next, ...found.filter(isMine), ...foundAll.filter(isMine)].filter((l) => !isRemoved(l)); // removed listings stay hidden (synced)
+    removed = [...next, ...found, ...foundAll.filter(isMine)].filter(isRemoved);
     bots = found.filter((l) => !isMine(l) && edits[l.id]?.dismissed !== true); // dismissed finds stay hidden (synced)
+    alls = foundAll.filter((l) => !isMine(l) && !isRemoved(l));
+    allsGone = foundAll.filter((l) => !isMine(l) && isRemoved(l)); // dismissed Bot all matches: hidden, not under Dismissed
+    keepShown.clear();
     rowCache.clear(); cardCache.clear(); miniCache.clear();
     updatedAt = new Date(); loadError = null;
   } catch (e) {

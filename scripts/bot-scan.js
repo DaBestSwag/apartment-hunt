@@ -1,6 +1,7 @@
 // Daily bot scan, step 1: paste into a Zillow tab (any zillow.com page) with the browser's JavaScript tool.
 // Runs in the background; poll window.__scan.status until it is 'done' (about 1-3 minutes).
 // Result: window.__scan.items = [{ zpid, link, address, price, beds, baths, lat, lng, mi, isBuilding, desc, photos, homeType, floor, appliances, laundry }]
+//         window.__scan.all = every single-unit match (skip set ignored): [{ zpid, link, address, price, beds, baths, lat, lng, mi, photos }] for KV bot.all
 // - Filters (Evan's): rentals, 2+ bedrooms, up to $4,600/mo, within ~1.5 walking miles of Maria Hernandez Park.
 // - mi = straight-line miles x 1.25 (street-grid walking estimate). Zillow's own yard filter is NOT used: it misses untagged yards.
 // - Photos come ONLY from the listing's own responsivePhotos. Never regex every photo hash on the page:
@@ -34,6 +35,14 @@
       .map((x) => ({ ...x, mi: Math.round(hav(PARK.lat, PARK.lng, x.lat, x.lng) * 1.25 * 100) / 100 }))
       .filter((x) => x.mi <= 1.5);
     S.buildings = cand.filter((x) => x.r.isBuilding || !x.r.zpid).map((x) => ({ address: x.r.address, url: 'https://www.zillow.com' + (x.r.detailUrl || ''), mi: x.mi }));
+    // Bot all: every single-unit match from the search itself (no detail fetch, no yard check), for KV "bot.all".
+    // Photos only from this listing's own search card (its carousel), never from elsewhere on the page.
+    S.all = cand.filter((x) => x.r.zpid && !x.r.isBuilding).map(({ r, lat, lng, mi }) => {
+      const z = String(r.zpid), own = JSON.stringify([r.carouselPhotosComposable, r.carouselPhotos, r.imgSrc]);
+      return { zpid: z, link: `https://www.zillow.com/homedetails/${z}_zpid/`, address: r.address || '', price: r.unformattedPrice || r.hdpData?.homeInfo?.price || null,
+        beds: r.beds ?? r.hdpData?.homeInfo?.bedrooms ?? null, baths: r.baths ?? r.hdpData?.homeInfo?.bathrooms ?? null, lat, lng, mi,
+        photos: [...new Set([...own.matchAll(/(?:fp\/|"photoKey":")([a-f0-9]{32})/g)].map((m) => m[1]))].slice(0, 30) };
+    });
     const q = cand.filter((x) => x.r.zpid && !x.r.isBuilding && !skip.has(String(x.r.zpid)));
     S.status = 'details'; S.todo = q.length;
     const work = async () => {
