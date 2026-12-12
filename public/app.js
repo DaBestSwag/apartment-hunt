@@ -117,7 +117,11 @@ const aiWhy = (l) => (amen[l.zpid]?.ai ? amen[l.zpid].ai.why || 'Marked as AI ph
 const AM = ['dw', 'wd'];
 const amOk = (a) => a && (a.v === 'Yes' || a.v === 'No') ? { v: a.v, why: String(a.why || '').slice(0, 140) } : null;
 let amen = {}; // data/amenities.json: what the photo check saw, for listings whose text didn't say
-const takeAm = (z, src) => { for (const k of AM) { const a = amOk(src?.[k]); if (z && a && !extra[z]?.[k]) extra[z] = { ...extra[z], [k]: a }; } };
+const takeAm = (z, src) => {
+  for (const k of AM) { const a = amOk(src?.[k]); if (z && a && !extra[z]?.[k]) extra[z] = { ...extra[z], [k]: a }; }
+  // The StreetEasy page the scan read for this find (its "se" field) becomes the card's "View on StreetEasy" link.
+  if (z && /^\/building\/[a-z0-9\-\/]+$/.test(src?.se || '') && !extra[z]?.se?.path) extra[z] = { ...extra[z], se: { ...extra[z]?.se, path: src.se } };
+};
 function refresh(l) {
   for (const k in RAW) l[RAW[k]] = edits[l.id]?.[k] ?? l.base[k];
   // Shared yard: a private yard shows nothing. The listing (extra.json) or the notes can say shared; your own Yes/No override wins.
@@ -289,7 +293,14 @@ const bedbath = (l) => {
 const miHtml = (l) => (l.mi != null ? `${l.mi} mi to park` : '');
 const streetEasyPath = (l) => {
   const path = extra[l.zpid]?.se?.path;
-  return /^\/building\/[a-z0-9\-\/]+$/.test(path || '') ? path : '';
+  if (/^\/building\/[a-z0-9\-\/]+$/.test(path || '')) return path;
+  // Older scan finds quote StreetEasy without saving the page: link the building page, the same address the scan opens.
+  if (!/StreetEasy says/.test(l.notes || '')) return '';
+  const [street, city] = String(l.address || '').split(',').map((s) => s.trim().toLowerCase());
+  const SUF = { st: 'street', ave: 'avenue', av: 'avenue', pl: 'place', rd: 'road', blvd: 'boulevard', dr: 'drive', ct: 'court', ln: 'lane' };
+  const words = (street || '').replace(/\s+(apt|unit|fl|floor|#).*$|\s+#.*$/, '').replace(/[^a-z0-9 ]/g, '').split(/\s+/).filter(Boolean);
+  if (words.length < 2 || !/^\d/.test(words[0]) || !city) return '';
+  return `/building/${words.map((w) => SUF[w] || w).join('-')}-${city.replace(/[^a-z]+/g, '-')}`;
 };
 const listingLinks = (l) => {
   const link = (url, site) => `<a href="${esc(url)}" target="_blank" rel="noopener">View on ${site} ↗</a>`;
@@ -315,7 +326,7 @@ const needsCheck = (l) => { const r = extra[l.zpid]?.se?.review; return typeof r
 // What StreetEasy's own outdoor-space field says for this listing (data/streeteasy.json): a second source for private vs shared.
 const seNote = (l) => {
   const s = extra[l.zpid]?.se, list = (a) => (Array.isArray(a) ? a.map((x) => String(x).toLowerCase()).join(', ') : '');
-  if (!streetEasyPath(l)) return '';
+  if (!s) return ''; // a building-page link guessed from the notes has no StreetEasy fields to show
   const flag = needsCheck(l), rv = flag ? `<b class="rv">⚠ Check: ${esc(s.review)}.</b> ` : '';
   const before = `${l.notes} ${flag ? s.review : ''} ${l.sharedAuto || ''}`;
   const parts = [s.private && `private outdoor space (${list(s.private)})`, s.shared && `shared outdoor space (${list(s.shared)})`, s.deal && `deal: ${s.deal}`].filter((x) => x && !saidAlready(x, before));
@@ -2403,7 +2414,7 @@ async function load() {
       have.add(l.id);
       initListing(l); found.push(l);
     }
-    // Bot all: every other match of the search, with the scan's AI check (yard, basement, dishwasher, laundry). No floor plans or relist check.
+    // Bot all: every other match of the search, with the scan's AI check (yard, basement, dishwasher, laundry). No floor plans.
     const foundAll = [];
     for (const b of Array.isArray(allRaw) ? allRaw : []) {
       const l = botListing(b);
@@ -2411,6 +2422,12 @@ async function load() {
       have.add(l.id); l.all = true;
       if (!extra[l.zpid]?.photos?.length) extra[l.zpid] = { ...extra[l.zpid], photos: Array.isArray(b.photos) ? b.photos.filter((h) => /^[a-f0-9]{32}$/.test(h)) : [], lat: parseFloat(b.lat), lng: parseFloat(b.lng) };
       takeAm(l.zpid, b); // dishwasher / washer-dryer from the scan's AI check
+      // Duplicates (most photos shared) never get a second dot. If your listing went off market, it's that apartment relisted:
+      // merge it in, like Bot filtered relists. If yours is still for rent, it's a sister unit reusing the photos: just hide it
+      // (e.g. 28 Starr #4FF shows the same 5 photos as your 26 Starr #3FF).
+      const was = !isMine(l) && relistOf(l, next);
+      if (was) { if (!was.relist && isOff(was)) { was.relist = l; was.base.link = l.link; if (l.priceRaw) was.base.price = l.priceRaw; } continue; }
+      if (relistOf(l, found)) continue;
       initListing(l); foundAll.push(l);
     }
     await Promise.all(withPlan.map((z) => loadPlan(z, extra[z].photos.length, `api/fp/${z}`)));
