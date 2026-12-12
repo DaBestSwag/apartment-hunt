@@ -53,7 +53,8 @@
       var box = L.DomUtil.create('div', 'leaflet-bar sw-ctl');
       btn = L.DomUtil.create('button', 'sw-btn', box);
       btn.type = 'button';
-      btn.innerHTML = ICON + '<span>Subway</span>';
+      btn.innerHTML = ICON; // icon only; the name is in title / aria-label
+      btn.setAttribute('aria-label', 'Subway lines');
       btn.title = 'Toggle subway lines';
       L.DomEvent.disableClickPropagation(box);
       L.DomEvent.on(btn, 'click', function () { apply(!on(), true); });

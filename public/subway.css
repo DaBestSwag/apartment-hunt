@@ -21,7 +21,7 @@
 .leaflet-bar.sw-ctl { border: 0; box-shadow: 0 1px 5px rgba(0, 0, 0, .35); border-radius: 8px; overflow: hidden; }
 .sw-btn {
   display: flex; align-items: center; gap: 6px; box-sizing: border-box;
-  height: 30px; padding: 0 10px; border: 0; cursor: pointer;
+  width: 30px; height: 30px; padding: 0; justify-content: center; border: 0; cursor: pointer;
   font: 600 12px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   background: #fff; color: #6e6e73;
   transition: background-color .2s ease-out, color .2s ease-out, transform .15s ease-out;
@@ -29,7 +29,7 @@
 }
 .sw-btn.on { background: #007aff; color: #fff; }
 .sw-btn:active { transform: scale(.97); }
-@media (pointer: coarse) { .sw-btn { min-height: 44px; } }
+@media (pointer: coarse) { .sw-btn { width: 44px; height: 44px; } }
 
 @media (prefers-color-scheme: dark) {
   .leaflet-tooltip.sw-tip {
