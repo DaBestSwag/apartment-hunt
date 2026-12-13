@@ -294,8 +294,9 @@ const miHtml = (l) => (l.mi != null ? `${l.mi} mi to park` : '');
 const streetEasyPath = (l) => {
   const path = extra[l.zpid]?.se?.path;
   if (/^\/building\/[a-z0-9\-\/]+$/.test(path || '')) return path;
-  // Older scan finds quote StreetEasy without saving the page: link the building page, the same address the scan opens.
-  if (!/StreetEasy says/.test(l.notes || '')) return '';
+  // Not looked up yet: link the building page built from the address (the same page the scan opens), unless the
+  // scan found StreetEasy doesn't have it.
+  if (extra[l.zpid]?.seNone) return '';
   const [street, city] = String(l.address || '').split(',').map((s) => s.trim().toLowerCase());
   const SUF = { st: 'street', ave: 'avenue', av: 'avenue', pl: 'place', rd: 'road', blvd: 'boulevard', dr: 'drive', ct: 'court', ln: 'lane' };
   const words = (street || '').replace(/\s+(apt|unit|fl|floor|#).*$|\s+#.*$/, '').replace(/[^a-z0-9 ]/g, '').split(/\s+/).filter(Boolean);
@@ -2373,7 +2374,7 @@ async function load() {
   loading = true; renderHeader();
   try {
     // Load the original Cloudflare-hosted listings and the listings subsequently saved in KV.
-    const [res, ex, botRaw, seRaw, added, , am, allRaw] = await Promise.all([ // the empty slot is /api/status (it sets zstatus itself)
+    const [res, ex, botRaw, seRaw, added, , am, allRaw, seLinks] = await Promise.all([ // the empty slot is /api/status (it sets zstatus itself)
       fetch('data/listings.csv', { cache: 'no-cache' }),
       fetch('data/extra.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
         .then(async (j) => { await Promise.all(Object.keys(j).filter((z) => /^\d+$/.test(z)).map((z) => loadPlan(z, j[z]?.photos?.length || 0))); return j; }),
@@ -2383,6 +2384,7 @@ async function load() {
       fetch('/api/status', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((j) => { zstatus = j && typeof j === 'object' ? j : {}; }),
       fetch('data/amenities.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
       fetch('api/bot-all', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // Bot all tab; also holds finds you added from it until the scan copies them into "bot"
+      fetch('api/se-links', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})), // StreetEasy page per listing, from the daily scan
     ]);
     amen = am && typeof am === 'object' ? am : {};
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -2395,6 +2397,11 @@ async function load() {
     const addedIds = new Set((Array.isArray(added) ? added : []).map((r) => r.id));
     await Promise.all(next.filter((l) => addedIds.has(l.id)).map(withLookup));
     for (const [z, v] of Object.entries(seRaw || {})) if (v && typeof v === 'object') extra[z] = { ...extra[z], se: v };
+    // The scan's StreetEasy lookup: the unit's page, or "none" when StreetEasy doesn't have it (then no guessed link either).
+    for (const [z, v] of Object.entries(seLinks && typeof seLinks === 'object' ? seLinks : {})) {
+      if (v === 'none') extra[z] = { ...extra[z], seNone: true };
+      else if (/^\/building\/[a-z0-9\-\/]+$/.test(v || '') && !extra[z]?.se?.path) extra[z] = { ...extra[z], se: { ...extra[z]?.se, path: v } };
+    }
     next.forEach(initListing);
     // Existing listings win over duplicate bot finds but can still borrow their photos, coordinates and floor plans.
     const have = new Set(next.map((l) => l.id)), found = [], withPlan = [];

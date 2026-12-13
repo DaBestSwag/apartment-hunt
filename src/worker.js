@@ -180,6 +180,8 @@ export default {
     if (url.pathname === '/api/bot') return req.method === 'GET' ? json((await env.STATE.get('bot', 'json')) || []) : json({ error: 'method' }, 405);
     // Every match of the same search, unjudged (KV "bot.all", replaced by each scan): the map's Bot all tab.
     if (url.pathname === '/api/bot-all') return req.method === 'GET' ? json((await env.STATE.get('bot.all', 'json')) || []) : json({ error: 'method' }, 405);
+    // StreetEasy page per Zillow ID, found by the daily scan (KV "se.links"): { zpid: "/building/<slug>/<unit>" | "none" }.
+    if (url.pathname === '/api/se-links') return req.method === 'GET' ? json((await env.STATE.get('se.links', 'json')) || {}) : json({ error: 'method' }, 405);
     // Floor plans for bot finds (KV key "fp:<zpid>", written by the scan); 204 when there's none, so the page logs no errors.
     const fp = url.pathname.match(/^\/api\/fp\/(\d+)$/);
     if (fp) { const v = await env.STATE.get('fp:' + fp[1]); return v ? new Response(v, { headers: { 'content-type': 'application/json', 'cache-control': 'no-cache' } }) : new Response(null, { status: 204 }); }

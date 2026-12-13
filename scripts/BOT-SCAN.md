@@ -9,6 +9,7 @@ Finds new Zillow rentals that match Evan's filters, judges the yard from each li
 | Site's bot finds (square pins) | Cloudflare KV key `bot` (namespace binding `STATE`), served at `https://apartment-hunt.evanhaacke.workers.dev/api/bot` |
 | Floor plan per find | KV key `fp:<zpid>`, served at `/api/fp/<zpid>` |
 | Every match, judged (the map's **Bot all** tab) | KV key `bot.all`: same entry shape as `bot` (yard, basement, dw, wd, why, photos), every verdict including No, served at `/api/bot-all` |
+| StreetEasy page per listing (the card's "View on StreetEasy") | KV key `se.links`: `{ "<zpid>": "/building/<slug>/<unit>" or "none" }`, served at `/api/se-links` |
 | Every listing already judged (incl. No) | KV key `bot.seen`: `{ "<zpid>": { "v": "Yes|Maybe|No", "d": "YYYY-MM-DD" } }` |
 | Evan's synced edits | `https://apartment-hunt.evanhaacke.workers.dev/api/state` → `data.edits["<zpid>"].mine === true` means "Add to my list" was clicked |
 | Evan's listings | Original listings at `/data/listings.csv`, additions at `/api/listings`, and adopted finds in KV `bot` per `/api/state` |
@@ -70,7 +71,12 @@ Rentals only, 2+ bedrooms, up to $4,600/month, within about 1.5 walking miles of
    - Build the plan exactly as `scripts/FLOORPLAN-BRIEF.md` + `scripts/FLOORPLAN-BRIEF-v2.md` describe (look at every photo, earned confidence, `confidenceWhy`). Photo indexes refer to that entry's `photos` array in KV `bot` (for an added listing: the `photos` array in `bot-anchors.json`, same order as `/api/lookup/<id>`). A drawn floor plan among the photos → `{"zpid","source":"listing","photoIndex":N}`. Thin evidence still gets a low-confidence plan, never none.
    - Check it renders with `renderPlan` from `public/floorplan.js`, then `npx.cmd wrangler kv key put fp:<zpid> --path <file> --binding STATE --remote`. The site reads it at `/api/fp/<zpid>`; no deploy.
    - Many new finds: split them across helpers (about 6 each), output to the scratchpad only.
-8. **Check.** `curl https://apartment-hunt.evanhaacke.workers.dev/api/bot` returns the new count, and `/api/bot-all` the full list. Close every browser tab you opened.
+7b. **StreetEasy link for every listing.** Every listing on the site gets its StreetEasy unit page saved, or `"none"` when StreetEasy doesn't have it.
+   - Listings: every zpid in the CSV, `/api/listings`, KV `bot` and KV `bot.all`. Skip a zpid already in KV `se.links` (either value), in `/data/streeteasy.json` (it has a `path`), or with an `se` field on its bot entry (copy that `se` into `se.links`).
+   - For each of the rest: open `https://streeteasy.com/building/<number>-<street>-<street|avenue|place>-brooklyn` (Ridgewood: `-ridgewood`, then `-queens`), find the unit's link on the building page (unit `1L`, `#1L`, `APT 1L` are the same unit), and save its path (after `streeteasy.com`, lowercase, no `?query`). No building page, or the unit isn't listed there → `"none"`. A listing with no unit number (whole house): use the building path itself.
+   - Same StreetEasy rules as step 5: real page loads only, one at a time, wait 3 seconds per page, never `fetch()`. On a CAPTCHA or "Press & Hold" page, stop this step, keep what's done, and say so in the report.
+   - Merge into KV `se.links` (read it, add the new entries, `npx.cmd wrangler kv key put se.links --path <file> --binding STATE --remote`). Never remove entries. The first run looks up about 70 listings; after that only new ones.
+8. **Check.** `curl https://apartment-hunt.evanhaacke.workers.dev/api/bot` returns the new count, `/api/bot-all` the full list, and `/api/se-links` the StreetEasy pages. Close every browser tab you opened.
 9. **Report** with a phone notification (one line, under 200 characters): new finds by verdict and anything blocked. If nothing new, say so.
 
 ## Rules
