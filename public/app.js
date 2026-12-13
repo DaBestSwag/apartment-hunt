@@ -120,7 +120,7 @@ let amen = {}; // data/amenities.json: what the photo check saw, for listings wh
 const takeAm = (z, src) => {
   for (const k of AM) { const a = amOk(src?.[k]); if (z && a && !extra[z]?.[k]) extra[z] = { ...extra[z], [k]: a }; }
   // The StreetEasy page the scan read for this find (its "se" field) becomes the card's "View on StreetEasy" link.
-  if (z && /^\/building\/[a-z0-9\-\/]+$/.test(src?.se || '') && !extra[z]?.se?.path) extra[z] = { ...extra[z], se: { ...extra[z]?.se, path: src.se } };
+  if (z && /^\/building\/[a-z0-9_\-\/]+$/.test(src?.se || '') && !extra[z]?.se?.path) extra[z] = { ...extra[z], se: { ...extra[z]?.se, path: src.se } };
 };
 function refresh(l) {
   for (const k in RAW) l[RAW[k]] = edits[l.id]?.[k] ?? l.base[k];
@@ -293,13 +293,13 @@ const bedbath = (l) => {
 const miHtml = (l) => (l.mi != null ? `${l.mi} mi to park` : '');
 const streetEasyPath = (l) => {
   const path = extra[l.zpid]?.se?.path;
-  if (/^\/building\/[a-z0-9\-\/]+$/.test(path || '')) return path;
+  if (/^\/building\/[a-z0-9_\-\/]+$/.test(path || '')) return path;
   // Not looked up yet: link the building page built from the address (the same page the scan opens), unless the
   // scan found StreetEasy doesn't have it.
   if (extra[l.zpid]?.seNone) return '';
   const [street, city] = String(l.address || '').split(',').map((s) => s.trim().toLowerCase());
-  const SUF = { st: 'street', ave: 'avenue', av: 'avenue', pl: 'place', rd: 'road', blvd: 'boulevard', dr: 'drive', ct: 'court', ln: 'lane' };
-  const words = (street || '').replace(/\s+(apt|unit|fl|floor|#).*$|\s+#.*$/, '').replace(/[^a-z0-9 ]/g, '').split(/\s+/).filter(Boolean);
+  const SUF = { st: 'street', ave: 'avenue', av: 'avenue', pl: 'place', rd: 'road', blvd: 'boulevard', dr: 'drive', ct: 'court', ln: 'lane', saint: 'st' };
+  const words = (street || '').replace(/\s+(apt|unit|fl|floor)\b.*$|\s*#.*$/, '') // whole words only: "Flushing Ave" isn't "Fl 2".replace(/[^a-z0-9 ]/g, '').split(/\s+/).filter(Boolean);
   if (words.length < 2 || !/^\d/.test(words[0]) || !city) return '';
   return `/building/${words.map((w) => SUF[w] || w).join('-')}-${city.replace(/[^a-z]+/g, '-')}`;
 };
@@ -2400,7 +2400,7 @@ async function load() {
     // The scan's StreetEasy lookup: the unit's page, or "none" when StreetEasy doesn't have it (then no guessed link either).
     for (const [z, v] of Object.entries(seLinks && typeof seLinks === 'object' ? seLinks : {})) {
       if (v === 'none') extra[z] = { ...extra[z], seNone: true };
-      else if (/^\/building\/[a-z0-9\-\/]+$/.test(v || '') && !extra[z]?.se?.path) extra[z] = { ...extra[z], se: { ...extra[z]?.se, path: v } };
+      else if (/^\/building\/[a-z0-9_\-\/]+$/.test(v || '') && !extra[z]?.se?.path) extra[z] = { ...extra[z], se: { ...extra[z]?.se, path: v } };
     }
     next.forEach(initListing);
     // Existing listings win over duplicate bot finds but can still borrow their photos, coordinates and floor plans.
