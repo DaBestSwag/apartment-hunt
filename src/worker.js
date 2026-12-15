@@ -31,6 +31,7 @@ const checks = {
   edits: (edits) => record(edits, (fields) => record(fields, editValue)),
   board: (board) => record(board, (columns) => record(columns, (ids) => Array.isArray(ids) && ids.every(isText))),
   places: (places) => record(places, mapPlace),
+  seen: (seen) => record(seen, (v) => v === 1 || v === null), // bot finds looked at: { zpid: 1 }
 };
 
 // Every added listing, read from KV "listing:<id>" keys. Slow (a KV list, and lists are capped per day), so only used to
@@ -198,7 +199,7 @@ export default {
         try { body = await req.json(); } catch { return json({ error: 'bad json' }, 400); }
         // All three parts every time (an empty save would wipe the others); base = the server ts the device built on.
         const base = body?.base;
-        if (!record(body?.data, (value, name) => Object.hasOwn(checks, name) && checks[name](value)) || !Object.keys(checks).every((k) => k in body.data)
+        if (!record(body?.data, (value, name) => Object.hasOwn(checks, name) && checks[name](value)) || !['edits', 'board', 'places'].every((k) => k in body.data) // seen is optional: a tab still on the old page doesn't send it
           || !(base === null || base === undefined || Number.isFinite(base))) {
           return json({ error: 'bad shape' }, 400);
         }

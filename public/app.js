@@ -21,7 +21,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inMobilePreview = window.parent !== window && new URLSearchParams(location.search).has('mobile-preview');
-const sharedCache = new Set(['edits', 'board', 'places', 'geo']);
+const sharedCache = new Set(['edits', 'board', 'places', 'geo', 'seen']);
 const storageKey = (key) => (inMobilePreview && !sharedCache.has(key) ? 'ah.preview.' : 'ah.') + key;
 const store = {
   get(k, d) { try { const v = localStorage.getItem(storageKey(k)); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -299,7 +299,8 @@ const streetEasyPath = (l) => {
   if (extra[l.zpid]?.seNone) return '';
   const [street, city] = String(l.address || '').split(',').map((s) => s.trim().toLowerCase());
   const SUF = { st: 'street', ave: 'avenue', av: 'avenue', pl: 'place', rd: 'road', blvd: 'boulevard', dr: 'drive', ct: 'court', ln: 'lane', saint: 'st' };
-  const words = (street || '').replace(/\s+(apt|unit|fl|floor)\b.*$|\s*#.*$/, '') // whole words only: "Flushing Ave" isn't "Fl 2".replace(/[^a-z0-9 ]/g, '').split(/\s+/).filter(Boolean);
+  // Unit part cut off by whole words only: "Flushing Ave" isn't "Fl 2".
+  const words = (street || '').replace(/\s+(apt|unit|fl|floor)\b.*$|\s*#.*$/, '').replace(/[^a-z0-9 ]/g, '').split(/\s+/).filter(Boolean);
   if (words.length < 2 || !/^\d/.test(words[0]) || !city) return '';
   return `/building/${words.map((w) => SUF[w] || w).join('-')}-${city.replace(/[^a-z]+/g, '-')}`;
 };
@@ -470,7 +471,7 @@ function passes(l) {
   const f = prefs.filters;
   return matchesQuery(l) && (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement)) && (!f.pri.length || f.pri.includes(l.pri || 'Untagged'))
     && (!f.ai?.length || !!aiWhy(l) === (f.ai[0] === 'only')) && (!f.ys?.length || l.sharedOn === (f.ys[0] === 'shared'))
-    && (!f.rv?.length || needsCheck(l));
+    && (!f.rv?.length || needsCheck(l)) && (!f.nw?.length || isMine(l) || isNew(l)); // New only: hides bot finds you've seen, never your own
 }
 const listPool = () => (rmOn() ? rmPool() : listings);
 const sortedFiltered = () => sortItems(listPool().filter(passes));
@@ -530,12 +531,13 @@ function buildFilters() {
   $$('.filters').forEach((el) => { el.innerHTML = html; });
   syncFilters();
 }
-prefs.filters.ai ||= []; prefs.filters.ys ||= []; prefs.filters.pri ||= []; prefs.filters.rv ||= []; prefs.filters.rm ||= []; prefs.filters.dm ||= [];
+prefs.filters.ai ||= []; prefs.filters.ys ||= []; prefs.filters.pri ||= []; prefs.filters.rv ||= []; prefs.filters.rm ||= []; prefs.filters.dm ||= []; prefs.filters.nw ||= [];
 const syncFilters = () => {
   $$('.filters .chip-btn[data-f]').forEach((b) => { const on = prefs.filters[b.dataset.f].includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   const n = Object.values(prefs.filters).reduce((a, v) => a + (v?.length || 0), 0), c = $('#mapf-n');
   c.textContent = n || ''; c.classList.toggle('on', n > 0);
   $$('.filters [data-clear]').forEach((b) => { b.disabled = !n; });
+  const nb = $('.newonly'); if (nb) { nb.classList.toggle('on', !!prefs.filters.nw.length); nb.setAttribute('aria-pressed', !!prefs.filters.nw.length); }
 };
 $$('.filters').forEach((el) => el.addEventListener('click', (e) => {
   const b = e.target.closest('.chip-btn');
@@ -979,9 +981,9 @@ function layoutPills() {
 // Rent beside each pin, on the side away from its feature pill: $3,400 -> "$3.4k", $4,000 -> "$4k".
 const kPrice = (l) => (l.price > 0 ? '$' + (Math.round(l.price / 100) / 10).toString().replace(/\.0$/, '') + 'k' : '');
 const pricePillHtml = (l) => { const k = kPrice(l); return k ? `<span class="pricepill">${k}</span>` : ''; };
-const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: (l.all && !isMine(l) ? '<span class="pin dot in"></span>' : isMine(l) // Bot all extra: a small dot (same labels as a diamond)
+const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: (l.all && !isMine(l) ? `<span class="pin dot in${isNew(l) ? ' nw' : ''}"></span>` : isMine(l) // Bot all extra: a small dot (same labels as a diamond)
   ? `<span class="pin in${l.pri ? '' : ' blk'}" style="--c:${priColor(l.pri)}"></span>`
-  : '<span class="pin sq in"></span>') + (isOff(l) ? '<span class="pinx" aria-label="Off market"></span>' : '') + pillHtml(l) + pricePillHtml(l) }); // bot find: a purple diamond (blue squares are the map's subway entrances)
+  : `<span class="pin sq in${isNew(l) ? ' nw' : ''}"></span>`) + (isOff(l) ? '<span class="pinx" aria-label="Off market"></span>' : '') + pillHtml(l) + pricePillHtml(l) }); // bot find: a purple diamond (blue squares are the map's subway entrances)
 // What the map shows, per the Mine / Bot filtered / Bot all / Both switch. Things you added from the bot count as yours
 // (and stay on the bot view you added them from until a reload). Bot all = the filtered finds plus every other match.
 const kept = () => listings.filter((l) => keepShown.has(l.id));
@@ -1004,15 +1006,17 @@ function ensureMap() {
   const src = L.control({ position: 'topright' });
   src.onAdd = () => {
     const d = L.DomUtil.create('div', 'srcctl');
-    d.innerHTML = `<nav class="seg" id="src-seg" role="tablist" aria-label="Show on map" style="--n:4"><span class="ind"></span><button type="button" role="tab" data-s="mine" title="Your list (round pins)">Mine</button><button type="button" role="tab" data-s="bot" title="Daily scan finds with a yard (diamonds)">Bot filtered</button><button type="button" role="tab" data-s="all" title="Every 2+ bedroom under $4,600 within 1.5 mi (small dots), plus the filtered finds">Bot all</button><button type="button" role="tab" data-s="both" title="Your list + Bot filtered">Both</button></nav><button type="button" class="addplace" aria-label="Add a place: a friend’s home, a bar, anything">${plusSvg}Place</button>`;
+    d.innerHTML = `<nav class="seg" id="src-seg" role="tablist" aria-label="Show on map" style="--n:4"><span class="ind"></span><button type="button" role="tab" data-s="mine" title="Your list (round pins)">Mine</button><button type="button" role="tab" data-s="bot" title="Daily scan finds with a yard (diamonds)">Bot filtered</button><button type="button" role="tab" data-s="all" title="Every 2+ bedroom under $4,600 within 1.5 mi (small dots), plus the filtered finds">Bot all</button><button type="button" role="tab" data-s="both" title="Your list + Bot filtered">Both</button></nav><button type="button" class="addplace" aria-label="Add a place: a friend’s home, a bar, anything">${plusSvg}Place</button><button type="button" class="newonly" aria-pressed="false" title="Show only the bot finds that are new since you last looked">New only</button>`;
     L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
     d.addEventListener('click', (e) => {
       if (e.target.closest('.addplace')) return openPlace(null);
+      if (e.target.closest('.newonly')) return toggleNewOnly();
       const b = e.target.closest('button[data-s]');
       if (!b || b.dataset.s === prefs.src) return;
       prefs.src = b.dataset.s; store.set('src', prefs.src);
       setSeg($('#src-seg'), 's', prefs.src); map.closePopup(); renderMap(true);
     });
+    $$('#src-seg button[data-s="bot"], #src-seg button[data-s="all"]', d).forEach((b) => b.insertAdjacentHTML('beforeend', '<b class="nb" aria-hidden="true"></b>'));
     return d;
   };
   src.addTo(map);
@@ -1161,6 +1165,7 @@ function addMarker(l) {
   return true;
 }
 function renderMini() {
+  noteNew();
   const list = $('#maplist');
   const shown = sortItems(shownOnMap());
   const all = srcSet().length;
@@ -1174,6 +1179,7 @@ function renderMini() {
     want.forEach((e) => list.appendChild(e));
   });
   selectMini(selected);
+  paintNew();
 }
 // After an edit: refresh just this listing's marker (pin colour, popup, position) without closing an open popup.
 function updateMarker(l, chipOnly) {
@@ -1205,6 +1211,46 @@ function updateMarker(l, chipOnly) {
   if (m) { markerLayer.removeLayer(m); markers.delete(l.id); }
   if (p) addMarker(l); else if (prefs.view === 'map') geocodeMissing();
 }
+/* ---------- New since you last looked (Bot filtered / Bot all) ----------
+   seen (synced to every device): { zpid: 1 } for each bot find that was on a Bot tab you had open. A find missing from it is new
+   for this whole visit: a gold ring on its pin, a New tag in the map's list, a count on its tab, and the New only button. A reload
+   or a later visit starts fresh. Worked out only once the first sync pull is in, so finds looked at on your phone don't show as new
+   on the computer; kept across the reloads sync itself does (another device's edit) in sessionStorage. */
+let seen = store.get('seen', {}), newIds = null, syncOk = false; // newIds: this visit's new finds (null until worked out)
+try { if (syncReloaded) { const v = JSON.parse(sessionStorage.getItem(storageKey('newIds'))); if (Array.isArray(v)) newIds = new Set(v); } } catch { /* private mode */ }
+const isNew = (l) => !!(l && newIds?.has(l.id)) && !isMine(l);
+function noteNew() {
+  if (!syncOk || loading) return;
+  const finds = [...bots, ...alls];
+  if (!finds.length) return;
+  let changed = false;
+  // First run (nothing looked at yet on any device): only the latest scan's finds count as new.
+  if (!Object.keys(seen).length) {
+    const last = finds.reduce((m, l) => (l.added > m ? l.added : m), '');
+    finds.forEach((l) => { if (!last || l.added !== last) { seen[l.id] = 1; changed = true; } });
+  }
+  newIds ||= new Set();
+  finds.forEach((l) => { if (seen[l.id] !== 1) newIds.add(l.id); });
+  // Looking: the open Bot tab's finds are seen from now on (they stay marked new until the next visit).
+  if (prefs.view === 'map' && !rmOn() && prefs.src !== 'mine') (prefs.src === 'all' ? finds : bots).forEach((l) => { if (seen[l.id] !== 1) { seen[l.id] = 1; changed = true; } });
+  if (changed) store.set('seen', seen);
+  try { sessionStorage.setItem(storageKey('newIds'), JSON.stringify([...newIds])); } catch { /* private mode */ }
+}
+// Marks on what's already drawn (no rebuild): pins, the map's list, the tab counts, the New only button.
+function paintNew() {
+  markers.forEach((m, id) => { const p = $('.pin', m.getElement() || document.createElement('i')), l = anyById(id); if (p && l && !isMine(l)) p.classList.toggle('nw', isNew(l)); });
+  miniCache.forEach((e, id) => e.classList.toggle('nw', isNew(anyById(id))));
+  const nBot = bots.filter(isNew).length, nAll = nBot + alls.filter(isNew).length;
+  $$('#src-seg .nb').forEach((b) => { const n = b.parentElement.dataset.s === 'all' ? nAll : nBot; if (n) b.textContent = n > 99 ? '99+' : n; b.classList.toggle('on', n > 0); });
+  const nb = $('.newonly'), here = prefs.src === 'all' ? nAll : prefs.src === 'mine' ? 0 : nBot;
+  if (nb) nb.classList.toggle('show', !rmOn() && prefs.src !== 'mine' && (here > 0 || !!prefs.filters.nw.length));
+}
+function toggleNewOnly() {
+  prefs.filters.nw = prefs.filters.nw.length ? [] : ['on'];
+  store.set('filters', prefs.filters);
+  syncFilters(); renderList(); renderMini(); syncMarkers();
+}
+Promise.resolve(window.syncReady ?? true).then((ok) => { if (!ok) return; seen = store.get('seen', {}); syncOk = true; renderMini(); });
 let mapStale = true; // listings changed while the map was hidden: rebuild pins when it's next shown
 function renderMap(noFit) {
   renderMini();
@@ -1861,7 +1907,7 @@ function botListing(b) {
   return {
     id: zpid, zpid, bot: true, link: s(b.link) || `https://www.zillow.com/homedetails/${zpid}_zpid/`, address: s(b.address) || '(no address)',
     priceRaw: price, price: /\$/.test(price) ? num(price) : null, roomsRaw: s(b.beds), rooms: num(b.beds), bathsRaw: s(b.baths), baths: num(b.baths),
-    miRaw: s(b.mi), mi: num(b.mi), pri: '', shared: '', yard: ynm(b.yard), basement: ynm(b.basement), notes: s(b.why), saved: !!b.saved,
+    miRaw: s(b.mi), mi: num(b.mi), pri: '', shared: '', yard: ynm(b.yard), basement: ynm(b.basement), notes: s(b.why), saved: !!b.saved, added: s(b.added),
   };
 }
 // Add a Cloudflare bot find to your list (or put it back).

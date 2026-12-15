@@ -4,7 +4,7 @@
 // from an out-of-date copy (409), and the device merges and tries again, so one device can't wipe another's edits.
 // Because nothing is ever deleted, the app "un-sets" a field by storing null (or false for flags), never by removing it.
 (() => {
-  const KEYS = ['edits', 'board', 'places']; // what syncs; view/sort/filters/collapse stay per device
+  const KEYS = ['edits', 'board', 'places', 'seen']; // what syncs (seen: bot finds you've looked at); view/sort/filters/collapse stay per device
   const LS = localStorage, P = 'ah.';
   const read = (k, d) => { try { const v = LS.getItem(P + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
   const rawSet = Storage.prototype.setItem;
@@ -51,6 +51,7 @@
     const el = document.querySelector('#sync-status');
     if (el) { el.textContent = text; el.hidden = !text; }
   };
+  let reloading = false; // the first pull is about to reload the page with merged data
   let pushT = null, pulling = false, pushing = false, revision = 0, conflicts = 0;
   async function push() {
     if (pushing) return;
@@ -118,6 +119,7 @@
     write('pendingSync', remoteMissing);
     write('syncTs', Math.max(remote.ts, localTs()));
     pulling = false;
+    reloading = true;
     // Reload straight away (no waiting on an upload, during which a tap could overwrite what was just merged).
     // The fresh page's first pull uploads anything the shared copy is still missing, and the app puts the map back where it was.
     try { sessionStorage.setItem(reloadKey, '1'); } catch { /* private mode */ }
@@ -129,7 +131,9 @@
   const reloadWhenIdle = () => { if (busy()) { setTimeout(reloadWhenIdle, 1000); return; } try { sessionStorage.setItem(reloadKey, '1'); } catch { /* private mode */ } location.reload(); };
   let reloadQueued = false;
   window.addEventListener('storage', (e) => { if (!reloadQueued && KEYS.some((k) => e.key === P + k)) { reloadQueued = true; reloadWhenIdle(); } });
-  pull(true);
+  // Resolves once this device holds the shared copy (false: the page is reloading with it). The app waits for it before
+  // deciding which bot finds are new, so finds already looked at on another device don't count as new here.
+  window.syncReady = pull(true).then(() => !reloading, () => true);
   window.addEventListener('online', () => pull(false));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull(false); });
   setInterval(() => { if (document.visibilityState === 'visible') pull(false); }, 30000);
