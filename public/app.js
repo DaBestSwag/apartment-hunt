@@ -536,13 +536,16 @@ const syncFilters = () => {
   $$('.filters .chip-btn[data-f]').forEach((b) => { const on = prefs.filters[b.dataset.f].includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   const n = Object.values(prefs.filters).reduce((a, v) => a + (v?.length || 0), 0), c = $('#mapf-n');
   c.textContent = n || ''; c.classList.toggle('on', n > 0);
-  $$('.filters [data-clear]').forEach((b) => { b.disabled = !n; });
+  $$('.filters [data-clear]').forEach((b) => { b.disabled = !n && !query.length; }); // lit while a filter or a search narrows the list
   const nb = $('.newonly'); if (nb) { nb.classList.toggle('on', !!prefs.filters.nw.length); nb.setAttribute('aria-pressed', !!prefs.filters.nw.length); }
 };
 $$('.filters').forEach((el) => el.addEventListener('click', (e) => {
   const b = e.target.closest('.chip-btn');
   if (!b || b.disabled) return;
-  if (b.dataset.clear != null) Object.values(prefs.filters).forEach((a) => { if (Array.isArray(a)) a.length = 0; }); // Clear all: every filter chip off (search and sort stay)
+  if (b.dataset.clear != null) { // Clear all: every filter chip off and the search box emptied (sort stays)
+    Object.values(prefs.filters).forEach((a) => { if (Array.isArray(a)) a.length = 0; });
+    query = []; $$('.lsearch input').forEach((i) => { i.value = ''; });
+  }
   else {
     const a = prefs.filters[b.dataset.f], i = a.indexOf(b.dataset.v);
     if (b.dataset.f === 'ai' || b.dataset.f === 'ys') { a.length = 0; if (i < 0) a.push(b.dataset.v); } else i < 0 ? a.push(b.dataset.v) : a.splice(i, 1);
@@ -553,7 +556,7 @@ $$('.filters').forEach((el) => el.addEventListener('click', (e) => {
 $$('.lsearch input').forEach((inp, _, all) => inp.addEventListener('input', () => {
   query = inp.value.toLowerCase().replace(/[#,$]/g, '').split(/\s+/).filter(Boolean);
   all.forEach((o) => { if (o !== inp) o.value = inp.value; });
-  renderList(); renderMini(); syncMarkers();
+  syncFilters(); renderList(); renderMini(); syncMarkers();
 }));
 // The map's list gets the same sort controls as the List view; one saved sort drives both.
 $('#map-sort-chips').innerHTML = $('#sort-chips').innerHTML;
