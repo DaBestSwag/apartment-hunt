@@ -469,8 +469,9 @@ let query = [];
 const matchesQuery = (l) => { if (!query.length) return true; const hay = `${l.address} ${l.notes || ''} ${l.priceRaw || ''} ${l.price || ''}`.toLowerCase().replace(/[#,]/g, ''); return query.every((w) => hay.includes(w)); };
 function passes(l) {
   const f = prefs.filters;
-  return matchesQuery(l) && (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement)) && (!f.pri.length || f.pri.includes(l.pri || 'Untagged'))
-    && (!f.ai?.length || !!aiWhy(l) === (f.ai[0] === 'only')) && (!f.ys?.length || l.sharedOn === (f.ys[0] === 'shared'))
+  return matchesQuery(l) && (!f.rooms.length || (l.rooms != null && l.rooms >= Number(f.rooms[0])))
+    && (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement)) && (!f.pri.length || f.pri.includes(l.pri || 'Untagged'))
+    && (!f.ys?.length || l.sharedOn === (f.ys[0] === 'shared'))
     && (!f.rv?.length || needsCheck(l)) && (!f.nw?.length || isMine(l) || isNew(l)); // New only: hides bot finds you've seen, never your own
 }
 const listPool = () => (rmOn() ? rmPool() : listings);
@@ -517,21 +518,28 @@ function syncSort() {
   $$('.sort-dir').forEach((b) => b.classList.toggle('desc', prefs.sort.dir === 'desc'));
 }
 function buildFilters() {
-  const html = `<div class="grp"><span class="tool-label" style="min-width:0">Priority</span>${[...PRI, 'Untagged'].map((v) =>
+  const html = `<div class="grp" role="group" aria-label="Minimum bedrooms"><span class="tool-label" style="min-width:0">Bedrooms</span>${[1, 2, 3, 4, 5].map((n) =>
+      `<button type="button" class="chip-btn" data-f="rooms" data-v="${n}">${n}+</button>`).join('')}</div>`
+    + `<div class="grp"><span class="tool-label" style="min-width:0">Priority</span>${[...PRI, 'Untagged'].map((v) =>
       `<button type="button" class="chip-btn"${v === 'Untagged' ? '' : ` data-c="${v.toLowerCase()}"`} data-f="pri" data-v="${v}">${v}</button>`).join('')}</div>`
-    + ['yard', 'basement'].map((k) =>
-    `<div class="grp"><span class="tool-label" style="min-width:0">${k === 'yard' ? 'Yard' : 'Basement'}</span>${['Yes', 'Maybe', 'No'].map((v) =>
-      `<button type="button" class="chip-btn" data-c="${v.toLowerCase()}" data-f="${k}" data-v="${v}">${v}</button>`).join('')}</div>`).join('')
-    + `<div class="grp"><span class="tool-label" style="min-width:0">Yard</span>${[['private', 'Private only'], ['shared', 'Shared only']].map(([v, t]) =>
-      `<button type="button" class="chip-btn" data-f="ys" data-v="${v}">${t}</button>`).join('')}</div>`
-    + `<div class="grp"><span class="tool-label" style="min-width:0">AI</span>${[['hide', 'Hide AI'], ['only', 'Only AI']].map(([v, t]) =>
-      `<button type="button" class="chip-btn" data-f="ai" data-v="${v}">${t}</button>`).join('')}</div>`
+    + [['yard', 'Yard'], ['basement', 'Basement']].map(([key, label]) => {
+      const status = ['Yes', 'No'].map((value) =>
+        `<button type="button" class="chip-btn" data-c="${value.toLowerCase()}" data-f="${key}" data-v="${value}">${value}</button>`).join('');
+      const access = key === 'yard' ? [['private', 'Private'], ['shared', 'Shared']].map(([value, text]) =>
+        `<button type="button" class="chip-btn" data-f="ys" data-v="${value}">${text}</button>`).join('') : '';
+      return `<div class="grp" role="group" aria-label="${label}"><span class="tool-label" style="min-width:0">${label}</span>${status}${access}</div>`;
+    }).join('')
     + `<div class="grp"><button type="button" class="chip-btn" data-c="maybe" data-f="rv" data-v="on">⚠ To check</button><button type="button" class="chip-btn" data-f="rm" data-v="on">Removed</button><button type="button" class="chip-btn" data-f="dm" data-v="on">Dismissed</button></div>`
     + '<div class="grp"><button type="button" class="chip-btn clearf" data-clear>Clear all</button></div>'; // always there (dimmed with nothing on), so the row never shifts
   $$('.filters').forEach((el) => { el.innerHTML = html; });
   syncFilters();
 }
-prefs.filters.ai ||= []; prefs.filters.ys ||= []; prefs.filters.pri ||= []; prefs.filters.rv ||= []; prefs.filters.rm ||= []; prefs.filters.dm ||= []; prefs.filters.nw ||= [];
+delete prefs.filters.ai;
+for (const key of ['yard', 'basement']) {
+  prefs.filters[key] = (prefs.filters[key] || []).filter((value) => value === 'Yes' || value === 'No');
+}
+prefs.filters.rooms ||= [];
+prefs.filters.ys ||= []; prefs.filters.pri ||= []; prefs.filters.rv ||= []; prefs.filters.rm ||= []; prefs.filters.dm ||= []; prefs.filters.nw ||= [];
 const syncFilters = () => {
   $$('.filters .chip-btn[data-f]').forEach((b) => { const on = prefs.filters[b.dataset.f].includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   const n = Object.values(prefs.filters).reduce((a, v) => a + (v?.length || 0), 0), c = $('#mapf-n');
@@ -548,7 +556,7 @@ $$('.filters').forEach((el) => el.addEventListener('click', (e) => {
   }
   else {
     const a = prefs.filters[b.dataset.f], i = a.indexOf(b.dataset.v);
-    if (b.dataset.f === 'ai' || b.dataset.f === 'ys') { a.length = 0; if (i < 0) a.push(b.dataset.v); } else i < 0 ? a.push(b.dataset.v) : a.splice(i, 1);
+    if (b.dataset.f === 'rooms' || b.dataset.f === 'ys') { a.length = 0; if (i < 0) a.push(b.dataset.v); } else i < 0 ? a.push(b.dataset.v) : a.splice(i, 1);
   }
   store.set('filters', prefs.filters);
   syncFilters(); renderList(); renderMini(); syncMarkers();
