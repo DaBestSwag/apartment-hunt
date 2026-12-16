@@ -334,6 +334,13 @@ body.mapmode main { padding-bottom: 16px; }
 @media (prefers-color-scheme: dark) {
   .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7); }
   .leaflet-container { background: #1b1b1d; }
+  .leaflet-container .leaflet-control-zoom a {
+    background-color: var(--card); color: var(--text); border-color: var(--line);
+    transition: background-color .2s var(--ease), color .2s var(--ease);
+  }
+  .leaflet-container .leaflet-control-zoom a:hover { background-color: color-mix(in srgb, var(--card), var(--text) 12%); }
+  .leaflet-container .leaflet-control-zoom a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .leaflet-container .leaflet-control-zoom a.leaflet-disabled { background-color: var(--card); color: var(--muted); }
   .leaflet-control-attribution { background: rgba(0,0,0,.6) !important; color: #aaa; }
   .leaflet-control-attribution a { color: #8ab4ff; }
 }
