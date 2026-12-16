@@ -349,7 +349,7 @@ function rowEl(l) {
   let e = rowCache.get(l.id);
   if (e) return e;
   e = document.createElement('article');
-  e.className = 'row' + (l.price == null || isOff(l) ? ' off' : '') + (planOf(l) ? ' has-fp' : '');
+  e.className = 'row' + (l.price == null || isOff(l) ? ' off' : '') + (planOf(l) ? ' has-fp' : '') + (justAdded.has(l.id) ? ' nw' : '');
   e.dataset.id = l.id;
   e.innerHTML = `${photoHtml(l)}<div class="info"><h3 data-ed="address">${title(l)}</h3>
     <div class="line">${priChip(l)}${priceHtml(l)}<span class="sub">${bedbath(l)}</span><span class="sub">${miHtml(l)}</span></div>
@@ -982,7 +982,7 @@ function layoutPills() {
 const kPrice = (l) => (l.price > 0 ? '$' + (Math.round(l.price / 100) / 10).toString().replace(/\.0$/, '') + 'k' : '');
 const pricePillHtml = (l) => { const k = kPrice(l); return k ? `<span class="pricepill">${k}</span>` : ''; };
 const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: (l.all && !isMine(l) ? `<span class="pin dot in${isNew(l) ? ' nw' : ''}"></span>` : isMine(l) // Bot all extra: a small dot (same labels as a diamond)
-  ? `<span class="pin in${l.pri ? '' : ' blk'}" style="--c:${priColor(l.pri)}"></span>`
+  ? `<span class="pin in${l.pri ? '' : ' blk'}${isNew(l) ? ' nw' : ''}" style="--c:${priColor(l.pri)}"></span>`
   : `<span class="pin sq in${isNew(l) ? ' nw' : ''}"></span>`) + (isOff(l) ? '<span class="pinx" aria-label="Off market"></span>' : '') + pillHtml(l) + pricePillHtml(l) }); // bot find: a purple diamond (blue squares are the map's subway entrances)
 // What the map shows, per the Mine / Bot filtered / Bot all / Both switch. Things you added from the bot count as yours
 // (and stay on the bot view you added them from until a reload). Bot all = the filtered finds plus every other match.
@@ -1218,7 +1218,8 @@ function updateMarker(l, chipOnly) {
    on the computer; kept across the reloads sync itself does (another device's edit) in sessionStorage. */
 let seen = store.get('seen', {}), newIds = null, syncOk = false; // newIds: this visit's new finds (null until worked out)
 try { if (syncReloaded) { const v = JSON.parse(sessionStorage.getItem(storageKey('newIds'))); if (Array.isArray(v)) newIds = new Set(v); } } catch { /* private mode */ }
-const isNew = (l) => !!(l && newIds?.has(l.id)) && !isMine(l);
+const justAdded = new Set(); // listings you added with + Add listing this visit: the same gold New marks, until a reload
+const isNew = (l) => !!l && (justAdded.has(l.id) || (!!newIds?.has(l.id) && !isMine(l)));
 function noteNew() {
   if (!syncOk || loading) return;
   const finds = [...bots, ...alls];
@@ -1238,7 +1239,8 @@ function noteNew() {
 }
 // Marks on what's already drawn (no rebuild): pins, the map's list, the tab counts, the New only button.
 function paintNew() {
-  markers.forEach((m, id) => { const p = $('.pin', m.getElement() || document.createElement('i')), l = anyById(id); if (p && l && !isMine(l)) p.classList.toggle('nw', isNew(l)); });
+  markers.forEach((m, id) => { const p = $('.pin', m.getElement() || document.createElement('i')), l = anyById(id); if (p && l && (!isMine(l) || justAdded.has(id))) p.classList.toggle('nw', isNew(l)); });
+  rowCache.forEach((e, id) => e.classList.toggle('nw', justAdded.has(id)));
   miniCache.forEach((e, id) => e.classList.toggle('nw', isNew(anyById(id))));
   const nBot = bots.filter(isNew).length, nAll = nBot + alls.filter(isNew).length;
   $$('#src-seg .nb').forEach((b) => { const n = b.parentElement.dataset.s === 'all' ? nAll : nBot; if (n) b.textContent = n > 99 ? '99+' : n; b.classList.toggle('on', n > 0); });
@@ -2404,6 +2406,7 @@ addForm.addEventListener('submit', async (event) => {
   if (Object.keys(picked).length) { edits[listing.id] = { ...edits[listing.id], ...picked }; quiet(() => store.set('edits', edits)); }
   await withLookup(listing); // its photos and pin show right away, not only after a reload
   initListing(listing);
+  justAdded.add(listing.id); // highlighted (gold New ring, tag and outline) until the page reloads
   const bot = [...bots, ...alls].find((item) => sameSource(item, source));
   if (bot) { bots = bots.filter((item) => item !== bot); alls = alls.filter((item) => item !== bot); miniCache.delete(bot.id); }
   listings = [...listings, listing];

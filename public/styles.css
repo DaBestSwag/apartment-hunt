@@ -794,3 +794,6 @@ body.mapmode main { padding-bottom: 16px; }
 .newonly.on { background: #ffcc00; color: #000; }
 @media (pointer: coarse) { .newonly { min-height: 44px; } }
 @media (max-width: 560px) { .newonly { right: auto; left: 0; } } /* phones: undo / redo sit top right, under Place */
+/* A listing you just added with + Add listing: gold outline in the List view (with the map's New ring and tag), until a reload */
+#view-list .row { transition: box-shadow .3s var(--ease); }
+#view-list .row.nw { box-shadow: 0 0 0 2px #ffcc00, var(--shadow); }
