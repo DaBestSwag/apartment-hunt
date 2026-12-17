@@ -2475,7 +2475,8 @@ async function load() {
       // Relisted: a find that shares most of its photos with one of your listings is that apartment back on Zillow under a new ID.
       // It doesn't get its own pin: your listing takes its link and rent (your own edits still win) and its market status.
       const was = !have.has(l.id) && !isMine(l) && relistOf(l, next);
-      if (was) { was.relist = l; was.base.link = l.link; if (l.priceRaw) was.base.price = l.priceRaw; continue; }
+      // Same rule as Bot all: merge only when yours went off market; while yours is for rent it's a sister unit reusing the photos, so just hide it.
+      if (was) { if (!was.relist && isOff(was)) { was.relist = l; was.base.link = l.link; if (l.priceRaw) was.base.price = l.priceRaw; } continue; }
       if (!plans[l.zpid]) withPlan.push(l.zpid);
       if (have.has(l.id)) continue;
       have.add(l.id);

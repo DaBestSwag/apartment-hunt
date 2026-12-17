@@ -66,8 +66,9 @@ async function listings(req, env) {
   const key = listingsPrefix + listing.id;
   if (await env.STATE.get(key)) return json({ error: 'This listing is already saved.' }, 409);
   await env.STATE.put(key, JSON.stringify(listing));
-  const idx = await listingsIndex(env); // a fresh rebuild may already hold it (or may not yet: KV lists lag a little)
-  if (!idx.some((l) => l.id === listing.id)) await env.STATE.put('listings', JSON.stringify([...idx, listing]));
+  // Index = what it held + every listing: key (heals one lost when two adds raced) + this one (KV lists lag a little).
+  const byIdx = new Map([...(await listingsIndex(env)), ...(await scanListings(env)), listing].map((l) => [l.id, l]));
+  await env.STATE.put('listings', JSON.stringify([...byIdx.values()]));
   return json(listing, 201);
 }
 
@@ -211,6 +212,7 @@ export default {
           // Built on an older copy than the one stored: refuse, the device merges and retries. (KV has no atomic
           // compare-and-set, so two saves in the same instant can still race; this closes the usual gap of seconds to hours.)
           if (old?.data && base !== old.ts) return json({ error: 'stale', ts: old.ts }, 409);
+          if (!('seen' in body.data) && old?.data?.seen) body.data.seen = old.data.seen; // a tab on the old page doesn't send seen: keep it
           if (old?.data && JSON.stringify(old.data) === JSON.stringify(body.data)) return json({ ok: true, ts: old.ts }); // nothing changed: don't spend writes or lose the backup
           const ts = Math.max(Date.now(), (Number.isFinite(old?.ts) ? old.ts : 0) + 1); // the server's clock, never a device's
           if (prev) await env.STATE.put('state.prev', prev);
