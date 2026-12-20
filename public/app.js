@@ -44,7 +44,7 @@ const prefs = {
   sort: store.get('sort', { key: 'mi', dir: 'asc' }),
   filters: store.get('filters', { yard: [], basement: [], pri: [] }),
   group: store.get('group', 'progress'),
-  src: store.get('src', 'both'), // map shows: mine | bot | both
+  src: store.get('src', 'both'), // map shows: mine | bot | all | manny | both
 };
 // The Board tab is hidden, and everyone starts on the map once (after that the last tab you used is remembered).
 if (!store.get('v2') || prefs.view === 'board') { prefs.view = 'map'; store.set('view', 'map'); store.set('v2', 1); }
@@ -199,9 +199,9 @@ function fromCloudListing(record) {
 }
 
 /* ---------- Photos / geo ---------- */
-const thumb = (h) => `https://photos.zillowstatic.com/fp/${h}-cc_ft_384.webp`;
-const mid = (h) => `https://photos.zillowstatic.com/fp/${h}-cc_ft_768.webp`;
-const full = (h) => `https://photos.zillowstatic.com/fp/${h}-uncropped_scaled_within_1536_1152.webp`;
+// Zillow photos are stored as hashes; Manny (rennit.nyc) photos are full https URLs and are used as they are.
+const zph = (size) => (h) => (/^https:\/\//.test(h) ? h : `https://photos.zillowstatic.com/fp/${h}-${size}.webp`);
+const thumb = zph('cc_ft_384'), mid = zph('cc_ft_768'), full = zph('uncropped_scaled_within_1536_1152');
 /* Floor plans: public/data/floorplans/<zpid>.json, all fetched at load. plans[zpid] is the plan, or null when the listing has none. */
 let plans = {};
 const loadPlan = (zpid, nPhotos, url = `data/floorplans/${zpid}.json`) => fetch(url, { cache: 'no-cache' }) // bot finds: url = api/fp/<zpid> (KV)
@@ -285,7 +285,15 @@ let zstatus = {};
 // A relisted listing (l.relist: the same apartment back on Zillow under a new ID) goes by the new listing's status.
 const isOff = (l) => { const z = l.relist?.zpid || l.zpid; return /off.?market|rented/i.test(l.priceRaw || '') || (!!z && !!zstatus[z] && !/^(FOR_RENT|FOR_SALE|UNKNOWN)$/.test(zstatus[z].s)); };
 const relistTag = (l) => (l.relist && !isOff(l) ? `<span class="relisttag" title="Back on Zillow as ${esc(l.relist.address)}">Relisted</span>` : '');
-const priceHtml = (l) => (l.price != null ? `<span class="price" data-ed="price">${esc(l.priceRaw)}</span>${isOff(l) ? '<span class="offtag">Off market</span>' : relistTag(l)}` : `<span class="price off" data-ed="price">${esc(l.priceRaw || 'No price')}</span>`);
+// Inquired: you messaged about this unit (StreetEasy / Zillow / Rennit confirmation emails, read by the daily scan into KV
+// "inquired"). Matched on street number + street + unit, so "1505 Gates Ave APT 1R" = "1505 Gates Avenue #1R".
+let inquired = new Map();
+const ADDR_SUF = { avenue: 'ave', av: 'ave', street: 'st', place: 'pl', road: 'rd', boulevard: 'blvd', drive: 'dr', court: 'ct', lane: 'ln' };
+const addrKey = (a) => String(a || '').toLowerCase().split(',')[0].replace(/\b(apt|apartment|unit)\b\.?|#/g, ' # ').replace(/[^a-z0-9# ]/g, ' ')
+  .split(/\s+/).filter(Boolean).map((w) => ADDR_SUF[w] || w).join(' ').replace(/ # /g, '#').replace(/#\s*$/, '');
+const inqOf = (l) => inquired.get(addrKey(l.address));
+const inqTag = (l) => { const q = inqOf(l); return q ? `<span class="inqtag" title="You sent an inquiry${q.date ? ' on ' + esc(q.date) : ''}${q.site ? ' via ' + esc(q.site) : ''}">Inquired</span>` : ''; };
+const priceHtml = (l) => (l.price != null ? `<span class="price" data-ed="price">${esc(l.priceRaw)}</span>${isOff(l) ? '<span class="offtag">Off market</span>' : relistTag(l)}${inqTag(l)}` : `<span class="price off" data-ed="price">${esc(l.priceRaw || 'No price')}</span>${inqTag(l)}`);
 const bedbath = (l) => {
   const r = l.rooms != null ? `${l.rooms} bd` : l.roomsRaw ? esc(l.roomsRaw) : '';
   const b = l.baths != null ? `${l.baths} ba` : l.bathsRaw ? esc(l.bathsRaw) : '';
@@ -315,7 +323,7 @@ const streetEasyPath = (l) => {
 const listingLinks = (l) => {
   const link = (url, site) => `<a href="${esc(url)}" target="_blank" rel="noopener">View on ${site} ↗</a>`;
   const primary = listingSource(l.link);
-  const zillow = /^https?:\/\//i.test(l.link || '') && primary?.site !== 'StreetEasy' ? link(l.link, 'Zillow') : '';
+  const zillow = /^https?:\/\//i.test(l.link || '') && primary?.site !== 'StreetEasy' ? link(l.link, l.manny ? 'Manny' : 'Zillow') : '';
   const path = streetEasyPath(l);
   const streetEasyUrl = primary?.site === 'StreetEasy' ? primary.url : path ? `https://streeteasy.com${path}` : '';
   const streetEasy = streetEasyUrl ? link(streetEasyUrl, 'StreetEasy') : '';
@@ -390,7 +398,7 @@ function miniEl(l) {
   e.dataset.id = l.id;
   const p = photosOf(l);
   e.innerHTML = `<div class="ph ${p.length ? '' : 'none'}">${p.length ? `<img src="${thumb(p[0])}" alt="" loading="lazy" decoding="async">` : ''}</div>
-    <div><div class="t">${aiChip(l)}${esc(l.address)}${edMark(l)}</div><div class="s">${isMine(l) ? priDot(l.pri) : '<span class="sqc" title="Found by the daily scan"></span>'}${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}</div></div>`;
+    <div><div class="t">${aiChip(l)}${esc(l.address)}${edMark(l)}</div><div class="s">${isMine(l) ? priDot(l.pri) : '<span class="sqc" title="Found by the daily scan"></span>'}${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}${inqTag(l)}</div></div>`;
   miniCache.set(l.id, e);
   return e;
 }
@@ -907,7 +915,7 @@ const plusSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" str
 function popupHtml(l) {
   if (!isMine(l)) { // a bot find: its dropdowns work (edits stay if you add it), plus Dismiss / Add to my list
     return `<div class="pop bot" data-lid="${esc(l.id)}">${popPhotos(l)}<h4>${esc(l.address)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
-    <div class="sub miline"><span class="botlbl">${l.saved ? 'From your StreetEasy saves' : 'Found by daily scan'}</span>${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}${seNote(l)}
+    <div class="sub miline"><span class="botlbl">${l.manny ? 'From Manny' : l.saved ? 'From your StreetEasy saves' : 'Found by daily scan'}</span>${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}${seNote(l)}
     <div class="pfoot">${listingLinks(l)}${fpBtn(l)}${isRemoved(l) ? restoreBtn(l) : `<button type="button" class="unadopt" data-dismiss="${esc(l.id)}" title="Hide this find">Dismiss</button><button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button>`}</div></div>`;
   }
   return `<div class="pop" data-lid="${esc(l.id)}">${popPhotos(l)}<h4 data-ed="address">${title(l)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
@@ -1004,14 +1012,15 @@ function layoutPills() {
 // Rent beside each pin, on the side away from its feature pill: $3,400 -> "$3.4k", $4,000 -> "$4k".
 const kPrice = (l) => (l.price > 0 ? '$' + (Math.round(l.price / 100) / 10).toString().replace(/\.0$/, '') + 'k' : '');
 const pricePillHtml = (l) => { const k = kPrice(l); return k ? `<span class="pricepill">${k}</span>` : ''; };
-const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: (l.all && !isMine(l) ? `<span class="pin dot in${isNew(l) ? ' nw' : ''}"></span>` : isMine(l) // Bot all extra: a small dot (same labels as a diamond)
+const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: (l.all && !l.manny && !isMine(l) ? `<span class="pin dot in${isNew(l) ? ' nw' : ''}"></span>` : isMine(l) // Bot all extra: a small dot (same labels as a diamond)
   ? `<span class="pin in${l.pri ? '' : ' blk'}${isNew(l) ? ' nw' : ''}" style="--c:${priColor(l.pri)}"></span>`
   : `<span class="pin sq in${isNew(l) ? ' nw' : ''}"></span>`) + (isOff(l) ? '<span class="pinx" aria-label="Off market"></span>' : '') + pillHtml(l) + pricePillHtml(l) }); // bot find: a purple diamond (blue squares are the map's subway entrances)
-// What the map shows, per the Mine / Bot filtered / Bot all / Both switch. Things you added from the bot count as yours
+// What the map shows, per the Mine / Bot filtered / Bot all / Manny / Both switch. Manny listings live in `alls` (so add,
+// dismiss and undo work the same) with l.manny set; they only show under Manny. Things you added from the bot count as yours
 // (and stay on the bot view you added them from until a reload). Bot all = the filtered finds plus every other match.
 const kept = () => listings.filter((l) => keepShown.has(l.id));
 const srcSet = () => (rmOn() ? rmPool() : prefs.src === 'mine' ? listings : prefs.src === 'bot' ? [...bots, ...kept()]
-  : prefs.src === 'all' ? [...bots, ...alls, ...kept()] : [...listings, ...bots]);
+  : prefs.src === 'all' ? [...bots, ...alls.filter((l) => !l.manny), ...kept()] : prefs.src === 'manny' ? [...alls.filter((l) => l.manny), ...kept()] : [...listings, ...bots]);
 const shownOnMap = () => srcSet().filter(passes);
 function ensureMap() {
   if (map) return;
@@ -1029,7 +1038,7 @@ function ensureMap() {
   const src = L.control({ position: 'topright' });
   src.onAdd = () => {
     const d = L.DomUtil.create('div', 'srcctl');
-    d.innerHTML = `<nav class="seg" id="src-seg" role="tablist" aria-label="Show on map" style="--n:4"><span class="ind"></span><button type="button" role="tab" data-s="mine" title="Your list (round pins)">Mine</button><button type="button" role="tab" data-s="bot" title="Daily scan finds with a yard (diamonds)">Bot filtered</button><button type="button" role="tab" data-s="all" title="Every 2+ bedroom under $4,600 within 1.5 mi (small dots), plus the filtered finds">Bot all</button><button type="button" role="tab" data-s="both" title="Your list + Bot filtered">Both</button></nav><button type="button" class="addplace" aria-label="Add a place: a friend’s home, a bar, anything">${plusSvg}Place</button><button type="button" class="newonly" aria-pressed="false" title="Show only the bot finds that are new since you last looked">New only</button>`;
+    d.innerHTML = `<nav class="seg" id="src-seg" role="tablist" aria-label="Show on map" style="--n:5"><span class="ind"></span><button type="button" role="tab" data-s="mine" title="Your list (round pins)">Mine</button><button type="button" role="tab" data-s="bot" title="Daily scan finds with a yard (diamonds)">Bot filtered</button><button type="button" role="tab" data-s="all" title="Every 2+ bedroom under $4,600 within 1.5 mi (small dots), plus the filtered finds">Bot all</button><button type="button" role="tab" data-s="manny" title="Every Manny listing, updated daily">Manny</button><button type="button" role="tab" data-s="both" title="Your list + Bot filtered">Both</button></nav><button type="button" class="addplace" aria-label="Add a place: a friend’s home, a bar, anything">${plusSvg}Place</button><button type="button" class="newonly" aria-pressed="false" title="Show only the bot finds that are new since you last looked">New only</button>`;
     L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
     d.addEventListener('click', (e) => {
       if (e.target.closest('.addplace')) return openPlace(null);
@@ -1039,7 +1048,7 @@ function ensureMap() {
       prefs.src = b.dataset.s; store.set('src', prefs.src);
       setSeg($('#src-seg'), 's', prefs.src); map.closePopup(); renderMap(true);
     });
-    $$('#src-seg button[data-s="bot"], #src-seg button[data-s="all"]', d).forEach((b) => b.insertAdjacentHTML('beforeend', '<b class="nb" aria-hidden="true"></b>'));
+    $$('#src-seg button[data-s="bot"], #src-seg button[data-s="all"], #src-seg button[data-s="manny"]', d).forEach((b) => b.insertAdjacentHTML('beforeend', '<b class="nb" aria-hidden="true"></b>'));
     return d;
   };
   src.addTo(map);
@@ -1195,7 +1204,7 @@ function renderMini() {
   $('#map-count').textContent = shown.length === all ? all : `${shown.length} of ${all}`;
   const empty = $('#map-empty');
   empty.hidden = shown.length > 0 || loading;
-  empty.innerHTML = all || rmOn() ? emptyText(true) : (prefs.src === 'bot' || prefs.src === 'all') && listings.length ? 'No bot finds yet. The daily scan adds them at 4pm.' : emptyText(false);
+  empty.innerHTML = all || rmOn() ? emptyText(true) : prefs.src === 'manny' && listings.length ? 'No Manny listings yet. The daily scan adds them at 4pm.' : (prefs.src === 'bot' || prefs.src === 'all') && listings.length ? 'No bot finds yet. The daily scan adds them at 4pm.' : emptyText(false);
   flip(list, () => {
     const want = shown.map(miniEl);
     $$(':scope > *', list).forEach((c) => { if (!want.includes(c)) c.remove(); });
@@ -1256,7 +1265,7 @@ function noteNew() {
   newIds ||= new Set();
   finds.forEach((l) => { if (seen[l.id] !== 1) newIds.add(l.id); });
   // Looking: the open Bot tab's finds are seen from now on (they stay marked new until the next visit).
-  if (prefs.view === 'map' && !rmOn() && prefs.src !== 'mine') (prefs.src === 'all' ? finds : bots).forEach((l) => { if (seen[l.id] !== 1) { seen[l.id] = 1; changed = true; } });
+  if (prefs.view === 'map' && !rmOn() && prefs.src !== 'mine') (prefs.src === 'all' ? finds.filter((l) => !l.manny) : prefs.src === 'manny' ? finds.filter((l) => l.manny) : bots).forEach((l) => { if (seen[l.id] !== 1) { seen[l.id] = 1; changed = true; } });
   if (changed) store.set('seen', seen);
   try { sessionStorage.setItem(storageKey('newIds'), JSON.stringify([...newIds])); } catch { /* private mode */ }
 }
@@ -1265,9 +1274,9 @@ function paintNew() {
   markers.forEach((m, id) => { const p = $('.pin', m.getElement() || document.createElement('i')), l = anyById(id); if (p && l && (!isMine(l) || justAdded.has(id))) p.classList.toggle('nw', isNew(l)); });
   rowCache.forEach((e, id) => e.classList.toggle('nw', justAdded.has(id)));
   miniCache.forEach((e, id) => e.classList.toggle('nw', isNew(anyById(id))));
-  const nBot = bots.filter(isNew).length, nAll = nBot + alls.filter(isNew).length;
-  $$('#src-seg .nb').forEach((b) => { const n = b.parentElement.dataset.s === 'all' ? nAll : nBot; if (n) b.textContent = n > 99 ? '99+' : n; b.classList.toggle('on', n > 0); });
-  const nb = $('.newonly'), here = prefs.src === 'all' ? nAll : prefs.src === 'mine' ? 0 : nBot;
+  const nBot = bots.filter(isNew).length, nAll = nBot + alls.filter((l) => !l.manny && isNew(l)).length, nMan = alls.filter((l) => l.manny && isNew(l)).length;
+  $$('#src-seg .nb').forEach((b) => { const s = b.parentElement.dataset.s, n = s === 'all' ? nAll : s === 'manny' ? nMan : nBot; if (n) b.textContent = n > 99 ? '99+' : n; b.classList.toggle('on', n > 0); });
+  const nb = $('.newonly'), here = prefs.src === 'all' ? nAll : prefs.src === 'manny' ? nMan : prefs.src === 'mine' ? 0 : nBot;
   if (nb) nb.classList.toggle('show', !rmOn() && prefs.src !== 'mine' && (here > 0 || !!prefs.filters.nw.length));
 }
 function toggleNewOnly() {
@@ -1936,6 +1945,20 @@ function botListing(b) {
     miRaw: s(b.mi), mi: num(b.mi), pri: '', shared: '', yard: ynm(b.yard), basement: ynm(b.basement), notes: s(b.why), saved: !!b.saved, added: s(b.added), moveRaw: /^\d{4}-\d{2}-\d{2}$/.test(s(b.avail)) ? s(b.avail) : '',
   };
 }
+// A rennit.nyc listing (KV "manny", scripts/manny-scan.mjs) shaped like a bot find. Its id is "rn" + Rennit's id, so it never
+// collides with a Zillow ID; photos and map spot go in extra under that id, like a bot find's.
+function mannyListing(b) {
+  const rid = String(b?.id || '').match(/^\d+$/)?.[0];
+  if (!rid) return null;
+  const s = (v) => (v == null ? '' : String(v)), id = 'rn' + rid;
+  const price = +b.price > 0 ? '$' + Math.round(+b.price).toLocaleString('en-US') + '/mo' : '';
+  extra[id] = { ...extra[id], photos: Array.isArray(b.photos) ? b.photos.filter((u) => /^https:\/\/rennit\.nyc3\.cdn\.digitaloceanspaces\.com\//.test(u)) : [], lat: parseFloat(b.lat), lng: parseFloat(b.lng) };
+  return {
+    id, zpid: id, bot: true, all: true, manny: true, link: /^https:\/\/rennit\.nyc\//.test(s(b.link)) ? s(b.link) : `https://rennit.nyc/apartment/x/${rid}`,
+    address: s(b.address) || '(no address)', priceRaw: price, price: price ? num(price) : null, roomsRaw: b.beds === 0 ? 'Studio' : s(b.beds), rooms: num(b.beds),
+    bathsRaw: s(b.baths), baths: num(b.baths), miRaw: s(b.mi), mi: num(b.mi), pri: '', shared: '', yard: '', basement: '', notes: s(b.why), saved: false, added: s(b.added), moveRaw: '',
+  };
+}
 // Add a Cloudflare bot find to your list (or put it back).
 function setMine(id, on) {
   const l = anyById(id);
@@ -1943,7 +1966,7 @@ function setMine(id, on) {
   edits[id] = { ...edits[id], mine: on }; store.set('edits', edits);
   listings = on ? [...listings, l] : listings.filter((x) => x !== l);
   if (on) { bots = bots.filter((x) => x !== l); alls = alls.filter((x) => x !== l); } else if (l.all) alls = [...alls, l]; else bots = [...bots, l];
-  if (on && (prefs.src === 'bot' || prefs.src === 'all')) keepShown.add(id); else keepShown.delete(id); // stays on this map (now as yours) until a reload
+  if (on && /^(bot|all|manny)$/.test(prefs.src)) keepShown.add(id); else keepShown.delete(id); // stays on this map (now as yours) until a reload
   rowCache.delete(id); cardCache.delete(id); miniCache.delete(id);
   const m = markers.get(id);
   if (m) {
@@ -2447,7 +2470,7 @@ async function load() {
   loading = true; renderHeader();
   try {
     // Load the original Cloudflare-hosted listings and the listings subsequently saved in KV.
-    const [res, ex, botRaw, seRaw, added, , am, allRaw, seLinks] = await Promise.all([ // the empty slot is /api/status (it sets zstatus itself)
+    const [res, ex, botRaw, seRaw, added, , am, allRaw, seLinks, mannyRaw, inqRaw] = await Promise.all([ // the empty slot is /api/status (it sets zstatus itself)
       fetch('data/listings.csv', { cache: 'no-cache' }),
       fetch('data/extra.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
         .then(async (j) => { await Promise.all(Object.keys(j).filter((z) => /^\d+$/.test(z)).map((z) => loadPlan(z, j[z]?.photos?.length || 0))); return j; }),
@@ -2458,7 +2481,10 @@ async function load() {
       fetch('data/amenities.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
       fetch('api/bot-all', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // Bot all tab; also holds finds you added from it until the scan copies them into "bot"
       fetch('api/se-links', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})), // StreetEasy page per listing, from the daily scan
+      fetch('api/manny', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // Manny tab: rennit.nyc listings
+      fetch('api/inquired', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // units you've messaged about
     ]);
+    inquired = new Map((Array.isArray(inqRaw) ? inqRaw : []).filter((q) => q?.address).map((q) => [addrKey(q.address), q]));
     amen = am && typeof am === 'object' ? am : {};
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const next = toListings(await res.text());
@@ -2510,6 +2536,11 @@ async function load() {
       if (was) { if (!was.relist && isOff(was)) { was.relist = l; was.base.link = l.link; if (l.priceRaw) was.base.price = l.priceRaw; } continue; }
       if (relistOf(l, found)) continue;
       initListing(l); foundAll.push(l);
+    }
+    for (const b of Array.isArray(mannyRaw) ? mannyRaw : []) { // Manny: rennit.nyc, no floor plans or AI check
+      const l = mannyListing(b);
+      if (!l || have.has(l.id)) continue;
+      have.add(l.id); initListing(l); foundAll.push(l);
     }
     await Promise.all(withPlan.map((z) => loadPlan(z, extra[z].photos.length, `api/fp/${z}`)));
     next.forEach(refresh); // listings that just borrowed bot photos

@@ -3,7 +3,7 @@ import { addedListing, listingSource } from '../public/listing-source.js';
 // Apt.ai worker: serves the static site, adds sync.js to the page, and stores listings and edits.
 // GET /api/state  -> { data, ts } (anyone with the link can read; the site is public anyway); ?ts=N -> { same, ts } when unchanged
 // PUT /api/state  -> saves shared listing edits and places
-// GET /api/bot    -> the daily scan's listings (KV key "bot"), [] if none; /api/bot-all -> every match, unjudged (KV "bot.all")
+// GET /api/bot    -> the daily scan's listings (KV key "bot"), [] if none; /api/bot-all -> every match, unjudged (KV "bot.all"); /api/manny -> rennit.nyc listings (KV "manny")
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const listingsPrefix = 'listing:';
 const hasJson = (req) => req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() === 'application/json';
@@ -182,6 +182,10 @@ export default {
     if (url.pathname === '/api/bot') return req.method === 'GET' ? json((await env.STATE.get('bot', 'json')) || []) : json({ error: 'method' }, 405);
     // Every match of the same search, unjudged (KV "bot.all", replaced by each scan): the map's Bot all tab.
     if (url.pathname === '/api/bot-all') return req.method === 'GET' ? json((await env.STATE.get('bot.all', 'json')) || []) : json({ error: 'method' }, 405);
+    // Every rennit.nyc listing (KV "manny", replaced daily by scripts/manny-scan.mjs): the map's Manny tab.
+    // Units Evan has sent an inquiry about (KV "inquired": [{ address, date, site }]), from confirmation emails; written by the daily scan.
+    if (url.pathname === '/api/inquired') return req.method === 'GET' ? json((await env.STATE.get('inquired', 'json')) || []) : json({ error: 'method' }, 405);
+    if (url.pathname === '/api/manny') return req.method === 'GET' ? json((await env.STATE.get('manny', 'json')) || []) : json({ error: 'method' }, 405);
     // StreetEasy page per Zillow ID, found by the daily scan (KV "se.links"): { zpid: "/building/<slug>/<unit>" | "none" }.
     if (url.pathname === '/api/se-links') return req.method === 'GET' ? json((await env.STATE.get('se.links', 'json')) || {}) : json({ error: 'method' }, 405);
     // Floor plans for bot finds (KV key "fp:<zpid>", written by the scan); 204 when there's none, so the page logs no errors.
