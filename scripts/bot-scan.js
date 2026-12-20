@@ -2,8 +2,8 @@
 // Runs in the background; poll window.__scan.status until it is 'done' (about 1-3 minutes).
 // Result: window.__scan.items = [{ zpid, link, address, price, beds, baths, lat, lng, mi, isBuilding, desc, photos, homeType, floor, appliances, laundry, avail }]
 //         window.__scan.all = every single-unit match (skip set ignored): [{ zpid, link, address, price, beds, baths, lat, lng, mi, avail, photos }] for KV bot.all
-// - Filters (Evan's): rentals within ~1.5 walking miles of Maria Hernandez Park: 2+ bedrooms up to $4,600/mo, or 3+ bedrooms up to $6,000/mo.
-//   Zillow is searched at 2+ beds up to $6,000; the cards are then cut to those two rules here.
+// - Filters (Evan's): rentals within ~1.5 walking miles of Maria Hernandez Park: 2+ bedrooms up to $4,600/mo, or 3+ bedrooms up to $7,000/mo.
+//   Zillow is searched at 2+ beds up to $7,000; the cards are then cut to those two rules here.
 // - mi = straight-line miles x 1.25 (street-grid walking estimate). Zillow's own yard filter is NOT used: it misses untagged yards.
 // - Photos come ONLY from the listing's own responsivePhotos. Never regex every photo hash on the page:
 //   that pulls in other listings' photos and was the cause of ~20 wrong yard calls in the first scan.
@@ -22,7 +22,7 @@
     const all = {};
     for (let p = 1; p <= 15; p++) {
       const sqs = { pagination: p > 1 ? { currentPage: p } : {}, isMapVisible: false, mapBounds: bounds, isListVisible: true,
-        filterState: { fsba: { value: false }, fsbo: { value: false }, nc: { value: false }, cmsn: { value: false }, auc: { value: false }, fore: { value: false }, fr: { value: true }, mp: { max: 6000 }, beds: { min: 2 } } };
+        filterState: { fsba: { value: false }, fsbo: { value: false }, nc: { value: false }, cmsn: { value: false }, auc: { value: false }, fore: { value: false }, fr: { value: true }, mp: { max: 7000 }, beds: { min: 2 } } };
       const d = nextData(await (await fetch('https://www.zillow.com/brooklyn-new-york-ny/rentals/' + (p > 1 ? p + '_p/' : '') + '?searchQueryState=' + encodeURIComponent(JSON.stringify(sqs)))).text());
       const c = d?.props?.pageProps?.searchPageState?.cat1;
       if (!c) { S.errors.push('search page ' + p + ': no data (blocked or CAPTCHA?)'); break; }
@@ -37,9 +37,9 @@
       .filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lng))
       .map((x) => ({ ...x, mi: Math.round(hav(PARK.lat, PARK.lng, x.lat, x.lng) * 1.25 * 100) / 100 }))
       .filter((x) => x.mi <= 1.5)
-      .filter((x) => { // 2+ beds up to $4,600, or 3+ beds up to $6,000 (no price or beds on the card: keep, Zillow already matched 2+ / $6,000)
+      .filter((x) => { // 2+ beds up to $4,600, or 3+ beds up to $7,000 (no price or beds on the card: keep, Zillow already matched 2+ / $7,000)
         const pr = Number(x.r.unformattedPrice || x.r.hdpData?.homeInfo?.price), b = Number(x.r.beds ?? x.r.hdpData?.homeInfo?.bedrooms);
-        return !(pr > 0) || pr <= 4600 || !Number.isFinite(b) || (b >= 3 && pr <= 6000);
+        return !(pr > 0) || pr <= 4600 || !Number.isFinite(b) || (b >= 3 && pr <= 7000);
       });
     S.buildings = cand.filter((x) => x.r.isBuilding || !x.r.zpid).map((x) => ({ address: x.r.address, url: 'https://www.zillow.com' + (x.r.detailUrl || ''), mi: x.mi }));
     // Bot all: every single-unit match from the search itself (no detail fetch, no yard check), for KV "bot.all".
