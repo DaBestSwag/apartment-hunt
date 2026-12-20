@@ -1,7 +1,7 @@
 // Daily bot scan, step 1: paste into a Zillow tab (any zillow.com page) with the browser's JavaScript tool.
 // Runs in the background; poll window.__scan.status until it is 'done' (about 1-3 minutes).
-// Result: window.__scan.items = [{ zpid, link, address, price, beds, baths, lat, lng, mi, isBuilding, desc, photos, homeType, floor, appliances, laundry }]
-//         window.__scan.all = every single-unit match (skip set ignored): [{ zpid, link, address, price, beds, baths, lat, lng, mi, photos }] for KV bot.all
+// Result: window.__scan.items = [{ zpid, link, address, price, beds, baths, lat, lng, mi, isBuilding, desc, photos, homeType, floor, appliances, laundry, avail }]
+//         window.__scan.all = every single-unit match (skip set ignored): [{ zpid, link, address, price, beds, baths, lat, lng, mi, avail, photos }] for KV bot.all
 // - Filters (Evan's): rentals, 2+ bedrooms, up to $4,600/mo, within ~1.5 walking miles of Maria Hernandez Park.
 // - mi = straight-line miles x 1.25 (street-grid walking estimate). Zillow's own yard filter is NOT used: it misses untagged yards.
 // - Photos come ONLY from the listing's own responsivePhotos. Never regex every photo hash on the page:
@@ -15,6 +15,8 @@
   const skip = window.__skip instanceof Set ? window.__skip : new Set();
   const nextData = (h) => { const m = h.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/); return m ? JSON.parse(m[1]) : null; };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Move-in date as YYYY-MM-DD: search cards give "2026-12-17 00:00:00", listing pages give milliseconds.
+  const day = (v) => { if (v == null || v === '') return ''; const d = typeof v === 'number' ? new Date(v).toISOString() : String(v); return /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : ''; };
   (async () => {
     const all = {};
     for (let p = 1; p <= 15; p++) {
@@ -40,7 +42,7 @@
     S.all = cand.filter((x) => x.r.zpid && !x.r.isBuilding).map(({ r, lat, lng, mi }) => {
       const z = String(r.zpid), own = JSON.stringify([r.carouselPhotosComposable, r.carouselPhotos, r.imgSrc]);
       return { zpid: z, link: `https://www.zillow.com/homedetails/${z}_zpid/`, address: r.address || '', price: r.unformattedPrice || r.hdpData?.homeInfo?.price || null,
-        beds: r.beds ?? r.hdpData?.homeInfo?.bedrooms ?? null, baths: r.baths ?? r.hdpData?.homeInfo?.bathrooms ?? null, lat, lng, mi,
+        beds: r.beds ?? r.hdpData?.homeInfo?.bedrooms ?? null, baths: r.baths ?? r.hdpData?.homeInfo?.bathrooms ?? null, lat, lng, mi, avail: day(r.availabilityDate),
         photos: [...new Set([...own.matchAll(/(?:fp\/|"photoKey":")([a-f0-9]{32})/g)].map((m) => m[1]))].slice(0, 30) };
     });
     const q = cand.filter((x) => x.r.zpid && !x.r.isBuilding && !skip.has(String(x.r.zpid)));
@@ -58,7 +60,7 @@
           S.items.push({ zpid: z, link: `https://www.zillow.com/homedetails/${z}_zpid/`, address: r.address || p.streetAddress || '', price: p.price || r.unformattedPrice || null,
             beds: p.bedrooms ?? r.beds, baths: p.bathrooms ?? r.baths, lat: p.latitude ?? lat, lng: p.longitude ?? lng, mi,
             homeType: p.homeType || '', floor: p.resoFacts?.entryLocation || '', desc: String(p.description || '').slice(0, 4000), photos,
-            appliances: p.resoFacts?.appliances || [], laundry: p.resoFacts?.laundryFeatures || [] });
+            appliances: p.resoFacts?.appliances || [], laundry: p.resoFacts?.laundryFeatures || [], avail: day(p.resoFacts?.availabilityDate) || day(r.availabilityDate) });
         } catch (e) { S.errors.push(z + ': ' + e.message); }
         await sleep(400);
       }

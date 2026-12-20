@@ -76,7 +76,7 @@ const ynm = (v) => { const s = String(v || '').trim().toLowerCase(); return s ==
 const num = (v) => { const n = parseFloat(String(v ?? '').replace(/[^\d.]/g, '')); return Number.isFinite(n) ? n : null; };
 
 /* Editable fields -> the raw listing property each one overrides. Numeric fields are re-derived like the CSV parser does. */
-const RAW = { address: 'address', price: 'priceRaw', rooms: 'roomsRaw', baths: 'bathsRaw', mi: 'miRaw', yard: 'yard', basement: 'basement', shared: 'shared', notes: 'notes', link: 'link', pri: 'pri' };
+const RAW = { address: 'address', price: 'priceRaw', rooms: 'roomsRaw', baths: 'bathsRaw', mi: 'miRaw', yard: 'yard', basement: 'basement', shared: 'shared', notes: 'notes', link: 'link', pri: 'pri', move: 'moveRaw' };
 const byId = (id) => listings.find((l) => l.id === id);
 const anyById = (id) => byId(id) || bots.find((l) => l.id === id) || alls.find((l) => l.id === id) || removed.find((l) => l.id === id);
 const isRemoved = (l) => edits[l.id]?.dismissed === true;
@@ -131,6 +131,7 @@ function refresh(l) {
   l.sharedWhy = l.shared === 'Yes' ? 'Set by you' + (l.sharedAuto ? ' \u00b7 ' + l.sharedAuto : '') : l.sharedAuto;
   l.price = /\$/.test(l.priceRaw) ? num(l.priceRaw) : null;
   l.rooms = num(l.roomsRaw); l.baths = num(l.bathsRaw); l.mi = num(l.miRaw);
+  l.move = /^\d{4}-\d{2}-\d{2}$/.test(l.moveRaw || '') ? l.moveRaw : null; // move-in date, YYYY-MM-DD
   l.amWhy = {};
   for (const k of AM) {
     const a = extra[l.zpid]?.[k] || amen[l.zpid]?.[k], e = edits[l.id]?.[k];
@@ -170,7 +171,7 @@ function toListings(csv) {
       roomsRaw: get(r, 'rooms'), rooms: num(get(r, 'rooms')),
       bathsRaw: get(r, 'bathroom'), baths: num(get(r, 'bathroom')),
       miRaw: miKey ? get(r, miKey) : '', mi: miKey ? num(get(r, miKey)) : null,
-      pri: '', shared: '', yard: ynm(get(r, 'yard')), basement: ynm(get(r, 'basement')), notes: get(r, 'notes'),
+      pri: '', shared: '', yard: ynm(get(r, 'yard')), basement: ynm(get(r, 'basement')), notes: get(r, 'notes'), moveRaw: '',
     });
   }
   return out;
@@ -193,7 +194,7 @@ function fromCloudListing(record) {
   return {
     id, zpid: /^\d+$/.test(id) ? id : '', link, address,
     priceRaw: price, roomsRaw: rooms, bathsRaw: baths, miRaw: '',
-    pri: '', shared: '', yard: ynm(yard), basement: ynm(basement), notes,
+    pri: '', shared: '', yard: ynm(yard), basement: ynm(basement), notes, moveRaw: String(record.move || ''),
   };
 }
 
@@ -288,8 +289,15 @@ const priceHtml = (l) => (l.price != null ? `<span class="price" data-ed="price"
 const bedbath = (l) => {
   const r = l.rooms != null ? `${l.rooms} bd` : l.roomsRaw ? esc(l.roomsRaw) : '';
   const b = l.baths != null ? `${l.baths} ba` : l.bathsRaw ? esc(l.bathsRaw) : '';
-  return [r, b].filter(Boolean).join(' · ');
+  return [r, b, moveText(l)].filter(Boolean).join(' · ');
 };
+// Move-in date: "Move-in Now" once the date has come, else "Move-in Jan 15". Today is the phone's own date.
+const today = () => new Date().toLocaleDateString('en-CA');
+const moveText = (l) => (!l.move ? '' : l.move <= today() ? 'Move-in Now'
+  : 'Move-in ' + new Date(l.move + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(new Date(l.move) - new Date() > 300 * 864e5 ? { year: 'numeric' } : {}) })); // year only when it's far off
+// "Move in by" filter choices: Now plus the 1st of each of the next three months.
+const moveOpts = () => { const d = new Date(); return ['now', ...[1, 2, 3].map((k) => new Date(d.getFullYear(), d.getMonth() + k, 1).toLocaleDateString('en-CA'))]; };
+const moveCut = (v) => (v === 'now' ? today() : v);
 const miHtml = (l) => (l.mi != null ? `${l.mi} mi to park` : '');
 const streetEasyPath = (l) => {
   const path = extra[l.zpid]?.se?.path;
@@ -470,6 +478,7 @@ const matchesQuery = (l) => { if (!query.length) return true; const hay = `${l.a
 function passes(l) {
   const f = prefs.filters;
   return matchesQuery(l) && (!f.rooms.length || (l.rooms != null && l.rooms >= Number(f.rooms[0])))
+    && (!f.mv.length || !l.move || l.move <= moveCut(f.mv[0])) // no date known: stays visible
     && (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement)) && (!f.pri.length || f.pri.includes(l.pri || 'Untagged'))
     && (!f.ys?.length || l.sharedOn === (f.ys[0] === 'shared'))
     && (!f.rv?.length || needsCheck(l)) && (!f.nw?.length || isMine(l) || isNew(l)); // New only: hides bot finds you've seen, never your own
@@ -520,6 +529,8 @@ function syncSort() {
 function buildFilters() {
   const html = `<div class="grp" role="group" aria-label="Minimum bedrooms"><span class="tool-label" style="min-width:0">Bedrooms</span>${[1, 2, 3, 4, 5].map((n) =>
       `<button type="button" class="chip-btn" data-f="rooms" data-v="${n}">${n}+</button>`).join('')}</div>`
+    + `<div class="grp" role="group" aria-label="Move in by"><span class="tool-label" style="min-width:0">Move in by</span>${moveOpts().map((v) =>
+      `<button type="button" class="chip-btn" data-f="mv" data-v="${v}">${v === 'now' ? 'Now' : new Date(v + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</button>`).join('')}</div>`
     + `<div class="grp"><span class="tool-label" style="min-width:0">Priority</span>${[...PRI, 'Untagged'].map((v) =>
       `<button type="button" class="chip-btn"${v === 'Untagged' ? '' : ` data-c="${v.toLowerCase()}"`} data-f="pri" data-v="${v}">${v}</button>`).join('')}</div>`
     + [['yard', 'Yard'], ['basement', 'Basement']].map(([key, label]) => {
@@ -539,6 +550,7 @@ for (const key of ['yard', 'basement']) {
   prefs.filters[key] = (prefs.filters[key] || []).filter((value) => value === 'Yes' || value === 'No');
 }
 prefs.filters.rooms ||= [];
+prefs.filters.mv = (prefs.filters.mv || []).filter((v) => moveOpts().includes(v)); // a saved month that has passed drops off
 prefs.filters.ys ||= []; prefs.filters.pri ||= []; prefs.filters.rv ||= []; prefs.filters.rm ||= []; prefs.filters.dm ||= []; prefs.filters.nw ||= [];
 const syncFilters = () => {
   $$('.filters .chip-btn[data-f]').forEach((b) => { const on = prefs.filters[b.dataset.f].includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
@@ -556,7 +568,7 @@ $$('.filters').forEach((el) => el.addEventListener('click', (e) => {
   }
   else {
     const a = prefs.filters[b.dataset.f], i = a.indexOf(b.dataset.v);
-    if (b.dataset.f === 'rooms' || b.dataset.f === 'ys') { a.length = 0; if (i < 0) a.push(b.dataset.v); } else i < 0 ? a.push(b.dataset.v) : a.splice(i, 1);
+    if (b.dataset.f === 'rooms' || b.dataset.f === 'ys' || b.dataset.f === 'mv') { a.length = 0; if (i < 0) a.push(b.dataset.v); } else i < 0 ? a.push(b.dataset.v) : a.splice(i, 1);
   }
   store.set('filters', prefs.filters);
   syncFilters(); renderList(); renderMini(); syncMarkers();
@@ -1776,6 +1788,7 @@ function openEdit(id) {
   editing = l;
   const raw = (k) => l[RAW[k]];
   ['price', 'rooms', 'baths', 'mi', 'notes', 'link'].forEach((k) => { ef[k].value = raw(k); });
+  ef.move.value = l.move || '';
   ef.address.value = l.address === '(no address)' ? '' : l.address;
   for (const k in SEGS) setSeg($(`#seg-${k}`), 'y', l[k]);
   syncSizeOff(false);
@@ -1836,7 +1849,7 @@ form.addEventListener('submit', (e) => {
   e.preventDefault();
   if (!validate()) return;
   const v = (k) => ef[k].value.trim();
-  const vals = { pri: segVal('pri'), address: v('address') || '(no address)', price: v('price'), rooms: v('rooms'), baths: v('baths'), mi: v('mi'), notes: v('notes'), link: v('link'), yard: segVal('yard'), shared: segVal('shared'), basement: segVal('basement'), dw: segVal('dw'), wd: segVal('wd') };
+  const vals = { pri: segVal('pri'), address: v('address') || '(no address)', price: v('price'), rooms: v('rooms'), baths: v('baths'), mi: v('mi'), notes: v('notes'), link: v('link'), move: v('move'), yard: segVal('yard'), shared: segVal('shared'), basement: segVal('basement'), dw: segVal('dw'), wd: segVal('wd') };
   SZ.forEach((k) => { if (segVal(k) !== initSz[k]) vals[k] = segVal(k); }); // untouched sizes stay guesses
   saveEdits(editing, vals);
   closeDlg();
@@ -1920,7 +1933,7 @@ function botListing(b) {
   return {
     id: zpid, zpid, bot: true, link: s(b.link) || `https://www.zillow.com/homedetails/${zpid}_zpid/`, address: s(b.address) || '(no address)',
     priceRaw: price, price: /\$/.test(price) ? num(price) : null, roomsRaw: s(b.beds), rooms: num(b.beds), bathsRaw: s(b.baths), baths: num(b.baths),
-    miRaw: s(b.mi), mi: num(b.mi), pri: '', shared: '', yard: ynm(b.yard), basement: ynm(b.basement), notes: s(b.why), saved: !!b.saved, added: s(b.added),
+    miRaw: s(b.mi), mi: num(b.mi), pri: '', shared: '', yard: ynm(b.yard), basement: ynm(b.basement), notes: s(b.why), saved: !!b.saved, added: s(b.added), moveRaw: /^\d{4}-\d{2}-\d{2}$/.test(s(b.avail)) ? s(b.avail) : '',
   };
 }
 // Add a Cloudflare bot find to your list (or put it back).
