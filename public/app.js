@@ -517,7 +517,7 @@ function emptyText(filteredOut) {
     : 'No listings yet. Tap <b>+ Add listing</b> in the top bar.';
 }
 // Names of the filters that are on, for the empty message: "Bedrooms 3+, Inquired: yes".
-const activeFilterNames = () => $$('#mapfilters .chip-btn[data-f].on, #mapfilters .tri[data-st="yes"], #mapfilters .tri[data-st="no"]').map((b) => {
+const activeFilterNames = () => $$('#mapfilters .chip-btn[data-f].on, #mapfilters .tri[data-st="yes"], #mapfilters .tri[data-st="no"], .newonly.on').map((b) => {
   if (b.dataset.st) return `${b.dataset.label}: ${b.dataset.st}`;
   const own = [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
   const grp = $('.tool-label', b.closest('.grp'))?.textContent.trim();

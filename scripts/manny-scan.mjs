@@ -78,7 +78,12 @@ async function listing(id, coords) {
 const markers = await (await get(`${BASE}/api/properties/markers`)).json()
 const ids = Object.keys(markers).filter((k) => /^\d+$/.test(k))
 let prev = []
-if (!dry) { const g = kv('get', 'manny'); try { prev = JSON.parse(g.stdout || '[]') } catch {} }
+if (!dry) {
+  const g = kv('get', 'manny')
+  // A failed read would reset every "added" date to today and mark every Manny listing new; a missing key ("Value not found") is fine.
+  if (g.status !== 0 && !/value not found/i.test(g.stdout + g.stderr)) { console.error('Could not read KV "manny": ' + (g.stderr || g.stdout)); process.exit(1) }
+  try { prev = JSON.parse(g.stdout || '[]') } catch {}
+}
 const firstSeen = new Map((Array.isArray(prev) ? prev : []).map((p) => [p.id, p.added]))
 const today = new Date().toLocaleDateString('en-CA')
 const out = []
