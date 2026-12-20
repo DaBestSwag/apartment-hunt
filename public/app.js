@@ -579,9 +579,10 @@ const syncFilters = () => {
   });
   const n = Object.values(prefs.filters).reduce((a, v) => a + (v?.length || 0), 0), c = $('#mapf-n');
   c.textContent = n || ''; c.classList.toggle('on', n > 0);
-  $$('.filters [data-clear]').forEach((b) => { b.disabled = !n && !query.length; }); // lit while a filter or a search narrows the list
+  $$('.filters [data-clear], .hclear').forEach((b) => { b.disabled = !n && !query.length; }); // lit while a filter or a search narrows the list
   const nb = $('.newonly'); if (nb) { nb.classList.toggle('on', !!prefs.filters.nw.length); nb.setAttribute('aria-pressed', !!prefs.filters.nw.length); }
 };
+$('.hclear').addEventListener('click', () => $('#mapfilters [data-clear]').click()); // header Clear, beside Sort: same as Clear all in Filters
 $$('.filters').forEach((el) => el.addEventListener('click', (e) => {
   const b = e.target.closest('.chip-btn');
   if (!b || b.disabled) return;
