@@ -487,6 +487,7 @@ function passes(l) {
   const f = prefs.filters;
   return matchesQuery(l) && (!f.rooms.length || (l.rooms != null && l.rooms >= Number(f.rooms[0])))
     && (!f.mv.length || !l.move || l.move <= moveCut(f.mv[0])) // no date known: stays visible
+    && (!f.iq?.length || !!inqOf(l) === (f.iq[0] === 'yes')) // Inquiry: Not yet / Inquired
     && (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement)) && (!f.pri.length || f.pri.includes(l.pri || 'Untagged'))
     && (!f.ys?.length || l.sharedOn === (f.ys[0] === 'shared'))
     && (!f.rv?.length || needsCheck(l)) && (!f.nw?.length || isMine(l) || isNew(l)); // New only: hides bot finds you've seen, never your own
@@ -534,6 +535,7 @@ function syncSort() {
   $$('.sort-chips .chip-btn').forEach((b) => { const on = b.dataset.k === prefs.sort.key; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $$('.sort-dir').forEach((b) => b.classList.toggle('desc', prefs.sort.dir === 'desc'));
 }
+const tri = (f, vals, label) => `<button type="button" class="chip-btn tri" data-f="${f}" data-tri="${vals}" data-label="${label}"><i class="tri-ic" aria-hidden="true"></i>${label}</button>`;
 function buildFilters() {
   const html = `<div class="grp" role="group" aria-label="Minimum bedrooms"><span class="tool-label" style="min-width:0">Bedrooms</span>${[1, 2, 3, 4, 5].map((n) =>
       `<button type="button" class="chip-btn" data-f="rooms" data-v="${n}">${n}+</button>`).join('')}</div>`
@@ -541,13 +543,9 @@ function buildFilters() {
       `<button type="button" class="chip-btn" data-f="mv" data-v="${v}">${v === 'now' ? 'Now' : new Date(v + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</button>`).join('')}</div>`
     + `<div class="grp"><span class="tool-label" style="min-width:0">Priority</span>${[...PRI, 'Untagged'].map((v) =>
       `<button type="button" class="chip-btn"${v === 'Untagged' ? '' : ` data-c="${v.toLowerCase()}"`} data-f="pri" data-v="${v}">${v}</button>`).join('')}</div>`
-    + [['yard', 'Yard'], ['basement', 'Basement']].map(([key, label]) => {
-      const status = ['Yes', 'No'].map((value) =>
-        `<button type="button" class="chip-btn" data-c="${value.toLowerCase()}" data-f="${key}" data-v="${value}">${value}</button>`).join('');
-      const access = key === 'yard' ? [['private', 'Private'], ['shared', 'Shared']].map(([value, text]) =>
-        `<button type="button" class="chip-btn" data-f="ys" data-v="${value}">${text}</button>`).join('') : '';
-      return `<div class="grp" role="group" aria-label="${label}"><span class="tool-label" style="min-width:0">${label}</span>${status}${access}</div>`;
-    }).join('')
+    // Yes/no filters: one button each, tapped through any -> yes (green tick) -> no (red cross) -> any.
+    + `<div class="grp" role="group" aria-label="Yes or no">${tri('yard', 'Yes,No', 'Yard')}${[['private', 'Private'], ['shared', 'Shared']].map(([value, text]) =>
+      `<button type="button" class="chip-btn" data-f="ys" data-v="${value}">${text}</button>`).join('')}</div><div class="grp" role="group" aria-label="Basement and inquiry">${tri('basement', 'Yes,No', 'Basement')}${tri('iq', 'yes,no', 'Inquired')}</div>`
     + `<div class="grp"><button type="button" class="chip-btn" data-c="maybe" data-f="rv" data-v="on">⚠ To check</button><button type="button" class="chip-btn" data-f="rm" data-v="on">Removed</button><button type="button" class="chip-btn" data-f="dm" data-v="on">Dismissed</button></div>`
     + '<div class="grp"><button type="button" class="chip-btn clearf" data-clear>Clear all</button></div>'; // always there (dimmed with nothing on), so the row never shifts
   $$('.filters').forEach((el) => { el.innerHTML = html; });
@@ -556,12 +554,18 @@ function buildFilters() {
 delete prefs.filters.ai;
 for (const key of ['yard', 'basement']) {
   prefs.filters[key] = (prefs.filters[key] || []).filter((value) => value === 'Yes' || value === 'No');
+  if (prefs.filters[key].length > 1) prefs.filters[key] = []; // old two-button setting with both on meant "any"
 }
 prefs.filters.rooms ||= [];
 prefs.filters.mv = (prefs.filters.mv || []).filter((v) => moveOpts().includes(v)); // a saved month that has passed drops off
-prefs.filters.ys ||= []; prefs.filters.pri ||= []; prefs.filters.rv ||= []; prefs.filters.rm ||= []; prefs.filters.dm ||= []; prefs.filters.nw ||= [];
+prefs.filters.iq ||= []; prefs.filters.ys ||= []; prefs.filters.pri ||= []; prefs.filters.rv ||= []; prefs.filters.rm ||= []; prefs.filters.dm ||= []; prefs.filters.nw ||= [];
 const syncFilters = () => {
-  $$('.filters .chip-btn[data-f]').forEach((b) => { const on = prefs.filters[b.dataset.f].includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  $$('.filters .chip-btn[data-f]:not(.tri)').forEach((b) => { const on = prefs.filters[b.dataset.f].includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  $$('.filters .chip-btn.tri').forEach((b) => {
+    const i = b.dataset.tri.split(',').indexOf(prefs.filters[b.dataset.f][0]), st = i === 0 ? 'yes' : i === 1 ? 'no' : '';
+    b.dataset.st = st; b.setAttribute('aria-pressed', st ? 'true' : 'false');
+    b.title = `${b.dataset.label}: ${st === 'yes' ? 'only yes' : st === 'no' ? 'only no' : 'any'} (tap to change)`;
+  });
   const n = Object.values(prefs.filters).reduce((a, v) => a + (v?.length || 0), 0), c = $('#mapf-n');
   c.textContent = n || ''; c.classList.toggle('on', n > 0);
   $$('.filters [data-clear]').forEach((b) => { b.disabled = !n && !query.length; }); // lit while a filter or a search narrows the list
@@ -576,7 +580,8 @@ $$('.filters').forEach((el) => el.addEventListener('click', (e) => {
   }
   else {
     const a = prefs.filters[b.dataset.f], i = a.indexOf(b.dataset.v);
-    if (b.dataset.f === 'rooms' || b.dataset.f === 'ys' || b.dataset.f === 'mv') { a.length = 0; if (i < 0) a.push(b.dataset.v); } else i < 0 ? a.push(b.dataset.v) : a.splice(i, 1);
+    if (b.dataset.tri) { const [y, n] = b.dataset.tri.split(','), next = !a.length ? y : a[0] === y ? n : null; a.length = 0; if (next) a.push(next); } // any -> yes -> no -> any
+    else if (b.dataset.f === 'rooms' || b.dataset.f === 'ys' || b.dataset.f === 'mv' || b.dataset.f === 'iq') { a.length = 0; if (i < 0) a.push(b.dataset.v); } else i < 0 ? a.push(b.dataset.v) : a.splice(i, 1);
   }
   store.set('filters', prefs.filters);
   syncFilters(); renderList(); renderMini(); syncMarkers();

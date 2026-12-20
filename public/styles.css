@@ -105,6 +105,16 @@ body.mapmode main { padding-bottom: 16px; }
 .chip-btn[data-c="yes"] { --c: var(--yes); } .chip-btn[data-c="maybe"] { --c: var(--maybe); } .chip-btn[data-c="no"] { --c: var(--no); }
 .chip-btn[data-c].on { background: var(--c); border-color: var(--c); color: #000; }
 @media (pointer: coarse) { .chip-btn { min-height: 44px; } }
+/* Three-state yes/no filter: same size in every state; the state shows as fill colour plus a tick or cross in a fixed slot */
+.chip-btn.tri { display: inline-flex; align-items: center; gap: 5px; padding-left: 10px; }
+.tri-ic { width: 12px; height: 12px; flex-shrink: 0; border-radius: 50%; border: 1.5px solid currentColor; opacity: .45; transition: opacity .2s, border-color .2s; position: relative; }
+.chip-btn.tri[data-st="yes"] { background: var(--yes); color: #000; }
+.chip-btn.tri[data-st="no"] { background: var(--no); color: #fff; }
+.chip-btn.tri[data-st="yes"] .tri-ic, .chip-btn.tri[data-st="no"] .tri-ic { opacity: 1; }
+.chip-btn.tri[data-st="yes"] .tri-ic, .chip-btn.tri[data-st="no"] .tri-ic { border-color: transparent; }
+.chip-btn.tri[data-st="yes"] .tri-ic::after, .chip-btn.tri[data-st="no"] .tri-ic::after { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; font-weight: 800; line-height: 1; }
+.chip-btn.tri[data-st="yes"] .tri-ic::after { content: "✓"; }
+.chip-btn.tri[data-st="no"] .tri-ic::after { content: "✕"; }
 .sort-dir svg { transition: transform .3s var(--ease); }
 .sort-dir.desc svg { transform: rotate(180deg); }
 .filters { flex-wrap: wrap; row-gap: 6px; }
