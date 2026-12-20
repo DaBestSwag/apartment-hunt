@@ -44,7 +44,7 @@ const prefs = {
   sort: store.get('sort', { key: 'mi', dir: 'asc' }),
   filters: store.get('filters', { yard: [], basement: [], pri: [] }),
   group: store.get('group', 'progress'),
-  src: store.get('src', 'both'), // map shows: mine | bot | all | manny | both ("All": everything)
+  src: store.get('src', 'both'), // old map switch, read once to set the Show filter (prefs.filters.src)
 };
 // The Board tab is hidden, and everyone starts on the map once (after that the last tab you used is remembered).
 if (!store.get('v2') || prefs.view === 'board') { prefs.view = 'map'; store.set('view', 'map'); store.set('v2', 1); }
@@ -513,9 +513,16 @@ function sortItems(items) {
 function emptyText(filteredOut) {
   if (query.length) return `Nothing matches “${esc(query.join(' '))}”. Clear the search to see everything.`;
   if (rmOn()) return `Nothing ${prefs.filters.rm?.length ? 'removed' : 'dismissed'}. Turn off the <b>${prefs.filters.rm?.length ? 'Removed' : 'Dismissed'}</b> filter to see your listings.`;
-  return filteredOut ? 'No listings match these filters. Tap an active filter to clear it.'
+  return filteredOut ? `No listings match these filters together: <b>${esc(activeFilterNames().join(', '))}</b>. Tap one to turn it off, or Clear all.`
     : 'No listings yet. Tap <b>+ Add listing</b> in the top bar.';
 }
+// Names of the filters that are on, for the empty message: "Bedrooms 3+, Inquired: yes".
+const activeFilterNames = () => $$('#mapfilters .chip-btn[data-f].on, #mapfilters .tri[data-st="yes"], #mapfilters .tri[data-st="no"]').map((b) => {
+  if (b.dataset.st) return `${b.dataset.label}: ${b.dataset.st}`;
+  const own = [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
+  const grp = $('.tool-label', b.closest('.grp'))?.textContent.trim();
+  return grp ? `${grp} ${own}` : own;
+});
 function renderList() {
   const items = sortedFiltered();
   const list = $('#list');
@@ -537,7 +544,9 @@ function syncSort() {
 }
 const tri = (f, vals, label) => `<button type="button" class="chip-btn tri" data-f="${f}" data-tri="${vals}" data-label="${label}"><i class="tri-ic" aria-hidden="true"></i>${label}</button>`;
 function buildFilters() {
-  const html = `<div class="grp" role="group" aria-label="Minimum bedrooms"><span class="tool-label" style="min-width:0">Bedrooms</span>${[1, 2, 3, 4, 5].map((n) =>
+  const html = `<div class="grp srcgrp" role="group" aria-label="Show on map"><span class="tool-label" style="min-width:0">Show</span>${[['mine', 'Mine', 'Your list (round pins)'], ['bot', 'Bot filtered', 'Daily scan finds with a yard (diamonds)'], ['all', 'Bot all', 'Every 2+ bed under $4,600 or 3+ bed under $7,000 within 1.5 mi (small dots)'], ['manny', 'Manny', 'Every Manny listing, updated daily (diamonds)']].map(([v, t, tip]) =>
+      `<button type="button" class="chip-btn" data-f="src" data-v="${v}" title="${tip}">${t}${v === 'mine' ? '' : '<b class="nb" aria-hidden="true"></b>'}</button>`).join('')}</div>`
+    + `<div class="grp" role="group" aria-label="Minimum bedrooms"><span class="tool-label" style="min-width:0">Bedrooms</span>${[1, 2, 3, 4, 5].map((n) =>
       `<button type="button" class="chip-btn" data-f="rooms" data-v="${n}">${n}+</button>`).join('')}</div>`
     + `<div class="grp" role="group" aria-label="Move in by"><span class="tool-label" style="min-width:0">Move in by</span>${moveOpts().map((v) =>
       `<button type="button" class="chip-btn" data-f="mv" data-v="${v}">${v === 'now' ? 'Now' : new Date(v + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</button>`).join('')}</div>`
@@ -558,7 +567,9 @@ for (const key of ['yard', 'basement']) {
 }
 prefs.filters.rooms ||= [];
 prefs.filters.mv = (prefs.filters.mv || []).filter((v) => moveOpts().includes(v)); // a saved month that has passed drops off
-prefs.filters.iq ||= []; prefs.filters.ys ||= []; prefs.filters.pri ||= []; prefs.filters.rv ||= []; prefs.filters.rm ||= []; prefs.filters.dm ||= []; prefs.filters.nw ||= [];
+prefs.filters.iq ||= [];
+if (!Array.isArray(prefs.filters.src)) { const o = prefs.src; prefs.filters.src = o === 'mine' ? ['mine'] : o === 'bot' ? ['bot'] : o === 'all' ? ['bot', 'all'] : o === 'manny' ? ['manny'] : []; } // from the old map switch
+prefs.filters.ys ||= []; prefs.filters.pri ||= []; prefs.filters.rv ||= []; prefs.filters.rm ||= []; prefs.filters.dm ||= []; prefs.filters.nw ||= [];
 const syncFilters = () => {
   $$('.filters .chip-btn[data-f]:not(.tri)').forEach((b) => { const on = prefs.filters[b.dataset.f].includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $$('.filters .chip-btn.tri').forEach((b) => {
@@ -584,7 +595,8 @@ $$('.filters').forEach((el) => el.addEventListener('click', (e) => {
     else if (b.dataset.f === 'rooms' || b.dataset.f === 'ys' || b.dataset.f === 'mv' || b.dataset.f === 'iq') { a.length = 0; if (i < 0) a.push(b.dataset.v); } else i < 0 ? a.push(b.dataset.v) : a.splice(i, 1);
   }
   store.set('filters', prefs.filters);
-  syncFilters(); renderList(); renderMini(); syncMarkers();
+  syncFilters(); renderList();
+  if (b.dataset.f === 'src' || b.dataset.clear != null) { map?.closePopup(); renderMap(true); } else { renderMini(); syncMarkers(); }
 }));
 $$('.lsearch input').forEach((inp, _, all) => inp.addEventListener('input', () => {
   query = inp.value.toLowerCase().replace(/[#,$]/g, '').split(/\s+/).filter(Boolean);
@@ -1024,8 +1036,12 @@ const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor
 // dismiss and undo work the same) with l.manny set; they only show under Manny. Things you added from the bot count as yours
 // (and stay on the bot view you added them from until a reload). Bot all = the filtered finds plus every other match.
 const kept = () => listings.filter((l) => keepShown.has(l.id));
-const srcSet = () => (rmOn() ? rmPool() : prefs.src === 'mine' ? listings : prefs.src === 'bot' ? [...bots, ...kept()]
-  : prefs.src === 'all' ? [...bots, ...alls.filter((l) => !l.manny), ...kept()] : prefs.src === 'manny' ? [...alls.filter((l) => l.manny), ...kept()] : [...listings, ...bots, ...alls]);
+// Show filter (prefs.filters.src, pick any): mine / bot (Bot filtered) / all (Bot all) / manny. None picked = everything.
+const srcOn = (k) => { const s = prefs.filters.src; return !s.length || s.includes(k); };
+const srcSet = () => (rmOn() ? rmPool() : [
+  ...(srcOn('mine') ? listings : kept()), ...(srcOn('bot') ? bots : []),
+  ...alls.filter((l) => (l.manny ? srcOn('manny') : srcOn('all'))),
+]);
 const shownOnMap = () => srcSet().filter(passes);
 function ensureMap() {
   if (map) return;
@@ -1039,25 +1055,19 @@ function ensureMap() {
     html: '<span class="parkpin"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M12 2 6 10h3l-4 6h5v6h4v-6h5l-4-6h3z"/></svg></span>' });
   L.marker(PARK, { icon: parkIcon, zIndexOffset: 1000, title: 'Maria Hernandez Park' }).addTo(map).bindPopup('<b>Maria Hernandez Park</b><br><span class="sub">MH Park</span>');
   markerLayer = L.layerGroup().addTo(map);
-  // Mine / Bot / Both switch, top-right of the map (saved per device).
+  // + Place and New only, top-right of the map. (Mine / Bot filtered / Bot all / Manny is the Show filter.)
   const src = L.control({ position: 'topright' });
   src.onAdd = () => {
     const d = L.DomUtil.create('div', 'srcctl');
-    d.innerHTML = `<nav class="seg" id="src-seg" role="tablist" aria-label="Show on map" style="--n:5"><span class="ind"></span><button type="button" role="tab" data-s="mine" title="Your list (round pins)">Mine</button><button type="button" role="tab" data-s="bot" title="Daily scan finds with a yard (diamonds)">Bot filtered</button><button type="button" role="tab" data-s="all" title="Every 2+ bed under $4,600 or 3+ bed under $7,000 within 1.5 mi (small dots), plus the filtered finds">Bot all</button><button type="button" role="tab" data-s="manny" title="Every Manny listing, updated daily">Manny</button><button type="button" role="tab" data-s="both" title="Everything: your list, Bot filtered, Bot all and Manny">All</button></nav><button type="button" class="addplace" aria-label="Add a place: a friend’s home, a bar, anything">${plusSvg}Place</button><button type="button" class="newonly" aria-pressed="false" title="Show only the bot finds that are new since you last looked">New only</button>`;
+    d.innerHTML = `<button type="button" class="addplace" aria-label="Add a place: a friend’s home, a bar, anything">${plusSvg}Place</button><button type="button" class="newonly" aria-pressed="false" title="Show only the bot finds that are new since you last looked">New only</button>`;
     L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
     d.addEventListener('click', (e) => {
       if (e.target.closest('.addplace')) return openPlace(null);
       if (e.target.closest('.newonly')) return toggleNewOnly();
-      const b = e.target.closest('button[data-s]');
-      if (!b || b.dataset.s === prefs.src) return;
-      prefs.src = b.dataset.s; store.set('src', prefs.src);
-      setSeg($('#src-seg'), 's', prefs.src); map.closePopup(); renderMap(true);
     });
-    $$('#src-seg button[data-s="bot"], #src-seg button[data-s="all"], #src-seg button[data-s="manny"]', d).forEach((b) => b.insertAdjacentHTML('beforeend', '<b class="nb" aria-hidden="true"></b>'));
     return d;
   };
   src.addTo(map);
-  setSeg($('#src-seg'), 's', prefs.src);
   placeLayer = L.layerGroup().addTo(map);
   renderPlaces();
   map.on('popupopen', (e) => {
@@ -1209,7 +1219,7 @@ function renderMini() {
   $('#map-count').textContent = shown.length === all ? all : `${shown.length} of ${all}`;
   const empty = $('#map-empty');
   empty.hidden = shown.length > 0 || loading;
-  empty.innerHTML = all || rmOn() ? emptyText(true) : prefs.src === 'manny' && listings.length ? 'No Manny listings yet. The daily scan adds them at 4pm.' : (prefs.src === 'bot' || prefs.src === 'all') && listings.length ? 'No bot finds yet. The daily scan adds them at 4pm.' : emptyText(false);
+  empty.innerHTML = all || rmOn() ? emptyText(true) : prefs.filters.src.length && !srcOn('mine') && listings.length ? 'Nothing to show yet. The daily scan adds finds at 4pm.' : emptyText(false);
   flip(list, () => {
     const want = shown.map(miniEl);
     $$(':scope > *', list).forEach((c) => { if (!want.includes(c)) c.remove(); });
@@ -1270,7 +1280,7 @@ function noteNew() {
   newIds ||= new Set();
   finds.forEach((l) => { if (seen[l.id] !== 1) newIds.add(l.id); });
   // Looking: the open Bot tab's finds are seen from now on (they stay marked new until the next visit).
-  if (prefs.view === 'map' && !rmOn() && prefs.src !== 'mine') (prefs.src === 'all' ? finds.filter((l) => !l.manny) : prefs.src === 'manny' ? finds.filter((l) => l.manny) : finds).forEach((l) => { if (seen[l.id] !== 1) { seen[l.id] = 1; changed = true; } });
+  if (prefs.view === 'map' && !rmOn()) srcSet().filter((l) => !isMine(l)).forEach((l) => { if (seen[l.id] !== 1) { seen[l.id] = 1; changed = true; } });
   if (changed) store.set('seen', seen);
   try { sessionStorage.setItem(storageKey('newIds'), JSON.stringify([...newIds])); } catch { /* private mode */ }
 }
@@ -1280,9 +1290,10 @@ function paintNew() {
   rowCache.forEach((e, id) => e.classList.toggle('nw', justAdded.has(id)));
   miniCache.forEach((e, id) => e.classList.toggle('nw', isNew(anyById(id))));
   const nBot = bots.filter(isNew).length, nAll = nBot + alls.filter((l) => !l.manny && isNew(l)).length, nMan = alls.filter((l) => l.manny && isNew(l)).length;
-  $$('#src-seg .nb').forEach((b) => { const s = b.parentElement.dataset.s, n = s === 'all' ? nAll : s === 'manny' ? nMan : nBot; if (n) b.textContent = n > 99 ? '99+' : n; b.classList.toggle('on', n > 0); });
-  const nb = $('.newonly'), here = prefs.src === 'all' ? nAll : prefs.src === 'manny' ? nMan : prefs.src === 'mine' ? 0 : prefs.src === 'both' ? nAll + nMan : nBot;
-  if (nb) nb.classList.toggle('show', !rmOn() && prefs.src !== 'mine' && (here > 0 || !!prefs.filters.nw.length));
+  const nOf = { bot: nBot, all: nAll - nBot, manny: nMan };
+  $$('.filters .chip-btn[data-f="src"] .nb').forEach((b) => { const n = nOf[b.parentElement.dataset.v] || 0; if (n) b.textContent = n > 99 ? '99+' : n; b.classList.toggle('on', n > 0); });
+  const nb = $('.newonly'), here = srcSet().filter((l) => !isMine(l) && isNew(l)).length;
+  if (nb) nb.classList.toggle('show', !rmOn() && (here > 0 || !!prefs.filters.nw.length));
 }
 function toggleNewOnly() {
   prefs.filters.nw = prefs.filters.nw.length ? [] : ['on'];
@@ -1425,6 +1436,7 @@ function sheetMove(to, v = 0, spring = false) {
 }
 function sheetGo(next, opts = {}) {
   snap = next;
+  document.body.classList.toggle('sheet-full', next === 'full'); // phone: undo / redo step aside so they don't cover the sheet's Filters button
   collapsed.maplist = next === 'peek'; store.set('collapsed', collapsed);
   if (next !== 'peek') store.set('sheet', next);
   $('[data-collapse="maplist"]').setAttribute('aria-expanded', String(next !== 'peek'));
@@ -1971,7 +1983,7 @@ function setMine(id, on) {
   edits[id] = { ...edits[id], mine: on }; store.set('edits', edits);
   listings = on ? [...listings, l] : listings.filter((x) => x !== l);
   if (on) { bots = bots.filter((x) => x !== l); alls = alls.filter((x) => x !== l); } else if (l.all) alls = [...alls, l]; else bots = [...bots, l];
-  if (on && /^(bot|all|manny)$/.test(prefs.src)) keepShown.add(id); else keepShown.delete(id); // stays on this map (now as yours) until a reload
+  if (on && !srcOn('mine')) keepShown.add(id); else keepShown.delete(id); // stays on this map (now as yours) until a reload
   rowCache.delete(id); cardCache.delete(id); miniCache.delete(id);
   const m = markers.get(id);
   if (m) {
