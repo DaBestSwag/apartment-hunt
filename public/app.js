@@ -44,7 +44,7 @@ const prefs = {
   sort: store.get('sort', { key: 'mi', dir: 'asc' }),
   filters: store.get('filters', { yard: [], basement: [], pri: [] }),
   group: store.get('group', 'progress'),
-  src: store.get('src', 'both'), // map shows: mine | bot | all | manny | both
+  src: store.get('src', 'both'), // map shows: mine | bot | all | manny | both ("All": everything)
 };
 // The Board tab is hidden, and everyone starts on the map once (after that the last tab you used is remembered).
 if (!store.get('v2') || prefs.view === 'board') { prefs.view = 'map'; store.set('view', 'map'); store.set('v2', 1); }
@@ -1020,12 +1020,12 @@ const pricePillHtml = (l) => { const k = kPrice(l); return k ? `<span class="pri
 const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: (l.all && !l.manny && !isMine(l) ? `<span class="pin dot in${isNew(l) ? ' nw' : ''}"></span>` : isMine(l) // Bot all extra: a small dot (same labels as a diamond)
   ? `<span class="pin in${l.pri ? '' : ' blk'}${isNew(l) ? ' nw' : ''}" style="--c:${priColor(l.pri)}"></span>`
   : `<span class="pin sq in${isNew(l) ? ' nw' : ''}"></span>`) + (isOff(l) ? '<span class="pinx" aria-label="Off market"></span>' : '') + pillHtml(l) + pricePillHtml(l) }); // bot find: a purple diamond (blue squares are the map's subway entrances)
-// What the map shows, per the Mine / Bot filtered / Bot all / Manny / Both switch. Manny listings live in `alls` (so add,
+// What the map shows, per the Mine / Bot filtered / Bot all / Manny / All switch (All is stored as 'both', so saved choices carry over). Manny listings live in `alls` (so add,
 // dismiss and undo work the same) with l.manny set; they only show under Manny. Things you added from the bot count as yours
 // (and stay on the bot view you added them from until a reload). Bot all = the filtered finds plus every other match.
 const kept = () => listings.filter((l) => keepShown.has(l.id));
 const srcSet = () => (rmOn() ? rmPool() : prefs.src === 'mine' ? listings : prefs.src === 'bot' ? [...bots, ...kept()]
-  : prefs.src === 'all' ? [...bots, ...alls.filter((l) => !l.manny), ...kept()] : prefs.src === 'manny' ? [...alls.filter((l) => l.manny), ...kept()] : [...listings, ...bots]);
+  : prefs.src === 'all' ? [...bots, ...alls.filter((l) => !l.manny), ...kept()] : prefs.src === 'manny' ? [...alls.filter((l) => l.manny), ...kept()] : [...listings, ...bots, ...alls]);
 const shownOnMap = () => srcSet().filter(passes);
 function ensureMap() {
   if (map) return;
@@ -1043,7 +1043,7 @@ function ensureMap() {
   const src = L.control({ position: 'topright' });
   src.onAdd = () => {
     const d = L.DomUtil.create('div', 'srcctl');
-    d.innerHTML = `<nav class="seg" id="src-seg" role="tablist" aria-label="Show on map" style="--n:5"><span class="ind"></span><button type="button" role="tab" data-s="mine" title="Your list (round pins)">Mine</button><button type="button" role="tab" data-s="bot" title="Daily scan finds with a yard (diamonds)">Bot filtered</button><button type="button" role="tab" data-s="all" title="Every 2+ bed under $4,600 or 3+ bed under $7,000 within 1.5 mi (small dots), plus the filtered finds">Bot all</button><button type="button" role="tab" data-s="manny" title="Every Manny listing, updated daily">Manny</button><button type="button" role="tab" data-s="both" title="Your list + Bot filtered">Both</button></nav><button type="button" class="addplace" aria-label="Add a place: a friend’s home, a bar, anything">${plusSvg}Place</button><button type="button" class="newonly" aria-pressed="false" title="Show only the bot finds that are new since you last looked">New only</button>`;
+    d.innerHTML = `<nav class="seg" id="src-seg" role="tablist" aria-label="Show on map" style="--n:5"><span class="ind"></span><button type="button" role="tab" data-s="mine" title="Your list (round pins)">Mine</button><button type="button" role="tab" data-s="bot" title="Daily scan finds with a yard (diamonds)">Bot filtered</button><button type="button" role="tab" data-s="all" title="Every 2+ bed under $4,600 or 3+ bed under $7,000 within 1.5 mi (small dots), plus the filtered finds">Bot all</button><button type="button" role="tab" data-s="manny" title="Every Manny listing, updated daily">Manny</button><button type="button" role="tab" data-s="both" title="Everything: your list, Bot filtered, Bot all and Manny">All</button></nav><button type="button" class="addplace" aria-label="Add a place: a friend’s home, a bar, anything">${plusSvg}Place</button><button type="button" class="newonly" aria-pressed="false" title="Show only the bot finds that are new since you last looked">New only</button>`;
     L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
     d.addEventListener('click', (e) => {
       if (e.target.closest('.addplace')) return openPlace(null);
@@ -1270,7 +1270,7 @@ function noteNew() {
   newIds ||= new Set();
   finds.forEach((l) => { if (seen[l.id] !== 1) newIds.add(l.id); });
   // Looking: the open Bot tab's finds are seen from now on (they stay marked new until the next visit).
-  if (prefs.view === 'map' && !rmOn() && prefs.src !== 'mine') (prefs.src === 'all' ? finds.filter((l) => !l.manny) : prefs.src === 'manny' ? finds.filter((l) => l.manny) : bots).forEach((l) => { if (seen[l.id] !== 1) { seen[l.id] = 1; changed = true; } });
+  if (prefs.view === 'map' && !rmOn() && prefs.src !== 'mine') (prefs.src === 'all' ? finds.filter((l) => !l.manny) : prefs.src === 'manny' ? finds.filter((l) => l.manny) : finds).forEach((l) => { if (seen[l.id] !== 1) { seen[l.id] = 1; changed = true; } });
   if (changed) store.set('seen', seen);
   try { sessionStorage.setItem(storageKey('newIds'), JSON.stringify([...newIds])); } catch { /* private mode */ }
 }
@@ -1281,7 +1281,7 @@ function paintNew() {
   miniCache.forEach((e, id) => e.classList.toggle('nw', isNew(anyById(id))));
   const nBot = bots.filter(isNew).length, nAll = nBot + alls.filter((l) => !l.manny && isNew(l)).length, nMan = alls.filter((l) => l.manny && isNew(l)).length;
   $$('#src-seg .nb').forEach((b) => { const s = b.parentElement.dataset.s, n = s === 'all' ? nAll : s === 'manny' ? nMan : nBot; if (n) b.textContent = n > 99 ? '99+' : n; b.classList.toggle('on', n > 0); });
-  const nb = $('.newonly'), here = prefs.src === 'all' ? nAll : prefs.src === 'manny' ? nMan : prefs.src === 'mine' ? 0 : nBot;
+  const nb = $('.newonly'), here = prefs.src === 'all' ? nAll : prefs.src === 'manny' ? nMan : prefs.src === 'mine' ? 0 : prefs.src === 'both' ? nAll + nMan : nBot;
   if (nb) nb.classList.toggle('show', !rmOn() && prefs.src !== 'mine' && (here > 0 || !!prefs.filters.nw.length));
 }
 function toggleNewOnly() {
