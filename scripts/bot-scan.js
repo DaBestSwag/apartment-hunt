@@ -20,7 +20,7 @@
   const day = (v) => { if (v == null || v === '') return ''; const d = typeof v === 'number' ? new Date(v).toISOString() : String(v); return /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : ''; };
   (async () => {
     const all = {};
-    for (let p = 1; p <= 15; p++) {
+    for (let p = 1; p <= 20; p++) { // Zillow serves at most 20 pages
       const sqs = { pagination: p > 1 ? { currentPage: p } : {}, isMapVisible: false, mapBounds: bounds, isListVisible: true,
         filterState: { fsba: { value: false }, fsbo: { value: false }, nc: { value: false }, cmsn: { value: false }, auc: { value: false }, fore: { value: false }, fr: { value: true }, mp: { max: 7000 }, beds: { min: 2 } } };
       const d = nextData(await (await fetch('https://www.zillow.com/brooklyn-new-york-ny/rentals/' + (p > 1 ? p + '_p/' : '') + '?searchQueryState=' + encodeURIComponent(JSON.stringify(sqs)))).text());
@@ -37,9 +37,11 @@
       .filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lng))
       .map((x) => ({ ...x, mi: Math.round(hav(PARK.lat, PARK.lng, x.lat, x.lng) * 1.25 * 100) / 100 }))
       .filter((x) => x.mi <= 1.5)
-      .filter((x) => { // 2+ beds up to $4,600, or 3+ beds up to $7,000 (no price or beds on the card: keep, Zillow already matched 2+ / $7,000)
-        const pr = Number(x.r.unformattedPrice || x.r.hdpData?.homeInfo?.price), b = Number(x.r.beds ?? x.r.hdpData?.homeInfo?.bedrooms);
-        return !(pr > 0) || pr <= 4600 || !Number.isFinite(b) || (b >= 3 && pr <= 7000);
+      .filter((x) => { // 2+ beds up to $4,600, or 3+ beds up to $7,000 (no price or beds known: keep, Zillow already matched 2+ / $7,000)
+        const fits = (pr, b) => !(pr > 0) || pr <= 4600 || !Number.isFinite(b) || (b >= 3 && pr <= 7000);
+        const units = Array.isArray(x.r.units) ? x.r.units : []; // building cards: no price of their own, one { price: "$5,495+", beds: "2" } per unit type
+        if (!x.r.unformattedPrice && units.length) return units.some((u) => fits(Number(String(u.price || '').replace(/[^\d.]/g, '')), parseFloat(u.beds)));
+        return fits(Number(x.r.unformattedPrice || x.r.hdpData?.homeInfo?.price), Number(x.r.beds ?? x.r.hdpData?.homeInfo?.bedrooms));
       });
     S.buildings = cand.filter((x) => x.r.isBuilding || !x.r.zpid).map((x) => ({ address: x.r.address, url: 'https://www.zillow.com' + (x.r.detailUrl || ''), mi: x.mi }));
     // Bot all: every single-unit match from the search itself (no detail fetch, no yard check), for KV "bot.all".
