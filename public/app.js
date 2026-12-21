@@ -1670,7 +1670,7 @@ const CHEV = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
 function visitQs(l) {
   const qs = [['light', 'Natural light: which way do the windows face?'], ['water', 'Water pressure and hot water?'], ['noise', 'Noise from the street or neighbors?'],
     ['cell', 'Cell signal inside?'], ['heat', 'Heat type, and which utilities are included?'], ['storage', 'Closets and storage space?'], ['pests', 'Any signs of pests, leaks or damage?']];
-  if (l?.yard === 'Yes') qs.push(['yard', `Yard: ${l.sharedOn ? 'who else uses it, and' : 'is it really private, and'} how big and sunny is it?`]);
+  if (l?.yard === 'Yes' || l?.yard === 'Maybe') qs.push(['yard', `Yard: ${l.sharedOn ? 'who else uses it, and' : 'is it really private, and'} how big and sunny is it?`]);
   if (l?.basement === 'Yes') qs.push(['basement', 'Basement: dry, usable, and how high is the ceiling?']);
   qs.push(l?.wd === 'Yes' ? ['wd', 'Washer and dryer: in the unit, and do they work?'] : ['laundry', 'Laundry: where is the nearest one?']);
   if (l?.dw === 'Yes') qs.push(['dw', 'Dishwasher works?']);
