@@ -120,7 +120,10 @@ async function emailReplies() {
     if (toLabel.length && !dry) {
       // Gmail label via X-GM-LABELS; adding one that's already there is a no-op. A failure here never blocks the replies.
       await client.messageFlagsAdd(toLabel, [LABEL], { uid: true, useLabels: true }).catch((err) => console.error('Apt.ai label failed:', err.message))
-    } else if (dry) console.log(`would label ${toLabel.length} inbox messages ${LABEL}`)
+      // The confirmations also leave the inbox, marked read (Evan, 2026-12-21). Moving into the label's folder = label on, Inbox off.
+      if (confirms.length) await client.messageFlagsAdd(confirms, ['\\Seen'], { uid: true }).then(() => client.messageMove(confirms, LABEL, { uid: true }))
+        .catch((err) => console.error('Apt.ai move failed:', err.message))
+    } else if (dry) console.log(`would label ${toLabel.length} inbox messages ${LABEL}, moving ${confirms.length} sent-message confirmations out of the inbox`)
     // Evan's own replies in the same threads (Sent Mail), so the site shows both sides.
     const sent = (await client.list()).find((b) => b.specialUse === '\\Sent')?.path || '[Gmail]/Sent Mail'
     await client.mailboxOpen(sent, { readOnly: true })

@@ -533,7 +533,7 @@ let query = [];
 const matchesQuery = (l) => { if (!query.length) return true; const hay = `${l.address} ${l.notes || ''} ${l.priceRaw || ''} ${l.price || ''}`.toLowerCase().replace(/[#,]/g, ''); return query.every((w) => hay.includes(w)); };
 function passes(l, inq = false) { // inq: the Inquiries tab, where the Inquiry filter doesn't apply (its chip is hidden there)
   const f = prefs.filters;
-  return matchesQuery(l) && (!f.rooms.length || (l.rooms != null && l.rooms >= Number(f.rooms[0])))
+  return matchesQuery(l) && (!f.rooms.length || (l.rooms != null && (f.rooms[0][0] === '=' ? l.rooms === Number(f.rooms[0].slice(1)) : l.rooms >= Number(f.rooms[0]))))
     && (!f.st?.length || l.star === 'Yes') // Starred only
     && (!f.pmax?.length || l.price == null || l.price <= Number(f.pmax[0])) // Max price; no price known: stays visible
     && (!f.mv.length || !l.move || l.move <= moveCut(f.mv[0])) // no date known: stays visible
@@ -597,8 +597,8 @@ const tri = (f, vals, label) => `<button type="button" class="chip-btn tri" data
 function buildFilters() {
   const html = `<div class="grp srcgrp" role="group" aria-label="Show on map"><span class="tool-label" style="min-width:0">Show</span>${[['mine', 'Mine', 'Your list (round pins)'], ['bot', 'Bot filtered', 'Daily scan finds with a yard (diamonds)'], ['all', 'Bot all', 'Every 2+ bed under $4,600 or 3+ bed under $7,000 within 1.5 mi (small dots)'], ['manny', 'Manny', 'Every Manny listing, updated daily (diamonds)']].map(([v, t, tip]) =>
       `<button type="button" class="chip-btn" data-f="src" data-v="${v}" title="${tip}">${t}${v === 'mine' ? '' : '<b class="nb" aria-hidden="true"></b>'}</button>`).join('')}</div>`
-    + `<div class="grp" role="group" aria-label="Minimum bedrooms"><span class="tool-label" style="min-width:0">Bedrooms</span>${[1, 2, 3, 4, 5].map((n) =>
-      `<button type="button" class="chip-btn" data-f="rooms" data-v="${n}">${n}+</button>`).join('')}</div>`
+    + `<div class="grp" role="group" aria-label="Bedrooms (tap: at least, double-tap: exactly)"><span class="tool-label" style="min-width:0">Bedrooms</span>${[1, 2, 3, 4, 5].map((n) =>
+      `<button type="button" class="chip-btn" data-f="rooms" data-v="${n}">${n}<span class="rplus">+</span></button>`).join('')}</div>`
     + `<div class="grp" role="group" aria-label="Maximum price"><span class="tool-label" style="min-width:0">Max price</span><select class="fsel" data-f="pmax" aria-label="Maximum price"><option value="">Any</option>${[3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000].map((n) =>
       `<option value="${n}">$${n.toLocaleString('en-US')}</option>`).join('')}</select></div>`
     + `<div class="grp" role="group" aria-label="Move in by"><span class="tool-label" style="min-width:0">Move in by</span>${moveOpts().map((v) =>
@@ -624,7 +624,10 @@ prefs.filters.iq ||= []; prefs.filters.pmax ||= []; prefs.filters.st ||= [];
 if (!Array.isArray(prefs.filters.src)) { const o = prefs.src; prefs.filters.src = o === 'mine' ? ['mine'] : o === 'bot' ? ['bot'] : o === 'all' ? ['bot', 'all'] : o === 'manny' ? ['manny'] : []; } // from the old map switch
 prefs.filters.ys ||= []; prefs.filters.pri ||= []; prefs.filters.rv ||= []; prefs.filters.rm ||= []; prefs.filters.dm ||= []; prefs.filters.nw ||= [];
 const syncFilters = () => {
-  $$('.filters .chip-btn[data-f]:not(.tri)').forEach((b) => { const on = prefs.filters[b.dataset.f].includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  $$('.filters .chip-btn[data-f]:not(.tri)').forEach((b) => {
+    const exact = b.dataset.f === 'rooms' && prefs.filters.rooms[0] === '=' + b.dataset.v, on = exact || prefs.filters[b.dataset.f].includes(b.dataset.v);
+    b.classList.toggle('on', on); b.classList.toggle('exact', exact); b.setAttribute('aria-pressed', on);
+  });
   $$('.filters .fsel').forEach((s) => { s.value = prefs.filters[s.dataset.f][0] || ''; s.classList.toggle('on', !!s.value); });
   $$('.filters .chip-btn.tri').forEach((b) => {
     const i = b.dataset.tri.split(',').indexOf(prefs.filters[b.dataset.f][0]), st = i === 0 ? 'yes' : i === 1 ? 'no' : '';
@@ -637,6 +640,7 @@ const syncFilters = () => {
   const nb = $('.newonly'); if (nb) { nb.classList.toggle('on', !!prefs.filters.nw.length); nb.setAttribute('aria-pressed', !!prefs.filters.nw.length); }
 };
 $$('.hclear').forEach((b) => b.addEventListener('click', () => $('#mapfilters [data-clear]').click())); // header Clear, beside Sort: same as Clear all in Filters
+let roomTap = null;
 $$('.filters').forEach((el) => el.addEventListener('click', (e) => {
   const b = e.target.closest('.chip-btn');
   if (!b || b.disabled) return;
@@ -647,7 +651,12 @@ $$('.filters').forEach((el) => el.addEventListener('click', (e) => {
   else {
     const a = prefs.filters[b.dataset.f], i = a.indexOf(b.dataset.v);
     if (b.dataset.tri) { const [y, n] = b.dataset.tri.split(','), next = !a.length ? y : a[0] === y ? n : null; a.length = 0; if (next) a.push(next); } // any -> yes -> no -> any
-    else if (b.dataset.f === 'rooms' || b.dataset.f === 'ys' || b.dataset.f === 'mv' || b.dataset.f === 'iq') { a.length = 0; if (i < 0) a.push(b.dataset.v); } else i < 0 ? a.push(b.dataset.v) : a.splice(i, 1);
+    else if (b.dataset.f === 'rooms') { // tap: "2+" (at least 2); a quick second tap: exactly 2 (shown as "2"); a tap on a lit one turns it off
+      const now = Date.now(), dbl = roomTap && roomTap.v === b.dataset.v && now - roomTap.t < 350, on = a[0] === b.dataset.v || a[0] === '=' + b.dataset.v;
+      a.length = 0; if (dbl) a.push('=' + b.dataset.v); else if (!on) a.push(b.dataset.v);
+      roomTap = dbl ? null : { v: b.dataset.v, t: now };
+    }
+    else if (b.dataset.f === 'ys' || b.dataset.f === 'mv' || b.dataset.f === 'iq') { a.length = 0; if (i < 0) a.push(b.dataset.v); } else i < 0 ? a.push(b.dataset.v) : a.splice(i, 1);
   }
   store.set('filters', prefs.filters); inqPeek = null; // a filter you pick applies to the card you jumped to as well
   syncFilters(); renderList(); renderInq(true);
@@ -1636,6 +1645,9 @@ function setTour(id, v) {
 }
 const INQ_COLS = [['sent', 'Sent'], ['replied', 'Replied'], ['tour', 'Tour set'], ['visited', 'Visited']];
 const INQ_NONE = { tour: 'Pick a date and time on a card to put it here.', visited: 'A place moves here once its tour time has passed.' };
+// On iPhone/iPad, "Open email" opens the thread in the Gmail app instead of the Gmail website.
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const mailLink = (link) => { const t = IOS && link.match(/#all\/([0-9a-f]+)$/); return t ? `googlegmail:///cv=${t[1]}/accountId=1&create-new-tab` : link; };
 // One block per contact (an agent's email address, a phone number): their messages and yours together, newest on top.
 // Reply opens your own mail or messages app addressed to them; nothing is sent from this site.
 function inqThreads(k, reps) {
@@ -1646,7 +1658,7 @@ function inqThreads(k, reps) {
     const h = ms.find((m) => !m.me) || ms[0], link = ms.find((m) => m.link)?.link, mail = h.contact.includes('@'), num = h.contact.replace(/[^\d+]/g, '');
     const rk = k + '|' + (h.contact || h.from || h.via);
     return `<div class="inq-rep${inqOpen[rk] ? ' open' : ''}" data-rk="${esc(rk)}" data-n="${ms.length}"><div class="inq-rh"><button type="button" class="inq-more${inqOpen[rk] ? '' : ' hid'}" aria-expanded="${!!inqOpen[rk]}" aria-label="Show or hide the whole conversation" title="${ms.length > 1 ? ms.length + ' messages' : 'Show all'}">${CHEV}</button>${INQ_IC[h.via]}<b>${esc(h.from || 'Unknown sender')}</b>${h.contact ? `<a class="inq-ct" href="${mail ? 'mailto:' + esc(h.contact) : 'tel:' + esc(num)}">${esc(h.contact)}</a>` : `<span>${h.via === 'text' ? 'Text' : 'Email'}</span>`}`
-      + `<span class="inq-acts">${link ? `<a class="inq-open" href="${esc(link)}" target="_blank" rel="noopener">Open email</a>` : ''}${h.contact ? `<a class="inq-open" href="${mail ? 'mailto:' + esc(h.contact) : 'sms:' + esc(num)}">Reply</a>` : ''}</span></div>`
+      + `<span class="inq-acts">${link ? `<a class="inq-open" href="${esc(mailLink(link))}" target="_blank" rel="noopener">Open email</a>` : ''}${h.contact ? `<a class="inq-open" href="${mail ? 'mailto:' + esc(h.contact) : 'sms:' + esc(num)}">Reply</a>` : ''}</span></div>`
       + ms.map((r) => `<div class="inq-msg${r.me ? ' me' : ''}"><time>${r.me ? 'You · ' : ''}${esc(inqWhen(r.date, true))}</time><div class="inq-tx">${esc(r.text)}</div></div>`).join('') + '</div>';
   }).join('')}</div>`;
 }

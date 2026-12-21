@@ -929,3 +929,6 @@ button.inq-addr:hover { color: var(--accent); }
 .ph.mapph { position: relative; overflow: hidden; }
 .lb-map { position: relative; width: min(100%, 1000px); height: 100%; border-radius: 16px; overflow: hidden; }
 .lb-map .fp-meta { position: absolute; left: 12px; bottom: 12px; padding: 6px 10px; border-radius: 10px; background: var(--card); color: var(--text); font-size: 13px; }
+
+/* Bedrooms filter: "2" (exactly) vs "2+" (at least); the + keeps its room so the button never changes size. */
+.chip-btn.exact .rplus { visibility: hidden; }
