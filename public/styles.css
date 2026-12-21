@@ -884,3 +884,28 @@ button.inq-addr:hover { color: var(--accent); }
 .inq-more svg { transition: transform .26s var(--ease); } .inq-more[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .inq-more.hid { display: none; }
 @media (pointer: coarse) { .inq-more { width: 40px; height: 40px; margin: -8px -4px -8px -10px; } .inqrow { -webkit-user-select: none; user-select: none; } .inq-tx { -webkit-user-select: text; user-select: text; } }
+
+/* Inquiries card head: photo, then address and price; the tour picker stays visible when the card is folded */
+.inq-ph { flex: none; width: 54px; height: 54px; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--fill); cursor: zoom-in; }
+.inq-ph img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s var(--ease); }
+.inq-ph:active img { transform: scale(.94); } .inq-ph.none { cursor: default; }
+.inq-hd { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.inq-hd .inq-addr { flex: none; }
+.inq-qs { border-radius: 12px; background: var(--fill); }
+.inq-qh { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; padding: 0 10px 0 6px; border: 0; background: none; color: var(--text); font: 650 13.5px var(--font); cursor: pointer; }
+.inq-qh svg { flex: none; color: var(--muted); transition: transform .26s var(--ease); } .inq-qh[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.inq-qh .badge { margin-left: auto; }
+.inq-ql { display: flex; flex-direction: column; gap: 8px; padding: 0 10px 10px; overflow: hidden; }
+.inq-qs:not(.open):not(.closing) .inq-ql { display: none; }
+.inq-q { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.inq-q input { min-height: 34px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--card); color: var(--text); font: 14px var(--font); }
+@media (pointer: coarse) { .inq-qh { min-height: 44px; } .inq-q input { min-height: 44px; font-size: 16px; } }
+.inq-mi { white-space: nowrap; }
+.inq-city { color: var(--muted); font-weight: 500; font-size: 13px; }
+@media (max-width: 860px) {
+  .inq-list { grid-template-columns: repeat(4, 90%); gap: 10px; }
+  .inqrow { padding: 10px 12px; }
+  .inq-ph { width: 46px; height: 46px; border-radius: 10px; }
+  .inq-city { display: none; }
+  .inq-top { gap: 8px; }
+}

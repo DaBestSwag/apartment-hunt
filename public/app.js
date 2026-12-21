@@ -278,7 +278,7 @@ const trashIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" s
 const editBtn = (l) => `<button type="button" class="edit-btn" data-edit="${esc(l.id)}" aria-label="Edit listing">${pencil}</button>`;
 const fpIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 10h7M14 3v6h7M10 21v-6M14 15h7"/></svg>';
 const fpBtn = (l) => (planOf(l) ? `<button type="button" class="fp-btn" data-fp="${esc(l.id)}" aria-label="Floor plan: ${esc(l.address)}" title="Floor plan">${fpIcon}</button>` : '');
-const FLAGS = ['mine', 'dismissed', 'reviewed', 'backSeen', 'relistSeen', 'inq', 'tour', 'star', 'vnote']; // not edits to the listing itself
+const FLAGS = ['mine', 'dismissed', 'reviewed', 'backSeen', 'relistSeen', 'inq', 'tour', 'star', 'vnote', 'vq']; // not edits to the listing itself
 const isEdited = (l) => Object.entries(edits[l.id] || {}).some(([k, v]) => v != null && !FLAGS.includes(k));
 const edMark = (l) => (isEdited(l) ? '<span class="edmark" title="Reset edits in Edit listing" role="img" aria-label="Edited listing"></span>' : '');
 const aiChip = (l) => { const w = aiWhy(l); return w ? `<span class="aichip" title="${esc(w)}" role="img" aria-label="AI warning: ${esc(w)}">⚠ AI</span>` : ''; };
@@ -1591,18 +1591,40 @@ function inqThreads(k, reps) {
       + ms.map((r) => `<div class="inq-msg${r.me ? ' me' : ''}"><time>${r.me ? 'You · ' : ''}${esc(inqWhen(r.date, true))}</time><div class="inq-tx">${esc(r.text)}</div></div>`).join('') + '</div>';
   }).join('')}</div>`;
 }
-const inqFold = store.get('inqfold', {}); // cards you folded down to their first two lines
+// Cards you folded (1) or opened (0). With no choice saved, a card starts open, and on a phone it starts folded.
+const inqFold = store.get('inqfold', {});
+const isFolded = (id) => inqFold[id] === 1 || (inqFold[id] == null && phoneMQ.matches);
 const CHEV = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+// Questions to answer on a tour. The first ones are for every place; the rest depend on what the place has.
+function visitQs(l) {
+  const qs = [['light', 'Natural light: which way do the windows face?'], ['water', 'Water pressure and hot water?'], ['noise', 'Noise from the street or neighbors?'],
+    ['cell', 'Cell signal inside?'], ['heat', 'Heat type, and which utilities are included?'], ['storage', 'Closets and storage space?'], ['pests', 'Any signs of pests, leaks or damage?']];
+  if (l?.yard === 'Yes') qs.push(['yard', `Yard: ${l.sharedOn ? 'who else uses it, and' : 'is it really private, and'} how big and sunny is it?`]);
+  if (l?.basement === 'Yes') qs.push(['basement', 'Basement: dry, usable, and how high is the ceiling?']);
+  qs.push(l?.wd === 'Yes' ? ['wd', 'Washer and dryer: in the unit, and do they work?'] : ['laundry', 'Laundry: where is the nearest one?']);
+  if (l?.dw === 'Yes') qs.push(['dw', 'Dishwasher works?']);
+  if (l?.rooms >= 3) qs.push(['rooms', 'Is every bedroom real (window, closet, fits a queen bed)?']);
+  qs.push(['costs', 'Lease length, broker fee and move-in costs?']);
+  return qs;
+}
+function inqQs(id, l) {
+  const a = edits[id]?.vq || {}, qs = visitQs(l), n = qs.filter(([k]) => a[k]?.trim()).length, open = !!inqOpen['q|' + id];
+  return `<div class="inq-qs${open ? ' open' : ''}" data-qs="${esc(id)}"><button type="button" class="inq-qh" aria-expanded="${open}">${CHEV}<span>Visit questions</span><span class="badge">${n}/${qs.length}</span></button>`
+    + `<div class="inq-ql">${qs.map(([k, t]) => `<label class="inq-q"><span>${esc(t)}</span><input type="text" data-vq="${esc(id)}" data-k="${k}" maxlength="400" value="${esc(a[k] || '')}" enterkeyhint="next"></label>`).join('')}</div></div>`;
+}
 function inqRow({ id, l, k, q, reps, tour, offer }) {
   const site = q.site || (l?.manny ? 'Manny' : /streeteasy/i.test(l?.link) ? 'StreetEasy' : /zillow/i.test(l?.link) ? 'Zillow' : '');
   const sent = q.manual ? 'Marked by you' : q.date ? 'Sent ' + inqWhen(q.date) : '';
-  const meta = [l && `<span class="inq-pr">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc"></span>'}${esc(l.priceRaw || '—')}</span>`, site && esc(site), sent && esc(sent)].filter(Boolean).join('<span class="dot">·</span>');
-  const addr = esc(l?.address || q.address || reps[0]?.address || '(no address)');
-  return `<div class="inqrow${inqFold[id] ? ' folded' : ''}" data-id="${esc(id)}"><div class="inq-top"><button type="button" class="inq-fold" data-fold="${esc(id)}" aria-expanded="${!inqFold[id]}" aria-label="Collapse or expand this place">${CHEV}</button>${l ? `<button type="button" class="inq-addr" data-go="${esc(id)}" title="Open this listing">${addr}</button>` : `<span class="inq-addr">${addr}</span>`}`
-    + `${l ? `<button type="button" class="inq-star" data-star="${esc(id)}" aria-pressed="${l.star === 'Yes'}" aria-label="Star this place" title="Star: places you visited and like">★</button>` : ''}</div><div class="inq-meta">${meta}</div><div class="inq-body">`
+  const meta = [l && `<span class="inq-pr">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc"></span>'}${esc(l.priceRaw || '—')}</span>`, site && esc(site), sent && esc(sent)].filter(Boolean).map((m, i) => `<span class="inq-mi">${i ? '<span class="dot">·</span> ' : ''}${m}</span>`).join(' ');
+  const full = l?.address || q.address || reps[0]?.address || '(no address)', cut = full.indexOf(',');
+  const addr = cut > 0 ? `${esc(full.slice(0, cut))}<span class="inq-city">${esc(full.slice(cut))}</span>` : esc(full), f = isFolded(id), p = l ? photosOf(l) : [];
+  const ph = p.length ? `<button type="button" class="inq-ph" data-lb="${esc(id)}" aria-label="Open photos of ${esc(full)}"><img src="${thumb(p[0])}" alt="" loading="lazy" decoding="async"></button>` : '<span class="inq-ph none" aria-hidden="true"></span>';
+  return `<div class="inqrow${f ? ' folded' : ''}" data-id="${esc(id)}"><div class="inq-top"><button type="button" class="inq-fold" data-fold="${esc(id)}" aria-expanded="${!f}" aria-label="Collapse or expand this place">${CHEV}</button>${ph}<div class="inq-hd">`
+    + `${l ? `<button type="button" class="inq-addr" data-go="${esc(id)}" title="Open this listing">${addr}</button>` : `<span class="inq-addr">${addr}</span>`}<div class="inq-meta">${meta}</div></div>`
+    + `${l ? `<button type="button" class="inq-star" data-star="${esc(id)}" aria-pressed="${l.star === 'Yes'}" aria-label="Star this place" title="Star: places you visited and like">★</button>` : ''}</div>`
+    + `<label class="inq-tour${tour ? ' on' : ''}"><span>Tour</span><input type="datetime-local" data-tour="${esc(id)}" value="${esc(tour)}" aria-label="Tour date and time"></label><div class="inq-body">`
     + (offer ? `<div class="inq-offer"><span>Pending tour · ${esc(inqWhen(offer, true))}</span><button type="button" data-accept="${esc(id)}" data-v="${esc(offer)}" title="You agreed to this time: move the card to Tour set">Set</button></div>` : '')
-    + `<label class="inq-tour${tour ? ' on' : ''}"><span>Tour</span><input type="datetime-local" data-tour="${esc(id)}" value="${esc(tour)}" aria-label="Tour date and time"></label>`
-    + (visited(id) ? `<textarea class="inq-note" data-vnote="${esc(id)}" rows="2" maxlength="4000" placeholder="Notes from your visit" aria-label="Notes from your visit">${esc(edits[id]?.vnote || '')}</textarea>` : '')
+    + (tour ? inqQs(id, l) + `<textarea class="inq-note" data-vnote="${esc(id)}" rows="2" maxlength="4000" placeholder="Notes from your visit" aria-label="Notes from your visit">${esc(edits[id]?.vnote || '')}</textarea>` : '')
     + inqThreads(k, reps) + '</div></div>';
 }
 // "More" shows only where the text is cut off at 3 lines.
@@ -1613,7 +1635,7 @@ function renderInq(animate = false) {
   const empty = $('#inq-empty');
   empty.hidden = n > 0 || loading;
   empty.innerHTML = 'No inquiries yet.<br>Places you message show up here with their replies. To mark one yourself, right-click it (or long-press on a phone) and pick <b>Inquired: Yes</b>.';
-  if (list.contains(document.activeElement) && document.activeElement.matches('textarea')) return; // typing a visit note: leave the cards alone
+  if (list.contains(document.activeElement) && document.activeElement.matches('textarea, input[data-vq]')) return; // typing a visit note or answer: leave the cards alone
   const build = () => {
     // One column per stage. A card moves on by itself: a reply puts it under Replied, a tour date and time under Tour set.
     list.hidden = !n;
@@ -1627,28 +1649,48 @@ $('#inq-list').addEventListener('change', (e) => { const i = e.target.closest('[
 // Visit notes save as you type (synced with your other edits); the card isn't rebuilt, so the cursor stays put.
 let vnoteT = 0;
 $('#inq-list').addEventListener('input', (e) => {
-  const t = e.target.closest('[data-vnote]');
-  if (!t) return;
-  edits[t.dataset.vnote] = { ...edits[t.dataset.vnote], vnote: t.value };
+  const t = e.target.closest('[data-vnote]'), a = e.target.closest('[data-vq]');
+  if (a) { // a visit question's answer: kept in edits[id].vq, the count on the header follows
+    const id = a.dataset.vq, vq = { ...edits[id]?.vq, [a.dataset.k]: a.value };
+    edits[id] = { ...edits[id], vq };
+    const box = a.closest('.inq-qs'), all = $$('[data-vq]', box);
+    $('.badge', box).textContent = `${all.filter((i) => i.value.trim()).length}/${all.length}`;
+  } else if (!t) return;
+  else edits[t.dataset.vnote] = { ...edits[t.dataset.vnote], vnote: t.value };
   clearTimeout(vnoteT); vnoteT = setTimeout(() => store.set('edits', edits), 500);
 });
 const vnoteFlush = () => { if (vnoteT) { clearTimeout(vnoteT); vnoteT = 0; store.set('edits', edits); } };
-$('#inq-list').addEventListener('focusout', (e) => { if (e.target.closest('[data-vnote]')) vnoteFlush(); });
+$('#inq-list').addEventListener('focusout', (e) => { if (e.target.closest('[data-vnote], [data-vq]')) vnoteFlush(); });
+$('#inq-list').addEventListener('keydown', (e) => { // Enter in an answer moves to the next question
+  const a = e.target.closest('[data-vq]'); if (!a || e.key !== 'Enter') return;
+  e.preventDefault(); const all = $$('[data-vq]', a.closest('.inq-qs')), nx = all[all.indexOf(a) + 1]; if (nx) nx.focus(); else a.blur();
+});
 addEventListener('pagehide', vnoteFlush);
 $('#inq-list').addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]'), more = e.target.closest('.inq-more'), star = e.target.closest('[data-star]');
-  const fold = e.target.closest('[data-fold]'), acc = e.target.closest('[data-accept]');
+  const fold = e.target.closest('[data-fold]'), acc = e.target.closest('[data-accept]'), ph = e.target.closest('.inq-ph[data-lb]'), qh = e.target.closest('.inq-qh');
   if (acc) return setTour(acc.dataset.accept, acc.dataset.v);
+  if (ph) return wireLb(ph);
+  if (qh) { // visit questions: open or close the list; remembered
+    const box = qh.closest('.inq-qs'), ql = $('.inq-ql', box), open = !box.classList.contains('open'), from = ql.offsetHeight;
+    box.classList.toggle('open', open); qh.setAttribute('aria-expanded', open);
+    if (open) inqOpen['q|' + box.dataset.qs] = 1; else delete inqOpen['q|' + box.dataset.qs];
+    store.set('inqopen', inqOpen);
+    if (!open) box.classList.add('closing'); // keep the list drawn while it closes
+    const to = open ? ql.scrollHeight : 0;
+    ql.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: 260, easing: EASE }).onfinish = () => box.classList.remove('closing');
+    return;
+  }
   if (fold) { // fold one card down to its address and price line, or open it again; remembered
     const row = fold.closest('.inqrow'), from = row.offsetHeight, shut = !row.classList.contains('folded');
     row.classList.toggle('folded', shut); fold.setAttribute('aria-expanded', !shut);
-    if (shut) inqFold[fold.dataset.fold] = 1; else delete inqFold[fold.dataset.fold];
+    inqFold[fold.dataset.fold] = shut ? 1 : 0;
     store.set('inqfold', inqFold);
     if (!shut) inqFit();
     const to = row.offsetHeight;
     if (shut) row.classList.remove('folded'); // keep the body drawn while the card closes over it
     row.style.overflow = 'hidden';
-    row.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: 260, easing: EASE }).onfinish = () => { row.style.overflow = ''; row.classList.toggle('folded', !!inqFold[fold.dataset.fold]); };
+    row.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: 260, easing: EASE }).onfinish = () => { row.style.overflow = ''; row.classList.toggle('folded', isFolded(fold.dataset.fold)); };
     return;
   }
   if (star) { const l = anyById(star.dataset.star); if (l) saveEdits(l, { star: l.star === 'Yes' ? 'No' : 'Yes' }); return; }
