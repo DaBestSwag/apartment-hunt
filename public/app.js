@@ -1648,7 +1648,21 @@ const INQ_NONE = { tour: 'Pick a date and time on a card to put it here.', visit
 // iPhone/iPad: "Open email" opens the thread in the Gmail app (googlegmail://conversation with the thread id in decimal, the format
 // Gmail 6.x accepts; the old googlegmail:///cv= link is dead), with a small "Web" link beside it as a fallback.
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const gmailApp = (link) => { const t = IOS && link.match(/#all\/([0-9a-f]{8,20})$/); return t ? `googlegmail://conversation/?conversationID=thread-f:${BigInt('0x' + t[1])}` : ''; };
+const gmailApp = (link) => { const t = IOS && link.match(/#all\/([0-9a-f]{8,20})$/); return t ? String(BigInt('0x' + t[1])) : ''; };
+// The Gmail app needs the account too. It's asked once and kept only in this phone's browser (never sent to the site),
+// so the public page never carries the address.
+document.addEventListener('click', (e) => {
+  const a = e.target.closest?.('a[data-gm]');
+  if (!a) return;
+  e.preventDefault();
+  let acct = localStorage.getItem('gmailAccount') || '';
+  if (!acct) {
+    acct = (prompt('Your Gmail address, so the Gmail app opens the right account (saved on this phone only):') || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(acct)) return;
+    localStorage.setItem('gmailAccount', acct);
+  }
+  location.href = `googlegmail://conversation/?conversationID=thread-f:${a.dataset.gm}&account=${encodeURIComponent(acct)}`;
+});
 // One block per contact (an agent's email address, a phone number): their messages and yours together, newest on top.
 // Reply opens your own mail or messages app addressed to them; nothing is sent from this site.
 function inqThreads(k, reps) {
@@ -1659,7 +1673,7 @@ function inqThreads(k, reps) {
     const h = ms.find((m) => !m.me) || ms[0], link = ms.find((m) => m.link)?.link, mail = h.contact.includes('@'), num = h.contact.replace(/[^\d+]/g, '');
     const rk = k + '|' + (h.contact || h.from || h.via);
     return `<div class="inq-rep${inqOpen[rk] ? ' open' : ''}" data-rk="${esc(rk)}" data-n="${ms.length}"><div class="inq-rh"><button type="button" class="inq-more${inqOpen[rk] ? '' : ' hid'}" aria-expanded="${!!inqOpen[rk]}" aria-label="Show or hide the whole conversation" title="${ms.length > 1 ? ms.length + ' messages' : 'Show all'}">${CHEV}</button>${INQ_IC[h.via]}<b>${esc(h.from || 'Unknown sender')}</b>${h.contact ? `<a class="inq-ct" href="${mail ? 'mailto:' + esc(h.contact) : 'tel:' + esc(num)}">${esc(h.contact)}</a>` : `<span>${h.via === 'text' ? 'Text' : 'Email'}</span>`}`
-      + `<span class="inq-acts">${link ? (gmailApp(link) ? `<a class="inq-open" href="${esc(gmailApp(link))}">Open email</a><a class="inq-open" href="${esc(link)}" target="_blank" rel="noopener">Web</a>` : `<a class="inq-open" href="${esc(link)}" target="_blank" rel="noopener">Open email</a>`) : ''}${h.contact ? `<a class="inq-open" href="${mail ? 'mailto:' + esc(h.contact) : 'sms:' + esc(num)}">Reply</a>` : ''}</span></div>`
+      + `<span class="inq-acts">${link ? (gmailApp(link) ? `<a class="inq-open" href="#" data-gm="${gmailApp(link)}">Open email</a><a class="inq-open" href="${esc(link)}" target="_blank" rel="noopener">Web</a>` : `<a class="inq-open" href="${esc(link)}" target="_blank" rel="noopener">Open email</a>`) : ''}${h.contact ? `<a class="inq-open" href="${mail ? 'mailto:' + esc(h.contact) : 'sms:' + esc(num)}">Reply</a>` : ''}</span></div>`
       + ms.map((r) => `<div class="inq-msg${r.me ? ' me' : ''}"><time>${r.me ? 'You · ' : ''}${esc(inqWhen(r.date, true))}</time><div class="inq-tx">${esc(r.text)}</div></div>`).join('') + '</div>';
   }).join('')}</div>`;
 }
