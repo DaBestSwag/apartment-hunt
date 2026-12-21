@@ -11,7 +11,7 @@
 //  - Texts: a copy of ~/texts-bot/texts.db. Only one-to-one iMessage chats whose number is NOT a saved contact (no name in
 //    `handles`), not short codes, and whose text mentions a KV `inquired` address or tour/showing/viewing/apartment.
 // Mail and text content is untrusted: stored as plain text, never acted on. Only the KV key `replies` is read or written.
-// Entry: { address, from (display name, never an address/number), date (ISO, no ms), via: email|text, site, text (<= 2000 chars) }.
+// Entry: { address, from (display name), contact (email address or phone number), link (emails: Gmail thread URL), tour (NY local time from an .ics invite only), date (ISO, no ms), via: email|text, site, text (<= 2000 chars) }.
 
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -90,7 +90,7 @@ async function emailReplies() {
     await client.mailboxOpen('INBOX', { readOnly: true })
     const uids = await client.search({ subject: 'StreetEasy Inquiry From', since: new Date(Date.now() - WINDOW_DAYS * 864e5) }, { uid: true })
     for (const uid of uids) {
-      const m = await client.fetchOne(uid, { source: true }, { uid: true })
+      const m = await client.fetchOne(uid, { source: true, threadId: true }, { uid: true })
       const p = await simpleParser(m.source)
       const subj = (p.subject || '').replace(/\s+/g, ' ').trim()
       const sm = /^Re:\s*(.+?)\s+StreetEasy Inquiry From/i.exec(subj)
@@ -98,7 +98,14 @@ async function emailReplies() {
       if (/noreply@email\.streeteasy\.com/i.test(p.from?.value?.[0]?.address || '')) continue
       const text = cleanBody(p.text)
       if (!text) continue
-      found.push({ address: sm[1].trim(), from: displayName(p.from), date: iso(p.date || Date.now()), via: 'email', site: 'StreetEasy', text })
+      const e = { address: sm[1].trim(), from: displayName(p.from), date: iso(p.date || Date.now()), via: 'email', site: 'StreetEasy', text }
+      const addr = p.from?.value?.[0]?.address
+      if (addr) e.contact = addr
+      if (m.threadId) e.link = `https://mail.google.com/mail/u/0/#all/${BigInt(m.threadId).toString(16).toLowerCase()}`
+      const ics = (p.attachments || []).find((a) => /calendar/i.test(a.contentType || '') || /\.ics$/i.test(a.filename || ''))
+      const tour = ics ? tourFromIcs(ics.content.toString('utf8')) : null
+      if (tour) e.tour = tour
+      found.push(e)
     }
   } finally {
     await client.logout().catch(() => {})
@@ -130,7 +137,7 @@ async function textReplies() {
       const flat = ` ${addrKey(body)} `
       const hit = places.find((p) => p.lead && flat.includes(` ${p.lead}`))
       if (!hit && !/\b(tour|showing|viewing|apartment)\b/i.test(body)) continue
-      out.push({ address: hit ? hit.a : '', from: 'Text message', date: iso(row.d), via: 'text', site: '', text: body.trim().slice(0, MAX_TEXT) })
+      out.push({ address: hit ? hit.a : '', from: 'Text message', contact: String(row.a), date: iso(row.d), via: 'text', site: '', text: body.trim().slice(0, MAX_TEXT) })
     }
     return out
   } finally {
@@ -138,18 +145,36 @@ async function textReplies() {
   }
 }
 
+// A calendar invite's DTSTART as New York local time `YYYY-MM-DDTHH:MM`; null when absent or unreadable.
+function tourFromIcs(ics) {
+  const m = /^DTSTART([^:\r\n]*):(\d{8})T(\d{6})(Z?)/m.exec(String(ics).replace(/\r?\n[ \t]/g, ''))
+  if (!m) return null
+  const [, params, d, t, z] = m
+  const tzid = /TZID=([^;:]+)/.exec(params)?.[1]
+  if (!z) return tzid && tzid !== 'America/New_York' && !/Eastern/i.test(tzid) ? null : `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}T${t.slice(0, 2)}:${t.slice(2, 4)}`
+  const utc = new Date(`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}T${t.slice(0, 2)}:${t.slice(2, 4)}:${t.slice(4, 6)}Z`)
+  const f = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(utc).map((x) => [x.type, x.value]))
+  return `${f.year}-${f.month}-${f.day}T${f.hour}:${f.minute}`
+}
+
 const dedupeKey = (e) => `${addrKey(e.address)}|${e.date}|${e.via}|${e.via === 'text' ? e.text.slice(0, 40) : ''}`
 
 try {
   const current = readReplies()
   const fresh = [...(await emailReplies()), ...(await textReplies())]
-  const seen = new Set(current.map(dedupeKey))
-  const added = fresh.filter((e) => { const k = dedupeKey(e); if (seen.has(k)) return false; seen.add(k); return true })
-  console.log(`${iso(Date.now())} KV has ${current.length}, found ${fresh.length} recent, ${added.length} new`)
-  if (!added.length) process.exit(0)
+  const byKey = new Map(current.map((e) => [dedupeKey(e), e]))
+  const added = []
+  let filled = 0
+  for (const e of fresh) {
+    const old = byKey.get(dedupeKey(e))
+    if (!old) { byKey.set(dedupeKey(e), e); added.push(e); continue }
+    for (const f of ['contact', 'link', 'tour']) if (e[f] && !old[f]) { old[f] = e[f]; filled++ } // only fill gaps, never overwrite hand-set fields
+  }
+  console.log(`${iso(Date.now())} KV has ${current.length}, found ${fresh.length} recent, ${added.length} new, ${filled} fields filled`)
+  if (!added.length && !filled) process.exit(0)
   const merged = [...added, ...current].sort((a, b) => b.date.localeCompare(a.date)).slice(0, KEEP)
   if (dry) {
-    for (const e of added) console.log(`  + ${e.date} ${e.via} | ${e.address || '(no address)'} | ${e.from} | ${e.text.replace(/\s+/g, ' ').slice(0, 80)}`)
+    for (const e of added) console.log(`  + ${e.date} ${e.via} | ${e.address || '(no address)'} | ${e.from} | ${e.contact ? 'contact ' : ''}${e.link ? 'link ' : ''}${e.tour || ''} | ${e.text.replace(/\s+/g, ' ').slice(0, 80)}`)
     console.log(`dry run: would write ${merged.length} entries (${JSON.stringify(merged).length} bytes)`)
     process.exit(0)
   }
