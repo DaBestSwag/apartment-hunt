@@ -123,7 +123,29 @@ const takeAm = (z, src) => {
   // The StreetEasy page the scan read for this find (its "se" field) becomes the card's "View on StreetEasy" link.
   if (z && /^\/building\/[a-z0-9_\-\/]+$/.test(src?.se || '') && !extra[z]?.se?.path) extra[z] = { ...extra[z], se: { ...extra[z]?.se, path: src.se } };
 };
+/* Miles to the park: walking estimate to the nearest edge of Maria Hernandez Park (outline from OpenStreetMap), not its middle.
+   Walking = distance along the street grid (Bushwick's streets run at about 38 degrees, the same as the park's sides), so it's
+   never less than the straight line. Inside the park = 0. Replaces the stored number; a number you typed in yourself still wins. */
+const PARK_EDGE = [[40.7028595, -73.9252061], [40.7021128, -73.9239416], [40.7021122, -73.9238674], [40.7034716, -73.9225227], [40.7035412, -73.9225428],
+  [40.7036803, -73.9227873], [40.7040188, -73.9233824], [40.7042398, -73.9237924], [40.7042382, -73.9238654], [40.7028595, -73.9252061]];
+function walkMi([lat, lng]) {
+  const kx = 69.172 * Math.cos(lat * Math.PI / 180), ky = 69.0, a = 37.8 * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  const g = ([la, ln]) => { const x = (ln - lng) * kx, y = (la - lat) * ky; return [x * c + y * s, y * c - x * s]; }; // miles from the listing, turned onto the grid
+  const pts = PARK_EDGE.map(g);
+  let inside = false;
+  for (let i = 0, j = pts.length - 2; i < pts.length - 1; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > 0) !== (yj > 0) && 0 < ((xj - xi) * (0 - yi)) / (yj - yi) + xi) inside = !inside; }
+  if (inside) return 0;
+  let best = Infinity;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x1, y1] = pts[i], [x2, y2] = pts[i + 1], dx = x2 - x1, dy = y2 - y1;
+    // grid distance along a straight side is smallest at an end or where the side crosses one of the listing's two grid lines
+    for (const t of [0, 1, dx ? -x1 / dx : 0, dy ? -y1 / dy : 0]) if (t >= 0 && t <= 1) best = Math.min(best, Math.abs(x1 + t * dx) + Math.abs(y1 + t * dy));
+  }
+  return Math.round(best * 100) / 100;
+}
 function refresh(l) {
+  const at = posOf(l);
+  if (at) l.base.mi = String(walkMi(at));
   for (const k in RAW) l[RAW[k]] = edits[l.id]?.[k] ?? l.base[k];
   // Shared yard: a private yard shows nothing. The listing (extra.json) or the notes can say shared; your own Yes/No override wins.
   const sh = extra[l.zpid]?.shared;
@@ -1451,7 +1473,7 @@ async function geocodeMissing() {
         const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(l.address)}`, { headers: { Accept: 'application/json' } });
         const j = await r.json();
         geoCache[l.address] = j[0] ? { lat: +j[0].lat, lng: +j[0].lon } : null;
-        store.set('geo', geoCache);
+        store.set('geo', geoCache); refresh(l); // its miles to the park come from where it is
         if (map && addMarker(l) && !userMoved) fitMap(); // once you've moved the map yourself, a late-found pin doesn't yank it back
       } catch { break; }
       await new Promise((r) => setTimeout(r, 1100));
