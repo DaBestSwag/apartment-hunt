@@ -1552,9 +1552,10 @@ function inqItems() {
   for (const q of inquired.values()) { const k = addrKey(q.address); if (!used.has(k) && !have.has(k)) add({ id: '~' + k, k, q, reps: replies.get(k) || [] }); } // no listing on the site
   for (const [k, reps] of replies) if (!used.has(k) && !have.has(k)) add({ id: '~' + k, k, q: {}, reps });
   const t = (s) => inqDate(s).getTime() || 0;
-  for (const it of items) { it.tour = tourOf(it.id); it.stage = visited(it.id) ? 'visited' : it.tour ? 'tour' : it.reps.length ? 'replied' : 'sent'; }
+  for (const it of items) { it.theirs = it.reps.filter((r) => !r.me); it.offer = it.reps.map((r) => r.offer).filter((o) => o && o > nowLocal()).sort()[0] || '';
+    it.tour = tourOf(it.id); if (it.tour) it.offer = ''; it.stage = visited(it.id) ? 'visited' : it.tour ? 'tour' : it.theirs.length ? 'replied' : 'sent'; }
   // Each column has its own order. Tour set: soonest tour first. Visited: latest visit first. Replied: newest reply first. Sent: newest first.
-  const by = { tour: (x, y) => x.tour.localeCompare(y.tour), visited: (x, y) => y.tour.localeCompare(x.tour), replied: (x, y) => t(y.reps[0].date) - t(x.reps[0].date), sent: (x, y) => t(y.q.date) - t(x.q.date) };
+  const by = { tour: (x, y) => x.tour.localeCompare(y.tour), visited: (x, y) => y.tour.localeCompare(x.tour), replied: (x, y) => !!y.offer - !!x.offer || t(y.theirs[0].date) - t(x.theirs[0].date), sent: (x, y) => t(y.q.date) - t(x.q.date) };
   const si = { sent: 0, replied: 1, tour: 2, visited: 3 };
   return items.sort((x, y) => si[x.stage] - si[y.stage] || by[x.stage](x, y));
 }
@@ -1576,22 +1577,38 @@ function setTour(id, v) {
 }
 const INQ_COLS = [['sent', 'Sent'], ['replied', 'Replied'], ['tour', 'Tour set'], ['visited', 'Visited']];
 const INQ_NONE = { tour: 'Pick a date and time on a card to put it here.', visited: 'A place moves here once its tour time has passed.' };
-function inqRow({ id, l, k, q, reps, tour }) {
+// One block per contact (an agent's email address, a phone number): their messages and yours together, newest on top.
+// Reply opens your own mail or messages app addressed to them; nothing is sent from this site.
+function inqThreads(k, reps) {
+  if (!reps.length) return '';
+  const groups = new Map();
+  for (const r of reps) { const g = r.contact || r.from || r.via; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); }
+  return `<div class="inq-reps">${[...groups.values()].map((ms) => {
+    const h = ms.find((m) => !m.me) || ms[0], link = ms.find((m) => m.link)?.link, mail = h.contact.includes('@'), num = h.contact.replace(/[^\d+]/g, '');
+    const rk = k + '|' + (h.contact || h.from || h.via);
+    return `<div class="inq-rep${inqOpen[rk] ? ' open' : ''}" data-rk="${esc(rk)}" data-n="${ms.length}"><div class="inq-rh">${INQ_IC[h.via]}<b>${esc(h.from || 'Unknown sender')}</b>${h.contact ? `<a class="inq-ct" href="${mail ? 'mailto:' + esc(h.contact) : 'tel:' + esc(num)}">${esc(h.contact)}</a>` : `<span>${h.via === 'text' ? 'Text' : 'Email'}</span>`}`
+      + `<span class="inq-acts">${link ? `<a class="inq-open" href="${esc(link)}" target="_blank" rel="noopener">Open email</a>` : ''}${h.contact ? `<a class="inq-open" href="${mail ? 'mailto:' + esc(h.contact) : 'sms:' + esc(num)}">Reply</a>` : ''}</span></div>`
+      + ms.map((r) => `<div class="inq-msg${r.me ? ' me' : ''}"><time>${r.me ? 'You · ' : ''}${esc(inqWhen(r.date, true))}</time><div class="inq-tx">${esc(r.text)}</div></div>`).join('') + `<button type="button" class="inq-more${inqOpen[rk] ? '' : ' hid'}" aria-expanded="${!!inqOpen[rk]}">${inqOpen[rk] ? 'Less' : ms.length > 1 ? `More · ${ms.length} messages` : 'More'}</button></div>`;
+  }).join('')}</div>`;
+}
+const inqFold = store.get('inqfold', {}); // cards you folded down to their first two lines
+const CHEV = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+function inqRow({ id, l, k, q, reps, tour, offer }) {
   const site = q.site || (l?.manny ? 'Manny' : /streeteasy/i.test(l?.link) ? 'StreetEasy' : /zillow/i.test(l?.link) ? 'Zillow' : '');
   const sent = q.manual ? 'Marked by you' : q.date ? 'Sent ' + inqWhen(q.date) : '';
   const meta = [l && `<span class="inq-pr">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc"></span>'}${esc(l.priceRaw || '—')}</span>`, site && esc(site), sent && esc(sent)].filter(Boolean).join('<span class="dot">·</span>');
   const addr = esc(l?.address || q.address || reps[0]?.address || '(no address)');
-  return `<div class="inqrow" data-id="${esc(id)}"><div class="inq-top">${l ? `<button type="button" class="inq-addr" data-go="${esc(id)}" title="Show on the map">${addr}</button>` : `<span class="inq-addr">${addr}</span>`}`
-    + `${l ? `<button type="button" class="inq-star" data-star="${esc(id)}" aria-pressed="${l.star === 'Yes'}" aria-label="Star this place" title="Star: places you visited and like">★</button>` : ''}</div><div class="inq-meta">${meta}</div>`
+  return `<div class="inqrow${inqFold[id] ? ' folded' : ''}" data-id="${esc(id)}"><div class="inq-top">${l ? `<button type="button" class="inq-addr" data-go="${esc(id)}" title="Open this listing">${addr}</button>` : `<span class="inq-addr">${addr}</span>`}`
+    + `${l ? `<button type="button" class="inq-star" data-star="${esc(id)}" aria-pressed="${l.star === 'Yes'}" aria-label="Star this place" title="Star: places you visited and like">★</button>` : ''}<button type="button" class="inq-fold" data-fold="${esc(id)}" aria-expanded="${!inqFold[id]}" aria-label="Collapse or expand this place">${CHEV}</button></div><div class="inq-meta">${meta}</div><div class="inq-body">`
+    + (offer ? `<div class="inq-offer"><span>Pending tour · ${esc(inqWhen(offer, true))}</span><button type="button" data-accept="${esc(id)}" data-v="${esc(offer)}" title="You agreed to this time: move the card to Tour set">Set</button></div>` : '')
     + `<label class="inq-tour${tour ? ' on' : ''}"><span>Tour</span><input type="datetime-local" data-tour="${esc(id)}" value="${esc(tour)}" aria-label="Tour date and time"></label>`
     + (visited(id) ? `<textarea class="inq-note" data-vnote="${esc(id)}" rows="2" maxlength="4000" placeholder="Notes from your visit" aria-label="Notes from your visit">${esc(edits[id]?.vnote || '')}</textarea>` : '')
-    + (reps.length ? `<div class="inq-reps">${reps.map((r) => `<div class="inq-rep"><div class="inq-rh">${INQ_IC[r.via]}<b>${esc(r.from || 'Unknown sender')}</b>${r.contact ? `<a class="inq-ct" href="${r.contact.includes('@') ? 'mailto:' : 'tel:'}${esc(r.contact.includes('@') ? r.contact : r.contact.replace(/[^\d+]/g, ''))}">${esc(r.contact)}</a>` : `<span>${r.via === 'text' ? 'Text' : 'Email'}</span>`}<time>${esc(inqWhen(r.date, true))}</time>${r.link ? `<a class="inq-open" href="${esc(r.link)}" target="_blank" rel="noopener">Open email</a>` : ''}</div>`
-      + `<div class="inq-tx" data-rk="${esc(k + '|' + r.date + '|' + r.text.length + r.text.slice(0, 20))}">${esc(r.text)}</div><button type="button" class="inq-more hid" aria-expanded="false">More</button></div>`).join('')}</div>` : '') + '</div>';
+    + inqThreads(k, reps) + '</div></div>';
 }
 // "More" shows only where the text is cut off at 3 lines.
-const inqFit = () => $$('#inq-list .inq-tx:not(.open)').forEach((tx) => tx.nextElementSibling.classList.toggle('hid', tx.scrollHeight <= tx.clientHeight + 1));
+const inqFit = () => $$('#inq-list .inq-rep:not(.open)').forEach((b) => { const tx = $('.inq-tx', b); $('.inq-more', b).classList.toggle('hid', +b.dataset.n < 2 && tx.scrollHeight <= tx.clientHeight + 1); });
 function renderInq(animate = false) {
-  const list = $('#inq-list'), items = inqItems(), n = items.length, done = items.filter((i) => i.reps.length).length, tours = items.filter((i) => i.tour).length;
+  const list = $('#inq-list'), items = inqItems(), n = items.length, done = items.filter((i) => i.theirs.length).length, tours = items.filter((i) => i.tour).length;
   $('#inq-count').textContent = n ? `${n} ${n === 1 ? 'inquiry' : 'inquiries'} · ${done} replied · ${tours} ${tours === 1 ? 'tour' : 'tours'} set` : '';
   const empty = $('#inq-empty');
   empty.hidden = n > 0 || loading;
@@ -1601,7 +1618,6 @@ function renderInq(animate = false) {
     // One column per stage. A card moves on by itself: a reply puts it under Replied, a tour date and time under Tour set.
     list.hidden = !n;
     list.innerHTML = INQ_COLS.map(([st, name]) => { const its = items.filter((i) => i.stage === st); return `<section class="inq-col" data-st="${st}" aria-label="${name}"><h3>${name} <span class="badge">${its.length}</span></h3><div class="inq-stack">${its.map(inqRow).join('') || `<p class="inq-none">${INQ_NONE[st] || 'Nothing here.'}</p>`}</div></section>`; }).join('');
-    $$('.inq-tx', list).forEach((tx) => { if (!inqOpen[tx.dataset.rk]) return; tx.classList.add('open'); const b = tx.nextElementSibling; b.textContent = 'Less'; b.setAttribute('aria-expanded', 'true'); b.classList.remove('hid'); });
     inqFit();
   };
   if (animate) flip(list, build); else build();
@@ -1618,15 +1634,30 @@ $('#inq-list').addEventListener('input', (e) => {
 });
 $('#inq-list').addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]'), more = e.target.closest('.inq-more'), star = e.target.closest('[data-star]');
+  const fold = e.target.closest('[data-fold]'), acc = e.target.closest('[data-accept]');
+  if (acc) return setTour(acc.dataset.accept, acc.dataset.v);
+  if (fold) { // fold one card down to its address and price line, or open it again; remembered
+    const row = fold.closest('.inqrow'), from = row.offsetHeight, shut = !row.classList.contains('folded');
+    row.classList.toggle('folded', shut); fold.setAttribute('aria-expanded', !shut);
+    if (shut) inqFold[fold.dataset.fold] = 1; else delete inqFold[fold.dataset.fold];
+    store.set('inqfold', inqFold);
+    if (!shut) inqFit();
+    const to = row.offsetHeight;
+    if (shut) row.classList.remove('folded'); // keep the body drawn while the card closes over it
+    row.style.overflow = 'hidden';
+    row.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: 260, easing: EASE }).onfinish = () => { row.style.overflow = ''; row.classList.toggle('folded', !!inqFold[fold.dataset.fold]); };
+    return;
+  }
   if (star) { const l = anyById(star.dataset.star); if (l) saveEdits(l, { star: l.star === 'Yes' ? 'No' : 'Yes' }); return; }
-  if (go) return showListingOnMap(go.dataset.go);
+  if (go) return openInqCard(go.dataset.go);
   if (!more) return;
-  const tx = more.previousElementSibling, open = !tx.classList.contains('open'), from = tx.offsetHeight;
-  tx.classList.toggle('open', open);
-  more.textContent = open ? 'Less' : 'More'; more.setAttribute('aria-expanded', open);
-  if (open) inqOpen[tx.dataset.rk] = 1; else delete inqOpen[tx.dataset.rk];
+  const blk = more.closest('.inq-rep'), open = !blk.classList.contains('open'), from = blk.offsetHeight, nm = +blk.dataset.n;
+  blk.classList.toggle('open', open);
+  more.textContent = open ? 'Less' : nm > 1 ? `More · ${nm} messages` : 'More'; more.setAttribute('aria-expanded', open);
+  if (open) inqOpen[blk.dataset.rk] = 1; else delete inqOpen[blk.dataset.rk];
   store.set('inqopen', inqOpen);
-  tx.animate([{ height: from + 'px' }, { height: tx.offsetHeight + 'px' }], { duration: 260, easing: EASE });
+  blk.style.overflow = 'hidden';
+  blk.animate([{ height: from + 'px' }, { height: blk.offsetHeight + 'px' }], { duration: 260, easing: EASE }).onfinish = () => { blk.style.overflow = ''; };
 });
 // Map tab, with this listing's popup open. A listing the Show / filters hide is added to the map anyway (peek), like keepShown.
 function showListingOnMap(id) {
@@ -1637,7 +1668,32 @@ function showListingOnMap(id) {
   const t0 = Date.now(), go = () => { if (prefs.view !== 'map') return; if (!flyToListing(id) && Date.now() - t0 < 4000) setTimeout(go, 150); };
   setTimeout(go, 400);
 }
-$('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.v !== prefs.view) showView(b.dataset.v); });
+// The listing's own card, opened over the Inquiries tab (the same card as its map popup), so you stay on this tab.
+const inqCard = document.createElement('div');
+inqCard.className = 'inq-card'; inqCard.hidden = true;
+inqCard.innerHTML = '<div class="inq-card-box" role="dialog" aria-modal="true" aria-label="Listing"><div class="inq-card-bar"><button type="button" class="chip-btn" data-onmap>Show on map</button><button type="button" class="chip-btn" data-x>Close</button></div><div class="inq-card-in"></div></div>';
+document.body.appendChild(inqCard);
+function openInqCard(id) {
+  const l = anyById(id);
+  if (!l) return;
+  const box = $('.inq-card-in', inqCard);
+  box.innerHTML = popupHtml(l); wirePopup(box);
+  inqCard.dataset.id = id;
+  if (!inqCard.hidden) return; // already open: just redrawn after an edit
+  inqCard.hidden = false;
+  inqCard.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: EASE });
+  $('.inq-card-box', inqCard).animate([{ transform: 'scale(.94)' }, { transform: 'none' }], { duration: 260, easing: EASE });
+}
+function closeInqCard() {
+  if (inqCard.hidden) return;
+  inqCard.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: EASE }).onfinish = () => { inqCard.hidden = true; };
+}
+inqCard.addEventListener('click', (e) => {
+  if (e.target.closest('[data-onmap]')) { const id = inqCard.dataset.id; inqCard.hidden = true; return showListingOnMap(id); }
+  if (e.target === inqCard || e.target.closest('[data-x]')) closeInqCard();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !inqCard.hidden && lb.hidden && !cpopFor && !cmFor) closeInqCard(); });
+$('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.v !== prefs.view) { inqCard.hidden = true; showView(b.dataset.v); } });
 
 /* ---------- Editing (saved in this browser only, in ah.edits) ---------- */
 const SNAP_F = [...Object.values(RAW), ...SZ];
@@ -1714,6 +1770,7 @@ function updateListing(l, chipOnly) {
   renderList(); renderBoard(); renderMini(); updateMarker(l, chipOnly); syncMarkers();
   if (cmFor === l.id) cmSync();
   if (prefs.view === 'inq') renderInq(true);
+  if (!inqCard.hidden && inqCard.dataset.id === l.id) openInqCard(l.id); // the card open over the Inquiries tab shows the edit too
   [rowCache, cardCache].forEach((c, i) => animSizeChips(c.get(l.id), was[i]));
   animSizeChips(popEl, wasPop);
 }
@@ -2643,10 +2700,13 @@ async function load() {
     ]);
     inquired = new Map((Array.isArray(inqRaw) ? inqRaw : []).filter((q) => q?.address).map((q) => [addrKey(q.address), q]));
     replies = new Map();
-    for (const r of Array.isArray(repRaw) ? repRaw : []) { // untrusted text: capped here, escaped when drawn
-      if (!r || typeof r.address !== 'string' || typeof r.text !== 'string') continue;
+    const repOf = {}; // sender -> the address their other messages are about
+    for (const r of Array.isArray(repRaw) ? repRaw : []) if (r && r.address && r.contact && typeof r.address === 'string') repOf[r.contact] ||= r.address;
+    for (const r0 of Array.isArray(repRaw) ? repRaw : []) { // untrusted text: capped here, escaped when drawn
+      if (!r0 || typeof r0.address !== 'string' || typeof r0.text !== 'string') continue;
+      const r = { ...r0, address: r0.address || repOf[r0.contact] || '' };
       const k = addrKey(r.address);
-      replies.set(k, [...(replies.get(k) || []), { address: r.address.slice(0, 200), from: String(r.from || '').slice(0, 80), date: String(r.date || '').slice(0, 40), via: r.via === 'text' ? 'text' : 'email', text: r.text.slice(0, 2000), tour: TOUR_RE.test(r.tour || '') ? r.tour : '', link: MAIL_RE.test(r.link || '') ? r.link : '', contact: CONTACT_RE.test(r.contact || '') ? r.contact : '' }]);
+      replies.set(k, [...(replies.get(k) || []), { address: r.address.slice(0, 200), from: String(r.from || '').slice(0, 80), date: String(r.date || '').slice(0, 40), via: r.via === 'text' ? 'text' : 'email', text: r.text.slice(0, 2000), tour: TOUR_RE.test(r.tour || '') ? r.tour : '', offer: TOUR_RE.test(r.offer || '') ? r.offer : '', me: r.me === true, link: MAIL_RE.test(r.link || '') ? r.link : '', contact: CONTACT_RE.test(r.contact || '') ? r.contact : '' }]);
     }
     replies.forEach((v) => v.sort((a, b) => (inqDate(b.date).getTime() || 0) - (inqDate(a.date).getTime() || 0)));
     amen = am && typeof am === 'object' ? am : {};

@@ -861,6 +861,22 @@ button.inq-addr:hover { color: var(--accent); }
 .inq-rh { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-bottom: 4px; color: var(--muted); font-size: 12.5px; }
 .inq-rh b { color: var(--text); font-weight: 650; overflow-wrap: anywhere; }
 .inq-rh svg { flex: none; }
+.inq-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .inqrow.folded .inq-body { display: none; }
+.inq-fold { flex: none; width: 32px; height: 32px; margin: -5px -8px 0 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.inq-fold svg { transition: transform .26s var(--ease); } .inq-fold[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.inq-addr { flex: 1; }
+.inq-offer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--maybe) 20%, transparent); font-size: 13px; font-weight: 650; }
+.inq-offer button { flex: none; min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; font: 600 13px var(--font); cursor: pointer; }
+@media (pointer: coarse) { .inq-fold { width: 44px; height: 44px; margin: -10px -12px -6px 0; } .inq-offer button { min-height: 40px; } }
+.inq-card { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 12px; background: rgba(0,0,0,.38); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.inq-card[hidden] { display: none; }
+.inq-card-box { width: min(400px, 100%); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px 14px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow-lift); }
+.inq-card-bar { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.inq-rep:not(.open) .inq-msg ~ .inq-msg { display: none; } .inq-rep.open .inq-tx { display: block; -webkit-line-clamp: unset; }
+.inq-acts { margin-left: auto; display: flex; gap: 12px; } .inq-acts .inq-open { margin-left: 0; }
+.inq-msg { display: flex; flex-direction: column; } .inq-msg + .inq-msg { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.inq-msg time { color: var(--muted); font-size: 12px; } .inq-msg.me { padding-left: 10px; border-left: 2px solid var(--accent); } .inq-msg.me .inq-tx { color: var(--muted); }
+.inq-msg .inq-more { align-self: flex-start; }
 .inq-ct { color: var(--muted); text-decoration: none; overflow-wrap: anywhere; } .inq-ct:hover { color: var(--accent); text-decoration: underline; } .inq-open { margin-left: auto; color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; } .inq-open:hover { text-decoration: underline; }
 .inq-tx { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 14px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
 .inq-tx.open { display: block; -webkit-line-clamp: unset; }
