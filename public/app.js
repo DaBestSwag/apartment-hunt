@@ -1586,9 +1586,9 @@ function inqThreads(k, reps) {
   return `<div class="inq-reps">${[...groups.values()].map((ms) => {
     const h = ms.find((m) => !m.me) || ms[0], link = ms.find((m) => m.link)?.link, mail = h.contact.includes('@'), num = h.contact.replace(/[^\d+]/g, '');
     const rk = k + '|' + (h.contact || h.from || h.via);
-    return `<div class="inq-rep${inqOpen[rk] ? ' open' : ''}" data-rk="${esc(rk)}" data-n="${ms.length}"><div class="inq-rh">${INQ_IC[h.via]}<b>${esc(h.from || 'Unknown sender')}</b>${h.contact ? `<a class="inq-ct" href="${mail ? 'mailto:' + esc(h.contact) : 'tel:' + esc(num)}">${esc(h.contact)}</a>` : `<span>${h.via === 'text' ? 'Text' : 'Email'}</span>`}`
+    return `<div class="inq-rep${inqOpen[rk] ? ' open' : ''}" data-rk="${esc(rk)}" data-n="${ms.length}"><div class="inq-rh"><button type="button" class="inq-more${inqOpen[rk] ? '' : ' hid'}" aria-expanded="${!!inqOpen[rk]}" aria-label="Show or hide the whole conversation" title="${ms.length > 1 ? ms.length + ' messages' : 'Show all'}">${CHEV}</button>${INQ_IC[h.via]}<b>${esc(h.from || 'Unknown sender')}</b>${h.contact ? `<a class="inq-ct" href="${mail ? 'mailto:' + esc(h.contact) : 'tel:' + esc(num)}">${esc(h.contact)}</a>` : `<span>${h.via === 'text' ? 'Text' : 'Email'}</span>`}`
       + `<span class="inq-acts">${link ? `<a class="inq-open" href="${esc(link)}" target="_blank" rel="noopener">Open email</a>` : ''}${h.contact ? `<a class="inq-open" href="${mail ? 'mailto:' + esc(h.contact) : 'sms:' + esc(num)}">Reply</a>` : ''}</span></div>`
-      + ms.map((r) => `<div class="inq-msg${r.me ? ' me' : ''}"><time>${r.me ? 'You · ' : ''}${esc(inqWhen(r.date, true))}</time><div class="inq-tx">${esc(r.text)}</div></div>`).join('') + `<button type="button" class="inq-more${inqOpen[rk] ? '' : ' hid'}" aria-expanded="${!!inqOpen[rk]}">${inqOpen[rk] ? 'Less' : ms.length > 1 ? `More · ${ms.length} messages` : 'More'}</button></div>`;
+      + ms.map((r) => `<div class="inq-msg${r.me ? ' me' : ''}"><time>${r.me ? 'You · ' : ''}${esc(inqWhen(r.date, true))}</time><div class="inq-tx">${esc(r.text)}</div></div>`).join('') + '</div>';
   }).join('')}</div>`;
 }
 const inqFold = store.get('inqfold', {}); // cards you folded down to their first two lines
@@ -1598,8 +1598,8 @@ function inqRow({ id, l, k, q, reps, tour, offer }) {
   const sent = q.manual ? 'Marked by you' : q.date ? 'Sent ' + inqWhen(q.date) : '';
   const meta = [l && `<span class="inq-pr">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc"></span>'}${esc(l.priceRaw || '—')}</span>`, site && esc(site), sent && esc(sent)].filter(Boolean).join('<span class="dot">·</span>');
   const addr = esc(l?.address || q.address || reps[0]?.address || '(no address)');
-  return `<div class="inqrow${inqFold[id] ? ' folded' : ''}" data-id="${esc(id)}"><div class="inq-top">${l ? `<button type="button" class="inq-addr" data-go="${esc(id)}" title="Open this listing">${addr}</button>` : `<span class="inq-addr">${addr}</span>`}`
-    + `${l ? `<button type="button" class="inq-star" data-star="${esc(id)}" aria-pressed="${l.star === 'Yes'}" aria-label="Star this place" title="Star: places you visited and like">★</button>` : ''}<button type="button" class="inq-fold" data-fold="${esc(id)}" aria-expanded="${!inqFold[id]}" aria-label="Collapse or expand this place">${CHEV}</button></div><div class="inq-meta">${meta}</div><div class="inq-body">`
+  return `<div class="inqrow${inqFold[id] ? ' folded' : ''}" data-id="${esc(id)}"><div class="inq-top"><button type="button" class="inq-fold" data-fold="${esc(id)}" aria-expanded="${!inqFold[id]}" aria-label="Collapse or expand this place">${CHEV}</button>${l ? `<button type="button" class="inq-addr" data-go="${esc(id)}" title="Open this listing">${addr}</button>` : `<span class="inq-addr">${addr}</span>`}`
+    + `${l ? `<button type="button" class="inq-star" data-star="${esc(id)}" aria-pressed="${l.star === 'Yes'}" aria-label="Star this place" title="Star: places you visited and like">★</button>` : ''}</div><div class="inq-meta">${meta}</div><div class="inq-body">`
     + (offer ? `<div class="inq-offer"><span>Pending tour · ${esc(inqWhen(offer, true))}</span><button type="button" data-accept="${esc(id)}" data-v="${esc(offer)}" title="You agreed to this time: move the card to Tour set">Set</button></div>` : '')
     + `<label class="inq-tour${tour ? ' on' : ''}"><span>Tour</span><input type="datetime-local" data-tour="${esc(id)}" value="${esc(tour)}" aria-label="Tour date and time"></label>`
     + (visited(id) ? `<textarea class="inq-note" data-vnote="${esc(id)}" rows="2" maxlength="4000" placeholder="Notes from your visit" aria-label="Notes from your visit">${esc(edits[id]?.vnote || '')}</textarea>` : '')
@@ -1651,9 +1651,9 @@ $('#inq-list').addEventListener('click', (e) => {
   if (star) { const l = anyById(star.dataset.star); if (l) saveEdits(l, { star: l.star === 'Yes' ? 'No' : 'Yes' }); return; }
   if (go) return openInqCard(go.dataset.go);
   if (!more) return;
-  const blk = more.closest('.inq-rep'), open = !blk.classList.contains('open'), from = blk.offsetHeight, nm = +blk.dataset.n;
+  const blk = more.closest('.inq-rep'), open = !blk.classList.contains('open'), from = blk.offsetHeight;
   blk.classList.toggle('open', open);
-  more.textContent = open ? 'Less' : nm > 1 ? `More · ${nm} messages` : 'More'; more.setAttribute('aria-expanded', open);
+  more.setAttribute('aria-expanded', open);
   if (open) inqOpen[blk.dataset.rk] = 1; else delete inqOpen[blk.dataset.rk];
   store.set('inqopen', inqOpen);
   blk.style.overflow = 'hidden';
@@ -1712,6 +1712,7 @@ function saveEdits(l, vals) {
     if (Object.keys(ed).length) edits[l.id] = ed;
     store.set('edits', edits);
   });
+  if (vals.pri && l.bot && !isMine(l)) setMine(l.id, true); // giving a bot find a priority puts it on your list
 }
 function resetEdits(l) {
   applyEdit(l, () => { // every edit goes back to the sheet's value (null, see saveEdits); "on my list" stays
