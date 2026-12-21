@@ -932,3 +932,13 @@ button.inq-addr:hover { color: var(--accent); }
 
 /* Bedrooms filter: "2" (exactly) vs "2+" (at least); the + keeps its room so the button never changes size. */
 .chip-btn.exact .rplus { visibility: hidden; }
+
+/* Replied column: Response needed / Responded, each foldable. */
+.inq-grp + .inq-grp { margin-top: 12px; }
+.inq-gh { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; margin-bottom: 6px; padding: 0 6px; border: 0; border-radius: 10px; background: var(--fill); color: var(--text); font: 650 13.5px var(--font); cursor: pointer; }
+.inq-gh svg { flex: none; color: var(--muted); transition: transform .26s var(--ease); } .inq-gh[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.inq-gh .badge { margin-left: auto; }
+.inq-grp[data-grp="need"] .inq-gh span:first-of-type { color: var(--yes-t); }
+.inq-gl { overflow: hidden; }
+.inq-grp:not(.open):not(.closing) .inq-gl { display: none; }
+@media (pointer: coarse) { .inq-gh { min-height: 44px; } }

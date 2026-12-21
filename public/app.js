@@ -1742,6 +1742,15 @@ async function pollReplies() {
 }
 setInterval(pollReplies, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pollReplies(); });
+// Replied splits in two, each foldable (remembered): Response needed (their message is the newest) and Responded (yours is).
+const INQ_GRPS = [['need', 'Response needed'], ['done', 'Responded']];
+function inqGroups(its) {
+  return INQ_GRPS.map(([g, name]) => {
+    const mine = its.filter((i) => (i.reps[0] && !i.reps[0].me ? 'need' : 'done') === g), open = !inqOpen['gshut|' + g];
+    return `<div class="inq-grp${open ? ' open' : ''}" data-grp="${g}"><button type="button" class="inq-gh" aria-expanded="${open}">${CHEV}<span>${name}</span><span class="badge">${mine.length}</span></button>`
+      + `<div class="inq-gl"><div class="inq-stack">${mine.map(inqRow).join('') || '<p class="inq-none">Nothing here.</p>'}</div></div></div>`;
+  }).join('');
+}
 function renderInq(animate = false) {
   // The map's filters and search apply here too; a card with no listing behind it always shows.
   const list = $('#inq-list'), all = inqItems(), items = all.filter((i) => !i.l || i.id === inqPeek || passes(i.l, true)), n = items.length, done = items.filter((i) => i.theirs.length).length, tours = items.filter((i) => i.tour).length;
@@ -1753,7 +1762,7 @@ function renderInq(animate = false) {
   const build = () => {
     // One column per stage. A card moves on by itself: a reply puts it under Replied, a tour date and time under Tour set.
     list.hidden = !n;
-    list.innerHTML = INQ_COLS.map(([st, name]) => { const its = items.filter((i) => i.stage === st); return `<section class="inq-col" data-st="${st}" aria-label="${name}"><h3>${name} <span class="badge">${its.length}</span></h3><div class="inq-stack">${its.map(inqRow).join('') || `<p class="inq-none">${INQ_NONE[st] || 'Nothing here.'}</p>`}</div></section>`; }).join('');
+    list.innerHTML = INQ_COLS.map(([st, name]) => { const its = items.filter((i) => i.stage === st); return `<section class="inq-col" data-st="${st}" aria-label="${name}"><h3>${name} <span class="badge">${its.length}</span></h3>${st === 'replied' && its.length ? inqGroups(its) : `<div class="inq-stack">${its.map(inqRow).join('') || `<p class="inq-none">${INQ_NONE[st] || 'Nothing here.'}</p>`}</div>`}</section>`; }).join('');
     inqFit();
   };
   if (animate) flip(list, build); else build();
@@ -1784,6 +1793,16 @@ $('#inq-list').addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]'), more = e.target.closest('.inq-more'), star = e.target.closest('[data-star]');
   const fold = e.target.closest('[data-fold]'), acc = e.target.closest('[data-accept]'), ph = e.target.closest('.inq-ph[data-lb]'), qh = e.target.closest('.inq-qh');
   if (acc) return setTour(acc.dataset.accept, acc.dataset.v);
+  const gh = e.target.closest('.inq-gh');
+  if (gh) { // Replied subgroups: fold or open; remembered
+    const box = gh.closest('.inq-grp'), gl = $('.inq-gl', box), open = !box.classList.contains('open'), from = gl.offsetHeight;
+    box.classList.toggle('open', open); gh.setAttribute('aria-expanded', open);
+    if (open) delete inqOpen['gshut|' + box.dataset.grp]; else inqOpen['gshut|' + box.dataset.grp] = 1;
+    store.set('inqopen', inqOpen);
+    if (!open) box.classList.add('closing');
+    gl.animate([{ height: from + 'px' }, { height: (open ? gl.scrollHeight : 0) + 'px' }], { duration: 260, easing: EASE }).onfinish = () => box.classList.remove('closing');
+    return;
+  }
   if (ph) return wireLb(ph);
   if (qh) { // visit questions: open or close the list; remembered
     const box = qh.closest('.inq-qs'), ql = $('.inq-ql', box), open = !box.classList.contains('open'), from = ql.offsetHeight;
