@@ -105,6 +105,11 @@ body.mapmode main { padding-bottom: 16px; }
 .chip-btn[data-c="yes"] { --c: var(--yes); } .chip-btn[data-c="maybe"] { --c: var(--maybe); } .chip-btn[data-c="no"] { --c: var(--no); }
 .chip-btn[data-c].on { background: var(--c); border-color: var(--c); color: #000; }
 @media (pointer: coarse) { .chip-btn { min-height: 44px; } }
+/* Dropdown filter (Max price): looks like a chip; filled when a value is picked. 16px on touch keeps iOS from zooming on focus. */
+.fsel { flex-shrink: 0; min-height: 34px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--fill); color: var(--text); font: 600 13px var(--font); cursor: pointer; transition: background-color .2s, color .2s; }
+.fsel.on { background: var(--accent); color: #fff; }
+.fsel option { background: #1c1c1e; color: #fff; }
+@media (pointer: coarse) { .fsel { min-height: 44px; font-size: 16px; } }
 /* Three-state yes/no filter: same size in every state; the state shows as fill colour plus a tick or cross in a fixed slot */
 .chip-btn.tri { display: inline-flex; align-items: center; gap: 5px; padding-left: 10px; }
 .tri-ic { width: 12px; height: 12px; flex-shrink: 0; border-radius: 50%; border: 1.5px solid currentColor; opacity: .45; transition: opacity .2s, border-color .2s; position: relative; }
@@ -305,6 +310,7 @@ body.mapmode main { padding-bottom: 16px; }
 .map { height: 100%; min-height: 0; border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; background: var(--fill); z-index: 0; }
 .maplist { background: var(--card); border-radius: 18px; box-shadow: var(--shadow); padding: 10px; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
 .maplist .section-head { overflow: hidden; white-space: nowrap; flex-shrink: 0; }
+.maplist .section-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* the title gives way first, so Filters and its count are never cut off */
 .maplist .collapsible { flex: 1; min-height: 0; }
 .maplist .collapsible > .inner { overflow-y: auto; }
 .mini-list { display: flex; flex-direction: column; gap: 6px; }

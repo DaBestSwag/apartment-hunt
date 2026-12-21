@@ -486,6 +486,7 @@ const matchesQuery = (l) => { if (!query.length) return true; const hay = `${l.a
 function passes(l) {
   const f = prefs.filters;
   return matchesQuery(l) && (!f.rooms.length || (l.rooms != null && l.rooms >= Number(f.rooms[0])))
+    && (!f.pmax?.length || l.price == null || l.price <= Number(f.pmax[0])) // Max price; no price known: stays visible
     && (!f.mv.length || !l.move || l.move <= moveCut(f.mv[0])) // no date known: stays visible
     && (!f.iq?.length || !!inqOf(l) === (f.iq[0] === 'yes')) // Inquiry: Not yet / Inquired
     && (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement)) && (!f.pri.length || f.pri.includes(l.pri || 'Untagged'))
@@ -517,7 +518,8 @@ function emptyText(filteredOut) {
     : 'No listings yet. Tap <b>+ Add listing</b> in the top bar.';
 }
 // Names of the filters that are on, for the empty message: "Bedrooms 3+, Inquired: yes".
-const activeFilterNames = () => $$('#mapfilters .chip-btn[data-f].on, #mapfilters .tri[data-st="yes"], #mapfilters .tri[data-st="no"], .newonly.on').map((b) => {
+const activeFilterNames = () => $$('#mapfilters .chip-btn[data-f].on, #mapfilters .tri[data-st="yes"], #mapfilters .tri[data-st="no"], #mapfilters .fsel.on, .newonly.on').map((b) => {
+  if (b.matches('.fsel')) return `Max price ${b.selectedOptions[0].textContent}`;
   if (b.dataset.st) return `${b.dataset.label}: ${b.dataset.st}`;
   const own = [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
   const grp = $('.tool-label', b.closest('.grp'))?.textContent.trim();
@@ -548,6 +550,8 @@ function buildFilters() {
       `<button type="button" class="chip-btn" data-f="src" data-v="${v}" title="${tip}">${t}${v === 'mine' ? '' : '<b class="nb" aria-hidden="true"></b>'}</button>`).join('')}</div>`
     + `<div class="grp" role="group" aria-label="Minimum bedrooms"><span class="tool-label" style="min-width:0">Bedrooms</span>${[1, 2, 3, 4, 5].map((n) =>
       `<button type="button" class="chip-btn" data-f="rooms" data-v="${n}">${n}+</button>`).join('')}</div>`
+    + `<div class="grp" role="group" aria-label="Maximum price"><span class="tool-label" style="min-width:0">Max price</span><select class="fsel" data-f="pmax" aria-label="Maximum price"><option value="">Any</option>${[3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000].map((n) =>
+      `<option value="${n}">$${n.toLocaleString('en-US')}</option>`).join('')}</select></div>`
     + `<div class="grp" role="group" aria-label="Move in by"><span class="tool-label" style="min-width:0">Move in by</span>${moveOpts().map((v) =>
       `<button type="button" class="chip-btn" data-f="mv" data-v="${v}">${v === 'now' ? 'Now' : new Date(v + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</button>`).join('')}</div>`
     + `<div class="grp"><span class="tool-label" style="min-width:0">Priority</span>${[...PRI, 'Untagged'].map((v) =>
@@ -567,11 +571,12 @@ for (const key of ['yard', 'basement']) {
 }
 prefs.filters.rooms ||= [];
 prefs.filters.mv = (prefs.filters.mv || []).filter((v) => moveOpts().includes(v)); // a saved month that has passed drops off
-prefs.filters.iq ||= [];
+prefs.filters.iq ||= []; prefs.filters.pmax ||= [];
 if (!Array.isArray(prefs.filters.src)) { const o = prefs.src; prefs.filters.src = o === 'mine' ? ['mine'] : o === 'bot' ? ['bot'] : o === 'all' ? ['bot', 'all'] : o === 'manny' ? ['manny'] : []; } // from the old map switch
 prefs.filters.ys ||= []; prefs.filters.pri ||= []; prefs.filters.rv ||= []; prefs.filters.rm ||= []; prefs.filters.dm ||= []; prefs.filters.nw ||= [];
 const syncFilters = () => {
   $$('.filters .chip-btn[data-f]:not(.tri)').forEach((b) => { const on = prefs.filters[b.dataset.f].includes(b.dataset.v); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  $$('.filters .fsel').forEach((s) => { s.value = prefs.filters[s.dataset.f][0] || ''; s.classList.toggle('on', !!s.value); });
   $$('.filters .chip-btn.tri').forEach((b) => {
     const i = b.dataset.tri.split(',').indexOf(prefs.filters[b.dataset.f][0]), st = i === 0 ? 'yes' : i === 1 ? 'no' : '';
     b.dataset.st = st; b.setAttribute('aria-pressed', st ? 'true' : 'false');
@@ -598,6 +603,14 @@ $$('.filters').forEach((el) => el.addEventListener('click', (e) => {
   store.set('filters', prefs.filters);
   syncFilters(); renderList();
   if (b.dataset.f === 'src' || b.dataset.clear != null) { map?.closePopup(); renderMap(true); } else { renderMini(); syncMarkers(); }
+}));
+// Dropdown filters (Max price): one value or none.
+$$('.filters').forEach((el) => el.addEventListener('change', (e) => {
+  const s = e.target.closest('.fsel');
+  if (!s) return;
+  prefs.filters[s.dataset.f] = s.value ? [s.value] : [];
+  store.set('filters', prefs.filters);
+  syncFilters(); renderList(); renderMini(); syncMarkers();
 }));
 $$('.lsearch input').forEach((inp, _, all) => inp.addEventListener('input', () => {
   query = inp.value.toLowerCase().replace(/[#,$]/g, '').split(/\s+/).filter(Boolean);
