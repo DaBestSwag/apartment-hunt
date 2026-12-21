@@ -1801,6 +1801,18 @@ function setFuDone(id, v, k = 'fuDone') {
   store.set('edits', edits);
   renderInq(true);
 }
+// Tour set: one collapsible group per day, in date order (the cards are already soonest first).
+function tourDays(its) {
+  const days = [...new Set(its.map((i) => i.tour.slice(0, 10)))], today = nowLocal().slice(0, 10);
+  const tmr = (() => { const d = new Date(today + 'T12:00'); d.setDate(d.getDate() + 1); return d.toLocaleDateString('en-CA'); })();
+  return days.map((day) => {
+    const mine = its.filter((i) => i.tour.startsWith(day)), g = 'day-' + day, open = !inqOpen['gshut|' + g];
+    const nice = new Date(day + 'T12:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+    const name = day === today ? `Today · ${nice}` : day === tmr ? `Tomorrow · ${nice}` : nice;
+    return `<div class="inq-grp${open ? ' open' : ''}" data-grp="${g}"><button type="button" class="inq-gh" aria-expanded="${open}">${CHEV}<span>${esc(name)}</span>${newPill(0)}<span class="badge">${mine.length}</span></button>`
+      + `<div class="inq-gl"><div class="inq-stack">${mine.map(inqRow).join('')}</div></div></div>`;
+  }).join('');
+}
 function inqGroups(its) {
   return INQ_GRPS.map(([g, name]) => {
     const mine = its.filter((i) => inqGrp(i) === g), open = !inqOpen['gshut|' + g];
@@ -1820,7 +1832,7 @@ function renderInq(animate = false) {
   const build = () => {
     // One column per stage. A card moves on by itself: a reply puts it under Replied, a tour date and time under Tour set.
     list.hidden = !n;
-    list.innerHTML = INQ_COLS.map(([st, name]) => { const its = items.filter((i) => i.stage === st); return `<section class="inq-col" data-st="${st}" aria-label="${name}"><h3>${name} <span class="badge">${its.length}</span>${newPill(0)}</h3>${st === 'replied' && its.length ? inqGroups(its) : `<div class="inq-stack">${its.map(inqRow).join('') || `<p class="inq-none">${INQ_NONE[st] || 'Nothing here.'}</p>`}</div>`}</section>`; }).join('');
+    list.innerHTML = INQ_COLS.map(([st, name]) => { const its = items.filter((i) => i.stage === st); return `<section class="inq-col" data-st="${st}" aria-label="${name}"><h3>${name} <span class="badge">${its.length}</span>${newPill(0)}</h3>${st === 'replied' && its.length ? inqGroups(its) : st === 'tour' && its.length ? tourDays(its) : `<div class="inq-stack">${its.map(inqRow).join('') || `<p class="inq-none">${INQ_NONE[st] || 'Nothing here.'}</p>`}</div>`}</section>`; }).join('');
     inqFit();
     inqNewTotals();
   };
