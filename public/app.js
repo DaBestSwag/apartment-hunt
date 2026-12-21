@@ -1715,6 +1715,33 @@ function inqRow({ id, l, k, q, reps, tour, offer }) {
 }
 // "More" shows only where the text is cut off at 3 lines.
 const inqFit = () => $$('#inq-list .inq-rep:not(.open)').forEach((b) => { const tx = $('.inq-tx', b); $('.inq-more', b).classList.toggle('hid', +b.dataset.n < 2 && tx.scrollHeight <= tx.clientHeight + 1); });
+// Replies (KV "replies") into the per-address map, newest first. Also used by the 30-second re-check below.
+let repSeen = ''; // the replies last drawn, to skip redraws when nothing changed
+function setReplies(repRaw) {
+  repSeen = JSON.stringify(repRaw ?? null);
+  replies = new Map();
+  const repOf = new Map(); // sender -> the address their other messages are about
+  for (const r of Array.isArray(repRaw) ? repRaw : []) if (r && r.address && typeof r.address === 'string' && typeof r.contact === 'string' && r.contact && !repOf.has(r.contact)) repOf.set(r.contact, r.address);
+  for (const r0 of Array.isArray(repRaw) ? repRaw : []) { // untrusted text: capped here, escaped when drawn
+    if (!r0 || typeof r0.address !== 'string' || typeof r0.text !== 'string') continue;
+    const r = { ...r0, address: r0.address || repOf.get(r0.contact) || '' };
+    const k = addrKey(r.address);
+    replies.set(k, [...(replies.get(k) || []), { address: r.address.slice(0, 200), from: String(r.from || '').slice(0, 80), date: String(r.date || '').slice(0, 40), via: r.via === 'text' ? 'text' : 'email', text: r.text.slice(0, 2000), tour: TOUR_RE.test(r.tour || '') ? r.tour : '', offer: TOUR_RE.test(r.offer || '') ? r.offer : '', me: r.me === true, link: MAIL_RE.test(r.link || '') ? r.link : '', contact: CONTACT_RE.test(r.contact || '') ? r.contact : '' }]);
+  }
+  replies.forEach((v) => v.sort((a, b) => (inqDate(b.date).getTime() || 0) - (inqDate(a.date).getTime() || 0)));
+}
+// New replies show up without a reload: re-check every 30 s while the page is in front, and right away when you come back to it.
+// Redraws only when something changed, and never while you're typing in the Inquiries tab.
+async function pollReplies() {
+  if (document.hidden || loading) return;
+  const raw = await fetch('api/replies', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!raw || JSON.stringify(raw) === repSeen) return;
+  if (document.activeElement?.closest?.('#inq-list') && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return; // try again next round
+  setReplies(raw);
+  renderInq();
+}
+setInterval(pollReplies, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pollReplies(); });
 function renderInq(animate = false) {
   // The map's filters and search apply here too; a card with no listing behind it always shows.
   const list = $('#inq-list'), all = inqItems(), items = all.filter((i) => !i.l || i.id === inqPeek || passes(i.l, true)), n = items.length, done = items.filter((i) => i.theirs.length).length, tours = items.filter((i) => i.tour).length;
@@ -2835,16 +2862,7 @@ async function load() {
       fetch('api/replies', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // answers to those (email / text), shown on the Inquiries tab
     ]);
     inquired = new Map((Array.isArray(inqRaw) ? inqRaw : []).filter((q) => q?.address).map((q) => [addrKey(q.address), q]));
-    replies = new Map();
-    const repOf = new Map(); // sender -> the address their other messages are about
-    for (const r of Array.isArray(repRaw) ? repRaw : []) if (r && r.address && typeof r.address === 'string' && typeof r.contact === 'string' && r.contact && !repOf.has(r.contact)) repOf.set(r.contact, r.address);
-    for (const r0 of Array.isArray(repRaw) ? repRaw : []) { // untrusted text: capped here, escaped when drawn
-      if (!r0 || typeof r0.address !== 'string' || typeof r0.text !== 'string') continue;
-      const r = { ...r0, address: r0.address || repOf.get(r0.contact) || '' };
-      const k = addrKey(r.address);
-      replies.set(k, [...(replies.get(k) || []), { address: r.address.slice(0, 200), from: String(r.from || '').slice(0, 80), date: String(r.date || '').slice(0, 40), via: r.via === 'text' ? 'text' : 'email', text: r.text.slice(0, 2000), tour: TOUR_RE.test(r.tour || '') ? r.tour : '', offer: TOUR_RE.test(r.offer || '') ? r.offer : '', me: r.me === true, link: MAIL_RE.test(r.link || '') ? r.link : '', contact: CONTACT_RE.test(r.contact || '') ? r.contact : '' }]);
-    }
-    replies.forEach((v) => v.sort((a, b) => (inqDate(b.date).getTime() || 0) - (inqDate(a.date).getTime() || 0)));
+    setReplies(repRaw);
     amen = am && typeof am === 'object' ? am : {};
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const next = toListings(await res.text());
