@@ -1582,7 +1582,7 @@ const INQ_NONE = { tour: 'Pick a date and time on a card to put it here.', visit
 function inqThreads(k, reps) {
   if (!reps.length) return '';
   const groups = new Map();
-  for (const r of reps) { const g = r.contact || r.from || r.via; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); }
+  for (const r of reps) { const g = (r.contact.includes('@') ? r.contact.toLowerCase() : r.contact.replace(/\D/g, '').slice(-10)) || r.from || r.via; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); }
   return `<div class="inq-reps">${[...groups.values()].map((ms) => {
     const h = ms.find((m) => !m.me) || ms[0], link = ms.find((m) => m.link)?.link, mail = h.contact.includes('@'), num = h.contact.replace(/[^\d+]/g, '');
     const rk = k + '|' + (h.contact || h.from || h.via);
@@ -1632,6 +1632,9 @@ $('#inq-list').addEventListener('input', (e) => {
   edits[t.dataset.vnote] = { ...edits[t.dataset.vnote], vnote: t.value };
   clearTimeout(vnoteT); vnoteT = setTimeout(() => store.set('edits', edits), 500);
 });
+const vnoteFlush = () => { if (vnoteT) { clearTimeout(vnoteT); vnoteT = 0; store.set('edits', edits); } };
+$('#inq-list').addEventListener('focusout', (e) => { if (e.target.closest('[data-vnote]')) vnoteFlush(); });
+addEventListener('pagehide', vnoteFlush);
 $('#inq-list').addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]'), more = e.target.closest('.inq-more'), star = e.target.closest('[data-star]');
   const fold = e.target.closest('[data-fold]'), acc = e.target.closest('[data-accept]');
@@ -1692,7 +1695,7 @@ inqCard.addEventListener('click', (e) => {
   if (e.target.closest('[data-onmap]')) { const id = inqCard.dataset.id; inqCard.hidden = true; return showListingOnMap(id); }
   if (e.target === inqCard || e.target.closest('[data-x]')) closeInqCard();
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !inqCard.hidden && lb.hidden && !cpopFor && !cmFor) closeInqCard(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !inqCard.hidden && lb.hidden && !cpopFor && !cmFor && !$('dialog[open]')) closeInqCard(); });
 $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.v !== prefs.view) { inqCard.hidden = true; showView(b.dataset.v); } });
 
 /* ---------- Editing (saved in this browser only, in ah.edits) ---------- */
@@ -1962,7 +1965,7 @@ function listingAt(t) {
   const pin = t.closest('.leaflet-marker-icon');
   if (pin) return [...markers].find(([, m]) => m.getElement() === pin)?.[0];
   if (t.closest('.leaflet-popup')) return [...markers].find(([, m]) => m.isPopupOpen())?.[0];
-  const id = t.closest('.row, .card, .mini, .inqrow')?.dataset.id;
+  const id = t.closest('.row, .card, .mini, .inqrow')?.dataset.id || t.closest('.inq-card .pop[data-lid]')?.dataset.lid;
   return id?.[0] === '~' ? undefined : id; // '~...': an inquiry with no listing on the site
 }
 const CM_SKIP = 'a, input, textarea, select, [contenteditable], .cmenu';
@@ -2191,6 +2194,8 @@ function setMine(id, on) {
     if (open) m.openPopup();
   }
   renderHeader(); renderList(); renderBoard(); renderMini(); syncMarkers(); // syncMarkers: the Mine/Bot switch or a filter may now hide it
+  if (prefs.view === 'inq') renderInq(true);
+  if (!inqCard.hidden && inqCard.dataset.id === id) openInqCard(id);
 }
 // Reviewed clears a StreetEasy flag on every device; Undo in the toast puts it back.
 function markReviewed(id, on) {
@@ -2701,11 +2706,11 @@ async function load() {
     ]);
     inquired = new Map((Array.isArray(inqRaw) ? inqRaw : []).filter((q) => q?.address).map((q) => [addrKey(q.address), q]));
     replies = new Map();
-    const repOf = {}; // sender -> the address their other messages are about
-    for (const r of Array.isArray(repRaw) ? repRaw : []) if (r && r.address && r.contact && typeof r.address === 'string') repOf[r.contact] ||= r.address;
+    const repOf = new Map(); // sender -> the address their other messages are about
+    for (const r of Array.isArray(repRaw) ? repRaw : []) if (r && r.address && typeof r.address === 'string' && typeof r.contact === 'string' && r.contact && !repOf.has(r.contact)) repOf.set(r.contact, r.address);
     for (const r0 of Array.isArray(repRaw) ? repRaw : []) { // untrusted text: capped here, escaped when drawn
       if (!r0 || typeof r0.address !== 'string' || typeof r0.text !== 'string') continue;
-      const r = { ...r0, address: r0.address || repOf[r0.contact] || '' };
+      const r = { ...r0, address: r0.address || repOf.get(r0.contact) || '' };
       const k = addrKey(r.address);
       replies.set(k, [...(replies.get(k) || []), { address: r.address.slice(0, 200), from: String(r.from || '').slice(0, 80), date: String(r.date || '').slice(0, 40), via: r.via === 'text' ? 'text' : 'email', text: r.text.slice(0, 2000), tour: TOUR_RE.test(r.tour || '') ? r.tour : '', offer: TOUR_RE.test(r.offer || '') ? r.offer : '', me: r.me === true, link: MAIL_RE.test(r.link || '') ? r.link : '', contact: CONTACT_RE.test(r.contact || '') ? r.contact : '' }]);
     }
