@@ -140,6 +140,7 @@ function refresh(l) {
     l.amWhy[k] = e != null ? 'set by you' : a?.why || '';
   }
   l.base.inq = inquired.has(addrKey(l.address)) ? 'Yes' : 'No'; l.inq = inqOf(l) ? 'Yes' : 'No'; // base = what the scan says, so picking it clears your override
+  l.base.star = 'No'; l.star = edits[l.id]?.star === 'Yes' ? 'Yes' : 'No'; // your star: places you visited and like
   l.guess = {};
   for (const k of SZ) {
     const e = edits[l.id]?.[k], g = e ? '' : guessSize(l.notes, k);
@@ -277,11 +278,12 @@ const trashIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" s
 const editBtn = (l) => `<button type="button" class="edit-btn" data-edit="${esc(l.id)}" aria-label="Edit listing">${pencil}</button>`;
 const fpIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 10h7M14 3v6h7M10 21v-6M14 15h7"/></svg>';
 const fpBtn = (l) => (planOf(l) ? `<button type="button" class="fp-btn" data-fp="${esc(l.id)}" aria-label="Floor plan: ${esc(l.address)}" title="Floor plan">${fpIcon}</button>` : '');
-const FLAGS = ['mine', 'dismissed', 'reviewed', 'backSeen', 'relistSeen', 'inq']; // not edits to the listing itself
+const FLAGS = ['mine', 'dismissed', 'reviewed', 'backSeen', 'relistSeen', 'inq', 'tour', 'star', 'vnote']; // not edits to the listing itself
 const isEdited = (l) => Object.entries(edits[l.id] || {}).some(([k, v]) => v != null && !FLAGS.includes(k));
 const edMark = (l) => (isEdited(l) ? '<span class="edmark" title="Reset edits in Edit listing" role="img" aria-label="Edited listing"></span>' : '');
 const aiChip = (l) => { const w = aiWhy(l); return w ? `<span class="aichip" title="${esc(w)}" role="img" aria-label="AI warning: ${esc(w)}">⚠ AI</span>` : ''; };
-const title = (l) => `${aiChip(l)}${esc(l.address)}${edMark(l)}`;
+const starMark = (l) => (l.star === 'Yes' ? '<span class="starmark" title="Starred by you" role="img" aria-label="Starred">★</span>' : '');
+const title = (l) => `${starMark(l)}${aiChip(l)}${esc(l.address)}${edMark(l)}`;
 // Off market: the price says so, or the computer's status check found it no longer for rent on Zillow (/api/status). Shown as a red X on the pin.
 let zstatus = {};
 // A relisted listing (l.relist: the same apartment back on Zillow under a new ID) goes by the new listing's status.
@@ -290,13 +292,16 @@ const relistTag = (l) => (l.relist && !isOff(l) ? `<span class="relisttag" title
 // Inquired: you messaged about this unit (StreetEasy / Zillow / Rennit confirmation emails, read by the daily scan into KV
 // "inquired"). Matched on street number + street + unit, so "1505 Gates Ave APT 1R" = "1505 Gates Avenue #1R".
 let inquired = new Map();
+const TOUR_RE = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/; // a tour time: YYYY-MM-DDTHH:MM, New York time
+const MAIL_RE = /^https:\/\/mail\.google\.com\/mail\/u\/0\/#all\/[0-9a-f]{8,20}$/; // the only link a reply may carry: its own Gmail thread
+const CONTACT_RE = /^(?:[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\+?\d[\d ().-]{6,18}\d)$/; // who replied: an email address or a phone number, nothing else
 let replies = new Map(); // addrKey -> replies to that inquiry (KV "replies"), newest first
 const ADDR_SUF = { avenue: 'ave', av: 'ave', street: 'st', place: 'pl', road: 'rd', boulevard: 'blvd', drive: 'dr', court: 'ct', lane: 'ln' };
 const addrKey = (a) => String(a || '').toLowerCase().split(',')[0].replace(/\b(apt|apartment|unit)\b\.?|#/g, ' # ').replace(/[^a-z0-9# ]/g, ' ')
   .split(/\s+/).filter(Boolean).map((w) => ADDR_SUF[w] || w).join(' ').replace(/ # /g, '#').replace(/#\s*$/, '');
 // Right-click "Inquired" (edits[id].inq = Yes / No) overrides what the scan found; unset follows the scan.
 const inqOf = (l) => { const m = edits[l.id]?.inq; return m === 'No' ? undefined : inquired.get(addrKey(l.address)) || (m === 'Yes' ? { manual: true } : undefined); };
-const inqTag = (l) => { const q = inqOf(l); return q ? `<span class="inqtag" title="${q.manual ? 'Marked inquired by you' : `You sent an inquiry${q.date ? ' on ' + esc(q.date) : ''}${q.site ? ' via ' + esc(q.site) : ''}`}">Inquired</span>` : ''; };
+const inqTag = (l) => { const q = inqOf(l); return q ? `<span class="inqtag" title="${q.manual ? 'Marked inquired by you' : `You sent an inquiry${q.date ? ' on ' + esc(q.date) : ''}${q.site ? ' via ' + esc(q.site) : ''}`}">${visited(l.id) ? 'Visited' : 'Inquired'}</span>` : ''; };
 const priceHtml = (l) => (l.price != null ? `<span class="price" data-ed="price">${esc(l.priceRaw)}</span>${isOff(l) ? '<span class="offtag">Off market</span>' : relistTag(l)}${inqTag(l)}` : `<span class="price off" data-ed="price">${esc(l.priceRaw || 'No price')}</span>${inqTag(l)}`);
 const bedbath = (l) => {
   const r = l.rooms != null ? `${l.rooms} bd` : l.roomsRaw ? esc(l.roomsRaw) : '';
@@ -402,7 +407,7 @@ function miniEl(l) {
   e.dataset.id = l.id;
   const p = photosOf(l);
   e.innerHTML = `<div class="ph ${p.length ? '' : 'none'}">${p.length ? `<img src="${thumb(p[0])}" alt="" loading="lazy" decoding="async">` : ''}</div>
-    <div><div class="t">${aiChip(l)}${esc(l.address)}${edMark(l)}</div><div class="s">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc" title="Found by the daily scan"></span>'}${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}${inqTag(l)}</div></div>`;
+    <div><div class="t">${starMark(l)}${aiChip(l)}${esc(l.address)}${edMark(l)}</div><div class="s">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc" title="Found by the daily scan"></span>'}${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}${inqTag(l)}</div></div>`;
   miniCache.set(l.id, e);
   return e;
 }
@@ -490,6 +495,7 @@ const matchesQuery = (l) => { if (!query.length) return true; const hay = `${l.a
 function passes(l) {
   const f = prefs.filters;
   return matchesQuery(l) && (!f.rooms.length || (l.rooms != null && l.rooms >= Number(f.rooms[0])))
+    && (!f.st?.length || l.star === 'Yes') // Starred only
     && (!f.pmax?.length || l.price == null || l.price <= Number(f.pmax[0])) // Max price; no price known: stays visible
     && (!f.mv.length || !l.move || l.move <= moveCut(f.mv[0])) // no date known: stays visible
     && (!f.iq?.length || !!inqOf(l) === (f.iq[0] === 'yes')) // Inquiry: Not yet / Inquired
@@ -563,7 +569,7 @@ function buildFilters() {
     // Yes/no filters: one button each, tapped through any -> yes (green tick) -> no (red cross) -> any.
     + `<div class="grp" role="group" aria-label="Yes or no">${tri('yard', 'Yes,No', 'Yard')}${[['private', 'Private'], ['shared', 'Shared']].map(([value, text]) =>
       `<button type="button" class="chip-btn" data-f="ys" data-v="${value}">${text}</button>`).join('')}</div><div class="grp" role="group" aria-label="Basement and inquiry">${tri('basement', 'Yes,No', 'Basement')}${tri('iq', 'yes,no', 'Inquired')}</div>`
-    + `<div class="grp"><button type="button" class="chip-btn" data-c="maybe" data-f="rv" data-v="on">⚠ To check</button><button type="button" class="chip-btn" data-f="rm" data-v="on">Removed</button><button type="button" class="chip-btn" data-f="dm" data-v="on">Dismissed</button></div>`
+    + `<div class="grp"><button type="button" class="chip-btn" data-c="maybe" data-f="st" data-v="on" title="Places you starred">★ Starred</button><button type="button" class="chip-btn" data-c="maybe" data-f="rv" data-v="on">⚠ To check</button><button type="button" class="chip-btn" data-f="rm" data-v="on">Removed</button><button type="button" class="chip-btn" data-f="dm" data-v="on">Dismissed</button></div>`
     + '<div class="grp"><button type="button" class="chip-btn clearf" data-clear>Clear all</button></div>'; // always there (dimmed with nothing on), so the row never shifts
   $$('.filters').forEach((el) => { el.innerHTML = html; });
   syncFilters();
@@ -575,7 +581,7 @@ for (const key of ['yard', 'basement']) {
 }
 prefs.filters.rooms ||= [];
 prefs.filters.mv = (prefs.filters.mv || []).filter((v) => moveOpts().includes(v)); // a saved month that has passed drops off
-prefs.filters.iq ||= []; prefs.filters.pmax ||= [];
+prefs.filters.iq ||= []; prefs.filters.pmax ||= []; prefs.filters.st ||= [];
 if (!Array.isArray(prefs.filters.src)) { const o = prefs.src; prefs.filters.src = o === 'mine' ? ['mine'] : o === 'bot' ? ['bot'] : o === 'all' ? ['bot', 'all'] : o === 'manny' ? ['manny'] : []; } // from the old map switch
 prefs.filters.ys ||= []; prefs.filters.pri ||= []; prefs.filters.rv ||= []; prefs.filters.rm ||= []; prefs.filters.dm ||= []; prefs.filters.nw ||= [];
 const syncFilters = () => {
@@ -1531,7 +1537,7 @@ function showView(v, first = false) {
 const inqOpen = store.get('inqopen', {}); // replies whose long text is expanded
 const INQ_IC = {
   email: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
-  text: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.4A8 8 0 1 1 21 12z"/></svg>',
+  text: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>',
 };
 const inqDate = (s) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); return m ? new Date(+m[1], m[2] - 1, +m[3]) : new Date(s || NaN); }; // a bare date is local, not UTC
 const inqWhen = (s, time) => { const d = inqDate(s); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString([], time ? { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric' }); };
@@ -1546,36 +1552,73 @@ function inqItems() {
   for (const q of inquired.values()) { const k = addrKey(q.address); if (!used.has(k) && !have.has(k)) add({ id: '~' + k, k, q, reps: replies.get(k) || [] }); } // no listing on the site
   for (const [k, reps] of replies) if (!used.has(k) && !have.has(k)) add({ id: '~' + k, k, q: {}, reps });
   const t = (s) => inqDate(s).getTime() || 0;
-  return items.sort((a, b) => !!b.reps.length - !!a.reps.length || (a.reps[0] && t(b.reps[0].date) - t(a.reps[0].date)) || t(b.q.date) - t(a.q.date));
+  for (const it of items) { it.tour = tourOf(it.id); it.stage = visited(it.id) ? 'visited' : it.tour ? 'tour' : it.reps.length ? 'replied' : 'sent'; }
+  // Each column has its own order. Tour set: soonest tour first. Visited: latest visit first. Replied: newest reply first. Sent: newest first.
+  const by = { tour: (x, y) => x.tour.localeCompare(y.tour), visited: (x, y) => y.tour.localeCompare(x.tour), replied: (x, y) => t(y.reps[0].date) - t(x.reps[0].date), sent: (x, y) => t(y.q.date) - t(x.q.date) };
+  const si = { sent: 0, replied: 1, tour: 2, visited: 3 };
+  return items.sort((x, y) => si[x.stage] - si[y.stage] || by[x.stage](x, y));
 }
-function inqRow({ id, l, k, q, reps }) {
+// Tour date and time (YYYY-MM-DDTHH:MM, your local time), set by you on the card; synced with your other edits.
+// A place that isn't a listing on the site keeps it under its address key ("~<address>").
+// It fills in by itself when a reply carries the agreed time (its "tour" field, set by whoever reads the messages); your own pick wins,
+// and clearing a filled-in one stores "none" so it stays cleared.
+const autoTour = (id) => { const l = anyById(id), k = l ? addrKey(l.address) : id.slice(1); return (replies.get(k) || []).map((r) => r.tour).filter(Boolean).sort().pop() || ''; };
+const tourOf = (id) => { const e = edits[id]?.tour; return TOUR_RE.test(e || '') ? e : e === 'none' ? '' : autoTour(id); };
+const nowLocal = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+const visited = (id) => { const t = tourOf(id); return !!t && t < nowLocal(); }; // the tour time has passed
+function setTour(id, v) {
+  if (!v && autoTour(id)) v = 'none';
+  const l = anyById(id);
+  if (l) return saveEdits(l, { tour: v });
+  edits[id] = { ...edits[id], tour: v };
+  store.set('edits', edits);
+  renderInq(true);
+}
+const INQ_COLS = [['sent', 'Sent'], ['replied', 'Replied'], ['tour', 'Tour set'], ['visited', 'Visited']];
+const INQ_NONE = { tour: 'Pick a date and time on a card to put it here.', visited: 'A place moves here once its tour time has passed.' };
+function inqRow({ id, l, k, q, reps, tour }) {
   const site = q.site || (l?.manny ? 'Manny' : /streeteasy/i.test(l?.link) ? 'StreetEasy' : /zillow/i.test(l?.link) ? 'Zillow' : '');
   const sent = q.manual ? 'Marked by you' : q.date ? 'Sent ' + inqWhen(q.date) : '';
   const meta = [l && `<span class="inq-pr">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc"></span>'}${esc(l.priceRaw || '—')}</span>`, site && esc(site), sent && esc(sent)].filter(Boolean).join('<span class="dot">·</span>');
   const addr = esc(l?.address || q.address || reps[0]?.address || '(no address)');
   return `<div class="inqrow" data-id="${esc(id)}"><div class="inq-top">${l ? `<button type="button" class="inq-addr" data-go="${esc(id)}" title="Show on the map">${addr}</button>` : `<span class="inq-addr">${addr}</span>`}`
-    + `<span class="inq-pill${reps.length ? ' rep' : ''}">${reps.length ? 'Replied' + (reps.length > 1 ? ' · ' + reps.length : '') : 'Sent'}</span></div><div class="inq-meta">${meta}</div>`
-    + (reps.length ? `<div class="inq-reps">${reps.map((r) => `<div class="inq-rep"><div class="inq-rh">${INQ_IC[r.via]}<b>${esc(r.from || 'Unknown sender')}</b><span>${r.via === 'text' ? 'Text' : 'Email'}</span><time>${esc(inqWhen(r.date, true))}</time></div>`
+    + `${l ? `<button type="button" class="inq-star" data-star="${esc(id)}" aria-pressed="${l.star === 'Yes'}" aria-label="Star this place" title="Star: places you visited and like">★</button>` : ''}</div><div class="inq-meta">${meta}</div>`
+    + `<label class="inq-tour${tour ? ' on' : ''}"><span>Tour</span><input type="datetime-local" data-tour="${esc(id)}" value="${esc(tour)}" aria-label="Tour date and time"></label>`
+    + (visited(id) ? `<textarea class="inq-note" data-vnote="${esc(id)}" rows="2" maxlength="4000" placeholder="Notes from your visit" aria-label="Notes from your visit">${esc(edits[id]?.vnote || '')}</textarea>` : '')
+    + (reps.length ? `<div class="inq-reps">${reps.map((r) => `<div class="inq-rep"><div class="inq-rh">${INQ_IC[r.via]}<b>${esc(r.from || 'Unknown sender')}</b>${r.contact ? `<a class="inq-ct" href="${r.contact.includes('@') ? 'mailto:' : 'tel:'}${esc(r.contact.includes('@') ? r.contact : r.contact.replace(/[^\d+]/g, ''))}">${esc(r.contact)}</a>` : `<span>${r.via === 'text' ? 'Text' : 'Email'}</span>`}<time>${esc(inqWhen(r.date, true))}</time>${r.link ? `<a class="inq-open" href="${esc(r.link)}" target="_blank" rel="noopener">Open email</a>` : ''}</div>`
       + `<div class="inq-tx" data-rk="${esc(k + '|' + r.date + '|' + r.text.length + r.text.slice(0, 20))}">${esc(r.text)}</div><button type="button" class="inq-more hid" aria-expanded="false">More</button></div>`).join('')}</div>` : '') + '</div>';
 }
 // "More" shows only where the text is cut off at 3 lines.
 const inqFit = () => $$('#inq-list .inq-tx:not(.open)').forEach((tx) => tx.nextElementSibling.classList.toggle('hid', tx.scrollHeight <= tx.clientHeight + 1));
 function renderInq(animate = false) {
-  const list = $('#inq-list'), items = inqItems(), n = items.length, done = items.filter((i) => i.reps.length).length;
-  $('#inq-count').textContent = n ? `${n} ${n === 1 ? 'inquiry' : 'inquiries'} · ${done} replied` : '';
+  const list = $('#inq-list'), items = inqItems(), n = items.length, done = items.filter((i) => i.reps.length).length, tours = items.filter((i) => i.tour).length;
+  $('#inq-count').textContent = n ? `${n} ${n === 1 ? 'inquiry' : 'inquiries'} · ${done} replied · ${tours} ${tours === 1 ? 'tour' : 'tours'} set` : '';
   const empty = $('#inq-empty');
   empty.hidden = n > 0 || loading;
   empty.innerHTML = 'No inquiries yet.<br>Places you message show up here with their replies. To mark one yourself, right-click it (or long-press on a phone) and pick <b>Inquired: Yes</b>.';
+  if (list.contains(document.activeElement) && document.activeElement.matches('textarea')) return; // typing a visit note: leave the cards alone
   const build = () => {
-    list.innerHTML = items.map(inqRow).join('');
+    // One column per stage. A card moves on by itself: a reply puts it under Replied, a tour date and time under Tour set.
+    list.hidden = !n;
+    list.innerHTML = INQ_COLS.map(([st, name]) => { const its = items.filter((i) => i.stage === st); return `<section class="inq-col" data-st="${st}" aria-label="${name}"><h3>${name} <span class="badge">${its.length}</span></h3><div class="inq-stack">${its.map(inqRow).join('') || `<p class="inq-none">${INQ_NONE[st] || 'Nothing here.'}</p>`}</div></section>`; }).join('');
     $$('.inq-tx', list).forEach((tx) => { if (!inqOpen[tx.dataset.rk]) return; tx.classList.add('open'); const b = tx.nextElementSibling; b.textContent = 'Less'; b.setAttribute('aria-expanded', 'true'); b.classList.remove('hid'); });
     inqFit();
   };
   if (animate) flip(list, build); else build();
 }
 addEventListener('resize', () => { if (prefs.view === 'inq') inqFit(); });
+$('#inq-list').addEventListener('change', (e) => { const i = e.target.closest('[data-tour]'); if (i) { i.blur(); setTour(i.dataset.tour, i.value); } });
+// Visit notes save as you type (synced with your other edits); the card isn't rebuilt, so the cursor stays put.
+let vnoteT = 0;
+$('#inq-list').addEventListener('input', (e) => {
+  const t = e.target.closest('[data-vnote]');
+  if (!t) return;
+  edits[t.dataset.vnote] = { ...edits[t.dataset.vnote], vnote: t.value };
+  clearTimeout(vnoteT); vnoteT = setTimeout(() => store.set('edits', edits), 500);
+});
 $('#inq-list').addEventListener('click', (e) => {
-  const go = e.target.closest('[data-go]'), more = e.target.closest('.inq-more');
+  const go = e.target.closest('[data-go]'), more = e.target.closest('.inq-more'), star = e.target.closest('[data-star]');
+  if (star) { const l = anyById(star.dataset.star); if (l) saveEdits(l, { star: l.star === 'Yes' ? 'No' : 'Yes' }); return; }
   if (go) return showListingOnMap(go.dataset.go);
   if (!more) return;
   const tx = more.previousElementSibling, open = !tx.classList.contains('open'), from = tx.offsetHeight;
@@ -1652,7 +1695,7 @@ function patchEl(e, l) {
     else if (!cur && n) { let at = pr; while (at.nextElementSibling?.matches('.offtag, .relisttag')) at = at.nextElementSibling; at.after(n); n.animate([{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: EASE }); }
     else if (cur && n) cur.title = n.title;
   }
-  const t2 = $('.t', e); if (t2) t2.innerHTML = `${aiChip(l)}${esc(l.address)}${edMark(l)}`;
+  const t2 = $('.t', e); if (t2) t2.innerHTML = `${starMark(l)}${aiChip(l)}${esc(l.address)}${edMark(l)}`;
   const d = $('.dotc', e); if (d) d.outerHTML = priDot(l.pri);
 }
 // Update this listing everywhere, then re-apply sort/filter/grouping (FLIP animates any move).
@@ -1794,7 +1837,7 @@ document.addEventListener('pointerup', (e) => {
 /* Context menu: right-click (or ~500ms touch long-press) on a pin, mini row, list row or board card.
    Every dropdown option in one place; picks save immediately and update in place; the menu stays open. */
 const SIZES = ['Big', 'Med', 'Small', 'N/A'], YNM = ['Yes', 'Maybe', 'No'];
-const CM = [['pri', 'Priority', [...PRI, ''], (v) => v || 'Untagged'], ['inq', 'Inquired', ['Yes', 'No']], ['yard', 'Yard', YNM], ['shared', 'Shared yard', ['Yes', 'No', ''], (v) => v || 'Auto'], ['ysize', 'Yard size', SIZES], ['basement', 'Basement', YNM], ['bsize', 'Basement size', SIZES], ['lsize', 'Living room size', SIZES], ['dw', 'Dishwasher', ['Yes', 'No', ''], (v) => v || 'Not sure'], ['wd', 'Washer/dryer', ['Yes', 'No', ''], (v) => v || 'Not sure']];
+const CM = [['pri', 'Priority', [...PRI, ''], (v) => v || 'Untagged'], ['star', 'Starred', ['Yes', 'No']], ['inq', 'Inquired', ['Yes', 'No']], ['yard', 'Yard', YNM], ['shared', 'Shared yard', ['Yes', 'No', ''], (v) => v || 'Auto'], ['ysize', 'Yard size', SIZES], ['basement', 'Basement', YNM], ['bsize', 'Basement size', SIZES], ['lsize', 'Living room size', SIZES], ['dw', 'Dishwasher', ['Yes', 'No', ''], (v) => v || 'Not sure'], ['wd', 'Washer/dryer', ['Yes', 'No', ''], (v) => v || 'Not sure']];
 const cmenu = document.createElement('div');
 cmenu.className = 'cmenu'; cmenu.hidden = true; cmenu.setAttribute('role', 'menu');
 document.body.appendChild(cmenu);
@@ -2603,7 +2646,7 @@ async function load() {
     for (const r of Array.isArray(repRaw) ? repRaw : []) { // untrusted text: capped here, escaped when drawn
       if (!r || typeof r.address !== 'string' || typeof r.text !== 'string') continue;
       const k = addrKey(r.address);
-      replies.set(k, [...(replies.get(k) || []), { address: r.address.slice(0, 200), from: String(r.from || '').slice(0, 80), date: String(r.date || '').slice(0, 40), via: r.via === 'text' ? 'text' : 'email', text: r.text.slice(0, 2000) }]);
+      replies.set(k, [...(replies.get(k) || []), { address: r.address.slice(0, 200), from: String(r.from || '').slice(0, 80), date: String(r.date || '').slice(0, 40), via: r.via === 'text' ? 'text' : 'email', text: r.text.slice(0, 2000), tour: TOUR_RE.test(r.tour || '') ? r.tour : '', link: MAIL_RE.test(r.link || '') ? r.link : '', contact: CONTACT_RE.test(r.contact || '') ? r.contact : '' }]);
     }
     replies.forEach((v) => v.sort((a, b) => (inqDate(b.date).getTime() || 0) - (inqDate(a.date).getTime() || 0)));
     amen = am && typeof am === 'object' ? am : {};
