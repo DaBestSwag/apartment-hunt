@@ -940,6 +940,7 @@ button.inq-addr:hover { color: var(--accent); }
 .inq-gh .badge { margin-left: auto; }
 .inq-grp[data-grp="need"] .inq-gh span:first-of-type { color: var(--yes-t); }
 .inq-grp[data-grp="follow"] .inq-gh span:first-of-type { color: var(--maybe-t); }
+.inq-rd { background: var(--fill); font-weight: 600; color: var(--muted); } .inq-rd button { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text); }
 .inq-gl { overflow: hidden; }
 .inq-grp:not(.open):not(.closing) .inq-gl { display: none; }
 @media (pointer: coarse) { .inq-gh { min-height: 44px; } }
