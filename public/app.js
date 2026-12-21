@@ -1708,7 +1708,7 @@ function inqRow({ id, l, k, q, reps, tour, offer }) {
   return `<div class="inqrow${f ? ' folded' : ''}" data-id="${esc(id)}"><div class="inq-top"><button type="button" class="inq-fold" data-fold="${esc(id)}" aria-expanded="${!f}" aria-label="Collapse or expand this place">${CHEV}</button>${ph}<div class="inq-hd">`
     + `${l ? `<button type="button" class="inq-addr" data-go="${esc(id)}" title="Open this listing">${addr}</button>` : `<span class="inq-addr">${addr}</span>`}<div class="inq-meta">${meta}</div></div>`
     + `${l ? `<button type="button" class="inq-star" data-star="${esc(id)}" aria-pressed="${l.star === 'Yes'}" aria-label="Star this place" title="Star: places you visited and like">★</button>` : ''}</div>`
-    + `<label class="inq-tour${tour ? ' on' : ''}"><span>Tour</span><input type="datetime-local" data-tour="${esc(id)}" value="${esc(tour)}" aria-label="Tour date and time"></label><div class="inq-body">`
+    + `<label class="inq-tour${tour ? ' on' : ''}"><span>Tour</span><input type="datetime-local" data-tour="${esc(id)}" value="${esc(tour)}" aria-label="Tour date and time"><button type="button" class="inq-tclr" data-tourclr="${esc(id)}" aria-label="Remove the tour date" title="Remove the tour date"${tour ? '' : ' tabindex="-1"'}>&times;</button></label><div class="inq-body">`
     + (offer ? `<div class="inq-offer"><span>Pending tour · ${esc(inqWhen(offer, true))}</span><button type="button" data-accept="${esc(id)}" data-v="${esc(offer)}" title="You agreed to this time: move the card to Tour set">Set</button></div>` : '')
     + (tour ? inqQs(id, l) + `<textarea class="inq-note" data-vnote="${esc(id)}" rows="2" maxlength="4000" placeholder="Notes from your visit" aria-label="Notes from your visit">${esc(edits[id]?.vnote || '')}</textarea>` : '')
     + inqThreads(k, reps) + '</div></div>';
@@ -1793,6 +1793,8 @@ $('#inq-list').addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]'), more = e.target.closest('.inq-more'), star = e.target.closest('[data-star]');
   const fold = e.target.closest('[data-fold]'), acc = e.target.closest('[data-accept]'), ph = e.target.closest('.inq-ph[data-lb]'), qh = e.target.closest('.inq-qh');
   if (acc) return setTour(acc.dataset.accept, acc.dataset.v);
+  const clr = e.target.closest('[data-tourclr]');
+  if (clr) { e.preventDefault(); return setTour(clr.dataset.tourclr, ''); } // the x beside the tour date: no tour (a date found in a message stays off too)
   const gh = e.target.closest('.inq-gh');
   if (gh) { // Replied subgroups: fold or open; remembered
     const box = gh.closest('.inq-grp'), gl = $('.inq-gl', box), open = !box.classList.contains('open'), from = gl.offsetHeight;

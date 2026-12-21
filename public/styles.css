@@ -942,3 +942,9 @@ button.inq-addr:hover { color: var(--accent); }
 .inq-gl { overflow: hidden; }
 .inq-grp:not(.open):not(.closing) .inq-gl { display: none; }
 @media (pointer: coarse) { .inq-gh { min-height: 44px; } }
+
+/* x beside the tour date removes it; always takes its room so the field never shifts, only shows when a tour is set. */
+.inq-tclr { flex: none; width: 34px; height: 34px; border: 0; border-radius: 10px; background: var(--fill); color: var(--muted); font: 600 18px/1 var(--font); cursor: pointer; visibility: hidden; opacity: 0; transition: opacity .2s var(--ease); }
+.inq-tour.on .inq-tclr { visibility: visible; opacity: 1; }
+.inq-tclr:hover { color: var(--text); }
+@media (pointer: coarse) { .inq-tclr { width: 44px; height: 44px; } }
