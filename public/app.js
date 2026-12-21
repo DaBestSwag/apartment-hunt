@@ -1768,6 +1768,7 @@ function setFuDone(id, v) {
 function inqGroups(its) {
   return INQ_GRPS.map(([g, name]) => {
     const mine = its.filter((i) => inqGrp(i) === g), open = !inqOpen['gshut|' + g];
+    if (g === 'follow' && !mine.length) return ''; // Follow up? only shows when something needs a nudge
     return `<div class="inq-grp${open ? ' open' : ''}" data-grp="${g}"><button type="button" class="inq-gh" aria-expanded="${open}">${CHEV}<span>${name}</span><span class="badge">${mine.length}</span></button>`
       + `<div class="inq-gl"><div class="inq-stack">${mine.map((i) => (g === 'follow' ? fuRow(i) : inqRow(i))).join('') || '<p class="inq-none">Nothing here.</p>'}</div></div></div>`;
   }).join('');
