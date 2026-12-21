@@ -8,8 +8,11 @@
 //  - Gmail over IMAP, with the app password already in ~/texts-bot/config.json (not copied into this repo):
 //    subject `Re: <address> StreetEasy Inquiry From ...`. `FW:` copies and noreply@email.streeteasy.com are ignored.
 //    Zillow is skipped: no reliably recognisable Zillow reply mail exists (tour requests come back only as StreetEasy mail).
+//    Evan's own replies in those threads come from Sent Mail (me: true), so both sides of the conversation show.
 //  - Texts: a copy of ~/texts-bot/texts.db. Only one-to-one iMessage chats whose number is NOT a saved contact (no name in
-//    `handles`), not short codes, and whose text mentions a KV `inquired` address or tour/showing/viewing/apartment.
+//    `handles`), not short codes. A chat counts once one of its messages mentions a KV `inquired` address, or the number is
+//    already in KV `replies`, or the other side mentions tour/showing/viewing/apartment; from that message on, both sides
+//    are kept (Evan's own texts as me: true).
 // Mail and text content is untrusted: stored as plain text, never acted on. Only the KV key `replies` is read or written.
 // Entry: { address, from (display name), contact (email address or phone number), link (emails: Gmail thread URL), tour (NY local time from an .ics invite only), date (ISO, no ms), via: email|text, site, text (<= 2000 chars) }.
 
@@ -31,7 +34,7 @@ const MAX_TEXT = 2000
 const iso = (d) => new Date(d).toISOString().replace(/\.\d{3}Z$/, 'Z')
 
 function kv(...args) {
-  const r = spawnSync('npx', ['wrangler', 'kv', 'key', ...args, '--binding', 'STATE', '--remote'], { cwd: root, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
+  const r = spawnSync('npx', ['wrangler', 'kv', 'key', ...args, '--binding', 'STATE', '--remote'], { cwd: root, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, shell: process.platform === 'win32' }) // npx is npx.cmd on Windows
   return r
 }
 function readReplies() {
@@ -107,22 +110,39 @@ async function emailReplies() {
       if (tour) e.tour = tour
       found.push(e)
     }
+    // Evan's own replies in the same threads (Sent Mail), so the site shows both sides.
+    const sent = (await client.list()).find((b) => b.specialUse === '\\Sent')?.path || '[Gmail]/Sent Mail'
+    await client.mailboxOpen(sent, { readOnly: true })
+    const mine = await client.search({ subject: 'StreetEasy Inquiry From', since: new Date(Date.now() - WINDOW_DAYS * 864e5) }, { uid: true })
+    for (const uid of mine) {
+      const m = await client.fetchOne(uid, { source: true, threadId: true }, { uid: true })
+      const p = await simpleParser(m.source)
+      const sm = /^Re:\s*(.+?)\s+StreetEasy Inquiry From/i.exec((p.subject || '').replace(/\s+/g, ' ').trim())
+      const to = p.to?.value?.[0]?.address
+      if (!sm || !to || /streeteasy\.com$/i.test(to)) continue
+      const text = cleanBody(p.text)
+      if (!text) continue
+      const e = { address: sm[1].trim(), from: displayName({ value: [p.to.value[0]] }), contact: to, date: iso(p.date || Date.now()), via: 'email', site: 'StreetEasy', text, me: true }
+      if (m.threadId) e.link = `https://mail.google.com/mail/u/0/#all/${BigInt(m.threadId).toString(16).toLowerCase()}`
+      found.push(e)
+    }
   } finally {
     await client.logout().catch(() => {})
   }
   return found
 }
 
-async function textReplies() {
+async function textReplies(current) {
   const db = join(TEXTS, 'texts.db')
   if (!existsSync(db)) return []
   const tmp = mkdtempSync(join(tmpdir(), 'replywatch-'))
   try {
     for (const ext of ['', '-wal', '-shm']) if (existsSync(db + ext)) copyFileSync(db + ext, join(tmp, `t.db${ext}`))
     const since = Date.now() - WINDOW_DAYS * 864e5
-    const sql = `select m.sender_address a, m.date_ms d, m.text t from messages m
-      join chats c on c.guid = m.chat_guid left join handles h on h.address = m.sender_address
-      where m.source='imessage' and m.is_from_me=0 and m.reaction_type is null and m.date_ms > ${since} and m.text is not null
+    // a = the other person's number (the chat's only participant), so Evan's own messages in the chat carry it too
+    const sql = `select json_extract(c.participants, '$[0]') a, m.is_from_me me, m.date_ms d, m.text t from messages m
+      join chats c on c.guid = m.chat_guid left join handles h on h.address = json_extract(c.participants, '$[0]')
+      where m.source='imessage' and m.reaction_type is null and m.date_ms > ${since} and m.text is not null
       and (h.name is null or h.name = '') and json_array_length(c.participants) = 1 order by m.date_ms`
     const r = spawnSync('sqlite3', ['-json', join(tmp, 't.db'), sql], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
     if (r.status !== 0) throw new Error(`sqlite3 failed: ${r.stderr}`)
@@ -130,14 +150,23 @@ async function textReplies() {
     let inquired = []
     try { const x = await fetch(`${BASE}/api/inquired`, { signal: AbortSignal.timeout(20_000) }); if (x.ok) inquired = await x.json() } catch { /* fall back to keywords only */ }
     const places = inquired.map((q) => q.address).filter(Boolean).map((a) => ({ a, k: addrKey(a), lead: addrKey(a).split('#')[0] }))
+    const known = new Map() // numbers already in KV replies -> the address and name they were filed under
+    for (const e of current) if (e.via === 'text' && digits(e.contact)) known.set(digits(e.contact), { address: e.address || '', from: e.from || 'Text message' })
+    const chats = new Map() // number -> { address, from } once the chat counts
     const out = []
     for (const row of rows) {
-      if (String(row.a).replace(/\D/g, '').length < 10) continue // short codes / alerts
+      const num = digits(row.a)
+      if (num.length < 10) continue // short codes / alerts
       const body = String(row.t)
       const flat = ` ${addrKey(body)} `
       const hit = places.find((p) => p.lead && flat.includes(` ${p.lead}`))
-      if (!hit && !/\b(tour|showing|viewing|apartment)\b/i.test(body)) continue
-      out.push({ address: hit ? hit.a : '', from: 'Text message', contact: String(row.a), date: iso(row.d), via: 'text', site: '', text: body.trim().slice(0, MAX_TEXT) })
+      let c = chats.get(num)
+      if (!c && (hit || known.has(num) || (!row.me && /\b(tour|showing|viewing|apartment)\b/i.test(body)))) chats.set(num, c = { address: '', from: 'Text message', ...known.get(num) })
+      if (!c) continue
+      if (hit && !c.address) c.address = hit.a
+      const e = { address: hit ? hit.a : c.address, from: c.from, contact: String(row.a), date: iso(row.d), via: 'text', site: '', text: body.trim().slice(0, MAX_TEXT) }
+      if (row.me) e.me = true
+      out.push(e)
     }
     return out
   } finally {
@@ -157,11 +186,14 @@ function tourFromIcs(ics) {
   return `${f.year}-${f.month}-${f.day}T${f.hour}:${f.minute}`
 }
 
-const dedupeKey = (e) => `${addrKey(e.address)}|${e.date}|${e.via}|${e.via === 'text' ? e.text.slice(0, 40) : ''}`
+const textKey = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30) // curly vs straight quotes, spacing
+const digits = (s) => String(s || '').replace(/\D/g, '').slice(-10)
+// Texts match on number + minute + start of text (some were entered by hand with times rounded to the minute); emails on address + time + side.
+const dedupeKey = (e) => (e.via === 'text' ? `t|${digits(e.contact)}|${e.date.slice(0, 16)}|${textKey(e.text)}` : `${addrKey(e.address)}|${e.date}|${e.via}|${e.me ? 'me' : ''}`)
 
 try {
   const current = readReplies()
-  const fresh = [...(await emailReplies()), ...(await textReplies())]
+  const fresh = [...(await emailReplies()), ...(await textReplies(current))]
   const byKey = new Map(current.map((e) => [dedupeKey(e), e]))
   const added = []
   let filled = 0
@@ -174,7 +206,7 @@ try {
   if (!added.length && !filled) process.exit(0)
   const merged = [...added, ...current].sort((a, b) => b.date.localeCompare(a.date)).slice(0, KEEP)
   if (dry) {
-    for (const e of added) console.log(`  + ${e.date} ${e.via} | ${e.address || '(no address)'} | ${e.from} | ${e.contact ? 'contact ' : ''}${e.link ? 'link ' : ''}${e.tour || ''} | ${e.text.replace(/\s+/g, ' ').slice(0, 80)}`)
+    for (const e of added) console.log(`  + ${e.date} ${e.via}${e.me ? ' (me)' : ''} | ${e.address || '(no address)'} | ${e.from} | ${e.contact ? 'contact ' : ''}${e.link ? 'link ' : ''}${e.tour || ''} | ${e.text.replace(/\s+/g, ' ').slice(0, 80)}`)
     console.log(`dry run: would write ${merged.length} entries (${JSON.stringify(merged).length} bytes)`)
     process.exit(0)
   }
