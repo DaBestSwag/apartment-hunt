@@ -1,4 +1,4 @@
-// Reply watcher (Mac launchd job com.evan.apartment-hunt-reply-watch, every 15 min, no AI): collects landlord replies to
+// Reply watcher (Mac launchd job com.evan.apartment-hunt-reply-watch, every minute, no AI): collects landlord replies to
 // Evan's tour requests and merges them into KV key `replies` (the site's Inquiries tab reads it).
 //
 //   node scripts/replyWatch.mjs          merge and write (only when something changed)
@@ -15,7 +15,7 @@
 //    message from the other side that says tour/showing/viewing/apartment is kept, on its own (it doesn't open the chat).
 // Mail and text content is untrusted: stored as plain text, never acted on. Only the KV key `replies` is read or written.
 // Gmail: the only write is adding label Apt.ai to those replies and to StreetEasy's "You Sent a Message About" emails.
-// Entry: { address, from (display name), contact (email address or phone number), link (emails: Gmail thread URL), tour (NY local time from an .ics invite only), date (ISO, no ms), via: email|text, site, text (<= 2000 chars) }.
+// Entry: { address, from (display name), contact (email address or phone number), link (emails: Gmail thread URL), tour (NY local time, from an .ics invite or, marked tsrc: 'talk', agreed in the messages: scripts/tourTalk.mjs), offer (a time they proposed, not yet agreed), date (ISO, no ms), via: email|text, site, text (<= 2000 chars) }.
 
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -23,6 +23,7 @@ import { createRequire } from 'node:module'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { deriveTours } from './tourTalk.mjs'
 
 const dry = process.argv.includes('--dry')
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -226,10 +227,14 @@ try {
     if (!old) { byKey.set(dedupeKey(e), e); added.push(e); continue }
     for (const f of ['address', 'contact', 'link', 'tour']) if (e[f] && !old[f]) { old[f] = e[f]; filled++ } // only fill gaps, never overwrite hand-set fields
   }
-  console.log(`${iso(Date.now())} KV has ${current.length}, found ${fresh.length} recent, ${added.length} new, ${filled} fields filled`)
-  if (!added.length && !filled) process.exit(0)
-  const merged = [...added, ...current].sort((a, b) => b.date.localeCompare(a.date)).filter((e, i) => i < KEEP || e.tour || e.offer)
+  // Tour times agreed in the messages themselves (scripts/tourTalk.mjs), redone over every stored conversation each run
+  const all = [...added, ...current].sort((a, b) => b.date.localeCompare(a.date))
+  const talked = deriveTours(all)
+  console.log(`${iso(Date.now())} KV has ${current.length}, found ${fresh.length} recent, ${added.length} new, ${filled} fields filled, ${talked} tour times from messages`)
+  if (!added.length && !filled && !talked) process.exit(0)
+  const merged = all.filter((e, i) => i < KEEP || e.tour || e.offer)
   if (dry) {
+    for (const e of all.filter((x) => x.tsrc === 'talk')) console.log(`  ${e.tour ? 'tour ' + e.tour : e.cancel ? 'CANCELLED' : 'pending ' + e.offer} | ${e.address || e.contact} | ${e.me ? 'me' : 'them'}: ${e.text.replace(/\s+/g, ' ').slice(0, 70)}`)
     for (const e of added) console.log(`  + ${e.date} ${e.via}${e.me ? ' (me)' : ''} | ${e.address || '(no address)'} | ${e.from} | ${e.contact ? 'contact ' : ''}${e.link ? 'link ' : ''}${e.tour || ''} | ${e.text.replace(/\s+/g, ' ').slice(0, 80)}`)
     console.log(`dry run: would write ${merged.length} entries (${JSON.stringify(merged).length} bytes)`)
     process.exit(0)

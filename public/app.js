@@ -1631,7 +1631,7 @@ function inqItems() {
 // A place that isn't a listing on the site keeps it under its address key ("~<address>").
 // It fills in by itself when a reply carries the agreed time (its "tour" field, set by whoever reads the messages); your own pick wins,
 // and clearing a filled-in one stores "none" so it stays cleared.
-const autoTour = (id) => { const l = anyById(id), k = l ? addrKey(l.address) : id.slice(1); return (replies.get(k) || []).map((r) => r.tour).filter(Boolean).sort().pop() || ''; };
+const autoTour = (id) => { const l = anyById(id), k = l ? addrKey(l.address) : id.slice(1); const r = (replies.get(k) || []).find((x) => x.tour || x.cancel); return r?.tour || ''; }; // the newest message with a time or a call-off decides (a reschedule can be earlier)
 const tourOf = (id) => { const e = edits[id]?.tour; return TOUR_RE.test(e || '') ? e : e === 'none' ? '' : autoTour(id); };
 const nowLocal = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 const visited = (id) => { const t = tourOf(id); return !!t && t < nowLocal(); }; // the tour time has passed
@@ -1753,7 +1753,7 @@ function setReplies(repRaw) {
     if (!r0 || typeof r0.address !== 'string' || typeof r0.text !== 'string') continue;
     const r = { ...r0, address: r0.address || repOf.get(r0.contact) || '' };
     const k = addrKey(r.address);
-    replies.set(k, [...(replies.get(k) || []), { address: r.address.slice(0, 200), from: String(r.from || '').slice(0, 80), date: String(r.date || '').slice(0, 40), via: r.via === 'text' ? 'text' : 'email', text: r.text.slice(0, 2000), tour: TOUR_RE.test(r.tour || '') ? r.tour : '', offer: TOUR_RE.test(r.offer || '') ? r.offer : '', me: r.me === true, link: MAIL_RE.test(r.link || '') ? r.link : '', contact: CONTACT_RE.test(r.contact || '') ? r.contact : '' }]);
+    replies.set(k, [...(replies.get(k) || []), { address: r.address.slice(0, 200), from: String(r.from || '').slice(0, 80), date: String(r.date || '').slice(0, 40), via: r.via === 'text' ? 'text' : 'email', text: r.text.slice(0, 2000), tour: TOUR_RE.test(r.tour || '') ? r.tour : '', offer: TOUR_RE.test(r.offer || '') ? r.offer : '', cancel: r.cancel === true, me: r.me === true, link: MAIL_RE.test(r.link || '') ? r.link : '', contact: CONTACT_RE.test(r.contact || '') ? r.contact : '' }]);
   }
   replies.forEach((v) => v.sort((a, b) => (inqDate(b.date).getTime() || 0) - (inqDate(a.date).getTime() || 0)));
 }
