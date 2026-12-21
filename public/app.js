@@ -958,11 +958,28 @@ function popupHtml(l) {
   if (!isMine(l)) { // a bot find: its dropdowns work (edits stay if you add it), plus Dismiss / Add to my list
     return `<div class="pop bot" data-lid="${esc(l.id)}">${popPhotos(l)}<h4>${esc(l.address)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
     <div class="sub miline">${priChip(l)}<span class="botlbl">${l.manny ? 'From Manny' : l.saved ? 'From your StreetEasy saves' : 'Found by daily scan'}</span>${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}${seNote(l)}
-    <div class="pfoot">${listingLinks(l)}${fpBtn(l)}${isRemoved(l) ? restoreBtn(l) : `<button type="button" class="unadopt" data-dismiss="${esc(l.id)}" title="Hide this find">Dismiss</button><button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button>`}</div></div>`;
+    ${inqGoBtn(l)}<div class="pfoot">${listingLinks(l)}${fpBtn(l)}${isRemoved(l) ? restoreBtn(l) : `<button type="button" class="unadopt" data-dismiss="${esc(l.id)}" title="Hide this find">Dismiss</button><button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button>`}</div></div>`;
   }
   return `<div class="pop" data-lid="${esc(l.id)}">${popPhotos(l)}<h4 data-ed="address">${title(l)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
-    <div class="sub miline">${priChip(l)}${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${notesHtml(l)}<div class="pfoot">${listingLinks(l)}${isRemoved(l) ? restoreBtn(l) : `<button type="button" class="edit-btn rm-btn" data-remove="${esc(l.id)}" aria-label="Remove this listing" title="Remove this listing">${trashIcon}</button>`}${fpBtn(l)}${editBtn(l)}</div></div>`;
+    <div class="sub miline">${priChip(l)}${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${notesHtml(l)}${inqGoBtn(l)}<div class="pfoot">${listingLinks(l)}${isRemoved(l) ? restoreBtn(l) : `<button type="button" class="edit-btn rm-btn" data-remove="${esc(l.id)}" aria-label="Remove this listing" title="Remove this listing">${trashIcon}</button>`}${fpBtn(l)}${editBtn(l)}</div></div>`;
 }
+// "Open in Inquiries": on a map card for a place you inquired about (or that replied). Hidden on the Inquiries tab's own card.
+const inqGoBtn = (l) => (prefs.view !== 'inq' && (inqOf(l) || replies.has(addrKey(l.address)))
+  ? `<button type="button" class="inq-go" data-inqgo="${esc(l.id)}">${INQ_IC.email.replace('width="13" height="13"', 'width="15" height="15"')}Open in Inquiries</button>` : '');
+let inqPeek = null; // a card the filters would hide, shown anyway after "Open in Inquiries"
+function goToInq(id) {
+  map?.closePopup(); inqPeek = id;
+  if (inqFold[id] === 1 || (inqFold[id] == null && phoneMQ.matches)) { inqFold[id] = 0; store.set('inqfold', inqFold); } // open the card you came for
+  if (prefs.view !== 'inq') showView('inq'); else renderInq();
+  setTimeout(() => {
+    const row = $(`.inqrow[data-id="${CSS.escape(id)}"]`);
+    if (!row) return;
+    row.scrollIntoView({ behavior: 'smooth', block: row.offsetHeight > innerHeight * .6 ? 'start' : 'center', inline: 'start' });
+    row.animate([{ boxShadow: '0 0 0 0 transparent' }, { boxShadow: '0 0 0 3px var(--accent)', offset: .25 }, { boxShadow: '0 0 0 3px var(--accent)', offset: .75 }, { boxShadow: '0 0 0 0 transparent' }],
+      { duration: 1400, delay: 250, easing: EASE });
+  }, 320);
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-inqgo]'); if (b) { e.stopPropagation(); goToInq(b.dataset.inqgo); } });
 function wirePopup(el) {
   $$('.ph[data-lb]', el).forEach((p) => p.addEventListener('click', (ev) => { ev.stopPropagation(); wireLb(p); }));
   $$('.pcar', el).forEach(wireCarousel);
@@ -1632,7 +1649,7 @@ function inqRow({ id, l, k, q, reps, tour, offer }) {
 const inqFit = () => $$('#inq-list .inq-rep:not(.open)').forEach((b) => { const tx = $('.inq-tx', b); $('.inq-more', b).classList.toggle('hid', +b.dataset.n < 2 && tx.scrollHeight <= tx.clientHeight + 1); });
 function renderInq(animate = false) {
   // The map's filters and search apply here too; a card with no listing behind it always shows.
-  const list = $('#inq-list'), all = inqItems(), items = all.filter((i) => !i.l || passes(i.l)), n = items.length, done = items.filter((i) => i.theirs.length).length, tours = items.filter((i) => i.tour).length;
+  const list = $('#inq-list'), all = inqItems(), items = all.filter((i) => !i.l || i.id === inqPeek || passes(i.l)), n = items.length, done = items.filter((i) => i.theirs.length).length, tours = items.filter((i) => i.tour).length;
   $('#inq-count').textContent = all.length ? `${n < all.length ? `${n} of ${all.length}` : n} ${all.length === 1 ? 'inquiry' : 'inquiries'} · ${done} replied · ${tours} ${tours === 1 ? 'tour' : 'tours'} set` : '';
   const empty = $('#inq-empty');
   empty.hidden = n > 0 || loading;
