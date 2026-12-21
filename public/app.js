@@ -1513,7 +1513,7 @@ function showView(v, first = false) {
   setSeg($('#tabs'), 'v', v);
   const next = $('#view-' + v), prev = shownView && shownView !== v ? $('#view-' + shownView) : null;
   const enter = () => {
-    document.body.classList.toggle('mapmode', v === 'map');
+    document.body.classList.toggle('mapmode', v === 'map'); document.body.classList.toggle('inqmode', v === 'inq');
     next.hidden = false;
     // Map work first, then the fade, so the fade never starts on a busy frame. Pins are rebuilt only if something changed while the map was hidden
     // (rebuilding all of them on every switch made them pop in again and re-zoomed the map).

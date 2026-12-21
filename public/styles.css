@@ -786,7 +786,7 @@ body.mapmode main { padding-bottom: 16px; }
 .histbar svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 /* Phone: the bottom sheet owns the bottom edge, so undo / redo float at the top right, under + Place; hidden while the sheet is pulled all the way up */
 @media (max-width: 860px) { .histbar { bottom: auto; top: calc(var(--bar-h) + 52px); right: 10px; } .histbar button { width: 36px; height: 36px; } }
-@media (max-width: 860px) { .histbar { transition: opacity .2s var(--ease), transform .25s var(--ease); } body.sheet-full .histbar { opacity: 0; transform: scale(.85); pointer-events: none; } }
+@media (max-width: 860px) { .histbar { transition: opacity .2s var(--ease), transform .25s var(--ease); } body.sheet-full .histbar, body.inqmode .histbar { opacity: 0; transform: scale(.85); pointer-events: none; } }
 /* Smoothness: rows off screen skip layout and paint until scrolled near, so switching tabs, collapsing the map list and
    opening the phone sheet don't lay out 40-60 listings in one frame. "auto" remembers each row's real height once seen. */
 #view-list .row { content-visibility: auto; contain-intrinsic-size: auto 150px; }
