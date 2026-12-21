@@ -26,4 +26,6 @@ StreetEasy first; Zillow only when StreetEasy doesn't have the listing or its fo
 
 ## Message
 
-Hi, I'm very interested in this apartment and would love to schedule a tour. I'm flexible on timing, so evenings and weekends work best. Is it still available? Thank you!
+Evan's wording (2026-12-20). `<Agency>` = the brokerage shown under "Listed by" on the listing (e.g. SERHANT). No brokerage shown: use "Hey there!" instead of the first sentence. No tour date/time unless Evan gives one.
+
+Hey <Agency> Team! I'm very interested in this listing. During weekdays work best for me but pretty available in general. Looking forward to scheduling a visit soon!
