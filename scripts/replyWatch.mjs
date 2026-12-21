@@ -224,7 +224,7 @@ try {
   for (const e of fresh) {
     const old = byKey.get(dedupeKey(e))
     if (!old) { byKey.set(dedupeKey(e), e); added.push(e); continue }
-    for (const f of ['contact', 'link', 'tour']) if (e[f] && !old[f]) { old[f] = e[f]; filled++ } // only fill gaps, never overwrite hand-set fields
+    for (const f of ['address', 'contact', 'link', 'tour']) if (e[f] && !old[f]) { old[f] = e[f]; filled++ } // only fill gaps, never overwrite hand-set fields
   }
   console.log(`${iso(Date.now())} KV has ${current.length}, found ${fresh.length} recent, ${added.length} new, ${filled} fields filled`)
   if (!added.length && !filled) process.exit(0)
