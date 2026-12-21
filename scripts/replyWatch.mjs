@@ -11,8 +11,8 @@
 //    Evan's own replies in those threads come from Sent Mail (me: true), so both sides of the conversation show.
 //  - Texts: a copy of ~/texts-bot/texts.db. Only one-to-one iMessage chats whose number is NOT a saved contact (no name in
 //    `handles`), not short codes. A chat counts once one of its messages mentions a KV `inquired` address, or the number is
-//    already in KV `replies`, or the other side mentions tour/showing/viewing/apartment; from that message on, both sides
-//    are kept (Evan's own texts as me: true).
+//    already in KV `replies`; from that message on, both sides are kept (Evan's own texts as me: true). Before that, only a
+//    message from the other side that says tour/showing/viewing/apartment is kept, on its own (it doesn't open the chat).
 // Mail and text content is untrusted: stored as plain text, never acted on. Only the KV key `replies` is read or written.
 // Entry: { address, from (display name), contact (email address or phone number), link (emails: Gmail thread URL), tour (NY local time from an .ics invite only), date (ISO, no ms), via: email|text, site, text (<= 2000 chars) }.
 
@@ -28,7 +28,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const BASE = 'https://apartment-hunt.evanhaacke.workers.dev'
 const TEXTS = join(homedir(), 'texts-bot')
 const WINDOW_DAYS = 21
-const KEEP = 200
+const KEEP = 800 // both sides of every chat now count; entries with a tour or offer are never trimmed
 const MAX_TEXT = 2000
 
 const iso = (d) => new Date(d).toISOString().replace(/\.\d{3}Z$/, 'Z')
@@ -151,7 +151,14 @@ async function textReplies(current) {
     try { const x = await fetch(`${BASE}/api/inquired`, { signal: AbortSignal.timeout(20_000) }); if (x.ok) inquired = await x.json() } catch { /* fall back to keywords only */ }
     const places = inquired.map((q) => q.address).filter(Boolean).map((a) => ({ a, k: addrKey(a), lead: addrKey(a).split('#')[0] }))
     const known = new Map() // numbers already in KV replies -> the address and name they were filed under
-    for (const e of current) if (e.via === 'text' && digits(e.contact)) known.set(digits(e.contact), { address: e.address || '', from: e.from || 'Text message' })
+    for (const e of current) { // any entry's place and name, preferring a real one over blank / generic
+      const d = digits(e.contact)
+      if (e.via !== 'text' || !d) continue
+      const k = known.get(d) || { address: '', from: 'Text message' }
+      if (!k.address && e.address) k.address = e.address
+      if (k.from === 'Text message' && e.from) k.from = e.from
+      known.set(d, k)
+    }
     const chats = new Map() // number -> { address, from } once the chat counts
     const out = []
     for (const row of rows) {
@@ -161,8 +168,11 @@ async function textReplies(current) {
       const flat = ` ${addrKey(body)} `
       const hit = places.find((p) => p.lead && flat.includes(` ${p.lead}`))
       let c = chats.get(num)
-      if (!c && (hit || known.has(num) || (!row.me && /\b(tour|showing|viewing|apartment)\b/i.test(body)))) chats.set(num, c = { address: '', from: 'Text message', ...known.get(num) })
-      if (!c) continue
+      if (!c && (hit || known.has(num))) chats.set(num, c = { address: '', from: 'Text message', ...known.get(num) })
+      if (!c) { // not tied to a place yet: keep only their message that's about a viewing, nothing else from the chat
+        if (!row.me && /\b(tour|showing|viewing|apartment)\b/i.test(body)) out.push({ address: '', from: 'Text message', contact: String(row.a), date: iso(row.d), via: 'text', site: '', text: body.trim().slice(0, MAX_TEXT) })
+        continue
+      }
       if (hit && !c.address) c.address = hit.a
       const e = { address: hit ? hit.a : c.address, from: c.from, contact: String(row.a), date: iso(row.d), via: 'text', site: '', text: body.trim().slice(0, MAX_TEXT) }
       if (row.me) e.me = true
@@ -204,7 +214,7 @@ try {
   }
   console.log(`${iso(Date.now())} KV has ${current.length}, found ${fresh.length} recent, ${added.length} new, ${filled} fields filled`)
   if (!added.length && !filled) process.exit(0)
-  const merged = [...added, ...current].sort((a, b) => b.date.localeCompare(a.date)).slice(0, KEEP)
+  const merged = [...added, ...current].sort((a, b) => b.date.localeCompare(a.date)).filter((e, i) => i < KEEP || e.tour || e.offer)
   if (dry) {
     for (const e of added) console.log(`  + ${e.date} ${e.via}${e.me ? ' (me)' : ''} | ${e.address || '(no address)'} | ${e.from} | ${e.contact ? 'contact ' : ''}${e.link ? 'link ' : ''}${e.tour || ''} | ${e.text.replace(/\s+/g, ' ').slice(0, 80)}`)
     console.log(`dry run: would write ${merged.length} entries (${JSON.stringify(merged).length} bytes)`)

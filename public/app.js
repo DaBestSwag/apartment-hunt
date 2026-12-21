@@ -531,13 +531,13 @@ const VAL = { Yes: 2, Maybe: 1, No: 0 };
 // Search box (map list and List view share it): every word typed must appear in the address, notes or price.
 let query = [];
 const matchesQuery = (l) => { if (!query.length) return true; const hay = `${l.address} ${l.notes || ''} ${l.priceRaw || ''} ${l.price || ''}`.toLowerCase().replace(/[#,]/g, ''); return query.every((w) => hay.includes(w)); };
-function passes(l) {
+function passes(l, inq = false) { // inq: the Inquiries tab, where the Inquiry filter doesn't apply (its chip is hidden there)
   const f = prefs.filters;
   return matchesQuery(l) && (!f.rooms.length || (l.rooms != null && l.rooms >= Number(f.rooms[0])))
     && (!f.st?.length || l.star === 'Yes') // Starred only
     && (!f.pmax?.length || l.price == null || l.price <= Number(f.pmax[0])) // Max price; no price known: stays visible
     && (!f.mv.length || !l.move || l.move <= moveCut(f.mv[0])) // no date known: stays visible
-    && (!f.iq?.length || !!inqOf(l) === (f.iq[0] === 'yes')) // Inquiry: Not yet / Inquired
+    && (inq || !f.iq?.length || !!inqOf(l) === (f.iq[0] === 'yes')) // Inquiry: Not yet / Inquired
     && (!f.yard.length || f.yard.includes(l.yard)) && (!f.basement.length || f.basement.includes(l.basement)) && (!f.pri.length || f.pri.includes(l.pri || 'Untagged'))
     && (!f.ys?.length || l.sharedOn === (f.ys[0] === 'shared'))
     && (!f.rv?.length || needsCheck(l)) && (!f.nw?.length || isMine(l) || isNew(l)); // New only: hides bot finds you've seen, never your own
@@ -649,7 +649,7 @@ $$('.filters').forEach((el) => el.addEventListener('click', (e) => {
     if (b.dataset.tri) { const [y, n] = b.dataset.tri.split(','), next = !a.length ? y : a[0] === y ? n : null; a.length = 0; if (next) a.push(next); } // any -> yes -> no -> any
     else if (b.dataset.f === 'rooms' || b.dataset.f === 'ys' || b.dataset.f === 'mv' || b.dataset.f === 'iq') { a.length = 0; if (i < 0) a.push(b.dataset.v); } else i < 0 ? a.push(b.dataset.v) : a.splice(i, 1);
   }
-  store.set('filters', prefs.filters);
+  store.set('filters', prefs.filters); inqPeek = null; // a filter you pick applies to the card you jumped to as well
   syncFilters(); renderList(); renderInq(true);
   if (b.dataset.f === 'src' || b.dataset.clear != null) { map?.closePopup(); renderMap(true); } else { renderMini(); syncMarkers(); }
 }));
@@ -658,13 +658,13 @@ $$('.filters').forEach((el) => el.addEventListener('change', (e) => {
   const s = e.target.closest('.fsel');
   if (!s) return;
   prefs.filters[s.dataset.f] = s.value ? [s.value] : [];
-  store.set('filters', prefs.filters);
+  store.set('filters', prefs.filters); inqPeek = null;
   syncFilters(); renderList(); renderMini(); syncMarkers(); renderInq(true);
 }));
 $$('.lsearch input').forEach((inp, _, all) => inp.addEventListener('input', () => {
   query = inp.value.toLowerCase().replace(/[#,$]/g, '').split(/\s+/).filter(Boolean);
   all.forEach((o) => { if (o !== inp) o.value = inp.value; });
-  syncFilters(); renderList(); renderMini(); syncMarkers(); renderInq();
+  inqPeek = null; syncFilters(); renderList(); renderMini(); syncMarkers(); renderInq();
 }));
 // The map's list gets the same sort controls as the List view; one saved sort drives both.
 $('#map-sort-chips').innerHTML = $('#sort-chips').innerHTML;
@@ -1573,6 +1573,7 @@ new ResizeObserver(() => { if (phoneMQ.matches && !sheetDrag && sheetLayout()) {
 /* ---------- View switching ---------- */
 let shownView = null;
 function showView(v, first = false) {
+  if (v !== 'inq') inqPeek = null;
   prefs.view = v; store.set('view', v);
   setSeg($('#tabs'), 'v', v);
   const next = $('#view-' + v), prev = shownView && shownView !== v ? $('#view-' + shownView) : null;
@@ -1689,7 +1690,7 @@ function inqRow({ id, l, k, q, reps, tour, offer }) {
 const inqFit = () => $$('#inq-list .inq-rep:not(.open)').forEach((b) => { const tx = $('.inq-tx', b); $('.inq-more', b).classList.toggle('hid', +b.dataset.n < 2 && tx.scrollHeight <= tx.clientHeight + 1); });
 function renderInq(animate = false) {
   // The map's filters and search apply here too; a card with no listing behind it always shows.
-  const list = $('#inq-list'), all = inqItems(), items = all.filter((i) => !i.l || i.id === inqPeek || passes(i.l)), n = items.length, done = items.filter((i) => i.theirs.length).length, tours = items.filter((i) => i.tour).length;
+  const list = $('#inq-list'), all = inqItems(), items = all.filter((i) => !i.l || i.id === inqPeek || passes(i.l, true)), n = items.length, done = items.filter((i) => i.theirs.length).length, tours = items.filter((i) => i.tour).length;
   $('#inq-count').textContent = all.length ? `${n < all.length ? `${n} of ${all.length}` : n} ${all.length === 1 ? 'inquiry' : 'inquiries'} · ${done} replied · ${tours} ${tours === 1 ? 'tour' : 'tours'} set` : '';
   const empty = $('#inq-empty');
   empty.hidden = n > 0 || loading;
