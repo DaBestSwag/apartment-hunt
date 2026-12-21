@@ -14,6 +14,7 @@
 //    already in KV `replies`; from that message on, both sides are kept (Evan's own texts as me: true). Before that, only a
 //    message from the other side that says tour/showing/viewing/apartment is kept, on its own (it doesn't open the chat).
 // Mail and text content is untrusted: stored as plain text, never acted on. Only the KV key `replies` is read or written.
+// Gmail: the only write is adding label Apt.ai to those replies and to StreetEasy's "You Sent a Message About" emails.
 // Entry: { address, from (display name), contact (email address or phone number), link (emails: Gmail thread URL), tour (NY local time from an .ics invite only), date (ISO, no ms), via: email|text, site, text (<= 2000 chars) }.
 
 import { spawnSync } from 'node:child_process'
@@ -30,6 +31,7 @@ const TEXTS = join(homedir(), 'texts-bot')
 const WINDOW_DAYS = 21
 const KEEP = 800 // both sides of every chat now count; entries with a tour or offer are never trimmed
 const MAX_TEXT = 2000
+const LABEL = 'Apt.ai'
 
 const iso = (d) => new Date(d).toISOString().replace(/\.\d{3}Z$/, 'Z')
 
@@ -90,8 +92,10 @@ async function emailReplies() {
   const found = []
   await client.connect()
   try {
-    await client.mailboxOpen('INBOX', { readOnly: true })
-    const uids = await client.search({ subject: 'StreetEasy Inquiry From', since: new Date(Date.now() - WINDOW_DAYS * 864e5) }, { uid: true })
+    await client.mailboxOpen('INBOX', { readOnly: dry }) // writable only to add the Apt.ai label
+    const since = new Date(Date.now() - WINDOW_DAYS * 864e5)
+    const toLabel = [] // replies + StreetEasy "You Sent a Message About" confirmations get Gmail label Apt.ai (Evan, 2026-12-21)
+    const uids = await client.search({ subject: 'StreetEasy Inquiry From', since }, { uid: true })
     for (const uid of uids) {
       const m = await client.fetchOne(uid, { source: true, threadId: true }, { uid: true })
       const p = await simpleParser(m.source)
@@ -99,6 +103,7 @@ async function emailReplies() {
       const sm = /^Re:\s*(.+?)\s+StreetEasy Inquiry From/i.exec(subj)
       if (!sm) continue // FW: copies and anything else
       if (/noreply@email\.streeteasy\.com/i.test(p.from?.value?.[0]?.address || '')) continue
+      toLabel.push(uid)
       const text = cleanBody(p.text)
       if (!text) continue
       const e = { address: sm[1].trim(), from: displayName(p.from), date: iso(p.date || Date.now()), via: 'email', site: 'StreetEasy', text }
@@ -110,6 +115,12 @@ async function emailReplies() {
       if (tour) e.tour = tour
       found.push(e)
     }
+    const confirms = await client.search({ from: 'noreply@email.streeteasy.com', subject: 'You Sent a Message About', since }, { uid: true })
+    toLabel.push(...confirms)
+    if (toLabel.length && !dry) {
+      // Gmail label via X-GM-LABELS; adding one that's already there is a no-op. A failure here never blocks the replies.
+      await client.messageFlagsAdd(toLabel, [LABEL], { uid: true, useLabels: true }).catch((err) => console.error('Apt.ai label failed:', err.message))
+    } else if (dry) console.log(`would label ${toLabel.length} inbox messages ${LABEL}`)
     // Evan's own replies in the same threads (Sent Mail), so the site shows both sides.
     const sent = (await client.list()).find((b) => b.specialUse === '\\Sent')?.path || '[Gmail]/Sent Mail'
     await client.mailboxOpen(sent, { readOnly: true })
