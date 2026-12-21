@@ -316,7 +316,7 @@ const trashIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" s
 const editBtn = (l) => `<button type="button" class="edit-btn" data-edit="${esc(l.id)}" aria-label="Edit listing">${pencil}</button>`;
 const fpIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 10h7M14 3v6h7M10 21v-6M14 15h7"/></svg>';
 const fpBtn = (l) => (planOf(l) ? `<button type="button" class="fp-btn" data-fp="${esc(l.id)}" aria-label="Floor plan: ${esc(l.address)}" title="Floor plan">${fpIcon}</button>` : '');
-const FLAGS = ['mine', 'dismissed', 'reviewed', 'backSeen', 'relistSeen', 'inq', 'tour', 'star', 'vnote', 'vq']; // not edits to the listing itself
+const FLAGS = ['mine', 'dismissed', 'reviewed', 'backSeen', 'relistSeen', 'inq', 'tour', 'star', 'vnote', 'vq', 'fuDone']; // not edits to the listing itself
 const isEdited = (l) => Object.entries(edits[l.id] || {}).some(([k, v]) => v != null && !FLAGS.includes(k));
 const edMark = (l) => (isEdited(l) ? '<span class="edmark" title="Reset edits in Edit listing" role="img" aria-label="Edited listing"></span>' : '');
 const aiChip = (l) => { const w = aiWhy(l); return w ? `<span class="aichip" title="${esc(w)}" role="img" aria-label="AI warning: ${esc(w)}">⚠ AI</span>` : ''; };
@@ -1742,13 +1742,34 @@ async function pollReplies() {
 }
 setInterval(pollReplies, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) pollReplies(); });
-// Replied splits in two, each foldable (remembered): Response needed (their message is the newest) and Responded (yours is).
-const INQ_GRPS = [['need', 'Response needed'], ['done', 'Responded']];
+// Replied splits in three, each foldable (remembered): Response needed (their message is the newest), Follow up? (yours is, and
+// they haven't answered in over a day) and Responded (yours is). Dismiss on a Follow up? card moves it to Responded until you
+// send them something new (it remembers which message of yours it was dismissed on).
+const INQ_GRPS = [['need', 'Response needed'], ['follow', 'Follow up?'], ['done', 'Responded']];
+const FU_MS = 864e5;
+function inqGrp(i) {
+  const r = i.reps[0];
+  if (!r) return 'done';
+  if (!r.me) return 'need';
+  return Date.now() - inqDate(r.date).getTime() > FU_MS && edits[i.id]?.fuDone !== r.date ? 'follow' : 'done';
+}
+function fuRow(i) {
+  const days = Math.floor((Date.now() - inqDate(i.reps[0].date).getTime()) / FU_MS);
+  const bar = `<div class="inq-offer inq-fu"><span>No reply in ${days} ${days === 1 ? 'day' : 'days'}</span><button type="button" data-fudone="${esc(i.id)}" data-v="${esc(i.reps[0].date)}" title="Move it back to Responded">Dismiss</button></div>`;
+  return inqRow(i).replace('<div class="inq-body">', '<div class="inq-body">' + bar);
+}
+function setFuDone(id, v) {
+  const l = anyById(id);
+  if (l) return saveEdits(l, { fuDone: v });
+  edits[id] = { ...edits[id], fuDone: v };
+  store.set('edits', edits);
+  renderInq(true);
+}
 function inqGroups(its) {
   return INQ_GRPS.map(([g, name]) => {
-    const mine = its.filter((i) => (i.reps[0] && !i.reps[0].me ? 'need' : 'done') === g), open = !inqOpen['gshut|' + g];
+    const mine = its.filter((i) => inqGrp(i) === g), open = !inqOpen['gshut|' + g];
     return `<div class="inq-grp${open ? ' open' : ''}" data-grp="${g}"><button type="button" class="inq-gh" aria-expanded="${open}">${CHEV}<span>${name}</span><span class="badge">${mine.length}</span></button>`
-      + `<div class="inq-gl"><div class="inq-stack">${mine.map(inqRow).join('') || '<p class="inq-none">Nothing here.</p>'}</div></div></div>`;
+      + `<div class="inq-gl"><div class="inq-stack">${mine.map((i) => (g === 'follow' ? fuRow(i) : inqRow(i))).join('') || '<p class="inq-none">Nothing here.</p>'}</div></div></div>`;
   }).join('');
 }
 function renderInq(animate = false) {
@@ -1793,6 +1814,8 @@ $('#inq-list').addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]'), more = e.target.closest('.inq-more'), star = e.target.closest('[data-star]');
   const fold = e.target.closest('[data-fold]'), acc = e.target.closest('[data-accept]'), ph = e.target.closest('.inq-ph[data-lb]'), qh = e.target.closest('.inq-qh');
   if (acc) return setTour(acc.dataset.accept, acc.dataset.v);
+  const fu = e.target.closest('[data-fudone]');
+  if (fu) return setFuDone(fu.dataset.fudone, fu.dataset.v);
   const clr = e.target.closest('[data-tourclr]');
   if (clr) { e.preventDefault(); return setTour(clr.dataset.tourclr, ''); } // the x beside the tour date: no tour (a date found in a message stays off too)
   const gh = e.target.closest('.inq-gh');
