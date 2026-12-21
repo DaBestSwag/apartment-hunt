@@ -33,6 +33,7 @@ let listings = [];
 let bots = []; // the daily scan's finds (/api/bot) not on your list yet: square pins on the map only
 let alls = []; // Bot all: every match of the scan's search (/api/bot-all), unjudged, not yours, not dismissed; small dots, only under Bot all
 let allsGone = []; // Bot all matches you dismissed: hidden everywhere (not under the Dismissed filter); kept only so Undo can bring one back
+let peek = null; // a listing opened from the Inquiries tab that the Show / filters would hide: shown on the map anyway until a reload
 const keepShown = new Set(); // finds you added to your list while looking at Bot filtered / Bot all: they stay on that map until a reload
 let removed = []; // your removed listings + dismissed bot finds (edits[id].dismissed); shown only under the Removed filter, where Restore brings them back
 let extra = {};
@@ -138,6 +139,7 @@ function refresh(l) {
     l.base[k] = a?.v || ''; l[k] = e ?? l.base[k];
     l.amWhy[k] = e != null ? 'set by you' : a?.why || '';
   }
+  l.base.inq = inquired.has(addrKey(l.address)) ? 'Yes' : 'No'; l.inq = inqOf(l) ? 'Yes' : 'No'; // base = what the scan says, so picking it clears your override
   l.guess = {};
   for (const k of SZ) {
     const e = edits[l.id]?.[k], g = e ? '' : guessSize(l.notes, k);
@@ -275,7 +277,7 @@ const trashIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" s
 const editBtn = (l) => `<button type="button" class="edit-btn" data-edit="${esc(l.id)}" aria-label="Edit listing">${pencil}</button>`;
 const fpIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 10h7M14 3v6h7M10 21v-6M14 15h7"/></svg>';
 const fpBtn = (l) => (planOf(l) ? `<button type="button" class="fp-btn" data-fp="${esc(l.id)}" aria-label="Floor plan: ${esc(l.address)}" title="Floor plan">${fpIcon}</button>` : '');
-const FLAGS = ['mine', 'dismissed', 'reviewed', 'backSeen', 'relistSeen']; // not edits to the listing itself
+const FLAGS = ['mine', 'dismissed', 'reviewed', 'backSeen', 'relistSeen', 'inq']; // not edits to the listing itself
 const isEdited = (l) => Object.entries(edits[l.id] || {}).some(([k, v]) => v != null && !FLAGS.includes(k));
 const edMark = (l) => (isEdited(l) ? '<span class="edmark" title="Reset edits in Edit listing" role="img" aria-label="Edited listing"></span>' : '');
 const aiChip = (l) => { const w = aiWhy(l); return w ? `<span class="aichip" title="${esc(w)}" role="img" aria-label="AI warning: ${esc(w)}">⚠ AI</span>` : ''; };
@@ -288,11 +290,13 @@ const relistTag = (l) => (l.relist && !isOff(l) ? `<span class="relisttag" title
 // Inquired: you messaged about this unit (StreetEasy / Zillow / Rennit confirmation emails, read by the daily scan into KV
 // "inquired"). Matched on street number + street + unit, so "1505 Gates Ave APT 1R" = "1505 Gates Avenue #1R".
 let inquired = new Map();
+let replies = new Map(); // addrKey -> replies to that inquiry (KV "replies"), newest first
 const ADDR_SUF = { avenue: 'ave', av: 'ave', street: 'st', place: 'pl', road: 'rd', boulevard: 'blvd', drive: 'dr', court: 'ct', lane: 'ln' };
 const addrKey = (a) => String(a || '').toLowerCase().split(',')[0].replace(/\b(apt|apartment|unit)\b\.?|#/g, ' # ').replace(/[^a-z0-9# ]/g, ' ')
   .split(/\s+/).filter(Boolean).map((w) => ADDR_SUF[w] || w).join(' ').replace(/ # /g, '#').replace(/#\s*$/, '');
-const inqOf = (l) => inquired.get(addrKey(l.address));
-const inqTag = (l) => { const q = inqOf(l); return q ? `<span class="inqtag" title="You sent an inquiry${q.date ? ' on ' + esc(q.date) : ''}${q.site ? ' via ' + esc(q.site) : ''}">Inquired</span>` : ''; };
+// Right-click "Inquired" (edits[id].inq = Yes / No) overrides what the scan found; unset follows the scan.
+const inqOf = (l) => { const m = edits[l.id]?.inq; return m === 'No' ? undefined : inquired.get(addrKey(l.address)) || (m === 'Yes' ? { manual: true } : undefined); };
+const inqTag = (l) => { const q = inqOf(l); return q ? `<span class="inqtag" title="${q.manual ? 'Marked inquired by you' : `You sent an inquiry${q.date ? ' on ' + esc(q.date) : ''}${q.site ? ' via ' + esc(q.site) : ''}`}">Inquired</span>` : ''; };
 const priceHtml = (l) => (l.price != null ? `<span class="price" data-ed="price">${esc(l.priceRaw)}</span>${isOff(l) ? '<span class="offtag">Off market</span>' : relistTag(l)}${inqTag(l)}` : `<span class="price off" data-ed="price">${esc(l.priceRaw || 'No price')}</span>${inqTag(l)}`);
 const bedbath = (l) => {
   const r = l.rooms != null ? `${l.rooms} bd` : l.roomsRaw ? esc(l.roomsRaw) : '';
@@ -1055,8 +1059,9 @@ const srcOn = (k) => { const s = prefs.filters.src; return !s.length || s.includ
 const srcSet = () => (rmOn() ? rmPool() : [
   ...(srcOn('mine') ? listings : kept()), ...(srcOn('bot') ? bots : []),
   ...alls.filter((l) => (l.manny ? srcOn('manny') : srcOn('all'))),
+  ...(peek ? [peek] : []),
 ]);
-const shownOnMap = () => srcSet().filter(passes);
+const shownOnMap = () => [...new Set(srcSet())].filter((l) => l === peek || passes(l));
 function ensureMap() {
   if (map) return;
   // Slower, finer zoom: default wheel is 60px per level, which jumps too fast on trackpads/mice.
@@ -1368,11 +1373,10 @@ mapList.addEventListener('pointerout', (e) => {
   const row = e.target.closest('.mini');
   if (e.pointerType === 'mouse' && row && !row.contains(e.relatedTarget)) clearTimeout(miniHoverTimer);
 });
-mapList.addEventListener('click', (e) => {
-  const b = e.target.closest('.mini');
-  if (!b) return;
-  const m = markers.get(b.dataset.id);
-  if (!m) return;
+mapList.addEventListener('click', (e) => { const b = e.target.closest('.mini'); if (b) flyToListing(b.dataset.id); });
+function flyToListing(id) {
+  const m = markers.get(id);
+  if (!m) return false;
   clearTimeout(miniHoverTimer);
   cancelMiniClick?.();
   if (phoneMQ.matches) sheetGo('peek');
@@ -1380,7 +1384,7 @@ mapList.addEventListener('click', (e) => {
   // Open once the fly-to settles, so Leaflet can pan the whole popup into view (opening mid-flight left its top cut off).
   const open = () => {
     cancelMiniClick();
-    if (markers.get(b.dataset.id) === m && prefs.view === 'map') openListingPopup(m);
+    if (markers.get(id) === m && prefs.view === 'map') openListingPopup(m);
   };
   const timer = setTimeout(open, 1000);
   cancelMiniClick = () => {
@@ -1388,8 +1392,9 @@ mapList.addEventListener('click', (e) => {
     cancelMiniClick = null;
   };
   map.once('moveend', open);
-  selectMini(b.dataset.id);
-});
+  selectMini(id);
+  return true;
+}
 
 /* Geocode listings the build-time file doesn't know about (max 1 request/second, cached) */
 let geoBusy = false;
@@ -1513,6 +1518,7 @@ function showView(v, first = false) {
     // Map work first, then the fade, so the fade never starts on a busy frame. Pins are rebuilt only if something changed while the map was hidden
     // (rebuilding all of them on every switch made them pop in again and re-zoomed the map).
     if (v === 'board') renderBoard();
+    if (v === 'inq') renderInq();
     if (v === 'map') { const fresh = !map; ensureMap(); sheetInit(); if (fresh || mapStale) renderMap(); else { renderMini(); syncMarkers(); } layoutPills(); setTimeout(() => map.invalidateSize(), 0); }
     if (!first) next.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
   };
@@ -1520,6 +1526,73 @@ function showView(v, first = false) {
   if (prev) {
     prev.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: EASE }).onfinish = () => { prev.hidden = true; enter(); };
   } else enter();
+}
+/* ---------- Inquiries tab: every place you inquired about, with the replies under it ---------- */
+const inqOpen = store.get('inqopen', {}); // replies whose long text is expanded
+const INQ_IC = {
+  email: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+  text: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.4A8 8 0 1 1 21 12z"/></svg>',
+};
+const inqDate = (s) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ''); return m ? new Date(+m[1], m[2] - 1, +m[3]) : new Date(s || NaN); }; // a bare date is local, not UTC
+const inqWhen = (s, time) => { const d = inqDate(s); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString([], time ? { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric' }); };
+function inqItems() {
+  const items = [], used = new Set(), add = (it) => { used.add(it.k); items.push(it); };
+  const have = new Set(); // addresses that are listings (an inquiry you marked No stays off the tab)
+  for (const l of new Set([...listings, ...bots, ...alls, ...allsGone, ...removed])) { // yours, bot finds, Manny, removed ones
+    const k = addrKey(l.address), q = inqOf(l);
+    have.add(k);
+    if (!used.has(k) && (q || replies.has(k))) add({ id: l.id, l, k, q: q || {}, reps: replies.get(k) || [] });
+  }
+  for (const q of inquired.values()) { const k = addrKey(q.address); if (!used.has(k) && !have.has(k)) add({ id: '~' + k, k, q, reps: replies.get(k) || [] }); } // no listing on the site
+  for (const [k, reps] of replies) if (!used.has(k) && !have.has(k)) add({ id: '~' + k, k, q: {}, reps });
+  const t = (s) => inqDate(s).getTime() || 0;
+  return items.sort((a, b) => !!b.reps.length - !!a.reps.length || (a.reps[0] && t(b.reps[0].date) - t(a.reps[0].date)) || t(b.q.date) - t(a.q.date));
+}
+function inqRow({ id, l, k, q, reps }) {
+  const site = q.site || (l?.manny ? 'Manny' : /streeteasy/i.test(l?.link) ? 'StreetEasy' : /zillow/i.test(l?.link) ? 'Zillow' : '');
+  const sent = q.manual ? 'Marked by you' : q.date ? 'Sent ' + inqWhen(q.date) : '';
+  const meta = [l && `<span class="inq-pr">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc"></span>'}${esc(l.priceRaw || '—')}</span>`, site && esc(site), sent && esc(sent)].filter(Boolean).join('<span class="dot">·</span>');
+  const addr = esc(l?.address || q.address || reps[0]?.address || '(no address)');
+  return `<div class="inqrow" data-id="${esc(id)}"><div class="inq-top">${l ? `<button type="button" class="inq-addr" data-go="${esc(id)}" title="Show on the map">${addr}</button>` : `<span class="inq-addr">${addr}</span>`}`
+    + `<span class="inq-pill${reps.length ? ' rep' : ''}">${reps.length ? 'Replied' + (reps.length > 1 ? ' · ' + reps.length : '') : 'Sent'}</span></div><div class="inq-meta">${meta}</div>`
+    + (reps.length ? `<div class="inq-reps">${reps.map((r) => `<div class="inq-rep"><div class="inq-rh">${INQ_IC[r.via]}<b>${esc(r.from || 'Unknown sender')}</b><span>${r.via === 'text' ? 'Text' : 'Email'}</span><time>${esc(inqWhen(r.date, true))}</time></div>`
+      + `<div class="inq-tx" data-rk="${esc(k + '|' + r.date + '|' + r.text.length + r.text.slice(0, 20))}">${esc(r.text)}</div><button type="button" class="inq-more hid" aria-expanded="false">More</button></div>`).join('')}</div>` : '') + '</div>';
+}
+// "More" shows only where the text is cut off at 3 lines.
+const inqFit = () => $$('#inq-list .inq-tx:not(.open)').forEach((tx) => tx.nextElementSibling.classList.toggle('hid', tx.scrollHeight <= tx.clientHeight + 1));
+function renderInq(animate = false) {
+  const list = $('#inq-list'), items = inqItems(), n = items.length, done = items.filter((i) => i.reps.length).length;
+  $('#inq-count').textContent = n ? `${n} ${n === 1 ? 'inquiry' : 'inquiries'} · ${done} replied` : '';
+  const empty = $('#inq-empty');
+  empty.hidden = n > 0 || loading;
+  empty.innerHTML = 'No inquiries yet.<br>Places you message show up here with their replies. To mark one yourself, right-click it (or long-press on a phone) and pick <b>Inquired: Yes</b>.';
+  const build = () => {
+    list.innerHTML = items.map(inqRow).join('');
+    $$('.inq-tx', list).forEach((tx) => { if (!inqOpen[tx.dataset.rk]) return; tx.classList.add('open'); const b = tx.nextElementSibling; b.textContent = 'Less'; b.setAttribute('aria-expanded', 'true'); b.classList.remove('hid'); });
+    inqFit();
+  };
+  if (animate) flip(list, build); else build();
+}
+addEventListener('resize', () => { if (prefs.view === 'inq') inqFit(); });
+$('#inq-list').addEventListener('click', (e) => {
+  const go = e.target.closest('[data-go]'), more = e.target.closest('.inq-more');
+  if (go) return showListingOnMap(go.dataset.go);
+  if (!more) return;
+  const tx = more.previousElementSibling, open = !tx.classList.contains('open'), from = tx.offsetHeight;
+  tx.classList.toggle('open', open);
+  more.textContent = open ? 'Less' : 'More'; more.setAttribute('aria-expanded', open);
+  if (open) inqOpen[tx.dataset.rk] = 1; else delete inqOpen[tx.dataset.rk];
+  store.set('inqopen', inqOpen);
+  tx.animate([{ height: from + 'px' }, { height: tx.offsetHeight + 'px' }], { duration: 260, easing: EASE });
+});
+// Map tab, with this listing's popup open. A listing the Show / filters hide is added to the map anyway (peek), like keepShown.
+function showListingOnMap(id) {
+  const l = anyById(id);
+  if (!l) return;
+  if (!shownOnMap().includes(l)) peek = l;
+  showView('map');
+  const t0 = Date.now(), go = () => { if (prefs.view !== 'map') return; if (!flyToListing(id) && Date.now() - t0 < 4000) setTimeout(go, 150); };
+  setTimeout(go, 400);
 }
 $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.v !== prefs.view) showView(b.dataset.v); });
 
@@ -1572,7 +1645,13 @@ function patchEl(e, l) {
   const an = $('.autonote', e); if (an) { const s = sharedWhyHtml(l); an.classList.toggle('hid', !s); if (s) an.innerHTML = s; } // keeps its text while it folds away
   const pr = $('.price', e); if (pr && !$('.inl', pr)) { pr.className = l.price != null ? 'price' : 'price off'; pr.textContent = l.price != null ? l.priceRaw : l.priceRaw || 'No price'; }
   if (e.classList.contains('row')) e.classList.toggle('off', l.price == null || isOff(l));
-  const ms = $('.mini .s, .s', e); if (ms && e.classList.contains('mini')) ms.innerHTML = `${priDot(l.pri)}${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}`;
+  const ms = $('.mini .s, .s', e); if (ms && e.classList.contains('mini')) ms.innerHTML = `${priDot(l.pri)}${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}${inqTag(l)}`;
+  else if (pr) { // the Inquired tag sits after the price (and its Off market / Relisted tag)
+    const cur = $('.inqtag:not([data-gone])', e), t = document.createElement('template'); t.innerHTML = inqTag(l); const n = t.content.firstElementChild;
+    if (cur && !n) { cur.dataset.gone = 1; cur.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: EASE }).onfinish = () => cur.remove(); }
+    else if (!cur && n) { let at = pr; while (at.nextElementSibling?.matches('.offtag, .relisttag')) at = at.nextElementSibling; at.after(n); n.animate([{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: EASE }); }
+    else if (cur && n) cur.title = n.title;
+  }
   const t2 = $('.t', e); if (t2) t2.innerHTML = `${aiChip(l)}${esc(l.address)}${edMark(l)}`;
   const d = $('.dotc', e); if (d) d.outerHTML = priDot(l.pri);
 }
@@ -1591,6 +1670,7 @@ function updateListing(l, chipOnly) {
   });
   renderList(); renderBoard(); renderMini(); updateMarker(l, chipOnly); syncMarkers();
   if (cmFor === l.id) cmSync();
+  if (prefs.view === 'inq') renderInq(true);
   [rowCache, cardCache].forEach((c, i) => animSizeChips(c.get(l.id), was[i]));
   animSizeChips(popEl, wasPop);
 }
@@ -1714,13 +1794,13 @@ document.addEventListener('pointerup', (e) => {
 /* Context menu: right-click (or ~500ms touch long-press) on a pin, mini row, list row or board card.
    Every dropdown option in one place; picks save immediately and update in place; the menu stays open. */
 const SIZES = ['Big', 'Med', 'Small', 'N/A'], YNM = ['Yes', 'Maybe', 'No'];
-const CM = [['pri', 'Priority', [...PRI, ''], (v) => v || 'Untagged'], ['yard', 'Yard', YNM], ['shared', 'Shared yard', ['Yes', 'No', ''], (v) => v || 'Auto'], ['ysize', 'Yard size', SIZES], ['basement', 'Basement', YNM], ['bsize', 'Basement size', SIZES], ['lsize', 'Living room size', SIZES], ['dw', 'Dishwasher', ['Yes', 'No', ''], (v) => v || 'Not sure'], ['wd', 'Washer/dryer', ['Yes', 'No', ''], (v) => v || 'Not sure']];
+const CM = [['pri', 'Priority', [...PRI, ''], (v) => v || 'Untagged'], ['inq', 'Inquired', ['Yes', 'No']], ['yard', 'Yard', YNM], ['shared', 'Shared yard', ['Yes', 'No', ''], (v) => v || 'Auto'], ['ysize', 'Yard size', SIZES], ['basement', 'Basement', YNM], ['bsize', 'Basement size', SIZES], ['lsize', 'Living room size', SIZES], ['dw', 'Dishwasher', ['Yes', 'No', ''], (v) => v || 'Not sure'], ['wd', 'Washer/dryer', ['Yes', 'No', ''], (v) => v || 'Not sure']];
 const cmenu = document.createElement('div');
 cmenu.className = 'cmenu'; cmenu.hidden = true; cmenu.setAttribute('role', 'menu');
 document.body.appendChild(cmenu);
 let cmFor = null;
 function cmSync() {
-  const l = byId(cmFor);
+  const l = anyById(cmFor);
   if (!l) return closeCmenu();
   $$('.cm-sec', cmenu).forEach((sec) => {
     const k = sec.dataset.k, gone = sizeHidden(l, k);
@@ -1729,7 +1809,7 @@ function cmSync() {
   });
 }
 function openCmenu(id, x, y) {
-  if (!byId(id)) return;
+  if (!anyById(id)) return;
   closeChipPop();
   cmFor = id;
   cmenu.innerHTML = CM.map(([k, name, vals, label = (v) => v]) => `<div class="cm-sec" data-k="${k}" role="group" aria-label="${name}"><div class="cm-lbl">${name}</div><div class="cm-pills">`
@@ -1754,7 +1834,7 @@ function closeCmenu() {
 cmenu.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || !cmFor) return;
-  const l = byId(cmFor);
+  const l = anyById(cmFor);
   if (b.matches('[data-edit-all]')) { closeCmenu(); if (l) openEdit(l.id); return; }
   if (l && b.dataset.k) saveEdits(l, { [b.dataset.k]: b.dataset.v });
 });
@@ -1781,7 +1861,8 @@ function listingAt(t) {
   const pin = t.closest('.leaflet-marker-icon');
   if (pin) return [...markers].find(([, m]) => m.getElement() === pin)?.[0];
   if (t.closest('.leaflet-popup')) return [...markers].find(([, m]) => m.isPopupOpen())?.[0];
-  return t.closest('.row, .card, .mini')?.dataset.id;
+  const id = t.closest('.row, .card, .mini, .inqrow')?.dataset.id;
+  return id?.[0] === '~' ? undefined : id; // '~...': an inquiry with no listing on the site
 }
 const CM_SKIP = 'a, input, textarea, select, [contenteditable], .cmenu';
 let lpAt = 0, lp = null;
@@ -2331,6 +2412,7 @@ pform.addEventListener('submit', async (e) => {
 /* ---------- Data loading ---------- */
 function renderAll() {
   renderHeader(); renderList(); renderBoard(); renderMap();
+  if (prefs.view === 'inq') renderInq(true);
 }
 
 const addDialog = $('#add-dlg'), addForm = $('form', addDialog), addFields = addForm.elements;
@@ -2501,7 +2583,7 @@ async function load() {
   loading = true; renderHeader();
   try {
     // Load the original Cloudflare-hosted listings and the listings subsequently saved in KV.
-    const [res, ex, botRaw, seRaw, added, , am, allRaw, seLinks, mannyRaw, inqRaw] = await Promise.all([ // the empty slot is /api/status (it sets zstatus itself)
+    const [res, ex, botRaw, seRaw, added, , am, allRaw, seLinks, mannyRaw, inqRaw, repRaw] = await Promise.all([ // the empty slot is /api/status (it sets zstatus itself)
       fetch('data/listings.csv', { cache: 'no-cache' }),
       fetch('data/extra.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
         .then(async (j) => { await Promise.all(Object.keys(j).filter((z) => /^\d+$/.test(z)).map((z) => loadPlan(z, j[z]?.photos?.length || 0))); return j; }),
@@ -2514,8 +2596,16 @@ async function load() {
       fetch('api/se-links', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})), // StreetEasy page per listing, from the daily scan
       fetch('api/manny', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // Manny tab: rennit.nyc listings
       fetch('api/inquired', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // units you've messaged about
+      fetch('api/replies', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // answers to those (email / text), shown on the Inquiries tab
     ]);
     inquired = new Map((Array.isArray(inqRaw) ? inqRaw : []).filter((q) => q?.address).map((q) => [addrKey(q.address), q]));
+    replies = new Map();
+    for (const r of Array.isArray(repRaw) ? repRaw : []) { // untrusted text: capped here, escaped when drawn
+      if (!r || typeof r.address !== 'string' || typeof r.text !== 'string') continue;
+      const k = addrKey(r.address);
+      replies.set(k, [...(replies.get(k) || []), { address: r.address.slice(0, 200), from: String(r.from || '').slice(0, 80), date: String(r.date || '').slice(0, 40), via: r.via === 'text' ? 'text' : 'email', text: r.text.slice(0, 2000) }]);
+    }
+    replies.forEach((v) => v.sort((a, b) => (inqDate(b.date).getTime() || 0) - (inqDate(a.date).getTime() || 0)));
     amen = am && typeof am === 'object' ? am : {};
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const next = toListings(await res.text());
@@ -2595,7 +2685,7 @@ async function load() {
     bots = found.filter((l) => !isMine(l) && edits[l.id]?.dismissed !== true); // dismissed finds stay hidden (synced)
     alls = foundAll.filter((l) => !isMine(l) && !isRemoved(l));
     allsGone = foundAll.filter((l) => !isMine(l) && isRemoved(l)); // dismissed Bot all matches: hidden, not under Dismissed
-    keepShown.clear();
+    keepShown.clear(); peek = null;
     rowCache.clear(); cardCache.clear(); miniCache.clear();
     updatedAt = new Date(); loadError = null;
   } catch (e) {

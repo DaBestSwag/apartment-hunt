@@ -16,7 +16,7 @@ const choices = {
   ysize: ['', 'Big', 'Med', 'Mid', 'Small', 'N/A'],
   bsize: ['', 'Big', 'Med', 'Mid', 'Small', 'N/A'],
   lsize: ['', 'Big', 'Med', 'Mid', 'Small', 'N/A'],
-  dw: ['', 'Yes', 'No'], wd: ['', 'Yes', 'No'],
+  dw: ['', 'Yes', 'No'], wd: ['', 'Yes', 'No'], inq: ['', 'Yes', 'No'], // inq: right-click "Inquired" override
 };
 const editValue = (value, field) => {
   if (value === null) return true;
@@ -185,6 +185,8 @@ export default {
     // Every rennit.nyc listing (KV "manny", replaced daily by scripts/manny-scan.mjs): the map's Manny tab.
     // Units Evan has sent an inquiry about (KV "inquired": [{ address, date, site }]), from confirmation emails; written by the daily scan.
     if (url.pathname === '/api/inquired') return req.method === 'GET' ? json((await env.STATE.get('inquired', 'json')) || []) : json({ error: 'method' }, 405);
+    // Replies to those inquiries (KV "replies": [{ address, from, date, via: 'email'|'text', text, site }]), written by a separate job.
+    if (url.pathname === '/api/replies') return req.method === 'GET' ? json((await env.STATE.get('replies', 'json')) || []) : json({ error: 'method' }, 405);
     if (url.pathname === '/api/manny') return req.method === 'GET' ? json((await env.STATE.get('manny', 'json')) || []) : json({ error: 'method' }, 405);
     // StreetEasy page per Zillow ID, found by the daily scan (KV "se.links"): { zpid: "/building/<slug>/<unit>" | "none" }.
     if (url.pathname === '/api/se-links') return req.method === 'GET' ? json((await env.STATE.get('se.links', 'json')) || {}) : json({ error: 'method' }, 405);
