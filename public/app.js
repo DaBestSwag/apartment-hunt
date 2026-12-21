@@ -1622,6 +1622,10 @@ function inqItems() {
   const t = (s) => inqDate(s).getTime() || 0;
   for (const it of items) { it.theirs = it.reps.filter((r) => !r.me); it.offer = it.reps.map((r) => r.offer).filter((o) => o && o > nowLocal()).sort()[0] || '';
     it.tour = tourOf(it.id); if (it.tour) it.offer = ''; it.stage = visited(it.id) ? 'visited' : it.tour ? 'tour' : it.theirs.length ? 'replied' : 'sent'; }
+  // Tours less than an hour apart (a tour plus getting there) clash; a pending time is checked against the booked ones too.
+  const at = (s) => new Date(s).getTime(), nameOf = (x) => (x.l?.address || x.q.address || x.reps[0]?.address || '').split(',')[0];
+  const booked = items.filter((x) => x.stage === 'tour');
+  for (const x of items) { const when = x.stage === 'tour' ? x.tour : x.offer; x.clash = when ? booked.filter((y) => y !== x && Math.abs(at(y.tour) - at(when)) < 36e5).map((y) => ({ name: nameOf(y), tour: y.tour })) : []; }
   // Each column has its own order. Tour set: soonest tour first. Visited: latest visit first. Replied: newest reply first. Sent: newest first.
   const by = { tour: (x, y) => x.tour.localeCompare(y.tour), visited: (x, y) => y.tour.localeCompare(x.tour), replied: (x, y) => !!y.offer - !!x.offer || t(y.theirs[0].date) - t(x.theirs[0].date), sent: (x, y) => t(y.q.date) - t(x.q.date) };
   const si = { sent: 0, replied: 1, tour: 2, visited: 3 };
@@ -1725,7 +1729,8 @@ function inqMarkSeen(row) {
   inqNewTotals();
 }
 $('#inq-list').addEventListener('click', (e) => { const row = e.target.closest('.inqrow'); if (row) inqMarkSeen(row); }, true);
-function inqRow({ id, l, k, q, reps, tour, offer }) {
+const clashBar = (c) => (c?.length ? `<div class="inq-clash" role="alert">⚠ Less than an hour from ${c.map((y) => `${esc(y.name)} (${esc(inqWhen(y.tour, true))})`).join(' and ')}</div>` : '');
+function inqRow({ id, l, k, q, reps, tour, offer, clash }) {
   const site = q.site || (l?.manny ? 'Manny' : /streeteasy/i.test(l?.link) ? 'StreetEasy' : /zillow/i.test(l?.link) ? 'Zillow' : '');
   const sent = q.manual ? 'Marked by you' : q.date ? 'Sent ' + inqWhen(q.date) : '';
   const meta = [l && `<span class="inq-pr">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc"></span>'}${esc(l.priceRaw || '—')}</span>`, site && esc(site), sent && esc(sent)].filter(Boolean).map((m, i) => `<span class="inq-mi">${i ? '<span class="dot">·</span> ' : ''}${m}</span>`).join(' ');
@@ -1735,7 +1740,7 @@ function inqRow({ id, l, k, q, reps, tour, offer }) {
   return `<div class="inqrow${f ? ' folded' : ''}" data-id="${esc(id)}"><div class="inq-top"><button type="button" class="inq-fold" data-fold="${esc(id)}" aria-expanded="${!f}" aria-label="Collapse or expand this place">${CHEV}</button>${ph}<div class="inq-hd">`
     + `${l ? `<button type="button" class="inq-addr" data-go="${esc(id)}" title="Open this listing">${addr}</button>` : `<span class="inq-addr">${addr}</span>`}<div class="inq-meta">${meta}${newPill(newOf(id, reps))}</div></div>`
     + `${l ? `<button type="button" class="inq-star" data-star="${esc(id)}" aria-pressed="${l.star === 'Yes'}" aria-label="Star this place" title="Star: places you visited and like">★</button>` : ''}</div>`
-    + `<label class="inq-tour${tour ? ' on' : ''}"><span>Tour</span><input type="datetime-local" data-tour="${esc(id)}" value="${esc(tour)}" aria-label="Tour date and time"><button type="button" class="inq-tclr" data-tourclr="${esc(id)}" aria-label="Remove the tour date" title="Remove the tour date"${tour ? '' : ' tabindex="-1"'}>&times;</button></label><div class="inq-body">`
+    + `<label class="inq-tour${tour ? ' on' : ''}"><span>Tour</span><input type="datetime-local" data-tour="${esc(id)}" value="${esc(tour)}" aria-label="Tour date and time"><button type="button" class="inq-tclr" data-tourclr="${esc(id)}" aria-label="Remove the tour date" title="Remove the tour date"${tour ? '' : ' tabindex="-1"'}>&times;</button></label>${clashBar(clash)}<div class="inq-body">`
     + (offer ? `<div class="inq-offer"><span>Pending tour · ${esc(inqWhen(offer, true))}</span><button type="button" data-accept="${esc(id)}" data-v="${esc(offer)}" title="You agreed to this time: move the card to Tour set">Set</button></div>` : '')
     + (tour ? inqQs(id, l) + `<textarea class="inq-note" data-vnote="${esc(id)}" rows="2" maxlength="4000" placeholder="Notes from your visit" aria-label="Notes from your visit">${esc(edits[id]?.vnote || '')}</textarea>` : '')
     + inqThreads(k, reps) + '</div></div>';
