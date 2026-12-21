@@ -1,6 +1,6 @@
 # Send tours
 
-Run when Evan says "send tours" (or similar). Asks for tours on every P1/P2 listing that is still for rent and not inquired yet.
+Run when Evan says "send tours" (or similar). Asks for tours on every P1/P2/P3 listing not inquired yet. Places in Removed and off-market places are included too (Evan, 2026-12-20): try them, and list any with no tour form as "can't send".
 StreetEasy first; Zillow only when StreetEasy doesn't have the listing or its form fails.
 
 ## Rules
@@ -19,7 +19,7 @@ StreetEasy first; Zillow only when StreetEasy doesn't have the listing or its fo
    - The StreetEasy form (checked 2026-12-20): name and email are already filled in from Evan's account; phone optional; tour type In-person / Video chat; date and time optional; "Add a message"; **Send request** button.
    - No StreetEasy page, rental gone, or no Request a tour button: open `zillow` and use its **Request a tour** form instead.
    - Neither works: mark it "skipped" with the reason.
-3. Show Evan one list and ask once: each line = address, rent, P1/P2, site (StreetEasy/Zillow), tour type, times, and the message. Plus the skipped ones with reasons.
+3. Show Evan one list and ask once: each line = address, rent, P1/P2/P3, site (StreetEasy/Zillow), tour type, times, and the message. Plus the skipped ones with reasons.
 4. On his yes: for each listing, fill the form (In-person, the message below, his times if he gave any) and press **Send request**. Read the confirmation on the page; if it isn't shown, report it as not sent.
 5. Mark the sent ones Inquired right away: read KV `inquired` (`npx.cmd wrangler kv key get inquired --binding STATE --remote`), add `{"address": "<listing address>", "date": "<today YYYY-MM-DD>", "site": "StreetEasy"}` (or "Zillow") for each one not already there, write to a temp file, `npx.cmd wrangler kv key put inquired --path <file> --binding STATE --remote`. Never touch other KV keys.
 6. Report: sent (site), skipped (why). Close tabs. PushNotification with the count.

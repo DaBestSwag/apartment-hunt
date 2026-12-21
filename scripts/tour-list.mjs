@@ -1,5 +1,6 @@
-// Tours to request: every P1/P2 listing that is still for rent, not removed and not inquired yet, read from the live site.
-// Read-only. Prints JSON: [{ id, pri, address, price, se, zillow }]. se = StreetEasy page (or null), zillow = Zillow page (or null).
+// Tours to request: every P1/P2/P3 listing not inquired yet, read from the live site. Removed and off-market ones are
+// included and flagged (removed / offMarket), since Evan wants those messaged too when the listing still has a form.
+// Read-only. Prints JSON: [{ id, pri, address, price, se, zillow, removed, offMarket }]. se = StreetEasy page (or null), zillow = Zillow page (or null).
 // Used by the "send tours" routine (scripts/TOURS.md). Usage: node scripts/tour-list.mjs
 const B = 'https://apartment-hunt.evanhaacke.workers.dev';
 const get = async (p, d) => { try { const r = await fetch(B + p, { cache: 'no-store' }); return r.ok ? await (/\.csv$/.test(p) ? r.text() : r.json()) : d; } catch { return d; } };
@@ -45,18 +46,17 @@ for (const b of [...(Array.isArray(bot) ? bot : []), ...(Array.isArray(all) ? al
 
 const out = [];
 for (const [id, e] of Object.entries(edits)) {
-  if (!/^P[12]$/.test(e.pri || '') || e.dismissed === true) continue;
+  if (!/^P[123]$/.test(e.pri || '')) continue;
   const k = known[id] || {};
   const isSe = id.startsWith('se:');
   const address = e.address || k.address || (isSe ? id.slice(3).split('/').slice(2).join(' ') : '');
   const zpid = /^\d+$/.test(id) ? id : '';
   const s = zpid && status[zpid]?.s;
-  if (s && !/^(FOR_RENT|FOR_SALE|UNKNOWN)$/.test(s)) continue; // off market
-  if (/off.?market|rented/i.test(e.price || k.price || '')) continue;
+  const offMarket = !!(s && !/^(FOR_RENT|FOR_SALE|UNKNOWN)$/.test(s)) || /off.?market|rented/i.test(e.price || k.price || '');
   if (address && inquired.has(addrKey(address))) continue; // already messaged
   const sePath = isSe ? id.slice(3) : seLinks[zpid] !== 'none' && (seLinks[zpid] || seData[zpid]?.path);
   out.push({
-    id, pri: e.pri, address, price: e.price || k.price || '',
+    id, pri: e.pri, address, price: e.price || k.price || '', removed: e.dismissed === true, offMarket,
     se: sePath && /^\/building\//.test(sePath) ? 'https://streeteasy.com' + sePath : null,
     zillow: zpid ? `https://www.zillow.com/homedetails/${zpid}_zpid/` : /zillow\.com/.test(k.link || '') ? k.link : null,
   });
