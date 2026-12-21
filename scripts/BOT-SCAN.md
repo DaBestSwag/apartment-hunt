@@ -52,6 +52,9 @@ Rentals only, within about 1.5 walking miles of Maria Hernandez Park (Bushwick):
      - No Zillow match → don't add it (the site is keyed by zpid). List it in the report as "StreetEasy only: <address>, <price>, <StreetEasy link>".
      - Drop anything outside the 1.5 mile limit, same as Zillow finds.
      - Same StreetEasy rules as below: real page loads only, never `fetch()`, stop on a CAPTCHA and say so.
+   - **Pear NYC (third source, no browser needed).** Run `node scripts/pear-scan.mjs > <scratch>/pear.json`. It reads every rental on pearnyc.com/apartments, keeps those inside the filters above, and finds each on Zillow by address + unit.
+     - `matches[]` with a `zpid` not already in Evan's listings, KV `bot` or a judged KV `bot.all` entry: judge it in step 5 like any item, using `zillow.photos` / `zillow.desc`, plus Pear's `tags` ("Private Yard", "Shared Yard", "Private Deck" are evidence: quote them as `Pear says: "Private Yard"`). Use Pear's `price` (Zillow often shows 0 for Pear units it lists as off market) and its `link` at the start of `why` ("Found on Pear NYC (<link>)"). `avail` = today when `moveIn` is "Today", else `moveIn` as a date.
+     - A match with `zillowError` (no Zillow page, or Zillow's search landed on another unit): don't add it; list it in the report as "Pear only: <address>, $<price>, <beds> bd, <link>".
 5. **Judge each new item** (`window.__scan.items`), cheapest first:
    - Text: does `desc` mention a backyard, yard, garden, patio, courtyard or private outdoor space?
    - Every new item gets the full check below, whatever the verdict: No-yard listings are shown under Bot all with their basement, dishwasher and laundry, so don't stop at the yard.
