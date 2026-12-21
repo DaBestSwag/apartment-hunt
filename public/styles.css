@@ -909,3 +909,9 @@ button.inq-addr:hover { color: var(--accent); }
   .inq-city { display: none; }
   .inq-top { gap: 8px; }
 }
+/* Inquiries tab: the same filters as the map, in a drawer under the title (Show / Removed / Dismissed / Inquired don't apply here) */
+#view-inq .section-head h2 { flex: 1; min-width: 0; }
+#view-inq .fbox .inner { display: flex; flex-direction: column; gap: 8px; }
+#view-inq .fbox .lsearch { margin-top: 2px; }
+#view-inq .filters { display: flex; flex-wrap: wrap; gap: 6px 4px; padding-bottom: 12px; overflow: visible; }
+#view-inq .filters .srcgrp, #view-inq .filters [data-f="rm"], #view-inq .filters [data-f="dm"], #view-inq .filters [data-f="iq"] { display: none; }

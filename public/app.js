@@ -468,7 +468,8 @@ document.addEventListener('click', (e) => {
     if (drawer && !collapsed[name]) MAPDRAWERS.filter((d) => d !== name).forEach((d) => setCollapsed(d, true));
   }
 });
-$$('[data-collapse]').forEach((b) => setCollapsed(b.dataset.collapse, !!collapsed[b.dataset.collapse], false));
+// Nothing saved yet: a drawer starts the way the page draws it (Filters drawers start closed).
+$$('[data-collapse]').forEach((b) => { const n = b.dataset.collapse; setCollapsed(n, collapsed[n] ?? document.querySelector(`[data-collapsible="${CSS.escape(n)}"]`)?.dataset.open === 'false', false); });
 
 /* ---------- Segmented controls ---------- */
 function setSeg(seg, attr, val) {
@@ -592,12 +593,12 @@ const syncFilters = () => {
     b.dataset.st = st; b.setAttribute('aria-pressed', st ? 'true' : 'false');
     b.title = `${b.dataset.label}: ${st === 'yes' ? 'only yes' : st === 'no' ? 'only no' : 'any'} (tap to change)`;
   });
-  const n = Object.values(prefs.filters).reduce((a, v) => a + (v?.length || 0), 0), c = $('#mapf-n');
-  c.textContent = n || ''; c.classList.toggle('on', n > 0);
+  const n = Object.values(prefs.filters).reduce((a, v) => a + (v?.length || 0), 0);
+  $$('.fbtn .fn').forEach((c) => { c.textContent = n || ''; c.classList.toggle('on', n > 0); });
   $$('.filters [data-clear], .hclear').forEach((b) => { b.disabled = !n && !query.length; }); // lit while a filter or a search narrows the list
   const nb = $('.newonly'); if (nb) { nb.classList.toggle('on', !!prefs.filters.nw.length); nb.setAttribute('aria-pressed', !!prefs.filters.nw.length); }
 };
-$('.hclear')?.addEventListener('click', () => $('#mapfilters [data-clear]').click()); // header Clear, beside Sort: same as Clear all in Filters
+$$('.hclear').forEach((b) => b.addEventListener('click', () => $('#mapfilters [data-clear]').click())); // header Clear, beside Sort: same as Clear all in Filters
 $$('.filters').forEach((el) => el.addEventListener('click', (e) => {
   const b = e.target.closest('.chip-btn');
   if (!b || b.disabled) return;
@@ -611,7 +612,7 @@ $$('.filters').forEach((el) => el.addEventListener('click', (e) => {
     else if (b.dataset.f === 'rooms' || b.dataset.f === 'ys' || b.dataset.f === 'mv' || b.dataset.f === 'iq') { a.length = 0; if (i < 0) a.push(b.dataset.v); } else i < 0 ? a.push(b.dataset.v) : a.splice(i, 1);
   }
   store.set('filters', prefs.filters);
-  syncFilters(); renderList();
+  syncFilters(); renderList(); renderInq(true);
   if (b.dataset.f === 'src' || b.dataset.clear != null) { map?.closePopup(); renderMap(true); } else { renderMini(); syncMarkers(); }
 }));
 // Dropdown filters (Max price): one value or none.
@@ -620,12 +621,12 @@ $$('.filters').forEach((el) => el.addEventListener('change', (e) => {
   if (!s) return;
   prefs.filters[s.dataset.f] = s.value ? [s.value] : [];
   store.set('filters', prefs.filters);
-  syncFilters(); renderList(); renderMini(); syncMarkers();
+  syncFilters(); renderList(); renderMini(); syncMarkers(); renderInq(true);
 }));
 $$('.lsearch input').forEach((inp, _, all) => inp.addEventListener('input', () => {
   query = inp.value.toLowerCase().replace(/[#,$]/g, '').split(/\s+/).filter(Boolean);
   all.forEach((o) => { if (o !== inp) o.value = inp.value; });
-  syncFilters(); renderList(); renderMini(); syncMarkers();
+  syncFilters(); renderList(); renderMini(); syncMarkers(); renderInq();
 }));
 // The map's list gets the same sort controls as the List view; one saved sort drives both.
 $('#map-sort-chips').innerHTML = $('#sort-chips').innerHTML;
@@ -1630,8 +1631,9 @@ function inqRow({ id, l, k, q, reps, tour, offer }) {
 // "More" shows only where the text is cut off at 3 lines.
 const inqFit = () => $$('#inq-list .inq-rep:not(.open)').forEach((b) => { const tx = $('.inq-tx', b); $('.inq-more', b).classList.toggle('hid', +b.dataset.n < 2 && tx.scrollHeight <= tx.clientHeight + 1); });
 function renderInq(animate = false) {
-  const list = $('#inq-list'), items = inqItems(), n = items.length, done = items.filter((i) => i.theirs.length).length, tours = items.filter((i) => i.tour).length;
-  $('#inq-count').textContent = n ? `${n} ${n === 1 ? 'inquiry' : 'inquiries'} · ${done} replied · ${tours} ${tours === 1 ? 'tour' : 'tours'} set` : '';
+  // The map's filters and search apply here too; a card with no listing behind it always shows.
+  const list = $('#inq-list'), all = inqItems(), items = all.filter((i) => !i.l || passes(i.l)), n = items.length, done = items.filter((i) => i.theirs.length).length, tours = items.filter((i) => i.tour).length;
+  $('#inq-count').textContent = all.length ? `${n < all.length ? `${n} of ${all.length}` : n} ${all.length === 1 ? 'inquiry' : 'inquiries'} · ${done} replied · ${tours} ${tours === 1 ? 'tour' : 'tours'} set` : '';
   const empty = $('#inq-empty');
   empty.hidden = n > 0 || loading;
   empty.innerHTML = 'No inquiries yet.<br>Places you message show up here with their replies. To mark one yourself, right-click it (or long-press on a phone) and pick <b>Inquired: Yes</b>.';

@@ -83,7 +83,13 @@
   <section id="view-inq" class="view" hidden>
     <div class="section-head">
       <h2>Inquiries <span class="badge" id="inq-count"></span></h2>
+      <button class="chip-btn fbtn hclear" type="button" disabled title="Turn off every filter and clear the search">Clear</button>
+      <button class="chip-btn fbtn" type="button" data-collapse="inqfilters" aria-expanded="false">Filters<span class="fn"></span></button>
     </div>
+    <div class="collapsible fbox" data-collapsible="inqfilters" data-open="false"><div class="inner">
+      <label class="lsearch"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Search address, notes, price" aria-label="Search inquiries" autocomplete="off" enterkeyhint="search"></label>
+      <div class="filters" id="inqfilters"></div>
+    </div></div>
     <div id="inq-list" class="inq-list"></div>
     <p id="inq-empty" class="empty" hidden></p>
   </section>
