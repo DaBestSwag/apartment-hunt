@@ -229,6 +229,8 @@ const slidesOf = (l) => {
   const out = (extra[l.zpid]?.outside || []).filter((o) => o?.url).map((o) => ({ url: o.url, label: o.label || '' }));
   const s = [...p, ...out, ...tail, ...(pl?.source === 'ai' && p.length ? [{ plan: pl }] : [])];
   s.fp = !!tail.length || (pl?.source === 'ai' && p.length > 0);
+  s.fpAt = s.fp ? s.length - 1 : -1; // where the floor plan is
+  if (prefs.view === 'inq' && posOf(l)) s.push({ map: l }); // on the Inquiries tab, the last slide is where the place is on the map
   return s;
 };
 const geoCache = store.get('geo', {});
@@ -238,6 +240,20 @@ const posOf = (l) => {
   const g = geoCache[l.address];
   return g ? [g.lat, g.lng] : null;
 };
+
+// A small map of where a listing is, built from map tiles (zoom 15) with its pin in the middle and the park when it's in view.
+// n = tiles drawn each way from the middle (1 for the card's photo strip, 2 for the full-screen gallery).
+const PARK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M12 2 6 10h3l-4 6h5v6h4v-6h5l-4-6h3z"/></svg>';
+function mapSlideHtml(l, n = 1) {
+  const z = 15, T = 256, W = T * 2 ** z, rad = Math.PI / 180;
+  const px = ([la, ln]) => [(ln + 180) / 360 * W, (1 - Math.log(Math.tan(la * rad) + 1 / Math.cos(la * rad)) / Math.PI) / 2 * W];
+  const [x, y] = px(posOf(l)), tx = Math.floor(x / T), ty = Math.floor(y / T);
+  let tiles = '';
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) tiles += `<img src="https://tile.openstreetmap.org/${z}/${tx + i}/${ty + j}.png" style="left:${Math.round((tx + i) * T - x)}px;top:${Math.round((ty + j) * T - y)}px" alt="" draggable="false">`;
+  const [kx, ky] = px(PARK), dx = Math.round(kx - x), dy = Math.round(ky - y), lim = (n + 0.5) * T;
+  const park = Math.abs(dx) < lim && Math.abs(dy) < lim ? `<span class="ms-park" style="left:${dx}px;top:${dy}px" title="Maria Hernandez Park">${PARK_SVG}</span>` : '';
+  return `<div class="mapslide"><div class="ms-c"><div class="ms-tiles">${tiles}</div>${park}<span class="ms-pin"></span></div></div>`;
+}
 
 /* ---------- Small renderers ---------- */
 const chev8 = '<svg class="cv" width="8" height="8" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -722,15 +738,16 @@ $('#group-seg').addEventListener('click', (e) => {
 
 /* ---------- Lightbox ---------- */
 const lb = $('#lb'), lbStage = $('.lb-stage', lb), lbImg = $('img', lb);
-const lbPlan = $('.lb-plan', lb), lbCap = $('.lb-cap', lb);
+const lbPlan = $('.lb-plan', lb), lbCap = $('.lb-cap', lb), lbMap = $('.lb-map', lb);
 let lbPhotos = [], lbIdx = 0, lbOrigin = null, lbReturn = null; // lbReturn: reopen this floor plan popup when the gallery closes
 const aiTag = (p) => `<span class="fp-ai">AI estimate · confidence ${Math.round((p.confidence || 0) * 100)}%</span>`;
 function lbShow(i, dir = 0) {
   lbIdx = (i + lbPhotos.length) % lbPhotos.length;
   zReset(); lbTap = null;
-  const h = lbPhotos[lbIdx], isPlan = typeof h !== 'string' && !!h.plan, other = typeof h !== 'string' && !isPlan;
-  lbImg.hidden = isPlan; lbPlan.hidden = !isPlan;
-  if (isPlan) lbPlan.innerHTML = `${renderPlan(h.plan, undefined, narrowMQ.matches)}<div class="fp-meta">${aiTag(h.plan)}<span>${esc(planSummary(h.plan))}</span></div>`;
+  const h = lbPhotos[lbIdx], isPlan = typeof h !== 'string' && !!h.plan, isMap = typeof h !== 'string' && !!h.map, other = typeof h !== 'string' && !isPlan && !isMap;
+  lbImg.hidden = isPlan || isMap; lbPlan.hidden = !isPlan; lbMap.hidden = !isMap;
+  if (isMap) lbMap.innerHTML = mapSlideHtml(h.map, 2) + `<div class="fp-meta"><span>${esc(h.map.address)}${h.map.mi != null ? ` · ${h.map.mi} mi to the park` : ''}</span></div>`;
+  else if (isPlan) lbPlan.innerHTML = `${renderPlan(h.plan, undefined, narrowMQ.matches)}<div class="fp-meta">${aiTag(h.plan)}<span>${esc(planSummary(h.plan))}</span></div>`;
   else if (other) lbImg.src = h.url;
   else {
     lbImg.src = thumb(h);
@@ -738,12 +755,12 @@ function lbShow(i, dir = 0) {
     big.onload = () => { if (lbPhotos[lbIdx] === h) lbImg.src = big.src; };
     big.src = full(h);
   }
-  [1, -1].forEach((d) => { const s = lbPhotos[(lbIdx + d + lbPhotos.length) % lbPhotos.length]; new Image().src = typeof s === 'string' ? full(s) : s.url || ''; });
+  [1, -1].forEach((d) => { const s = lbPhotos[(lbIdx + d + lbPhotos.length) % lbPhotos.length]; if (typeof s === 'string' || s.url) new Image().src = typeof s === 'string' ? full(s) : s.url; });
   lbCap.hidden = !other; if (other) lbCap.innerHTML = `<b>From another listing</b>${h.label ? ` \u00b7 ${esc(h.label)}` : ''}`;
-  $('.lb-count', lb).textContent = `${lbIdx + 1} / ${lbPhotos.length}${lbPhotos.fp && lbIdx === lbPhotos.length - 1 ? ' · Floor plan' : ''}`;
+  $('.lb-count', lb).textContent = `${lbIdx + 1} / ${lbPhotos.length}${lbIdx === lbPhotos.fpAt ? ' · Floor plan' : isMap ? ' · Map' : ''}`;
   const multi = lbPhotos.length > 1;
   $('.lb-prev', lb).style.visibility = $('.lb-next', lb).style.visibility = multi ? 'visible' : 'hidden';
-  if (dir) (isPlan ? lbPlan : lbImg).animate([{ opacity: 0.2, transform: `translateX(${dir * 40}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE });
+  if (dir) (isPlan ? lbPlan : isMap ? lbMap : lbImg).animate([{ opacity: 0.2, transform: `translateX(${dir * 40}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE });
 }
 function originTransform() {
   if (!lbOrigin || !lbOrigin.isConnected) return null;
@@ -925,9 +942,10 @@ function popPhotos(l) {
   const p = slidesOf(l);
   if (p.length < 2) return photoHtml(l, mid);
   const id = esc(l.id), last = p.length - 1, listingPlan = planOf(l)?.source === 'listing';
-  // The last slide is the floor plan: an AI plan is drawn as SVG, a listing plan is the listing's own photo.
+  // The floor plan comes after the photos (an AI plan is drawn as SVG, a listing plan is the listing's own photo); on the Inquiries tab a map comes last.
   const slide = (s, i, clone) => {
-    const plan = typeof s !== 'string' && !!s.plan, other = typeof s !== 'string' && !plan, tag = plan ? 'AI estimate' : other ? 'From another listing' : listingPlan && i === last ? 'Floor plan' : '';
+    if (s.map) return `<div class="ph mapph" data-lb="${id}" data-i="${i}" role="button" tabindex="${clone ? -1 : 0}"${clone ? ' aria-hidden="true"' : ''} aria-label="Open the map of ${esc(l.address)}">${mapSlideHtml(l)}<span class="fp-tag">Map</span></div>`;
+    const plan = typeof s !== 'string' && !!s.plan, other = typeof s !== 'string' && !plan, tag = plan ? 'AI estimate' : other ? 'From another listing' : listingPlan && i === p.fpAt ? 'Floor plan' : '';
     return `<div class="ph${plan ? ' plan' : ''}"${other && s.label ? ` title="${esc(s.label)}"` : ''} data-lb="${id}" data-i="${i}" role="button" tabindex="${clone ? -1 : 0}"${clone ? ' aria-hidden="true"' : ''} aria-label="${plan || (tag && !other) ? 'Open floor plan' : `Open photo ${i + 1}`} of ${esc(l.address)}">`
       + (plan ? renderPlan(s.plan) : `<img src="${other ? esc(s.url) : mid(s)}" alt="${other ? esc(s.label) : ''}" loading="${clone ? 'eager' : 'lazy'}" decoding="async" draggable="false">`) + (tag ? `<span class="fp-tag${other ? ' other' : ''}">${tag}</span>` : '') + '</div>';
   };
@@ -1741,10 +1759,11 @@ function openInqCard(id) {
   const l = anyById(id);
   if (!l) return;
   const box = $('.inq-card-in', inqCard);
-  box.innerHTML = popupHtml(l); wirePopup(box);
+  box.innerHTML = popupHtml(l);
   inqCard.dataset.id = id;
-  if (!inqCard.hidden) return; // already open: just redrawn after an edit
-  inqCard.hidden = false;
+  const was = !inqCard.hidden;
+  inqCard.hidden = false; wirePopup(box); // wired once visible: the photo strip needs its width to start on the first photo
+  if (was) return; // already open: just redrawn after an edit
   inqCard.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: EASE });
   $('.inq-card-box', inqCard).animate([{ transform: 'scale(.94)' }, { transform: 'none' }], { duration: 260, easing: EASE });
 }
