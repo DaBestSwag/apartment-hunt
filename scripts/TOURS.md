@@ -24,6 +24,13 @@ StreetEasy first; Zillow only when StreetEasy doesn't have the listing or its fo
 5. Mark the sent ones Inquired right away: read KV `inquired` (`npx.cmd wrangler kv key get inquired --binding STATE --remote`), add `{"address": "<listing address>", "date": "<today YYYY-MM-DD>", "site": "StreetEasy"}` (or "Zillow") for each one not already there, write to a temp file, `npx.cmd wrangler kv key put inquired --path <file> --binding STATE --remote`. Never touch other KV keys.
 6. Report: sent (site), skipped (why). Close tabs. PushNotification with the count.
 
+## Learned on the first run (2026-12-20)
+
+- StreetEasy: click **Request a tour**, then **+ Add a Message**, type into the dialog's textarea with real key presses, check the page heading matches the address, then **Send request**. The dialog then says "Message sent". A heading that doesn't match the listing's address (248 Menahan shows as "250 Menahan Street #2R"): don't send, ask Evan.
+- Proof of sending is the "You Sent a Message About <address>" email. After a batch, search Gmail for each one and report any that has none. On the first run only the first 6 of 15 got an email; don't re-send the others without asking (risk of doubles).
+- A Gmail filter already marks those confirmation emails as read.
+- StreetEasy's form sends the account's name and email only (the name field holds the email address). Zillow's form also sends Evan's saved phone number: get his OK for that before any Zillow send.
+
 ## Message
 
 Evan's wording (2026-12-20). `<Agency>` = the brokerage shown under "Listed by" on the listing (e.g. SERHANT). No brokerage shown: use "Hey there!" instead of the first sentence. No tour date/time unless Evan gives one.
