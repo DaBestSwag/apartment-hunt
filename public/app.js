@@ -1698,6 +1698,33 @@ function inqQs(id, l) {
   return `<div class="inq-qs${open ? ' open' : ''}" data-qs="${esc(id)}"><button type="button" class="inq-qh" aria-expanded="${open}">${CHEV}<span>Visit questions</span><span class="badge">${n}/${qs.length}</span></button>`
     + `<div class="inq-ql">${qs.map(([k, t]) => `<label class="inq-q"><span>${esc(t)}</span><input type="text" data-vq="${esc(id)}" data-k="${k}" maxlength="400" value="${esc(a[k] || '')}" enterkeyhint="next"></label>`).join('')}</div></div>`;
 }
+// "New": landlord messages that came in after you last tapped that card or wrote to them (this phone or computer only). On first use
+// everything already there counts as seen. Cards show "N new"; columns and Replied groups show their total.
+const inqSeen = store.get('inqseen', null) || { _base: new Date().toISOString() };
+store.set('inqseen', inqSeen);
+const newOf = (id, reps) => { // after you last tapped the card, and after your own latest message (answering it means you saw it)
+  const mine = (reps || []).find((r) => r.me), since = Math.max(Date.parse(inqSeen[id] || inqSeen._base), mine ? inqDate(mine.date).getTime() : 0);
+  return (reps || []).filter((r) => !r.me && inqDate(r.date).getTime() > since).length;
+};
+const newPill = (n) => `<span class="inq-new" data-n="${n}"${n ? '' : ' hidden'}>${n} new</span>`;
+function inqNewTotals() { // headers add up the pills on their cards, so marking a card seen updates them in place
+  for (const box of $$('#inq-list .inq-col, #inq-list .inq-grp')) {
+    const pill = $(':scope > h3 > .inq-new, :scope > .inq-gh > .inq-new', box);
+    if (!pill) continue;
+    const n = $$('.inqrow .inq-new', box).reduce((t, x) => t + +x.dataset.n, 0);
+    pill.dataset.n = n; pill.textContent = `${n} new`; pill.hidden = !n;
+  }
+}
+function inqMarkSeen(row) {
+  const pill = $('.inq-meta .inq-new', row);
+  if (!pill || pill.hidden || pill.dataset.n === '0') return;
+  inqSeen[row.dataset.id] = new Date().toISOString();
+  store.set('inqseen', inqSeen);
+  pill.dataset.n = 0;
+  pill.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.6)' }], { duration: 200, easing: 'ease-out' }).onfinish = () => { pill.style.visibility = 'hidden'; }; // keeps its room until the next redraw, so the card doesn't jump
+  inqNewTotals();
+}
+$('#inq-list').addEventListener('click', (e) => { const row = e.target.closest('.inqrow'); if (row) inqMarkSeen(row); }, true);
 function inqRow({ id, l, k, q, reps, tour, offer }) {
   const site = q.site || (l?.manny ? 'Manny' : /streeteasy/i.test(l?.link) ? 'StreetEasy' : /zillow/i.test(l?.link) ? 'Zillow' : '');
   const sent = q.manual ? 'Marked by you' : q.date ? 'Sent ' + inqWhen(q.date) : '';
@@ -1706,7 +1733,7 @@ function inqRow({ id, l, k, q, reps, tour, offer }) {
   const addr = cut > 0 ? `${esc(full.slice(0, cut))}<span class="inq-city">${esc(full.slice(cut))}</span>` : esc(full), f = isFolded(id), p = l ? photosOf(l) : [];
   const ph = p.length ? `<button type="button" class="inq-ph" data-lb="${esc(id)}" aria-label="Open photos of ${esc(full)}"><img src="${thumb(p[0])}" alt="" loading="lazy" decoding="async"></button>` : '<span class="inq-ph none" aria-hidden="true"></span>';
   return `<div class="inqrow${f ? ' folded' : ''}" data-id="${esc(id)}"><div class="inq-top"><button type="button" class="inq-fold" data-fold="${esc(id)}" aria-expanded="${!f}" aria-label="Collapse or expand this place">${CHEV}</button>${ph}<div class="inq-hd">`
-    + `${l ? `<button type="button" class="inq-addr" data-go="${esc(id)}" title="Open this listing">${addr}</button>` : `<span class="inq-addr">${addr}</span>`}<div class="inq-meta">${meta}</div></div>`
+    + `${l ? `<button type="button" class="inq-addr" data-go="${esc(id)}" title="Open this listing">${addr}</button>` : `<span class="inq-addr">${addr}</span>`}<div class="inq-meta">${meta}${newPill(newOf(id, reps))}</div></div>`
     + `${l ? `<button type="button" class="inq-star" data-star="${esc(id)}" aria-pressed="${l.star === 'Yes'}" aria-label="Star this place" title="Star: places you visited and like">★</button>` : ''}</div>`
     + `<label class="inq-tour${tour ? ' on' : ''}"><span>Tour</span><input type="datetime-local" data-tour="${esc(id)}" value="${esc(tour)}" aria-label="Tour date and time"><button type="button" class="inq-tclr" data-tourclr="${esc(id)}" aria-label="Remove the tour date" title="Remove the tour date"${tour ? '' : ' tabindex="-1"'}>&times;</button></label><div class="inq-body">`
     + (offer ? `<div class="inq-offer"><span>Pending tour · ${esc(inqWhen(offer, true))}</span><button type="button" data-accept="${esc(id)}" data-v="${esc(offer)}" title="You agreed to this time: move the card to Tour set">Set</button></div>` : '')
@@ -1773,7 +1800,7 @@ function inqGroups(its) {
   return INQ_GRPS.map(([g, name]) => {
     const mine = its.filter((i) => inqGrp(i) === g), open = !inqOpen['gshut|' + g];
     if (g === 'follow' && !mine.length) return ''; // Follow up? only shows when something needs a nudge
-    return `<div class="inq-grp${open ? ' open' : ''}" data-grp="${g}"><button type="button" class="inq-gh" aria-expanded="${open}">${CHEV}<span>${name}</span><span class="badge">${mine.length}</span></button>`
+    return `<div class="inq-grp${open ? ' open' : ''}" data-grp="${g}"><button type="button" class="inq-gh" aria-expanded="${open}">${CHEV}<span>${name}</span>${newPill(0)}<span class="badge">${mine.length}</span></button>`
       + `<div class="inq-gl"><div class="inq-stack">${mine.map((i) => (g === 'follow' ? fuRow(i) : g === 'need' ? needRow(i) : inqRow(i))).join('') || '<p class="inq-none">Nothing here.</p>'}</div></div></div>`;
   }).join('');
 }
@@ -1788,8 +1815,9 @@ function renderInq(animate = false) {
   const build = () => {
     // One column per stage. A card moves on by itself: a reply puts it under Replied, a tour date and time under Tour set.
     list.hidden = !n;
-    list.innerHTML = INQ_COLS.map(([st, name]) => { const its = items.filter((i) => i.stage === st); return `<section class="inq-col" data-st="${st}" aria-label="${name}"><h3>${name} <span class="badge">${its.length}</span></h3>${st === 'replied' && its.length ? inqGroups(its) : `<div class="inq-stack">${its.map(inqRow).join('') || `<p class="inq-none">${INQ_NONE[st] || 'Nothing here.'}</p>`}</div>`}</section>`; }).join('');
+    list.innerHTML = INQ_COLS.map(([st, name]) => { const its = items.filter((i) => i.stage === st); return `<section class="inq-col" data-st="${st}" aria-label="${name}"><h3>${name} <span class="badge">${its.length}</span>${newPill(0)}</h3>${st === 'replied' && its.length ? inqGroups(its) : `<div class="inq-stack">${its.map(inqRow).join('') || `<p class="inq-none">${INQ_NONE[st] || 'Nothing here.'}</p>`}</div>`}</section>`; }).join('');
     inqFit();
+    inqNewTotals();
   };
   if (animate) flip(list, build); else build();
 }

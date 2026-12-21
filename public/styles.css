@@ -950,3 +950,9 @@ button.inq-addr:hover { color: var(--accent); }
 .inq-tour.on .inq-tclr { visibility: visible; opacity: 1; }
 .inq-tclr:hover { color: var(--text); }
 @media (pointer: coarse) { .inq-tclr { width: 44px; height: 44px; } }
+
+/* "N new" on Inquiries cards, columns and Replied groups */
+.inq-new { display: inline-flex; align-items: center; margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: #fff; font: 700 11px/16px var(--font); vertical-align: 2px; white-space: nowrap; }
+.inq-new[hidden] { display: none; }
+.inq-meta .inq-new { margin-left: 6px; }
+.inq-gh .inq-new { margin-left: 0; }
