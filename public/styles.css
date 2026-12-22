@@ -892,15 +892,19 @@ button.inq-addr:hover { color: var(--accent); }
 .inq-ph:active img { transform: scale(.94); } .inq-ph.none { cursor: default; }
 .inq-hd { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .inq-hd .inq-addr { flex: none; }
-.inq-qs { border-radius: 12px; background: var(--fill); }
-.inq-qh { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; padding: 0 10px 0 6px; border: 0; background: none; color: var(--text); font: 650 13.5px var(--font); cursor: pointer; }
-.inq-qh svg { flex: none; color: var(--muted); transition: transform .26s var(--ease); } .inq-qh[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.inq-qh { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; padding: 0 8px 0 12px; border: 0; border-radius: 12px; background: var(--fill); color: var(--text); font: 650 13.5px var(--font); cursor: pointer; }
+.inq-qh svg { flex: none; color: var(--muted); transform: rotate(-90deg); }
 .inq-qh .badge { margin-left: auto; }
-.inq-ql { display: flex; flex-direction: column; gap: 8px; padding: 0 10px 10px; overflow: hidden; }
-.inq-qs:not(.open):not(.closing) .inq-ql { display: none; }
-.inq-q { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
-.inq-q input { min-height: 34px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--card); color: var(--text); font: 14px var(--font); }
-@media (pointer: coarse) { .inq-qh { min-height: 44px; } .inq-q input { min-height: 44px; font-size: 16px; } }
+@media (pointer: coarse) { .inq-qh { min-height: 44px; } }
+/* Visit questions popup: the whole screen at every size; --vvh / --kb keep Done above the iPhone keyboard. */
+.edlg.vqdlg { --dy: 40px; --sc: 1; width: 100%; height: var(--vvh, 100dvh); max-height: none; margin: 0 0 var(--kb, 0px); border-radius: 0; }
+.vqdlg .fp-head { padding-top: calc(16px + env(safe-area-inset-top)); }
+.vqdlg .fp-head, .vqdlg .edit-body, .vqdlg .edit-foot { padding-left: max(20px, env(safe-area-inset-left), calc(50vw - 320px)); padding-right: max(20px, env(safe-area-inset-right), calc(50vw - 320px)); }
+.vqdlg .edit-body { flex: 1; gap: 16px; padding-top: 8px; padding-bottom: 20px; }
+.vqdlg .edit-body > * { flex: none; }
+.vqdlg .fld > span { color: var(--text); font-size: 15px; }
+.vqdlg h3 { margin-top: 8px; color: var(--muted); font-size: 13px; }
+@media (pointer: coarse) { .vqdlg .btn { min-height: 44px; min-width: 44px; } }
 .inq-mi { white-space: nowrap; }
 .inq-city { color: var(--muted); font-weight: 500; font-size: 13px; }
 @media (max-width: 860px) {

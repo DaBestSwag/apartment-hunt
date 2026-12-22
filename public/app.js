@@ -1739,23 +1739,18 @@ function inqThreads(k, reps) {
 const inqFold = store.get('inqfold', {});
 const isFolded = (id) => inqFold[id] === 1 || (inqFold[id] == null && phoneMQ.matches);
 const CHEV = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-// Questions to answer on a tour. The first ones are for every place; the rest depend on what the place has.
-function visitQs(l) {
-  const qs = [['light', 'Natural light: which way do the windows face?'], ['water', 'Water pressure and hot water?'], ['noise', 'Noise from the street or neighbors?'],
-    ['cell', 'Cell signal inside?'], ['heat', 'Heat type, and which utilities are included?'], ['storage', 'Closets and storage space?'], ['pests', 'Any signs of pests, leaks or damage?']];
-  if (l?.yard === 'Yes' || l?.yard === 'Maybe') qs.push(['yard', `Yard: ${l.sharedOn ? 'who else uses it, and' : 'is it really private, and'} how big and sunny is it?`]);
-  if (l?.basement === 'Yes') qs.push(['basement', 'Basement: dry, usable, and how high is the ceiling?']);
-  qs.push(l?.wd === 'Yes' ? ['wd', 'Washer and dryer: in the unit, and do they work?'] : ['laundry', 'Laundry: where is the nearest one?']);
-  if (l?.dw === 'Yes') qs.push(['dw', 'Dishwasher works?']);
-  if (l?.rooms >= 3) qs.push(['rooms', 'Is every bedroom real (window, closet, fits a queen bed)?']);
-  qs.push(['costs', 'Lease length, broker fee and move-in costs?'], ['other', 'Other listings? (more places from this agent or building)'], ['macro', 'Macro summary: overall take on the place']);
-  return qs;
-}
-function inqQs(id, l) {
-  const a = edits[id]?.vq || {}, qs = visitQs(l), n = qs.filter(([k]) => a[k]?.trim()).length, open = !!inqOpen['q|' + id];
-  return `<div class="inq-qs${open ? ' open' : ''}" data-qs="${esc(id)}"><button type="button" class="inq-qh" aria-expanded="${open}">${CHEV}<span>Visit questions</span><span class="badge">${n}/${qs.length}</span></button>`
-    + `<div class="inq-ql">${qs.map(([k, t]) => `<label class="inq-q"><span>${esc(t)}</span><input type="text" data-vq="${esc(id)}" data-k="${k}" maxlength="400" value="${esc(a[k] || '')}" enterkeyhint="next"></label>`).join('')}</div></div>`;
-}
+// Questions to ask on a tour: the same list for every place, answered in a full-screen popup (#vq-dlg).
+// Answers live in edits[id].vq by key (letters only, up to 12: the Worker checks); Misc notes is the card's own visit note (edits[id].vnote).
+const VISIT_QS = [['movein', 'What is the move-in date?'], ['packages', 'How are Amazon packages handled?'], ['utilities', 'What do utilities cost, and are any included?'],
+  ['hvac', 'What are the heat and AC like?'], ['fees', 'Are there any hidden fees?'], ['yardvolume', 'Yard: how loud can we be with the neighbors?'],
+  ['yardfire', 'Yard: are a fireplace and grill allowed?'], ['yardshared', 'Shared yard: what is the dynamic with the neighbors?'],
+  ['flooding', 'Basement: does it ever flood?'], ['other', 'Do you have any additional places?']];
+// Questions from the earlier list: shown only where they already have an answer, so nothing written down is lost.
+const OLD_QS = [['light', 'Natural light'], ['water', 'Water pressure and hot water'], ['noise', 'Noise'], ['cell', 'Cell signal'], ['heat', 'Heat type and utilities included'],
+  ['storage', 'Closets and storage'], ['pests', 'Pests, leaks or damage'], ['yard', 'Yard'], ['basement', 'Basement'], ['wd', 'Washer and dryer'], ['laundry', 'Laundry'],
+  ['dw', 'Dishwasher'], ['rooms', 'Bedrooms'], ['costs', 'Lease length, broker fee and move-in costs'], ['macro', 'Macro summary']];
+const vqCount = (id) => `${VISIT_QS.filter(([k]) => edits[id]?.vq?.[k]?.trim()).length + (edits[id]?.vnote?.trim() ? 1 : 0)}/${VISIT_QS.length + 1}`;
+const inqQs = (id) => `<button type="button" class="inq-qh" data-qs="${esc(id)}" aria-haspopup="dialog"><span>Visit questions</span><span class="badge">${vqCount(id)}</span>${CHEV}</button>`;
 // "New": landlord messages that came in after you last tapped that card or wrote to them (this phone or computer only). On first use
 // everything already there counts as seen. Cards show "N new"; columns and Replied groups show their total.
 const inqSeen = store.get('inqseen', null) || { _base: new Date().toISOString() };
@@ -1797,7 +1792,7 @@ function inqRow({ id, l, k, q, reps, tour, offer, clash }) {
     + `${l ? `<button type="button" class="inq-star" data-star="${esc(id)}" aria-pressed="${l.star === 'Yes'}" aria-label="Star this place" title="Star: places you visited and like">★</button>` : ''}</div>`
     + `<label class="inq-tour${tour ? ' on' : ''}"><span>Tour</span><input type="datetime-local" data-tour="${esc(id)}" value="${esc(tour)}" aria-label="Tour date and time"><button type="button" class="inq-tclr" data-tourclr="${esc(id)}" aria-label="Remove the tour date" title="Remove the tour date"${tour ? '' : ' tabindex="-1"'}>&times;</button></label>${tour ? gmapRow(full) : ''}${clashBar(clash)}<div class="inq-body">`
     + (offer ? `<div class="inq-offer"><span>Pending tour · <label class="inq-oed" title="Change the time before you set it">${esc(inqWhen(offer, true))}<input type="datetime-local" data-offer="${esc(id)}" value="${esc(offer)}" aria-label="Change the pending tour time"></label></span><button type="button" data-accept="${esc(id)}" data-v="${esc(offer)}" title="You agreed to this time: move the card to Tour set">Set</button></div>` : '')
-    + (tour ? inqQs(id, l) + `<textarea class="inq-note" data-vnote="${esc(id)}" rows="2" maxlength="4000" placeholder="Notes from your visit" aria-label="Notes from your visit">${esc(edits[id]?.vnote || '')}</textarea>` : '')
+    + (tour ? inqQs(id) + `<textarea class="inq-note" data-vnote="${esc(id)}" rows="2" maxlength="4000" placeholder="Notes from your visit" aria-label="Notes from your visit">${esc(edits[id]?.vnote || '')}</textarea>` : '')
     + inqThreads(k, reps) + '</div></div>';
 }
 // "More" shows only where the text is cut off at 3 lines.
@@ -1883,7 +1878,7 @@ function renderInq(animate = false) {
   const empty = $('#inq-empty');
   empty.hidden = n > 0 || loading;
   empty.innerHTML = 'No inquiries yet.<br>Places you message show up here with their replies. To mark one yourself, right-click it (or long-press on a phone) and pick <b>Inquired: Yes</b>.';
-  if (list.contains(document.activeElement) && document.activeElement.matches('textarea, input[data-vq]')) return; // typing a visit note or answer: leave the cards alone
+  if (list.contains(document.activeElement) && document.activeElement.matches('textarea')) return; // typing a visit note: leave the cards alone
   const build = () => {
     // One column per stage. A card moves on by itself: a reply puts it under Replied, a tour date and time under Tour set.
     list.hidden = !n;
@@ -1898,22 +1893,49 @@ $('#inq-list').addEventListener('change', (e) => { const i = e.target.closest('[
   const o = e.target.closest('[data-offer]'); if (o && TOUR_RE.test(o.value)) { o.blur(); offerEd[o.dataset.offer] = o.value; renderInq(true); } });
 // Visit notes save as you type (synced with your other edits); the card isn't rebuilt, so the cursor stays put.
 let vnoteT = 0;
-$('#inq-list').addEventListener('input', (e) => {
-  const t = e.target.closest('[data-vnote]'), a = e.target.closest('[data-vq]');
-  if (a) { // a visit question's answer: kept in edits[id].vq, the count on the header follows
-    const id = a.dataset.vq, vq = { ...edits[id]?.vq, [a.dataset.k]: a.value };
-    edits[id] = { ...edits[id], vq };
-    const box = a.closest('.inq-qs'), all = $$('[data-vq]', box);
-    $('.badge', box).textContent = `${all.filter((i) => i.value.trim()).length}/${all.length}`;
-  } else if (!t) return;
-  else edits[t.dataset.vnote] = { ...edits[t.dataset.vnote], vnote: t.value };
-  clearTimeout(vnoteT); vnoteT = setTimeout(() => store.set('edits', edits), 500);
-});
 const vnoteFlush = () => { if (vnoteT) { clearTimeout(vnoteT); vnoteT = 0; store.set('edits', edits); } };
-$('#inq-list').addEventListener('focusout', (e) => { if (e.target.closest('[data-vnote], [data-vq]')) vnoteFlush(); });
-$('#inq-list').addEventListener('keydown', (e) => { // Enter in an answer moves to the next question
-  const a = e.target.closest('[data-vq]'); if (!a || e.key !== 'Enter') return;
-  e.preventDefault(); const all = $$('[data-vq]', a.closest('.inq-qs')), nx = all[all.indexOf(a) + 1]; if (nx) nx.focus(); else a.blur();
+function visitInput(e) { // the card's note and the popup's answers
+  const t = e.target.closest('[data-vnote]'), a = e.target.closest('[data-vq]'), id = t?.dataset.vnote ?? a?.dataset.vq;
+  if (id == null) return;
+  edits[id] = { ...edits[id], ...(a ? { vq: { ...edits[id]?.vq, [a.dataset.k]: a.value } } : { vnote: t.value }) };
+  for (const b of $$('.inq-qh')) if (b.dataset.qs === id) $('.badge', b).textContent = vqCount(id);
+  if (vqDlg.open) {
+    $('#vq-count').textContent = vqCount(id);
+    if (t) for (const n of $$('#inq-list [data-vnote]')) if (n.dataset.vnote === id) n.value = t.value; // the card behind shows the same note
+  }
+  clearTimeout(vnoteT); vnoteT = setTimeout(vnoteFlush, 500);
+}
+const vqDlg = $('#vq-dlg');
+let vqClosing = false;
+function openVq(id) {
+  if (vqDlg.open) return;
+  const l = anyById(id), a = edits[id]?.vq || {}, old = OLD_QS.filter(([k]) => a[k]?.trim());
+  const row = $$('#inq-list .inqrow').find((r) => r.dataset.id === id);
+  const q = ([k, t]) => `<label class="fld"><span>${esc(t)}</span><input type="text" data-vq="${esc(id)}" data-k="${k}" maxlength="400" value="${esc(a[k] || '')}" enterkeyhint="next" autocomplete="off"></label>`;
+  $('#vq-title').textContent = l?.address || (row && $('.inq-addr', row).textContent) || 'Visit questions';
+  $('#vq-count').textContent = vqCount(id);
+  $('#vq-body').innerHTML = VISIT_QS.map(q).join('')
+    + `<label class="fld"><span>Misc notes</span><textarea data-vnote="${esc(id)}" rows="4" maxlength="4000">${esc(edits[id]?.vnote || '')}</textarea></label>`
+    + (old.length ? `<h3>Earlier answers</h3>${old.map(q).join('')}` : '');
+  vqDlg.showModal();
+  $('#vq-body').scrollTop = 0;
+}
+function closeVq() {
+  if (!vqDlg.open || vqClosing) return;
+  vnoteFlush();
+  vqClosing = true; vqDlg.classList.add('closing');
+  vqDlg.addEventListener('animationend', () => { vqDlg.close(); vqDlg.classList.remove('closing'); vqClosing = false; }, { once: true });
+}
+vqDlg.addEventListener('cancel', (e) => { e.preventDefault(); closeVq(); });
+$('#vq-close').addEventListener('click', closeVq);
+$('#vq-done').addEventListener('click', closeVq);
+for (const el of [$('#inq-list'), vqDlg]) {
+  el.addEventListener('input', visitInput);
+  el.addEventListener('focusout', (e) => { if (e.target.closest('[data-vnote], [data-vq]')) vnoteFlush(); });
+}
+vqDlg.addEventListener('keydown', (e) => { // Enter in an answer moves to the next question
+  if (e.key !== 'Enter' || e.isComposing || !e.target.closest('[data-vq]')) return;
+  e.preventDefault(); const all = $$('input, textarea', vqDlg), nx = all[all.indexOf(e.target) + 1]; if (nx) nx.focus(); else e.target.blur();
 });
 addEventListener('pagehide', vnoteFlush);
 $('#inq-list').addEventListener('click', (e) => {
@@ -1939,16 +1961,7 @@ $('#inq-list').addEventListener('click', (e) => {
     return;
   }
   if (ph) return wireLb(ph);
-  if (qh) { // visit questions: open or close the list; remembered
-    const box = qh.closest('.inq-qs'), ql = $('.inq-ql', box), open = !box.classList.contains('open'), from = ql.offsetHeight;
-    box.classList.toggle('open', open); qh.setAttribute('aria-expanded', open);
-    if (open) inqOpen['q|' + box.dataset.qs] = 1; else delete inqOpen['q|' + box.dataset.qs];
-    store.set('inqopen', inqOpen);
-    if (!open) box.classList.add('closing'); // keep the list drawn while it closes
-    const to = open ? ql.scrollHeight : 0;
-    ql.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: 260, easing: EASE }).onfinish = () => box.classList.remove('closing');
-    return;
-  }
+  if (qh) return openVq(qh.dataset.qs);
   if (fold) { // fold one card down to its address and price line, or open it again; remembered
     const row = fold.closest('.inqrow'), from = row.offsetHeight, shut = !row.classList.contains('folded');
     row.classList.toggle('folded', shut); fold.setAttribute('aria-expanded', !shut);
