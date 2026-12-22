@@ -52,7 +52,7 @@ function pickYear(base, mo, d) { // a date in the past by more than a few days m
 
 /** Every clock time in a message, as "HH:MM" (tour hours only: 8am to 9pm). */
 export function timesIn(text) {
-  const t = ` ${text.toLowerCase().replace(/\b(\d{1,2})\s*\.\s*(\d{2})\b/g, '$1:$2')} `
+  const t = ` ${text.toLowerCase().replace(/\b(\d{1,2})\s*[.;]\s*(\d{2})\b/g, '$1:$2')} `
     // a range means its start: "3-3:30" -> 3, "between 2 and 2:30pm" -> 2pm, "12 to 1" -> 12
     .replace(/\b(between\s+)?(\d{1,2}(?::[0-5]\d)?)\s*(a\.?m\.?|p\.?m\.?)?\s*(?:-|–|to|and)\s*\d{1,2}(?::[0-5]\d)?\s*(a\.?m\.?|p\.?m\.?)?(?![\d/:])/g,
       (all, btw, start, ap1, ap2) => (/(-|–)/.test(all) || btw || / to /.test(all) ? ` at ${start}${ap1 || ap2 || ''} ` : all))
@@ -76,8 +76,9 @@ export function timesIn(text) {
   return [...out]
 }
 
-const YES = /\b(yes|yea|yeah|yep|yup|sure|works|work for me|perfect|great|sounds good|see you|see u|confirmed|that'?s fine|ok|okay|i'?ll be there|will be there|booked|scheduled|deal|absolutely|definitely)\b|👍/i
+const YES = /\b(yes|yea|yeah|yep|yup|sure|works|work for me|perfect|great|sounds good|see you|see u|confirm(?:ed|ing)|(?:that'?s|is|are) (?:fine|good|ok|okay|perfect)|ok|okay|i'?ll be there|will be there|booked|scheduled|deal|absolutely|definitely)\b|👍/i
 const NO = /\b(no|not|can'?t|cannot|unavailable|won'?t|isn'?t|doesn'?t|don'?t|busy|unfortunately|instead|another time|reschedule)\b/i
+const MAYBE = /\b(waiting (for|on|to hear)|let me (check|confirm|ask|see)|(will|i'?ll|need to|have to) (check|confirm|ask)|get back to you)\b/i // "Ok, waiting for the tenant to confirm" isn't a yes yet
 const CANCEL = /\b(cancel(l?ed|ling)?|can'?t make it|won'?t be able to make|unable to make|come down with|coming down with|feeling sick|i'?m sick|(have|need) to (re)?schedule|postpone|push (it|the tour) back)\b/i
 const BOOKED = /\b(see you|see u|confirmed|you'?re (all )?set|booked|scheduled (you|it|for)|i'?ll (meet|see) you|meet you (there|at))\b/i
 
@@ -88,7 +89,7 @@ const BOOKED = /\b(see you|see u|confirmed|you'?re (all )?set|booked|scheduled (
 export function talkTours(thread, now = new Date()) {
   const msgs = thread.map((e, i) => ({ i, date: e.date, me: !!e.me, text: freshText(e.text) })).sort((a, b) => Date.parse(a.date) - Date.parse(b.date))
   const out = new Map()
-  let lastDay = null, lastDayAt = 0, booked = thread.some((e) => e.tour && e.tsrc !== 'talk') // a calendar invite counts as booked
+  let lastDay = null, lastDayAt = 0, bookedDay = null, booked = thread.some((e) => e.tour && e.tsrc !== 'talk') // a calendar invite counts as booked
   const props = [] // open proposals: { at: 'YYYY-MM-DDTHH:MM', me, k (position) }
   msgs.forEach((m, k) => {
     const named = dayIn(m.text, m.date)
@@ -98,19 +99,21 @@ export function talkTours(thread, now = new Date()) {
     // a day said a little earlier in the chat ("What time works tomorrow?" ... "Does 12pm work?") carries over for 24 hours
     const day = named || (lastDay && sentAt - lastDayAt < 864e5 ? lastDay : null)
     const sentLocal = `${dayStr(nyDay(m.date))}T${nyClock(m.date)}`
-    const when = times.length === 1 && day ? `${day}T${times[0]}` : null
+    let when = times.length === 1 && day ? `${day}T${times[0]}` : null
+    // No day named and the carried-over one is already past ("...wasn't available today" the night before): they mean the booked day
+    if (times.length === 1 && !named && !(when > sentLocal) && bookedDay) when = `${bookedDay}T${times[0]}`
     const future = when && when > sentLocal
     // The other side answering an open proposal
     // Called off (either side): the tour so far no longer stands, until a new time is agreed
-    if (booked && !future && CANCEL.test(m.text)) { out.set(m.i, { cancel: true }); booked = false; props.length = 0; return }
+    if (booked && !future && CANCEL.test(m.text)) { out.set(m.i, { cancel: true }); booked = false; bookedDay = null; props.length = 0; return }
     const open = props.findLast((p) => p.me !== m.me && k - p.k <= 3)
     if (open && !future) {
       if (NO.test(m.text) && !YES.test(m.text.replace(NO, ''))) { props.length = 0; return } // turned down
-      if (YES.test(m.text)) { out.set(m.i, { tour: open.at }); booked = true; props.length = 0; return }
+      if (YES.test(m.text) && !MAYBE.test(m.text)) { out.set(m.i, { tour: open.at }); booked = true; bookedDay = open.at.slice(0, 10); props.length = 0; return }
     }
     if (!future || times.length !== 1) return
-    if (!m.me && BOOKED.test(m.text)) { out.set(m.i, { tour: when }); booked = true; props.length = 0; return } // "See you tomorrow at 1pm"
-    if (open && open.at === when && YES.test(m.text)) { out.set(m.i, { tour: when }); booked = true; props.length = 0; return } // "yes 12 works"
+    if (!m.me && BOOKED.test(m.text)) { out.set(m.i, { tour: when }); booked = true; bookedDay = when.slice(0, 10); props.length = 0; return } // "See you tomorrow at 1pm"
+    if (open && open.at === when && YES.test(m.text) && !MAYBE.test(m.text) && !NO.test(m.text.replace(/\bno (problem|prob|worries)\b/gi, '')) && !/\?/.test(m.text)) { out.set(m.i, { tour: when }); booked = true; bookedDay = when.slice(0, 10); props.length = 0; return } // "yes 12 works"
     props.push({ at: when, me: m.me, k, i: m.i })
   })
   // Their proposal nobody answered (yet): pending, while it's still ahead
