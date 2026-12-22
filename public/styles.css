@@ -897,7 +897,7 @@ button.inq-addr:hover { color: var(--accent); }
 .inq-qh .badge { margin-left: auto; }
 @media (pointer: coarse) { .inq-qh { min-height: 44px; } }
 /* Visit questions popup: the whole screen at every size; --vvh / --kb keep Done above the iPhone keyboard. */
-.edlg.vqdlg { --dy: 40px; --sc: 1; width: 100%; height: var(--vvh, 100dvh); max-height: none; margin: 0 0 var(--kb, 0px); border-radius: 0; }
+.edlg.vqdlg { --dy: 40px; --sc: 1; width: 100%; height: var(--vvh, 100dvh); max-height: none; margin: auto 0 var(--kb, 0px); border-radius: 0; }
 .vqdlg .fp-head { padding-top: calc(16px + env(safe-area-inset-top)); }
 .vqdlg .fp-head, .vqdlg .edit-body, .vqdlg .edit-foot { padding-left: max(20px, env(safe-area-inset-left), calc(50vw - 320px)); padding-right: max(20px, env(safe-area-inset-right), calc(50vw - 320px)); }
 .vqdlg .edit-body { flex: 1; gap: 16px; padding-top: 8px; padding-bottom: 20px; }
