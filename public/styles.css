@@ -841,7 +841,7 @@ body.mapmode main { padding-bottom: 16px; }
 .inq-star { flex: none; width: 32px; height: 32px; margin: -5px -6px 0 0; border: 0; border-radius: 50%; background: none; color: var(--line); font-size: 19px; line-height: 1; cursor: pointer; transition: color .2s var(--ease), transform .15s var(--ease); }
 .inq-star[aria-pressed="true"] { color: #ffcc00; } .inq-star:active { transform: scale(.85); }
 .starmark { margin-right: 4px; color: #ffcc00; }
-.inq-note { width: 100%; min-height: 56px; padding: 8px 10px; border: 0; border-radius: 12px; background: var(--fill); color: var(--text); font: 14px/1.4 var(--font); resize: vertical; }
+.inq-note { field-sizing: content; overflow: hidden; width: 100%; min-height: 56px; padding: 8px 10px; border: 0; border-radius: 12px; background: var(--fill); color: var(--text); font: 14px/1.4 var(--font); resize: vertical; }
 @media (pointer: coarse) { .inq-star { width: 44px; height: 44px; margin: -10px -10px -6px 0; } .inq-note { font-size: 16px; } }
 @media (max-width: 860px) {
   .inq-list { grid-template-columns: repeat(4, 86%); overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; padding-bottom: 12px; scrollbar-width: none; }
@@ -905,6 +905,16 @@ button.inq-addr:hover { color: var(--accent); }
 .vqdlg .fld > span { color: var(--text); font-size: 15px; }
 .vqdlg h3 { margin-top: 8px; color: var(--muted); font-size: 13px; }
 @media (pointer: coarse) { .vqdlg .btn { min-height: 44px; min-width: 44px; } }
+/* Answer boxes: editable divs that grow with the text and show bold and bullets (app.js keeps them as plain text). */
+.vqdlg .rich { min-height: 44px; padding: 10px 12px; border-radius: 12px; background: var(--fill); color: var(--text); font: 16px/1.4 var(--font); overflow-wrap: anywhere; cursor: text; transition: box-shadow .2s; }
+.vqdlg .rich:focus { outline: 0; box-shadow: 0 0 0 2px var(--accent); }
+.vqdlg .rich[aria-invalid="true"] { box-shadow: 0 0 0 2px var(--no); }
+.vqdlg .rich ul { margin: 0; padding-left: 1.3em; }
+.vqdlg .rich b { font-weight: 700; }
+.vqdlg .edit-foot { gap: 8px; }
+.vq-fmt b { font-size: 17px; }
+.vq-fmt[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.vq-fmt { transition: background-color .15s ease-out, color .15s ease-out; }
 .inq-mi { white-space: nowrap; }
 .inq-city { color: var(--muted); font-weight: 500; font-size: 13px; }
 @media (max-width: 860px) {

@@ -22,7 +22,7 @@ const editValue = (value, field) => {
   if (value === null) return true;
   if (Object.hasOwn(choices, field)) return choices[field].includes(value);
   if (['reviewed', 'mine', 'dismissed'].includes(field)) return typeof value === 'boolean';
-  if (field === 'vq') return record(value, (v, k) => /^[a-z]{1,12}$/.test(k) && isText(v) && v.length <= 400); // visit question answers
+  if (field === 'vq') return record(value, (v, k) => /^[a-z]{1,12}$/.test(k) && isText(v) && v.length <= 2000); // visit question answers (bold/bullet marks included)
   return isText(value);
 };
 const mapPlace = (p) => record(p, () => true) && (p.gone === true

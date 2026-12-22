@@ -1894,14 +1894,51 @@ $('#inq-list').addEventListener('change', (e) => { const i = e.target.closest('[
 // Visit notes save as you type (synced with your other edits); the card isn't rebuilt, so the cursor stays put.
 let vnoteT = 0;
 const vnoteFlush = () => { if (vnoteT) { clearTimeout(vnoteT); vnoteT = 0; store.set('edits', edits); } };
+// The popup's answer boxes are editable divs that grow as you type and show bold and bullets. They still save plain text:
+// **bold** and lines starting "• " (old plain answers read the same), so the card's note box and the Worker's checks stay simple.
+const RICH_BLOCK = /^(DIV|P|UL|OL|LI)$/;
+function richWalk(n) {
+  if (n.nodeType === 3) return n.nodeValue.replace(/ /g, ' ');
+  if (n.nodeName === 'BR') return '\n';
+  let s = [...n.childNodes].map(richWalk).join('');
+  const w = n.style?.fontWeight || '';
+  if ((/^(B|STRONG)$/.test(n.nodeName) || w === 'bold' || +w >= 600) && s.trim() && !s.includes('\n')) s = s.replace(/^(\s*)(.*?)(\s*)$/s, '$1**$2**$3');
+  if (!RICH_BLOCK.test(n.nodeName)) return s;
+  s = s.replace(/\n$/, ''); // a line's own trailing <br>
+  if (n.nodeName === 'LI') s = '• ' + s;
+  // \u0001 marks a line edge (several in a row are one break); \u0002 is an empty line, which must survive that merge.
+  return `\u0001${s || (/^(UL|OL)$/.test(n.nodeName) ? '' : '\u0002')}\u0001`;
+}
+const richToText = (el) => [...el.childNodes].map(richWalk).join('').replace(/\u0001+/g, '\n').replace(/\u0002|\*\*\*\*/g, '').replace(/^\n+|\s+$/g, '');
+function textToRich(t) {
+  if (!t) return '';
+  const inl = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  let h = '', list = false;
+  for (const ln of String(t).split('\n')) {
+    const m = ln.match(/^\s*[•-]\s+(.*)$/);
+    if (m) { h += (list ? '' : '<ul>') + `<li>${inl(m[1]) || '<br>'}</li>`; list = true; continue; }
+    if (list) { h += '</ul>'; list = false; }
+    h += `<div>${inl(ln) || '<br>'}</div>`;
+  }
+  return h + (list ? '</ul>' : '');
+}
+const fieldText = (el) => {
+  if (!el.isContentEditable) return el.value;
+  const v = richToText(el), max = +el.dataset.max || 2000;
+  el.setAttribute('aria-invalid', v.length > max ? 'true' : 'false'); // too long: red, and only the first part is kept
+  if (!v) el.replaceChildren(); // empty again: let :empty show the box as blank
+  return v.slice(0, max);
+};
 function visitInput(e) { // the card's note and the popup's answers
   const t = e.target.closest('[data-vnote]'), a = e.target.closest('[data-vq]'), id = t?.dataset.vnote ?? a?.dataset.vq;
   if (id == null) return;
-  edits[id] = { ...edits[id], ...(a ? { vq: { ...edits[id]?.vq, [a.dataset.k]: a.value } } : { vnote: t.value }) };
+  if (t?.tagName === 'TEXTAREA') { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; } // the card's note grows too
+  const v = fieldText(a || t);
+  edits[id] = { ...edits[id], ...(a ? { vq: { ...edits[id]?.vq, [a.dataset.k]: v } } : { vnote: v }) };
   for (const b of $$('.inq-qh')) if (b.dataset.qs === id) $('.badge', b).textContent = vqCount(id);
   if (vqDlg.open) {
     $('#vq-count').textContent = vqCount(id);
-    if (t) for (const n of $$('#inq-list [data-vnote]')) if (n.dataset.vnote === id) n.value = t.value; // the card behind shows the same note
+    if (t) for (const n of $$('#inq-list [data-vnote]')) if (n.dataset.vnote === id) n.value = v; // the card behind shows the same note
   }
   clearTimeout(vnoteT); vnoteT = setTimeout(vnoteFlush, 500);
 }
@@ -1911,11 +1948,12 @@ function openVq(id) {
   if (vqDlg.open) return;
   const l = anyById(id), a = edits[id]?.vq || {}, old = OLD_QS.filter(([k]) => a[k]?.trim());
   const row = $$('#inq-list .inqrow').find((r) => r.dataset.id === id);
-  const q = ([k, t]) => `<label class="fld"><span>${esc(t)}</span><input type="text" data-vq="${esc(id)}" data-k="${k}" maxlength="400" value="${esc(a[k] || '')}" enterkeyhint="next" autocomplete="off"></label>`;
+  const box = (k, label, attrs, text) => `<div class="fld"><span id="vqh-${k}">${esc(label)}</span><div class="rich" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="vqh-${k}" ${attrs}>${textToRich(text)}</div></div>`;
+  const q = ([k, t]) => box(k, t, `data-vq="${esc(id)}" data-k="${k}" data-max="2000"`, a[k] || '');
   $('#vq-title').textContent = l?.address || (row && $('.inq-addr', row).textContent) || 'Visit questions';
   $('#vq-count').textContent = vqCount(id);
   $('#vq-body').innerHTML = VISIT_QS.map(q).join('')
-    + `<label class="fld"><span>Misc notes</span><textarea data-vnote="${esc(id)}" rows="4" maxlength="4000">${esc(edits[id]?.vnote || '')}</textarea></label>`
+    + box('misc', 'Misc notes', `data-vnote="${esc(id)}" data-max="4000" style="min-height: 96px"`, edits[id]?.vnote || '')
     + (old.length ? `<h3>Earlier answers</h3>${old.map(q).join('')}` : '');
   vqDlg.showModal();
   $('#vq-body').scrollTop = 0;
@@ -1933,10 +1971,14 @@ for (const el of [$('#inq-list'), vqDlg]) {
   el.addEventListener('input', visitInput);
   el.addEventListener('focusout', (e) => { if (e.target.closest('[data-vnote], [data-vq]')) vnoteFlush(); });
 }
-vqDlg.addEventListener('keydown', (e) => { // Enter in an answer moves to the next question
-  if (e.key !== 'Enter' || e.isComposing || !e.target.closest('[data-vq]')) return;
-  e.preventDefault(); const all = $$('input, textarea', vqDlg), nx = all[all.indexOf(e.target) + 1]; if (nx) nx.focus(); else e.target.blur();
-});
+// Bold and Bullets (next to Done) act on the answer box you're typing in. Taps must not take focus from it (that would
+// drop the selection and close the iPhone keyboard), so they run on pointerdown with the default cancelled.
+const richFocused = () => { const el = document.activeElement; return el?.isContentEditable && vqDlg.contains(el) ? el : null; };
+const vqFmt = () => { for (const [b, cmd] of [[$('#vq-bold'), 'bold'], [$('#vq-list'), 'insertUnorderedList']]) b.setAttribute('aria-pressed', String(!!richFocused() && document.queryCommandState(cmd))); };
+for (const [b, cmd] of [[$('#vq-bold'), 'bold'], [$('#vq-list'), 'insertUnorderedList']]) {
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (richFocused()) { document.execCommand(cmd); vqFmt(); } });
+}
+document.addEventListener('selectionchange', () => { if (vqDlg.open) vqFmt(); });
 addEventListener('pagehide', vnoteFlush);
 $('#inq-list').addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]'), more = e.target.closest('.inq-more'), star = e.target.closest('[data-star]');
