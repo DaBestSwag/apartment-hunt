@@ -144,7 +144,7 @@ if (process.argv[2] === '--bot') {
   for (const [i, b] of bots.entries()) {
     if (i) await sleep(600);
     const rec = { address: b.address, zillow: { description: b.why || '' }, beds: b.beds, baths: b.baths,
-      bigPhotos: (b.photos || []).map((h) => `https://photos.zillowstatic.com/fp/${h}-uncropped_scaled_within_1536_1152.jpg`) };
+      bigPhotos: (b.photos || []).map((h) => (/^https:\/\//.test(h) ? h : `https://photos.zillowstatic.com/fp/${h}-uncropped_scaled_within_1536_1152.jpg`)) }; // a StreetEasy-only find saves full URLs
     try { rec.pluto = await findPluto(b.address || '', +b.lat, +b.lng); } catch (err) { rec.pluto = null; rec.plutoError = err.message; }
     res[b.zpid] = rec;
     console.log(`${b.zpid} ${b.address} pluto=${rec.pluto ? rec.pluto.matchedBy + '/' + rec.pluto.candidates + ' ' + rec.pluto.distM + 'm' : 'MISS'} photos=${rec.bigPhotos.length}`);

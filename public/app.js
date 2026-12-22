@@ -2427,13 +2427,16 @@ function relistOf(b, ls) {
     return n >= 3 && n * 2 >= Math.min(p.size, q.length);
   }) || null;
 }
+// A find with no single-unit Zillow listing (StreetEasy only, or a Zillow building page) has id "se-<building>-<unit>" and
+// links to its StreetEasy page; its photos are full image URLs instead of Zillow photo codes.
+const SE_ID = /^se-[a-z0-9-]{1,120}$/;
 function botListing(b) {
-  const zpid = String(b?.zpid || '').match(/^\d+$/)?.[0];
+  const zpid = String(b?.zpid || '').match(/^\d+$|^se-[a-z0-9-]{1,120}$/)?.[0];
   if (!zpid) return null;
   const price = Number.isFinite(+b.price) && +b.price > 0 ? '$' + Math.round(+b.price).toLocaleString('en-US') + '/mo' : String(b.price || '');
   const s = (v) => (v == null ? '' : String(v));
   return {
-    id: zpid, zpid, bot: true, link: s(b.link) || `https://www.zillow.com/homedetails/${zpid}_zpid/`, address: s(b.address) || '(no address)',
+    id: zpid, zpid, bot: true, link: SE_ID.test(zpid) ? (/^https:\/\/streeteasy\.com\//.test(s(b.link)) ? s(b.link) : '') : s(b.link) || `https://www.zillow.com/homedetails/${zpid}_zpid/`, address: s(b.address) || '(no address)',
     priceRaw: price, price: /\$/.test(price) ? num(price) : null, roomsRaw: s(b.beds), rooms: num(b.beds), bathsRaw: s(b.baths), baths: num(b.baths),
     miRaw: s(b.mi), mi: num(b.mi), pri: '', shared: '', yard: ynm(b.yard), basement: ynm(b.basement), notes: s(b.why), saved: !!b.saved, added: s(b.added), moveRaw: /^\d{4}-\d{2}-\d{2}$/.test(s(b.avail)) ? s(b.avail) : '',
   };
@@ -2451,6 +2454,13 @@ function mannyListing(b) {
     address: s(b.address) || '(no address)', priceRaw: price, price: price ? num(price) : null, roomsRaw: b.beds === 0 ? 'Studio' : s(b.beds), rooms: num(b.beds),
     bathsRaw: s(b.baths), baths: num(b.baths), miRaw: s(b.mi), mi: num(b.mi), pri: '', shared: '', yard: '', basement: '', notes: s(b.why), saved: false, added: s(b.added), moveRaw: '',
   };
+}
+// A find's photos and map spot go in extra under its id. Zillow photo codes, or full https image URLs for a StreetEasy-only find;
+// a StreetEasy-only find's own page is also its "View on StreetEasy" link.
+function botExtra(l, b) {
+  if (!extra[l.zpid]?.photos?.length) extra[l.zpid] = { ...extra[l.zpid], photos: Array.isArray(b.photos) ? b.photos.filter((h) => /^[a-f0-9]{32}$/.test(h) || /^https:\/\/[^\s"'<>]+$/.test(h)) : [], lat: parseFloat(b.lat), lng: parseFloat(b.lng) };
+  const se = SE_ID.test(l.zpid) && l.link.match(/^https:\/\/streeteasy\.com(\/building\/[a-z0-9_\-\/]+)/)?.[1];
+  if (se && !extra[l.zpid].se?.path) extra[l.zpid] = { ...extra[l.zpid], se: { ...extra[l.zpid].se, path: se } };
 }
 // Add a Cloudflare bot find to your list (or put it back).
 function setMine(id, on) {
@@ -3007,7 +3017,7 @@ async function load() {
     for (const b of Array.isArray(botRaw) ? botRaw : []) {
       const l = botListing(b);
       if (!l) continue;
-      if (!extra[l.zpid]?.photos?.length) extra[l.zpid] = { ...extra[l.zpid], photos: Array.isArray(b.photos) ? b.photos.filter((h) => /^[a-f0-9]{32}$/.test(h)) : [], lat: parseFloat(b.lat), lng: parseFloat(b.lng) };
+      botExtra(l, b);
       takeAm(l.zpid, b);
       // Relisted: a find that shares most of its photos with one of your listings is that apartment back on Zillow under a new ID.
       // It doesn't get its own pin: your listing takes its link and rent (your own edits still win) and its market status.
@@ -3025,7 +3035,7 @@ async function load() {
       const l = botListing(b);
       if (!l || have.has(l.id)) continue;
       have.add(l.id); l.all = true;
-      if (!extra[l.zpid]?.photos?.length) extra[l.zpid] = { ...extra[l.zpid], photos: Array.isArray(b.photos) ? b.photos.filter((h) => /^[a-f0-9]{32}$/.test(h)) : [], lat: parseFloat(b.lat), lng: parseFloat(b.lng) };
+      botExtra(l, b);
       takeAm(l.zpid, b); // dishwasher / washer-dryer from the scan's AI check
       // Duplicates (most photos shared) never get a second dot. If your listing went off market, it's that apartment relisted:
       // merge it in, like Bot filtered relists. If yours is still for rent, it's a sister unit reusing the photos: just hide it
