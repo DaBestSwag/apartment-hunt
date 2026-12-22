@@ -17,8 +17,8 @@
 // Gmail: the only write is adding label Apt.ai to those replies and to StreetEasy's "You Sent a Message About" emails.
 // Entry: { address, from (display name), contact (email address or phone number), link (emails: Gmail thread URL), tour (NY local time, from an .ics invite or, marked tsrc: 'talk', agreed in the messages: scripts/tourTalk.mjs), offer (a time they proposed, not yet agreed), date (ISO, no ms), via: email|text, site, text (<= 2000 chars) }.
 
-import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { copyFileSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -110,6 +110,7 @@ async function emailReplies() {
       const e = { address: sm[1].trim(), from: displayName(p.from), date: iso(p.date || Date.now()), via: 'email', site: 'StreetEasy', text }
       const addr = p.from?.value?.[0]?.address
       if (addr) e.contact = addr
+      if (p.messageId) Object.defineProperty(e, 'draft', { value: { subject: subj, mid: p.messageId, refs: p.references || [] } }) // for scripts/replyDraft.mjs only; not enumerable, so never stored in KV
       if (m.threadId) e.link = `https://mail.google.com/mail/u/0/#all/${BigInt(m.threadId).toString(16).toLowerCase()}`
       const ics = (p.attachments || []).find((a) => /calendar/i.test(a.contentType || '') || /\.ics$/i.test(a.filename || ''))
       const tour = ics ? tourFromIcs(ics.content.toString('utf8')) : null
@@ -231,6 +232,17 @@ try {
   const all = [...added, ...current].sort((a, b) => b.date.localeCompare(a.date))
   const talked = deriveTours(all)
   console.log(`${iso(Date.now())} KV has ${current.length}, found ${fresh.length} recent, ${added.length} new, ${filled} fields filled, ${talked} tour times from messages`)
+  // New landlord emails from the last day that Evan hasn't answered get a Gmail draft (scripts/replyDraft.mjs, detached so this job stays fast).
+  const jobs = added.filter((e) => e.draft && !e.me && Date.now() - Date.parse(e.date) < 864e5 && !all.some((x) => x.me && addrKey(x.address) === addrKey(e.address) && x.date > e.date))
+    .map((e) => ({ address: e.address, from: e.from, contact: e.contact, date: e.date, text: e.text, ...e.draft }))
+  if (jobs.length && dry) console.log(`  would draft replies for: ${jobs.map((j) => j.address).join(', ')}`)
+  else if (jobs.length) {
+    const jf = join(mkdtempSync(join(tmpdir(), 'aptjobs-')), 'jobs.json')
+    writeFileSync(jf, JSON.stringify(jobs))
+    const logf = openSync(join(homedir(), 'Library', 'Logs', 'apartment-hunt-reply-draft.log'), 'a')
+    spawn(process.execPath, [join(root, 'scripts', 'replyDraft.mjs'), jf], { cwd: root, detached: true, stdio: ['ignore', logf, logf] }).unref()
+    console.log(`  drafting replies for: ${jobs.map((j) => j.address).join(', ')}`)
+  }
   if (!added.length && !filled && !talked) process.exit(0)
   const merged = all.filter((e, i) => i < KEEP || e.tour || e.offer)
   if (dry) {
@@ -242,7 +254,6 @@ try {
   const dir = mkdtempSync(join(tmpdir(), 'replywatch-'))
   try {
     const file = join(dir, 'replies.json')
-    const { writeFileSync } = await import('node:fs')
     writeFileSync(file, JSON.stringify(merged))
     const p = kv('put', 'replies', '--path', file)
     if (p.status !== 0) throw new Error(`wrangler kv put replies failed: ${p.stderr || p.stdout}`)
