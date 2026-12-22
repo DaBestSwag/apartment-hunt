@@ -985,3 +985,7 @@ button.inq-addr:hover { color: var(--accent); }
 .inq-gm { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; border-radius: 10px; background: var(--fill); color: var(--accent); font: 600 13px var(--font); text-decoration: none; }
 .inq-gweb { flex: none; color: var(--accent); font: 600 13px var(--font); text-decoration: none; padding: 8px 2px; }
 @media (pointer: coarse) { .inq-gm { min-height: 44px; font-size: 15px; } }
+/* Visited: fold or open every card */
+.inq-all { margin-left: auto; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--fill); color: var(--muted); cursor: pointer; }
+.inq-all svg { transition: transform .26s var(--ease); } .inq-all[aria-expanded="false"] svg { transform: rotate(-90deg); }
+@media (pointer: coarse) { .inq-all { width: 40px; height: 40px; margin-block: -4px; } }

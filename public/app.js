@@ -1737,7 +1737,7 @@ function inqThreads(k, reps) {
 }
 // Cards you folded (1) or opened (0). With no choice saved, a card starts open, and on a phone it starts folded.
 const inqFold = store.get('inqfold', {});
-const isFolded = (id) => inqFold[id] === 1 || (inqFold[id] == null && phoneMQ.matches);
+const isFolded = (id) => inqFold[id] === 1 || (inqFold[id] == null && (phoneMQ.matches || visited(id))); // Visited cards start folded everywhere
 const CHEV = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 // Questions to ask on a tour: the same list for every place, answered in a full-screen popup (#vq-dlg).
 // Answers live in edits[id].vq by key (letters only, up to 12: the Worker checks); Misc notes is the card's own visit note (edits[id].vnote).
@@ -1882,7 +1882,7 @@ function renderInq(animate = false) {
   const build = () => {
     // One column per stage. A card moves on by itself: a reply puts it under Replied, a tour date and time under Tour set.
     list.hidden = !n;
-    list.innerHTML = INQ_COLS.map(([st, name]) => { const its = items.filter((i) => i.stage === st); return `<section class="inq-col" data-st="${st}" aria-label="${name}"><h3>${name} <span class="badge">${its.length}</span>${newPill(0)}</h3>${st === 'replied' && its.length ? inqGroups(its) : st === 'tour' && its.length ? tourDays(its) : `<div class="inq-stack">${its.map(inqRow).join('') || `<p class="inq-none">${INQ_NONE[st] || 'Nothing here.'}</p>`}</div>`}</section>`; }).join('');
+    list.innerHTML = INQ_COLS.map(([st, name]) => { const its = items.filter((i) => i.stage === st); return `<section class="inq-col" data-st="${st}" aria-label="${name}"><h3>${name} <span class="badge">${its.length}</span>${newPill(0)}${st === 'visited' && its.length ? `<button type="button" class="inq-all" data-all="visited" aria-expanded="${its.some((i) => !isFolded(i.id))}" aria-label="Fold or open every card here" title="Fold or open every card here">${CHEV}</button>` : ''}</h3>${st === 'replied' && its.length ? inqGroups(its) : st === 'tour' && its.length ? tourDays(its) : `<div class="inq-stack">${its.map(inqRow).join('') || `<p class="inq-none">${INQ_NONE[st] || 'Nothing here.'}</p>`}</div>`}</section>`; }).join('');
     inqFit();
     inqNewTotals();
   };
@@ -1980,6 +1980,17 @@ for (const [b, cmd] of [[$('#vq-bold'), 'bold'], [$('#vq-list'), 'insertUnordere
 }
 document.addEventListener('selectionchange', () => { if (vqDlg.open) vqFmt(); });
 addEventListener('pagehide', vnoteFlush);
+function foldRow(fold) { // fold one card down to its address and price line, or open it again; remembered
+    const row = fold.closest('.inqrow'), from = row.offsetHeight, shut = !row.classList.contains('folded');
+    row.classList.toggle('folded', shut); fold.setAttribute('aria-expanded', !shut);
+    inqFold[fold.dataset.fold] = shut ? 1 : 0;
+    store.set('inqfold', inqFold);
+    if (!shut) inqFit();
+    const to = row.offsetHeight;
+    if (shut) row.classList.remove('folded'); // keep the body drawn while the card closes over it
+    row.style.overflow = 'hidden';
+    row.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: 260, easing: EASE }).onfinish = () => { row.style.overflow = ''; row.classList.toggle('folded', isFolded(fold.dataset.fold)); };
+}
 $('#inq-list').addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]'), more = e.target.closest('.inq-more'), star = e.target.closest('[data-star]');
   const shut0 = e.target.closest('.inqrow.folded'); // a folded card opens on a tap anywhere but its buttons, links and fields
@@ -2004,18 +2015,14 @@ $('#inq-list').addEventListener('click', (e) => {
   }
   if (ph) return wireLb(ph);
   if (qh) return openVq(qh.dataset.qs);
-  if (fold) { // fold one card down to its address and price line, or open it again; remembered
-    const row = fold.closest('.inqrow'), from = row.offsetHeight, shut = !row.classList.contains('folded');
-    row.classList.toggle('folded', shut); fold.setAttribute('aria-expanded', !shut);
-    inqFold[fold.dataset.fold] = shut ? 1 : 0;
-    store.set('inqfold', inqFold);
-    if (!shut) inqFit();
-    const to = row.offsetHeight;
-    if (shut) row.classList.remove('folded'); // keep the body drawn while the card closes over it
-    row.style.overflow = 'hidden';
-    row.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: 260, easing: EASE }).onfinish = () => { row.style.overflow = ''; row.classList.toggle('folded', isFolded(fold.dataset.fold)); };
+  const all = e.target.closest('[data-all]');
+  if (all) { // every card in the column: fold them all if any is open, else open them all
+    const rows = [...document.querySelectorAll(`.inq-col[data-st="${all.dataset.all}"] .inqrow`)], open = rows.some((r) => !r.classList.contains('folded'));
+    rows.forEach((r) => { if (r.classList.contains('folded') !== open) foldRow(r.querySelector('[data-fold]')); });
+    all.setAttribute('aria-expanded', !open);
     return;
   }
+  if (fold) return foldRow(fold);
   if (star) { const l = anyById(star.dataset.star); if (l) saveEdits(l, { star: l.star === 'Yes' ? 'No' : 'Yes' }); return; }
   if (go) return openInqCard(go.dataset.go);
   if (!more) return;
