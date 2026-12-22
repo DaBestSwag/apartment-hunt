@@ -931,7 +931,10 @@ button.inq-addr:hover { color: var(--accent); }
 .ms-park { position: absolute; display: grid; place-items: center; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 7px; background: #1f8f4e; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
 .ph.mapph { position: relative; overflow: hidden; }
 .lb-map { position: relative; width: min(100%, 1000px); height: 100%; border-radius: 16px; overflow: hidden; }
-.lb-map .fp-meta { position: absolute; left: 12px; bottom: 12px; padding: 6px 10px; border-radius: 10px; background: var(--card); color: var(--text); font-size: 13px; }
+.lb-leaf { position: absolute; inset: 0; z-index: 0; isolation: isolate; background: #e8e6e1; } /* own layer: Leaflet panes stay under the gallery arrows */
+@media (prefers-color-scheme: dark) { .lb-leaf { background: #1b1b1d; } }
+.lb-mk { background: none; border: 0; }
+.lb-map .fp-meta { z-index: 500; pointer-events: none; position: absolute; left: 12px; bottom: 12px; padding: 6px 10px; border-radius: 10px; background: var(--card); color: var(--text); font-size: 13px; }
 
 /* Bedrooms filter: "2" (exactly) vs "2+" (at least); the + keeps its room so the button never changes size. */
 .chip-btn.exact .rplus { visibility: hidden; }

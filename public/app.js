@@ -801,7 +801,8 @@ function lbShow(i, dir = 0) {
   zReset(); lbTap = null;
   const h = lbPhotos[lbIdx], isPlan = typeof h !== 'string' && !!h.plan, isMap = typeof h !== 'string' && !!h.map, other = typeof h !== 'string' && !isPlan && !isMap;
   lbImg.hidden = isPlan || isMap; lbPlan.hidden = !isPlan; lbMap.hidden = !isMap;
-  if (isMap) lbMap.innerHTML = mapSlideHtml(h.map, 2) + `<div class="fp-meta"><span>${esc(h.map.address)}${h.map.mi != null ? ` · ${h.map.mi} mi to the park` : ''}</span></div>`;
+  if (lbLeaf && !isMap) { lbLeaf.remove(); lbLeaf = null; }
+  if (isMap) lbMapShow(h.map);
   else if (isPlan) lbPlan.innerHTML = `${renderPlan(h.plan, undefined, narrowMQ.matches)}<div class="fp-meta">${aiTag(h.plan)}<span>${esc(planSummary(h.plan))}</span></div>`;
   else if (other) lbImg.src = h.url;
   else {
@@ -816,6 +817,19 @@ function lbShow(i, dir = 0) {
   const multi = lbPhotos.length > 1;
   $('.lb-prev', lb).style.visibility = $('.lb-next', lb).style.visibility = multi ? 'visible' : 'hidden';
   if (dir) (isPlan ? lbPlan : isMap ? lbMap : lbImg).animate([{ opacity: 0.2, transform: `translateX(${dir * 40}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE });
+}
+// The gallery's map slide is a real map: drag, pinch or scroll to move and zoom (the arrows still change slide).
+// Subway lines come from subway.js, which adds them (and their on/off button) to every map.
+let lbLeaf = null;
+function lbMapShow(l) {
+  lbLeaf?.remove();
+  lbMap.innerHTML = `<div class="lb-leaf"></div><div class="fp-meta"><span>${esc(l.address)}${l.mi != null ? ` · ${l.mi} mi to the park` : ''}</span></div>`;
+  const pos = posOf(l), dot = (html) => L.divIcon({ className: 'lb-mk', html, iconSize: [0, 0] });
+  lbLeaf = L.map($('.lb-leaf', lbMap), { zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 200 }).setView(pos, 15);
+  tileLayer().addTo(lbLeaf);
+  L.marker(PARK, { icon: dot(`<span class="ms-park" title="Maria Hernandez Park">${PARK_SVG}</span>`), interactive: false, keyboard: false }).addTo(lbLeaf);
+  L.marker(pos, { icon: dot('<span class="ms-pin"></span>'), interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(lbLeaf);
+  requestAnimationFrame(() => lbLeaf?.invalidateSize());
 }
 function originTransform() {
   if (!lbOrigin || !lbOrigin.isConnected) return null;
@@ -844,7 +858,7 @@ function closeLightbox() {
   const a = lbStage.animate([{ transform: 'none', opacity: 1 }, { transform: t, opacity: 0 }], { duration: 240, easing: EASE, fill: 'forwards' });
   $('.lb-bg', lb).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: EASE, fill: 'forwards' });
   $$('.lb-btn, .lb-count', lb).forEach((b) => b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: EASE, fill: 'forwards' }));
-  a.onfinish = () => { lb.hidden = true; lbBehind(false); lbClosing = false; zReset(); lb.getAnimations({ subtree: true }).forEach((x) => x.cancel());
+  a.onfinish = () => { lb.hidden = true; lbBehind(false); lbClosing = false; zReset(); lbLeaf?.remove(); lbLeaf = null; lb.getAnimations({ subtree: true }).forEach((x) => x.cancel());
     if (lbReturn) { const r = lbReturn; lbReturn = null; openFloorplan(r.id, r.tab); } else lbOrigin?.focus?.({ preventScroll: true }); };
 }
 $('.lb-close', lb).addEventListener('click', closeLightbox);
@@ -889,7 +903,7 @@ let g = null, lbTap = null, lbMoved = false;
 const pinchOf = () => { const [a, b] = [...ptrs.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
 // Listens on the whole viewer, so a pinch works wherever the fingers land (iPhone: fingers just outside the photo used to zoom the page instead).
 lb.addEventListener('pointerdown', (e) => {
-  if (e.button > 0 || e.target.closest('.lb-btn, .lb-plan')) return;
+  if (e.button > 0 || e.target.closest('.lb-btn, .lb-plan, .lb-map')) return; // the map slide pans and zooms itself
   if (e.isPrimary) ptrs.clear(); // first finger of a new touch: drop any pointer whose "up" got lost
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   lbMoved = false;
