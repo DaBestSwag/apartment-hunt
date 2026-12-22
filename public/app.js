@@ -1744,7 +1744,7 @@ const CHEV = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke
 const VISIT_QS = [['movein', 'What is the move-in date?'], ['packages', 'How are Amazon packages handled?'], ['utilities', 'What do utilities cost, and are any included?'],
   ['hvac', 'What are the heat and AC like?'], ['fees', 'Are there any hidden fees?'], ['yardvolume', 'Yard: how loud can we be with the neighbors?'],
   ['yardfire', 'Yard: are a fireplace and grill allowed?'], ['yardshared', 'Shared yard: what is the dynamic with the neighbors?'],
-  ['flooding', 'Basement: does it ever flood?'], ['other', 'Do you have any additional places?']];
+  ['flooding', 'Basement: does it ever flood?'], ['other', 'Do you have any additional places?'], ['macro', 'Macro summary: your overall take on the place']];
 // Questions from the earlier list: shown only where they already have an answer, so nothing written down is lost.
 const OLD_QS = [['light', 'Natural light'], ['water', 'Water pressure and hot water'], ['noise', 'Noise'], ['cell', 'Cell signal'], ['heat', 'Heat type and utilities included'],
   ['storage', 'Closets and storage'], ['pests', 'Pests, leaks or damage'], ['yard', 'Yard'], ['basement', 'Basement'], ['wd', 'Washer and dryer'], ['laundry', 'Laundry'],
