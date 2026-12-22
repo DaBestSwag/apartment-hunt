@@ -355,6 +355,7 @@ const relistTag = (l) => (l.relist && !isOff(l) ? `<span class="relisttag" title
 // "inquired"). Matched on street number + street + unit, so "1505 Gates Ave APT 1R" = "1505 Gates Avenue #1R".
 let inquired = new Map();
 const TOUR_RE = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/; // a tour time: YYYY-MM-DDTHH:MM, New York time
+const offerEd = {}; // pending tour times you changed on the card before tapping Set (this visit only)
 const MAIL_RE = /^https:\/\/mail\.google\.com\/mail\/u\/0\/#all\/[0-9a-f]{8,20}$/; // the only link a reply may carry: its own Gmail thread
 const CONTACT_RE = /^(?:[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\+?\d[\d ().-]{6,18}\d)$/; // who replied: an email address or a phone number, nothing else
 let replies = new Map(); // addrKey -> replies to that inquiry (KV "replies"), newest first
@@ -1658,7 +1659,7 @@ function inqItems() {
   for (const q of inquired.values()) { const k = addrKey(q.address); if (!used.has(k) && !have.has(k)) add({ id: '~' + k, k, q, reps: replies.get(k) || [] }); } // no listing on the site
   for (const [k, reps] of replies) if (!used.has(k) && !have.has(k)) add({ id: '~' + k, k, q: {}, reps });
   const t = (s) => inqDate(s).getTime() || 0;
-  for (const it of items) { it.theirs = it.reps.filter((r) => !r.me); it.offer = it.reps.map((r) => r.offer).filter((o) => o && o > nowLocal()).sort()[0] || '';
+  for (const it of items) { it.theirs = it.reps.filter((r) => !r.me); it.offer = offerEd[it.id] || it.reps.map((r) => r.offer).filter((o) => o && o > nowLocal()).sort()[0] || '';
     it.tour = tourOf(it.id); if (it.tour) it.offer = ''; it.stage = visited(it.id) ? 'visited' : it.tour ? 'tour' : it.theirs.length ? 'replied' : 'sent'; }
   // Tours less than an hour apart (a tour plus getting there) clash; a pending time is checked against the booked ones too.
   const at = (s) => new Date(s).getTime(), nameOf = (x) => (x.l?.address || x.q.address || x.reps[0]?.address || '').split(',')[0];
@@ -1779,7 +1780,7 @@ function inqRow({ id, l, k, q, reps, tour, offer, clash }) {
     + `${l ? `<button type="button" class="inq-addr" data-go="${esc(id)}" title="Open this listing">${addr}</button>` : `<span class="inq-addr">${addr}</span>`}<div class="inq-meta">${meta}${newPill(newOf(id, reps))}</div></div>`
     + `${l ? `<button type="button" class="inq-star" data-star="${esc(id)}" aria-pressed="${l.star === 'Yes'}" aria-label="Star this place" title="Star: places you visited and like">★</button>` : ''}</div>`
     + `<label class="inq-tour${tour ? ' on' : ''}"><span>Tour</span><input type="datetime-local" data-tour="${esc(id)}" value="${esc(tour)}" aria-label="Tour date and time"><button type="button" class="inq-tclr" data-tourclr="${esc(id)}" aria-label="Remove the tour date" title="Remove the tour date"${tour ? '' : ' tabindex="-1"'}>&times;</button></label>${clashBar(clash)}<div class="inq-body">`
-    + (offer ? `<div class="inq-offer"><span>Pending tour · ${esc(inqWhen(offer, true))}</span><button type="button" data-accept="${esc(id)}" data-v="${esc(offer)}" title="You agreed to this time: move the card to Tour set">Set</button></div>` : '')
+    + (offer ? `<div class="inq-offer"><span>Pending tour · <label class="inq-oed" title="Change the time before you set it">${esc(inqWhen(offer, true))}<input type="datetime-local" data-offer="${esc(id)}" value="${esc(offer)}" aria-label="Change the pending tour time"></label></span><button type="button" data-accept="${esc(id)}" data-v="${esc(offer)}" title="You agreed to this time: move the card to Tour set">Set</button></div>` : '')
     + (tour ? inqQs(id, l) + `<textarea class="inq-note" data-vnote="${esc(id)}" rows="2" maxlength="4000" placeholder="Notes from your visit" aria-label="Notes from your visit">${esc(edits[id]?.vnote || '')}</textarea>` : '')
     + inqThreads(k, reps) + '</div></div>';
 }
@@ -1877,7 +1878,8 @@ function renderInq(animate = false) {
   if (animate) flip(list, build); else build();
 }
 addEventListener('resize', () => { if (prefs.view === 'inq') inqFit(); });
-$('#inq-list').addEventListener('change', (e) => { const i = e.target.closest('[data-tour]'); if (i) { i.blur(); setTour(i.dataset.tour, i.value); } });
+$('#inq-list').addEventListener('change', (e) => { const i = e.target.closest('[data-tour]'); if (i) { i.blur(); setTour(i.dataset.tour, i.value); }
+  const o = e.target.closest('[data-offer]'); if (o && TOUR_RE.test(o.value)) { o.blur(); offerEd[o.dataset.offer] = o.value; renderInq(true); } });
 // Visit notes save as you type (synced with your other edits); the card isn't rebuilt, so the cursor stays put.
 let vnoteT = 0;
 $('#inq-list').addEventListener('input', (e) => {
@@ -1902,6 +1904,7 @@ $('#inq-list').addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]'), more = e.target.closest('.inq-more'), star = e.target.closest('[data-star]');
   const fold = e.target.closest('[data-fold]'), acc = e.target.closest('[data-accept]'), ph = e.target.closest('.inq-ph[data-lb]'), qh = e.target.closest('.inq-qh');
   if (acc) return setTour(acc.dataset.accept, acc.dataset.v);
+  const oed = e.target.closest('[data-offer]'); if (oed) { try { oed.showPicker(); } catch {} return; } // desktop: open the picker anywhere on the time
   const fu = e.target.closest('[data-fudone]');
   if (fu) return setFuDone(fu.dataset.fudone, fu.dataset.v);
   const rd = e.target.closest('[data-rddone]');
