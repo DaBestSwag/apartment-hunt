@@ -266,15 +266,39 @@ const posOf = (l) => {
 // A small map of where a listing is, built from map tiles (zoom 15) with its pin in the middle and the park when it's in view.
 // n = tiles drawn each way from the middle (1 for the card's photo strip, 2 for the full-screen gallery).
 const PARK_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M12 2 6 10h3l-4 6h5v6h4v-6h5l-4-6h3z"/></svg>';
+// Subway lines and stations drawn over the snapshot, from the same data/subway.json the big map uses.
+// If it hasn't loaded yet, snapshots already on screen get their lines added once it arrives.
+let subwaySnap = null;
+const msPx = ([la, ln]) => { const W = 256 * 2 ** 15, rad = Math.PI / 180; return [(ln + 180) / 360 * W, (1 - Math.log(Math.tan(la * rad) + 1 / Math.cos(la * rad)) / Math.PI) / 2 * W]; };
+function subwaySvg(x, y, big) {
+  const d = subwaySnap || window.subwayData;
+  if (!d?.lines) {
+    subwaySnap ??= fetch('data/subway.json').then((r) => (r.ok ? r.json() : null)).then((j) => {
+      subwaySnap = j;
+      if (j) document.querySelectorAll('.mapslide[data-xy]:not(.has-sub)').forEach((m) => {
+        const [mx, my] = m.dataset.xy.split(',').map(Number);
+        m.querySelector('.ms-tiles')?.insertAdjacentHTML('afterend', subwaySvg(mx, my, m.dataset.big === '1'));
+        m.classList.add('has-sub');
+      });
+    }).catch(() => { subwaySnap = null; });
+    return '';
+  }
+  const pt = (c) => { const [a, b] = msPx(c); return `${Math.round(a - x)},${Math.round(b - y)}`; };
+  const lines = d.lines.filter((ln) => ln.coords?.length > 1).map((ln) => ln.coords.map(pt).join(' '));
+  const casing = lines.map((p) => `<polyline points="${p}" stroke="#0b0b0d" stroke-width="7" stroke-opacity=".5"/>`).join('');
+  const color = d.lines.filter((ln) => ln.coords?.length > 1).map((ln, i) => `<polyline points="${lines[i]}" stroke="${esc(ln.color || '#808183')}" stroke-width="4"/>`).join('');
+  const dots = (d.stations || []).map((s) => { const [a, b] = pt([s.lat, s.lng]).split(','); return `<circle cx="${a}" cy="${b}" r="4.5" fill="#fff" stroke="#1c1c1e" stroke-width="2"><title>${esc(s.name)}</title></circle>`; }).join('');
+  return `<svg class="ms-sub${big ? ' big' : ''}" width="1" height="1" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round">${casing}${color}</g>${dots}</svg>`;
+}
 function mapSlideHtml(l, n = 1) {
-  const z = 15, T = 256, W = T * 2 ** z, rad = Math.PI / 180;
-  const px = ([la, ln]) => [(ln + 180) / 360 * W, (1 - Math.log(Math.tan(la * rad) + 1 / Math.cos(la * rad)) / Math.PI) / 2 * W];
+  const z = 15, T = 256, px = msPx;
   const [x, y] = px(posOf(l)), tx = Math.floor(x / T), ty = Math.floor(y / T);
   let tiles = '';
   for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) tiles += `<img src="https://tile.openstreetmap.org/${z}/${tx + i}/${ty + j}.png" style="left:${Math.round((tx + i) * T - x)}px;top:${Math.round((ty + j) * T - y)}px" alt="" draggable="false">`;
   const [kx, ky] = px(PARK), dx = Math.round(kx - x), dy = Math.round(ky - y), lim = (n + 0.5) * T;
   const park = Math.abs(dx) < lim && Math.abs(dy) < lim ? `<span class="ms-park" style="left:${dx}px;top:${dy}px" title="Maria Hernandez Park">${PARK_SVG}</span>` : '';
-  return `<div class="mapslide"><div class="ms-c"><div class="ms-tiles">${tiles}</div>${park}<span class="ms-pin"></span></div></div>`;
+  const sub = subwaySvg(x, y, n > 1);
+  return `<div class="mapslide${sub ? ' has-sub' : ''}" data-xy="${Math.round(x)},${Math.round(y)}" data-big="${n > 1 ? 1 : 0}"><div class="ms-c"><div class="ms-tiles">${tiles}</div>${sub}${park}<span class="ms-pin"></span></div></div>`;
 }
 
 /* ---------- Small renderers ---------- */

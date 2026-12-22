@@ -925,6 +925,8 @@ button.inq-addr:hover { color: var(--accent); }
 .ms-c { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 .mapslide img, .lb-stage .mapslide img { position: absolute; width: 256px; height: 256px; max-width: none; max-height: none; object-fit: fill; border-radius: 0; cursor: inherit; will-change: auto; touch-action: auto; }
 @media (prefers-color-scheme: dark) { .ms-tiles { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7); } .mapslide { background: #1b1b1d; } }
+.ms-sub { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; animation: ms-sub-in .25s ease-out; }
+@keyframes ms-sub-in { from { opacity: 0; } }
 .ms-pin { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
 .ms-park { position: absolute; display: grid; place-items: center; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 7px; background: #1f8f4e; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
 .ph.mapph { position: relative; overflow: hidden; }
