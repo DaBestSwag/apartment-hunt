@@ -1691,6 +1691,13 @@ const INQ_NONE = { tour: 'Pick a date and time on a card to put it here.', visit
 // iPhone/iPad: "Open email" opens the thread in the Gmail app (googlegmail://conversation with the thread id in decimal, the format
 // Gmail 6.x accepts; the old googlegmail:///cv= link is dead), with a small "Web" link beside it as a fallback.
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// Tour set: directions to the place. iPhone opens the Google Maps app (comgooglemaps://), with a small "Web" link as a fallback;
+// elsewhere the web link (Android hands it to the app on its own).
+const PIN = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+function gmapRow(addr) {
+  const q = encodeURIComponent(addr), web = `https://www.google.com/maps/dir/?api=1&destination=${q}`;
+  return `<div class="inq-gmap"><a class="inq-gm" href="${IOS ? `comgooglemaps://?daddr=${q}` : web}"${IOS ? '' : ' target="_blank" rel="noopener"'}>${PIN}Directions in Google Maps</a>${IOS ? `<a class="inq-gweb" href="${web}" target="_blank" rel="noopener">Web</a>` : ''}</div>`;
+}
 const gmailApp = (link) => { const t = IOS && link.match(/#all\/([0-9a-f]{8,20})$/); return t ? String(BigInt('0x' + t[1])) : ''; };
 // The Gmail app needs the account too. It's asked once and kept only in this phone's browser (never sent to the site),
 // so the public page never carries the address.
@@ -1780,7 +1787,7 @@ function inqRow({ id, l, k, q, reps, tour, offer, clash }) {
   return `<div class="inqrow${f ? ' folded' : ''}" data-id="${esc(id)}"><div class="inq-top"><button type="button" class="inq-fold" data-fold="${esc(id)}" aria-expanded="${!f}" aria-label="Collapse or expand this place">${CHEV}</button>${ph}<div class="inq-hd">`
     + `${l ? `<button type="button" class="inq-addr" data-go="${esc(id)}" title="Open this listing">${addr}</button>` : `<span class="inq-addr">${addr}</span>`}<div class="inq-meta">${meta}${newPill(newOf(id, reps))}</div></div>`
     + `${l ? `<button type="button" class="inq-star" data-star="${esc(id)}" aria-pressed="${l.star === 'Yes'}" aria-label="Star this place" title="Star: places you visited and like">★</button>` : ''}</div>`
-    + `<label class="inq-tour${tour ? ' on' : ''}"><span>Tour</span><input type="datetime-local" data-tour="${esc(id)}" value="${esc(tour)}" aria-label="Tour date and time"><button type="button" class="inq-tclr" data-tourclr="${esc(id)}" aria-label="Remove the tour date" title="Remove the tour date"${tour ? '' : ' tabindex="-1"'}>&times;</button></label>${clashBar(clash)}<div class="inq-body">`
+    + `<label class="inq-tour${tour ? ' on' : ''}"><span>Tour</span><input type="datetime-local" data-tour="${esc(id)}" value="${esc(tour)}" aria-label="Tour date and time"><button type="button" class="inq-tclr" data-tourclr="${esc(id)}" aria-label="Remove the tour date" title="Remove the tour date"${tour ? '' : ' tabindex="-1"'}>&times;</button></label>${tour ? gmapRow(full) : ''}${clashBar(clash)}<div class="inq-body">`
     + (offer ? `<div class="inq-offer"><span>Pending tour · <label class="inq-oed" title="Change the time before you set it">${esc(inqWhen(offer, true))}<input type="datetime-local" data-offer="${esc(id)}" value="${esc(offer)}" aria-label="Change the pending tour time"></label></span><button type="button" data-accept="${esc(id)}" data-v="${esc(offer)}" title="You agreed to this time: move the card to Tour set">Set</button></div>` : '')
     + (tour ? inqQs(id, l) + `<textarea class="inq-note" data-vnote="${esc(id)}" rows="2" maxlength="4000" placeholder="Notes from your visit" aria-label="Notes from your visit">${esc(edits[id]?.vnote || '')}</textarea>` : '')
     + inqThreads(k, reps) + '</div></div>';

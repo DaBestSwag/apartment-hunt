@@ -966,3 +966,8 @@ button.inq-addr:hover { color: var(--accent); }
 .inq-oed { position: relative; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
 .inq-oed input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; font-size: 16px; cursor: pointer; }
 .inqrow.folded { cursor: pointer; }
+/* Tour set: directions link out */
+.inq-gmap { display: flex; align-items: center; gap: 12px; }
+.inq-gm { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; border-radius: 10px; background: var(--fill); color: var(--accent); font: 600 13px var(--font); text-decoration: none; }
+.inq-gweb { flex: none; color: var(--accent); font: 600 13px var(--font); text-decoration: none; padding: 8px 2px; }
+@media (pointer: coarse) { .inq-gm { min-height: 44px; font-size: 15px; } }
