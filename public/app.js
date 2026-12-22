@@ -1772,7 +1772,8 @@ const clashBar = (c) => (c?.length ? `<div class="inq-clash" role="alert">⚠ Le
 function inqRow({ id, l, k, q, reps, tour, offer, clash }) {
   const site = q.site || (l?.manny ? 'Manny' : /streeteasy/i.test(l?.link) ? 'StreetEasy' : /zillow/i.test(l?.link) ? 'Zillow' : '');
   const sent = q.manual ? 'Marked by you' : q.date ? 'Sent ' + inqWhen(q.date) : '';
-  const meta = [l && `<span class="inq-pr">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc"></span>'}${esc(l.priceRaw || '—')}</span>`, site && esc(site), sent && esc(sent)].filter(Boolean).map((m, i) => `<span class="inq-mi">${i ? '<span class="dot">·</span> ' : ''}${m}</span>`).join(' ');
+  const fu = typeof q.fu === 'string' && !isNaN(Date.parse(q.fu)) ? 'Followed up ' + inqWhen(q.fu) : ''; // set by the follow-up sender (KV "inquired")
+  const meta = [l && `<span class="inq-pr">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc"></span>'}${esc(l.priceRaw || '—')}</span>`, site && esc(site), sent && esc(sent), fu && esc(fu)].filter(Boolean).map((m, i) => `<span class="inq-mi">${i ? '<span class="dot">·</span> ' : ''}${m}</span>`).join(' ');
   const full = l?.address || q.address || reps[0]?.address || '(no address)', cut = full.indexOf(',');
   const addr = cut > 0 ? `${esc(full.slice(0, cut))}<span class="inq-city">${esc(full.slice(cut))}</span>` : esc(full), f = isFolded(id), p = l ? photosOf(l) : [];
   const ph = p.length ? `<button type="button" class="inq-ph" data-lb="${esc(id)}" aria-label="Open photos of ${esc(full)}"><img src="${thumb(p[0])}" alt="" loading="lazy" decoding="async"></button>` : '<span class="inq-ph none" aria-hidden="true"></span>';
@@ -1857,7 +1858,7 @@ function inqGroups(its) {
     const mine = its.filter((i) => inqGrp(i) === g), open = !inqOpen['gshut|' + g];
     if (g === 'follow' && !mine.length) return ''; // Follow up? only shows when something needs a nudge
     return `<div class="inq-grp${open ? ' open' : ''}" data-grp="${g}"><button type="button" class="inq-gh" aria-expanded="${open}">${CHEV}<span>${name}</span>${newPill(0)}<span class="badge">${mine.length}</span></button>`
-      + `<div class="inq-gl"><div class="inq-stack">${mine.map((i) => (g === 'follow' ? fuRow(i) : g === 'need' ? needRow(i) : inqRow(i))).join('') || '<p class="inq-none">Nothing here.</p>'}</div></div></div>`;
+      + `<div class="inq-gl"><div class="inq-stack">${mine.map((i) => (g === 'follow' ? fuRow(i) : g === 'need' ? needRow(i) : inqRow(i))).join('')}</div></div></div>`; // an empty group shows just its header
   }).join('');
 }
 function renderInq(animate = false) {
@@ -1902,7 +1903,8 @@ $('#inq-list').addEventListener('keydown', (e) => { // Enter in an answer moves 
 addEventListener('pagehide', vnoteFlush);
 $('#inq-list').addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]'), more = e.target.closest('.inq-more'), star = e.target.closest('[data-star]');
-  const fold = e.target.closest('[data-fold]'), acc = e.target.closest('[data-accept]'), ph = e.target.closest('.inq-ph[data-lb]'), qh = e.target.closest('.inq-qh');
+  const shut0 = e.target.closest('.inqrow.folded'); // a folded card opens on a tap anywhere but its buttons, links and fields
+  const fold = e.target.closest('[data-fold]') || (shut0 && !e.target.closest('a,button,input,label,textarea,select') ? $('[data-fold]', shut0) : null), acc = e.target.closest('[data-accept]'), ph = e.target.closest('.inq-ph[data-lb]'), qh = e.target.closest('.inq-qh');
   if (acc) return setTour(acc.dataset.accept, acc.dataset.v);
   const oed = e.target.closest('[data-offer]'); if (oed) { try { oed.showPicker(); } catch {} return; } // desktop: open the picker anywhere on the time
   const fu = e.target.closest('[data-fudone]');
