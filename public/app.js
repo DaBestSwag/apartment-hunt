@@ -378,7 +378,15 @@ const moveText = (l) => (!l.move ? '' : l.move <= today() ? 'Move-in Now'
 // "Move in by" filter choices: Now plus the 1st of each of the next three months.
 const moveOpts = () => { const d = new Date(); return ['now', ...[1, 2, 3].map((k) => new Date(d.getFullYear(), d.getMonth() + k, 1).toLocaleDateString('en-CA'))]; };
 const moveCut = (v) => (v === 'now' ? today() : v);
-const miHtml = (l) => (l.mi != null ? `${l.mi} mi to park` : '');
+// Walking miles to Nayla's (her pin under Places, found by name), measured along the street grid like the park distance.
+function friendMi(l) {
+  const p = Object.values(places).find((x) => x && !x.gone && /nayla/i.test(x.name || '') && Number.isFinite(x.lat)), at = p && posOf(l);
+  if (!at) return null;
+  const kx = 69.172 * Math.cos(at[0] * Math.PI / 180), a = 37.8 * Math.PI / 180, x = (p.lng - at[1]) * kx, y = (p.lat - at[0]) * 69.0;
+  return { name: p.name.replace(/\s*(house|place|apartment|apt)$/i, '').trim() || p.name, mi: Math.round((Math.abs(x * Math.cos(a) + y * Math.sin(a)) + Math.abs(y * Math.cos(a) - x * Math.sin(a))) * 10) / 10 };
+}
+const friendHtml = (l) => { const f = friendMi(l); return f ? `${f.mi} mi to ${esc(f.name)}` : ''; };
+const miHtml = (l) => [l.mi != null ? `${l.mi} mi to park` : '', friendHtml(l)].filter(Boolean).join(' · ');
 const streetEasyPath = (l) => {
   const path = extra[l.zpid]?.se?.path;
   if (/^\/building\/[a-z0-9_\-\/]+$/.test(path || '')) return path;
@@ -1740,7 +1748,7 @@ function visitQs(l) {
   qs.push(l?.wd === 'Yes' ? ['wd', 'Washer and dryer: in the unit, and do they work?'] : ['laundry', 'Laundry: where is the nearest one?']);
   if (l?.dw === 'Yes') qs.push(['dw', 'Dishwasher works?']);
   if (l?.rooms >= 3) qs.push(['rooms', 'Is every bedroom real (window, closet, fits a queen bed)?']);
-  qs.push(['costs', 'Lease length, broker fee and move-in costs?']);
+  qs.push(['costs', 'Lease length, broker fee and move-in costs?'], ['other', 'Other listings? (more places from this agent or building)'], ['macro', 'Macro summary: overall take on the place']);
   return qs;
 }
 function inqQs(id, l) {
@@ -1780,7 +1788,7 @@ function inqRow({ id, l, k, q, reps, tour, offer, clash }) {
   const site = q.site || (l?.manny ? 'Manny' : /streeteasy/i.test(l?.link) ? 'StreetEasy' : /zillow/i.test(l?.link) ? 'Zillow' : '');
   const sent = q.manual ? 'Marked by you' : q.date ? 'Sent ' + inqWhen(q.date) : '';
   const fu = typeof q.fu === 'string' && !isNaN(Date.parse(q.fu)) ? 'Followed up ' + inqWhen(q.fu) : ''; // set by the follow-up sender (KV "inquired")
-  const meta = [l && `<span class="inq-pr">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc"></span>'}${esc(l.priceRaw || '—')}</span>`, site && esc(site), sent && esc(sent), fu && esc(fu)].filter(Boolean).map((m, i) => `<span class="inq-mi">${i ? '<span class="dot">·</span> ' : ''}${m}</span>`).join(' ');
+  const meta = [l && `<span class="inq-pr">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc"></span>'}${esc(l.priceRaw || '—')}</span>`, l && friendHtml(l), site && esc(site), sent && esc(sent), fu && esc(fu)].filter(Boolean).map((m, i) => `<span class="inq-mi">${i ? '<span class="dot">·</span> ' : ''}${m}</span>`).join(' ');
   const full = l?.address || q.address || reps[0]?.address || '(no address)', cut = full.indexOf(',');
   const addr = cut > 0 ? `${esc(full.slice(0, cut))}<span class="inq-city">${esc(full.slice(cut))}</span>` : esc(full), f = isFolded(id), p = l ? photosOf(l) : [];
   const ph = p.length ? `<button type="button" class="inq-ph" data-lb="${esc(id)}" aria-label="Open photos of ${esc(full)}"><img src="${thumb(p[0])}" alt="" loading="lazy" decoding="async"></button>` : '<span class="inq-ph none" aria-hidden="true"></span>';
