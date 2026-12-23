@@ -1698,6 +1698,7 @@ const tourOf = (id) => { const e = edits[id]?.tour; return TOUR_RE.test(e || '')
 const nowLocal = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 const visited = (id) => { const t = tourOf(id); return !!t && t < nowLocal(); }; // the tour time has passed
 function setTour(id, v) {
+  delete offerEd[id]; // a pending time you changed is used up once a tour is set or cleared
   if (!v && autoTour(id)) v = 'none';
   const l = anyById(id);
   if (l) return saveEdits(l, { tour: v });
@@ -1759,7 +1760,7 @@ const VISIT_QS = [['movein', 'What is the move-in date?'], ['packages', 'How are
 // Questions from the earlier list: shown only where they already have an answer, so nothing written down is lost.
 const OLD_QS = [['light', 'Natural light'], ['water', 'Water pressure and hot water'], ['noise', 'Noise'], ['cell', 'Cell signal'], ['heat', 'Heat type and utilities included'],
   ['storage', 'Closets and storage'], ['pests', 'Pests, leaks or damage'], ['yard', 'Yard'], ['basement', 'Basement'], ['wd', 'Washer and dryer'], ['laundry', 'Laundry'],
-  ['dw', 'Dishwasher'], ['rooms', 'Bedrooms'], ['costs', 'Lease length, broker fee and move-in costs'], ['macro', 'Macro summary']];
+  ['dw', 'Dishwasher'], ['rooms', 'Bedrooms'], ['costs', 'Lease length, broker fee and move-in costs']]; // macro is in VISIT_QS again
 const vqCount = (id) => `${VISIT_QS.filter(([k]) => edits[id]?.vq?.[k]?.trim()).length + (edits[id]?.vnote?.trim() ? 1 : 0)}/${VISIT_QS.length + 1}`;
 const inqQs = (id) => `<button type="button" class="inq-qh" data-qs="${esc(id)}" aria-haspopup="dialog"><span>Visit questions</span><span class="badge">${vqCount(id)}</span>${CHEV}</button>`;
 // "New": landlord messages that came in after you last tapped that card or wrote to them (this phone or computer only). On first use
