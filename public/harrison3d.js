@@ -113,17 +113,19 @@ export function mount(root, api) {
     btile: M({ map: tex(128, 0.6, 0.6, (g, s) => { g.fillStyle = '#383d47'; g.fillRect(0, 0, s, s); g.strokeStyle = '#2b2f37'; g.strokeRect(0, 0, s, s); }) }), splash: M({ color: '#a8917c' }),
   };
   const solids = []; // every wall piece (full height): snapping, "does it fit" and walking into walls
-  const G = { base: {}, low: {}, full: {}, ceil: {} };
+  const G = { base: {}, low: {}, full: {}, ceil: {} }, sides = []; let side = ''; // sides: each full-height wall on its own, so the ones in the way can turn see-through
   function put(g, m, x0, y0, z0, x1, y1, z1) {
     if (x1 - x0 < 0.002 || y1 - y0 < 0.002 || z1 - z0 < 0.002) return;
     const b = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), p = b.attributes.position, n = b.attributes.normal, uv = b.attributes.uv;
     for (let i = 0; i < p.count; i++) Math.abs(n.getY(i)) > 0.5 ? uv.setXY(i, p.getX(i), p.getZ(i)) : Math.abs(n.getX(i)) > 0.5 ? uv.setXY(i, p.getZ(i), p.getY(i)) : uv.setXY(i, p.getX(i), p.getY(i)); // textures in real metres
-    (G[g][m] ||= []).push(b);
+    (G[g][g === 'full' && side ? m + '|' + side : m] ||= []).push(b);
   }
   /* A wall along x or z, a..b, at line c, with openings [from, to, bottom, top, kind]. Built twice: cut low for the overview, full height for walking. */
   function wall(dir, c, a, b, holes = [], { t = 0.1, mat = 'wall', bottom = 0, top = TOP, solid = true, low = LOW } = {}) {
     const one = (g, u0, u1, y0, y1, m = mat, h = t / 2) => { y1 = g === 'low' ? Math.min(y1, bottom + low) : y1; if (y1 > y0 && u1 > u0) dir === 'x' ? put(g, m, u0, y0, c - h, u1, y1, c + h) : put(g, m, c - h, y0, u0, c + h, y1, u1); };
     const keep = (u0, u1, y0, y1) => { if (solid && u1 > u0 && y1 > y0) solids.push(dir === 'x' ? { x0: u0, x1: u1, z0: c - t / 2, z1: c + t / 2, y0, y1 } : { x0: c - t / 2, x1: c + t / 2, z0: u0, z1: u1, y0, y1 }); };
+    const host = !solid && sides.find((q) => q.dir === dir && Math.abs(q.c - c) < 0.12 && Math.min(q.b, b) - Math.max(q.a, a) > 0.3); // tile, paint and siding fade with the wall they are on
+    if (host) side = host.id; else { side = 'w' + sides.length; sides.push({ id: side, dir, c, a, b, bottom, top, on: false, k: 1, mats: [] }); }
     let u = a;
     for (const [h0, h1, y0, y1, kind] of [...holes, [b, b, 0, 0]]) {
       for (const g of ['low', 'full']) {
@@ -137,6 +139,7 @@ export function mount(root, api) {
       keep(u, h0, bottom, top); keep(h0, h1, bottom, y0); keep(h0, h1, y1, top);
       u = h1;
     }
+    side = '';
   }
   const W1 = [1.2, 1.87, 0.77, 2.56, 'win'], W2 = [2.87, 3.71, 0.75, 2.51, 'win'], WB = [1.0, 1.76, 0.65, 2.3, 'win'], DB = [2.45, 3.19, 0, 1.99, 'door'], DF = [1.16, 1.93, 0, 2.46, 'door'];
   wall('z', 3.76, BACK - 0.05, 9.62); wall('z', 3.9, 9.52, 13.05);
@@ -206,10 +209,28 @@ export function mount(root, api) {
   for (const [g, by] of Object.entries(G)) {
     const o = groups[g] = new THREE.Group();
     for (const [m, list] of Object.entries(by)) {
-      const mesh = new THREE.Mesh(mergeGeometries(list), mats[m]); list.forEach((x) => x.dispose());
-      mesh.castShadow = m !== 'glass' && g !== 'ceil'; mesh.receiveShadow = m !== 'glass'; mesh.matrixAutoUpdate = false; o.add(mesh);
+      const [mat, id] = m.split('|'), own = id && mat !== 'glass' ? mats[mat].clone() : mats[mat], mesh = new THREE.Mesh(mergeGeometries(list), own); mesh.userData.glass = mat === 'glass'; if (id && mat !== 'glass') { const q = sides.find((w) => w.id === id); q.mats.push(own); mesh.userData.side = q; } list.forEach((x) => x.dispose());
+      mesh.castShadow = mat !== 'glass' && g !== 'ceil'; mesh.receiveShadow = mat !== 'glass'; mesh.matrixAutoUpdate = false; o.add(mesh);
     }
     scene.add(o);
+  }
+  for (const w of swing) { // a door fades with its wall
+    const { x, z } = w.o.position, q = sides.find((v) => (v.dir === 'x' ? Math.abs(v.c - z) < 0.1 && x > v.a - 0.1 && x < v.b + 0.1 : Math.abs(v.c - x) < 0.1 && z > v.a - 0.1 && z < v.b + 0.1)); if (!q) continue;
+    for (const c of w.o.children) { c.material = c.material.clone(); c.userData.side = q; q.mats.push(c.material); }
+  }
+  const SEE = 0.2, spots = ROOMS.filter((q) => q.id !== 'kitchen').map((q) => { const l = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) l.push([q.r[0] + ((i + 0.5) * (q.r[2] - q.r[0])) / 4, (q.id === 'yard' ? YARD : 0) + 0.3, q.r[1] + ((j + 0.5) * (q.r[3] - q.r[1])) / 4]); return l; });
+  function seeThrough() { // Full walls, seen from outside: any wall that hides a good part of a room turns see-through
+    const c = cam.position, work = high && pref.mode !== 'walk';
+    for (const q of sides) {
+      let most = 0;
+      if (work) for (const l of spots) {
+        let n = 0; for (const [x, y, z] of l) { const [d, e, u0, u1] = q.dir === 'x' ? [q.c - c.z, z - c.z, c.x, x] : [q.c - c.x, x - c.x, c.z, z], t = d / e; if (!(t > 0 && t < 1)) continue; const u = u0 + (u1 - u0) * t, h = c.y + (y - c.y) * t; if (u > q.a && u < q.b && h > q.bottom && h < q.top) n++; }
+        most = Math.max(most, n / l.length);
+      }
+      const on = most > (q.on ? 0.12 : 0.24); if (on === q.on) continue; q.on = on;
+      const a = q.k, b = on ? SEE : 1; for (const m of q.mats) if (!m.transparent) { m.transparent = true; m.needsUpdate = true; }
+      tween('see' + q.id, 260, (k) => { q.k = a + (b - a) * k; for (const m of q.mats) { m.opacity = q.k; m.depthWrite = q.k > 0.9; } }, () => { if (!q.on) for (const m of q.mats) { m.transparent = false; m.needsUpdate = true; } });
+    }
   }
   const labels = new THREE.Group(); scene.add(labels);
   for (const r of ROOMS) if (!r.nolab) {
@@ -422,7 +443,7 @@ export function mount(root, api) {
   const aim = (e) => { const b = canvas.getBoundingClientRect(); ray.setFromCamera(v2.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), cam); };
   const onPlane = (y) => { plane.constant = -y; return ray.ray.intersectPlane(plane, v3) ? v3.clone() : null; };
   const tall = () => pref.mode === 'walk' || pref.tall; // Walk always has full walls; the other views are cut low unless Full walls is on
-  const wallsNow = () => [...(tall() ? groups.full : groups.low).children.filter((m) => m.material !== mats.glass), ...swing.map((s) => s.o.children[0])];
+  const wallsNow = (all) => [...(tall() ? groups.full : groups.low).children, ...swing.map((s) => s.o.children[0])].filter((m) => !m.userData.glass && (all || !m.userData.side?.on)); // see-through walls don't get in the way of a click
   function hitItem(e) {
     aim(e); const h = ray.intersectObjects(objects.children.filter((o) => o.visible), true)[0]; if (!h) return null;
     const w = ray.intersectObjects(wallsNow(), false)[0]; if (w && w.distance < h.distance - 0.03) return null;
@@ -526,7 +547,7 @@ export function mount(root, api) {
     for (const [k, g] of drawn) if (!seen.has(k)) { drawn.delete(k); g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: EASE }).onfinish = () => g.remove(); }
   }
   /* Ruler: from the point you press to the point you drag to. Ends click onto walls and furniture edges; nearly straight lines become straight. */
-  const hitDoor = (e) => { aim(e); const h = ray.intersectObjects(wallsNow(), false)[0]; return h && swing.find((s) => s.o.children[0] === h.object); };
+  const hitDoor = (e) => { aim(e); const h = ray.intersectObjects([...wallsNow(), ...swing.map((s) => s.o.children[0]).filter((m) => m.userData.side?.on)], false)[0]; return h && swing.find((s) => s.o.children[0] === h.object); };
   function clickDoor(s) { // ajar, open, closed, and round again
     const now = pref.doors[s.n]; if (now === 'open') pref.doors[s.n] = 'shut'; else if (now === 'shut') delete pref.doors[s.n]; else pref.doors[s.n] = 'open'; savePref(); swingDoors();
     const t = pref.doors[s.n] === 'open' && tight.find((q) => q.s === s); if (t) api.toast(`${s.n} hits ${items[t.id].n}`);
@@ -707,7 +728,7 @@ export function mount(root, api) {
     if (Q.run) { const ms = now - Q.now; if (ms < 200) { Q.slow += ms; Q.n++; } if (Q.n >= 18) { const avg = Q.slow / Q.n; if (avg > 24 && maxDpr * Q.level > Q.floor) Q.level = Math.max(Q.floor / maxDpr, Q.level * 0.8); else if (avg < 18.5 && Q.level < 1 && Q.tries < 4) { Q.level = Math.min(1, Q.level * 1.25); Q.tries++; } Q.slow = Q.n = 0; } }
     Q.now = now; Q.run = busy; if (!busy) Q.slow = Q.n = 0;
     clearTimeout(sharpT); setRes(busy ? maxDpr * Q.level : renderer.getPixelRatio());
-    fadeNames(); renderer.render(scene, cam); drawMarks(); drawGrips(); stats.frames++;
+    seeThrough(); fadeNames(); renderer.render(scene, cam); drawMarks(); drawGrips(); stats.frames++;
     if (busy) invalidate(); else if (renderer.getPixelRatio() < maxDpr) sharpT = setTimeout(() => { if (!raf && active) { setRes(maxDpr); renderer.render(scene, cam); } }, 160);
   }
   const stats = { frames: 0 };
@@ -962,6 +983,6 @@ export function mount(root, api) {
     hide() { flush(); active = false; keys.clear(); cancelAnimationFrame(raf); raf = 0; },
     flush,
     refresh() { endSpin(); if (drag || carry || grip || scrub) return; items = readItems(); if (sel && !items[sel]) { sel = null; held(); showList(); } sync(); if (group.size) outline(); if (panel.dataset.view === 'edit') { fields(); const n = body.querySelector('.h3-name'); if (n && n !== document.activeElement) n.value = items[sel].n; } else if (panel.dataset.view === 'list') results(false); }, // undo, redo
-    debug: { tight: () => tight.map((t) => [t.s.n, items[t.id]?.n, t.deg].join(' | ')), facing: (id) => facing(items[id]), groups, swing, rules: () => rules.map((m) => [m.a.toArray(), m.b.toArray(), ftHalf(m.a.distanceTo(m.b))]), project(x, y, z) { const p = V(x, y, z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; }, clash, select, stats, Q, cam, renderer, items: () => items, pose(x, y, z, yaw, pitch, fov) { tweens.delete('cam'); goal = null; cam.position.set(x, y, z); look.yaw = yaw; look.pitch = pitch; cam.fov = fov; cam.updateProjectionMatrix(); cam.rotation.set(pitch, yaw, 0); invalidate(); }, screen(id) { const o = items[id], p = new THREE.Vector3(o.x, baseOf(o) + (o.y + o.h * 0.6) * INCH, o.z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; } },
+    debug: { sides, tight: () => tight.map((t) => [t.s.n, items[t.id]?.n, t.deg].join(' | ')), facing: (id) => facing(items[id]), groups, swing, rules: () => rules.map((m) => [m.a.toArray(), m.b.toArray(), ftHalf(m.a.distanceTo(m.b))]), project(x, y, z) { const p = V(x, y, z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; }, clash, select, stats, Q, cam, renderer, items: () => items, pose(x, y, z, yaw, pitch, fov) { tweens.delete('cam'); goal = null; cam.position.set(x, y, z); look.yaw = yaw; look.pitch = pitch; cam.fov = fov; cam.updateProjectionMatrix(); cam.rotation.set(pitch, yaw, 0); invalidate(); }, screen(id) { const o = items[id], p = new THREE.Vector3(o.x, baseOf(o) + (o.y + o.h * 0.6) * INCH, o.z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; } },
   };
 }
