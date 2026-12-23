@@ -13,6 +13,9 @@ const HOLES = [ // openings to the outside: corners in x and y, wall line, and w
   { id: 'front window', x0: 1.2, x1: 1.87, y0: 0.77, y1: 2.56, z: 13.0, dir: -1 }, { id: 'front window 2', x0: 2.87, x1: 3.71, y0: 0.75, y1: 2.51, z: 13.0, dir: -1 },
 ];
 
+/* The small window over the back bedroom door. The sun always comes down from the bedroom window (top at 2.3 m), so its rays can't climb through this one (2.32 m up): what gets through is the bright room's soft light. */
+const OVER = { x0: 2.2, x1: 3.1, y0: 2.32, y1: 2.68, z: -0.19 };
+
 /* ---------- Time and sun position ---------- */
 const PARTS = new Intl.DateTimeFormat('en-US', { timeZone: ZONE, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
 const wall = (ms) => { const p = Object.fromEntries(PARTS.formatToParts(ms).map((q) => [q.type, +q.value])); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute); };
@@ -46,7 +49,7 @@ export const plain = (fn) => { const v = U.uDayOn.value; U.uDayOn.value = 0; try
 /* ---------- The sun in the scene ---------- */
 export function makeSun({ scene, sun, hemi, solids, walls, ceil, swing, rooms, phone }) {
   const normal = { pos: sun.position.clone(), tgt: sun.target.position.clone(), col: sun.color.clone(), i: sun.intensity, hc: hemi.color.clone(), hg: hemi.groundColor.clone(), hi: hemi.intensity, bias: sun.shadow.bias, nb: sun.shadow.normalBias, cam: Object.fromEntries(['left', 'right', 'top', 'bottom', 'near', 'far'].map((k) => [k, sun.shadow.camera[k]])) };
-  let on = false, casters = null, beams = null, doors = [], basis = null, tex = null, dir = [0, 1, 0], alt = 1;
+  let on = false, casters = null, beams = null, glow = null, soft = 0, doors = [], basis = null, tex = null, dir = [0, 1, 0], alt = 1;
   const NX = 42, NZ = 134, S = 0.2, X0 = -4.2, ZZ = -13.4;
 
   /* What blocks the sun, for the numbers (the drawing uses the same shapes) */
@@ -73,6 +76,7 @@ export function makeSun({ scene, sun, hemi, solids, walls, ceil, swing, rooms, p
     doors = swing.map((s, i) => { const o = new THREE.Group(), box = (x0, x1, y0, y1) => add(new THREE.BoxGeometry(x1 - x0, y1 - y0, 0.045).translate(s.side * (x0 + x1) / 2, (y0 + y1) / 2, 0), o); if (i) box(0, s.w, 0, s.h); else { box(0, s.w, 0, DOOR.y0); box(0, s.w, DOOR.y1, s.h); box(0, 0.11, DOOR.y0, DOOR.y1); box(s.w - 0.11, s.w, DOOR.y0, DOOR.y1); } o.position.copy(s.o.position); casters.add(o); return o; });
     scene.add(casters);
     beams = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#ffd89a', transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); beams.renderOrder = 5; beams.frustumCulled = false; beams.raycast = () => {}; scene.add(beams);
+    glow = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); glow.renderOrder = 5; glow.frustumCulled = false; glow.raycast = () => {}; scene.add(glow);
   }
 
   /* Daylight map: how well every spot sees each window, plus light bouncing on through the rooms */
@@ -87,6 +91,7 @@ export function makeSun({ scene, sun, hemi, solids, walls, ceil, swing, rooms, p
       for (let k = 0; k < N; k++) if (open[k]) { const x = px(k % NX), z = pz(Math.floor(k / NX)); let sum = 0; for (const u of [0.15, 0.5, 0.85]) { const dx = w.x0 + (w.x1 - w.x0) * u - x, dy = cy - 1, dz = w.z - w.dir * -0.07 - z, l = Math.hypot(dx, dy, dz), d = [dx / l, dy / l, dz / l]; if (dz * w.dir >= 0 || solids.some((s) => hits(s, x, 1, z, d, l - 0.02) >= 0)) continue; sum += (area * Math.abs(dz / l)) / (Math.PI * l * l + area) / 3; } f[k] = sum; }
       let a = f.slice(), b = new Float32Array(N); for (let n = 0; n < 90; n++) { for (let k = 0; k < N; k++) { if (!open[k]) { b[k] = 0; continue; } let s = 0, c = 0; if (right[k - 1]) { s += a[k - 1]; c++; } if (right[k]) { s += a[k + 1]; c++; } if (down[k - NX]) { s += a[k - NX]; c++; } if (down[k]) { s += a[k + NX]; c++; } b[k] = f[k] * 0.12 + 0.93 * (c ? s / c : 0); } [a, b] = [b, a]; }
       for (let k = 0; k < N; k++) a[k] = f[k] + a[k] * 0.35;
+      if (w.dir > 0) for (let k = 0; k < N; k++) { const dz = pz(Math.floor(k / NX)) - OVER.z; if (!open[k] || dz < 0.05 || dz > 7.6) continue; const x = px(k % NX), l = Math.hypot(x - Math.min(OVER.x1, Math.max(OVER.x0, x)), 1.5, dz); a[k] += 0.09 * Math.sqrt(area / 1.25) / (1 + (l / 2.6) ** 2); } // soft light through the window over the door, drawn a little stronger than life so it shows
       let sky = 0, all = 0; for (const d of waysOut) { if (d[2] * w.dir >= 0) continue; const c = -d[2] * w.dir * Math.cos(Math.asin(d[1])); all += c; if (!city(cx, cy, w.z - w.dir * 0.3, d)) sky += c; }
       return { w, f: a, sky: sky / all };
     });
@@ -115,7 +120,7 @@ export function makeSun({ scene, sun, hemi, solids, walls, ceil, swing, rooms, p
     const { list, out, from, val, data } = basis, wins = list.map(({ w, sky }) => { let n = 0; for (let i = 0; i < 9; i++) if (dir[1] > 0 && dir[2] * w.dir < 0 && !city(w.x0 + ((w.x1 - w.x0) * ((i % 3) + 0.5)) / 3, w.y0 + ((w.y1 - w.y0) * (Math.floor(i / 3) + 0.5)) / 3, w.z - w.dir * 0.3, dir) && !solids.some((s) => hits(s, w.x0 + ((w.x1 - w.x0) * ((i % 3) + 0.5)) / 3, w.y0 + ((w.y1 - w.y0) * (Math.floor(i / 3) + 0.5)) / 3, w.z - w.dir * 0.3, dir, 60) >= 0)) n++; const sunny = (n / 9) * power * Math.max(0, -dir[2] * w.dir); return { sunny, s: day * (0.25 + 0.75 * sky) + 2.4 * sunny }; });
     const yard = 0.35 + 0.65 * basis.yard;
     for (let k = 0; k < val.length; k++) { let q = 0; if (out[k]) q = yard; else { const j = from[k]; if (j >= 0) for (let i = 0; i < list.length; i++) q += list[i].f[j] * wins[i].s; q = 0.2 * (1 - day) + 0.27 + 0.73 * (q / (q + 0.16)); } val[k] = q; data[k * 4] = Math.min(255, q * 255); }
-    tex.needsUpdate = true; shafts(wins, power); follow();
+    tex.needsUpdate = true; soft = wins.reduce((n, w, i) => n + (HOLES[i].dir > 0 ? w.sunny : 0), 0); shafts(wins, power); spill(); follow();
     return { alt, wins };
   }
   function shafts(wins, power) { // see-through beams from each sunny window to where they land
@@ -127,8 +132,13 @@ export function makeSun({ scene, sun, hemi, solids, walls, ceil, swing, rooms, p
     beams.geometry.dispose(); beams.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); beams.visible = v.length > 0; beams.material.opacity = 0.11 * power;
   }
   function follow() { if (on) doors.forEach((o, i) => { o.rotation.y = swing[i].o.rotation.y; }); swing[0].o.children[0].castShadow = !on; } // doors block light where they stand now
+  function spill() { // a faint glow fanning out from the window over the door, fading before it reaches the floor
+    const v = [], c = [], n = 6, k = Math.min(1, soft * 1.6) * 0.018, lean = Math.max(-0.5, Math.min(0.5, -dir[0] * 0.6)); glow.geometry.dispose();
+    for (let i = 0; i < n; i++) { const t = i / (n - 1), y = OVER.y0 + (OVER.y1 - OVER.y0) * t, far = 1.5 + 2.6 * t, wide = 0.25, a = [[OVER.x0, y, OVER.z + 0.06], [OVER.x1, y, OVER.z + 0.06], [Math.min(3.68, OVER.x1 + wide + lean), 0.25 + t * 0.7, OVER.z + far], [Math.max(1.17, OVER.x0 - wide + lean), 0.25 + t * 0.7, OVER.z + far]]; for (const q of [0, 1, 2, 0, 2, 3]) { v.push(...a[q]); const s = q < 2 ? k : 0; c.push(s, s * 0.82, s * 0.55); } }
+    glow.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3)).setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); glow.visible = k > 0.004;
+  }
   function off() {
-    if (!on) return; on = false; casters.visible = beams.visible = false; U.uDayOn.value = 0; sun.position.copy(normal.pos); sun.target.position.copy(normal.tgt); sun.color.copy(normal.col); sun.intensity = normal.i; hemi.color.copy(normal.hc); hemi.groundColor.copy(normal.hg); hemi.intensity = normal.hi;
+    if (!on) return; on = false; casters.visible = beams.visible = glow.visible = false; U.uDayOn.value = 0; sun.position.copy(normal.pos); sun.target.position.copy(normal.tgt); sun.color.copy(normal.col); sun.intensity = normal.i; hemi.color.copy(normal.hc); hemi.groundColor.copy(normal.hg); hemi.intensity = normal.hi;
     sun.shadow.bias = normal.bias; sun.shadow.normalBias = normal.nb; Object.assign(sun.shadow.camera, normal.cam); sun.shadow.camera.updateProjectionMatrix(); follow();
   }
   /* Share of a room's floor in direct sun */
@@ -137,5 +147,5 @@ export function makeSun({ scene, sun, hemi, solids, walls, ceil, swing, rooms, p
   /* When a room gets sun on its floor or furniture that day: [[from, to], ...] in minutes. Short gaps are bridged and slivers under 20 minutes left out. */
   function* hours(day, r, y) { /* hands back control after every step, so the page can breathe */ const [a, b] = dayEnds(day), out = []; let cur = null; for (let m = Math.ceil(a / 10) * 10; m <= b; m += 10) { yield; const d = toward(sunAt(moment(day, m))), ok = y < 0 ? share(r, y + 0.03, d, 6) > 0.04 : viaWindow(d) && (share(r, 0.03, d, 8) > 0 || share(r, 0.8, d, 6) > 0); if (ok) { if (!cur && out.length && m - out[out.length - 1][1] <= 40) cur = out[out.length - 1]; if (cur) cur[1] = m; else out.push((cur = [m, m])); } else cur = null; } return out.filter((q) => q[1] - q[0] >= 20); }
   function level(r) { let s = 0, n = 0; for (let k = 0; k < NX * NZ; k++) { const x = X0 + ((k % NX) + 0.5) * S, z = ZZ + (Math.floor(k / NX) + 0.5) * S; if (basis.open[k] && x > r[0] && x < r[2] && z > r[1] && z < r[3]) { s += basis.val[k]; n++; } } return n ? s / n : 0; }
-  return { set, off, follow, share, hours, level, lit, get on() { return on; }, get alt() { return alt; }, get dir() { return dir; } };
+  return { set, off, follow, share, hours, level, lit, get on() { return on; }, get alt() { return alt; }, get soft() { return soft; }, get dir() { return dir; } };
 }

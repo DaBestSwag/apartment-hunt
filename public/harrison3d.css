@@ -171,3 +171,10 @@ body.h3dmode .histbar { right: auto; left: 28px; bottom: 76px; top: auto; }
 .h3-days button, .h3-sunhrs button { flex: none; min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); font: 600 13px var(--font); cursor: pointer; transition: background-color .2s, color .2s, transform .12s var(--ease); } .h3-days button.on { background: var(--accent); color: #fff; } .h3-sunhrs button.on { background: #ffc65c; color: #2a1d05; } .h3-days button:active, .h3-sunhrs button:active { transform: scale(.97); } .h3-sunhrs b { font-weight: 500; opacity: .8; }
 @media (max-width: 860px) { .h3-sunbox { left: 12px; right: 12px; width: auto; bottom: calc(128px + env(safe-area-inset-bottom)); padding: 10px 12px; gap: 6px; } .h3-days button, .h3-sunhrs button, .h3-sunbox .btn.icon { min-height: 44px; } .h3-sunbar { height: 44px; } .h3-sunhrs { height: 44px; } .h3-days { justify-content: flex-start; } }
 @media (prefers-reduced-motion: reduce) { .h3-sunbox { transform: none; transition: opacity .2s; } }
+
+/* The view-only link: just the model, no panel, tabs or edit buttons */
+body.viewonly .bar, body.viewonly .histbar, body.viewonly .h3-panel, body.viewonly .h3-fold-tab, body.viewonly [data-tool="select"], body.viewonly [data-tool="hand"] { display: none; }
+body.viewonly .h3 { grid-template-columns: minmax(0, 1fr); height: calc(100vh - 24px); height: calc(100dvh - 24px); }
+@media (max-width: 860px) { body.viewonly .h3 { height: 100vh; height: 100dvh; } body.viewonly .h3-rooms { bottom: env(safe-area-inset-bottom); } body.viewonly .h3-sunbox { bottom: calc(68px + env(safe-area-inset-bottom)); } }
+/* phone: the handles of the selected object sit above the tool buttons, so they can always be grabbed */
+@media (max-width: 860px) { .h3-grips { z-index: 1; } }

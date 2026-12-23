@@ -94,8 +94,16 @@ export async function addInquired({ dry = false } = {}) {
   ].map(addrKey))
   for (const q of todo) if (have.has(addrKey(q.address))) state[addrKey(q.address)] = { done: true }
   const missing = todo.filter((q) => !have.has(addrKey(q.address))).slice(0, PER_RUN)
-  const mails = missing.length ? await fromEmails(missing.map((q) => q.address)) : new Map()
-  for (const q of missing) {
+  const save = () => {
+    if (dry) return
+    mkdirSync(dirname(STATE), { recursive: true })
+    writeFileSync(`${STATE}.tmp`, JSON.stringify(state, null, 1))
+    renameSync(`${STATE}.tmp`, STATE)
+  }
+  const failed = (q, e) => { state[addrKey(q.address)] = { tried: Date.now(), why: e.message }; console.error(`  listing for ${q.address} failed: ${e.message}; trying again in a day`) } // without this it would try again every minute
+  let mails
+  try { mails = missing.length ? await fromEmails(missing.map((q) => q.address)) : new Map() } catch (e) { missing.forEach((q) => failed(q, e)); save(); return }
+  for (const q of missing) try {
     const k = addrKey(q.address), mail = mails.get(k), z = await findOnZillow(q.address)
     if (z.error && !mail) {
       state[k] = { tried: Date.now(), why: z.error }
@@ -120,11 +128,8 @@ export async function addInquired({ dry = false } = {}) {
     if (!post.ok && post.status !== 409) throw new Error(`adding ${q.address} answered ${post.status}`) // 409 = already saved
     state[k] = { done: true }
     console.log(`  added listing for ${q.address}: ${listing.price || 'no price'}, ${shots}`)
-  }
-  if (dry) return
-  mkdirSync(dirname(STATE), { recursive: true })
-  writeFileSync(`${STATE}.tmp`, JSON.stringify(state, null, 1))
-  renameSync(`${STATE}.tmp`, STATE)
+  } catch (e) { failed(q, e) }
+  save()
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await addInquired({ dry: process.argv.includes('--dry') })

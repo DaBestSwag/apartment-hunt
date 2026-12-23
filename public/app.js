@@ -1648,16 +1648,18 @@ function openH3d() {
   el.innerHTML ||= '<p class="empty">Loading 3D…</p>';
   h3dP ||= import('./harrison3d.js').then((m) => {
     h3d = m.mount(el, {
-      store, undo: () => undo(), toast: (msg, un) => toast(msg, un),
+      viewOnly: VIEW_ONLY, store, undo: () => undo(), toast: (msg, un) => toast(msg, un),
       get: () => edits.h3d || {},
-      save: (patch) => { edits.h3d = { ...edits.h3d, ...patch }; store.set('edits', edits); },
+      save: (patch) => { if (VIEW_ONLY) return; edits.h3d = { ...edits.h3d, ...patch }; store.set('edits', edits); },
       plans: () => edits.h3dplans || {},
-      savePlan: (id, v) => { edits.h3dplans = { ...edits.h3dplans, [id]: v }; store.set('edits', edits); },
+      savePlan: (id, v) => { if (VIEW_ONLY) return; edits.h3dplans = { ...edits.h3dplans, [id]: v }; store.set('edits', edits); },
     });
     window.__h3d = h3d.debug;
     if (prefs.view !== 'h3d') h3d.hide();
   }).catch((e) => { console.error(e); h3dP = null; el.innerHTML = '<p class="empty">The 3D view couldn\u2019t load. Check your connection, then open this tab again.</p>'; });
 }
+const VIEW_ONLY = new URLSearchParams(location.search).has('view'); // /14-harrison-3d?view: a link to share, only the 3D tab and nothing to edit (sync.js saves nothing either)
+if (VIEW_ONLY) document.body.classList.add('viewonly');
 const H3D_PATH = '/14-harrison-3d'; // the 3D tab's own link; every other tab lives at /
 function showView(v, first = false, fromBack = false) {
   const path = v === 'h3d' ? H3D_PATH : '/';
@@ -3322,7 +3324,7 @@ new ResizeObserver(() => document.documentElement.style.setProperty('--bar-h', $
 }
 buildFilters();
 setSeg($('#group-seg'), 'g', prefs.group);
-if (location.pathname === H3D_PATH) prefs.view = 'h3d';
+if (location.pathname === H3D_PATH || VIEW_ONLY) prefs.view = 'h3d';
 showView(prefs.view, true);
 let lastTab = prefs.view === 'h3d' ? 'map' : prefs.view; // what Back returns to from the 3D tab
 addEventListener('popstate', () => { const v = location.pathname === H3D_PATH ? 'h3d' : lastTab; if (v !== prefs.view) showView(v, false, true); });

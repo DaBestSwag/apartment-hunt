@@ -13,6 +13,7 @@
   // Remove obsolete key parameters from old bookmarks.
   const u = new URL(location.href);
   if (u.searchParams.has('key')) { u.searchParams.delete('key'); history.replaceState(null, '', u); }
+  const VIEW = u.searchParams.has('view'); // the view-only link: reads the shared copy, never writes to it
   const reloadKey = window.parent !== window && u.searchParams.has('mobile-preview') ? 'ah.preview.syncReload' : 'ah.syncReload';
 
   const local = () => Object.fromEntries(KEYS.map((k) => [k, read(k, {})]));
@@ -54,7 +55,7 @@
   let reloading = false; // the first pull is about to reload the page with merged data
   let pushT = null, pulling = false, pushing = false, revision = 0, conflicts = 0;
   async function push() {
-    if (pushing) return;
+    if (pushing || VIEW) return;
     pushing = true;
     const sentRevision = revision, data = local();
     let stale = false;
@@ -80,6 +81,7 @@
 
   // Any app write to a synced key -> mark it newer and push it.
   Storage.prototype.setItem = function (k, v) {
+    if (VIEW && this === LS && KEYS.some((s) => k === P + s)) return;
     rawSet.call(this, k, v);
     if (this === LS && KEYS.some((s) => k === P + s) && !pulling) {
       revision++;

@@ -127,13 +127,14 @@ async function feedback(req, env, url) {
    POST /api/model (a .glb, up to 8 MB, 20 a day) -> { id }; GET /api/model/<id> -> the file (KV "model:<id>", id = fingerprint of the file, so a repeat upload costs nothing) */
 const MODEL_MAX = 8_000_000, MODELS_PER_DAY = 20, LINKS_PER_DAY = 60;
 const publicHost = (u) => u.protocol === 'https:' && !u.port && !u.username && !u.password && /^(?:[a-z0-9-]+\.)+[a-z]{2,24}$/i.test(u.hostname) && !/\.(?:local|internal|localhost|test|lan|home|corp)$/i.test(u.hostname);
-async function readCapped(res, max) { // stop reading at max bytes
+async function readBytes(res, max) { // stop reading at max bytes
   const parts = []; let n = 0;
   const reader = res.body.getReader();
   while (n < max) { const { done, value } = await reader.read(); if (done) break; parts.push(value); n += value.length; }
   reader.cancel().catch(() => {});
-  return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+  return new Blob(parts).arrayBuffer();
 }
+const readCapped = async (res, max) => new TextDecoder().decode(await readBytes(res, max));
 /* Photos a product page offers for link previews: share tags first, then its product data. Only plain https addresses on public sites. */
 function pagePhotos(html, data, base) {
   const raw = [...html.matchAll(/<meta[^>]+(?:property|name)=["'](?:og:image(?::secure_url|:url)?|twitter:image(?::src)?)["'][^>]*>/gi)].map((m) => /content=(?:"([^"]+)"|'([^']+)')/i.exec(m[0])).map((m) => m?.[1] || m?.[2]);
@@ -148,7 +149,7 @@ async function photoData(link) { // the first photo itself, so the browser can r
       if (!publicHost(u)) return ''; const r = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(6000), headers: { accept: 'image/jpeg,image/png,image/webp', 'user-agent': 'Mozilla/5.0 (compatible; LinkPreview/1.0)' } });
       const to = r.status >= 300 && r.status < 400 && r.headers.get('location'); if (to) { u = new URL(to, u); continue; }
       const type = (r.headers.get('content-type') || '').split(';')[0].toLowerCase(); if (!r.ok || !/^image\/(?:jpeg|png|webp)$/.test(type) || +(r.headers.get('content-length') || 0) > 2_000_000) return '';
-      const b = new Uint8Array(await r.arrayBuffer()); if (b.length > 2_000_000) return ''; let t = ''; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return `data:${type};base64,${btoa(t)}`;
+      const b = new Uint8Array(await readBytes(r, 2_000_001)); if (b.length > 2_000_000) return ''; let t = ''; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return `data:${type};base64,${btoa(t)}`;
     }
   } catch { /* no photo to read */ } return '';
 }
@@ -275,7 +276,9 @@ export default {
     if (url.pathname === '/api/lookup' || url.pathname === '/api/lookup-queue' || url.pathname.startsWith('/api/lookup/')) {
       try { return await lookups(req, env, url); } catch { return json({ error: 'storage' }, 503); }
     }
-    if (url.pathname === '/api/product') return product(req, env);
+    if (url.pathname === '/api/product') {
+      try { return await product(req, env); } catch { return json({ error: 'Could not look that up right now. Paste the size instead.' }, 503); }
+    }
     if (url.pathname === '/api/model' || url.pathname.startsWith('/api/model/')) {
       try { return await models(req, env, url); } catch { return json({ error: 'Cloudflare could not save the file. Try again.' }, 503); }
     }
