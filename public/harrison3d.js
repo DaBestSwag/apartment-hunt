@@ -51,9 +51,10 @@ function unpack(s) {
   if (!o || typeof o !== 'object') return null;
   const num = (v, a, b, d) => (Number.isFinite(v) ? clamp(v, a, b) : d), str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   return { n: str(o.n, 60) || 'Object', s: Object.hasOwn(SHAPES, o.s) ? o.s : 'box', x: num(o.x, -30, 30, 2), z: num(o.z, -30, 30, 2), y: num(o.y, 0, 200, 0), r: num(o.r, 0, 360, 0) % 360,
-    w: num(o.w, 0.5, 400, 24), d: num(o.d, 0.5, 400, 24), h: num(o.h, 0.5, 400, 24), c: /^#[0-9a-f]{6}$/i.test(o.c) ? o.c : '#b9a078', b: o.b ? 1 : 0, k: o.p ? 1 : 0, f: o.f ? 1 : 0, t: num(o.t, 0, 95, 0),
+    w: num(o.w, 0.5, 400, 24), d: num(o.d, 0.5, 400, 24), h: num(o.h, 0.5, 400, 24), c: /^#[0-9a-f]{6}$/i.test(o.c) ? o.c : '#b9a078', b: o.b ? 1 : 0, k: o.p ? 1 : 0, f: o.f ? 1 : 0, t: num(o.t, 0, 95, 0), i: photosOf(o.i).join(' '),
     u: /^https:\/\//.test(o.u) ? str(o.u, 600) : '', m: /^[a-f0-9]{24}$/.test(o.m) ? o.m : '' };
 }
+const photosOf = (v) => (typeof v === 'string' ? v.split(' ').filter((p) => p.length <= 400 && /^(?:https:\/\/[^\s"'<>]+|\/api\/photo\/[a-f0-9]{24})$/.test(p)).slice(0, 4) : []);
 const LOCKED = new Set(['shed']); // part of the property: stays exactly where and how big the scan has it
 const pack = (o) => JSON.stringify(Object.fromEntries(Object.entries({ ...o, p: o.k, k: 0, x: rnd(o.x), z: rnd(o.z), y: rnd(o.y, 4), r: Math.round(o.r) }).filter(([k, v]) => v !== '' && v !== undefined && !(v === 0 && 'bkfyrpt'.includes(k)))));
 
@@ -78,8 +79,8 @@ export function mount(root, api) {
       <div class="h3-hint" aria-hidden="true"></div>
       <div class="h3-load">Loading 3D…</div>
     </div>
-    <aside class="h3-panel" aria-label="Objects"><button type="button" class="h3-grab" aria-label="Open or close the panel"><i></i></button><div class="h3-body"></div></aside>
-    <input type="file" class="h3-file" accept=".glb,model/gltf-binary" hidden></div>`;
+    <button type="button" class="h3-fold-tab" aria-label="Show or hide the Objects panel" title="Show or hide the Objects panel">${I('<path d="m9 6 6 6-6 6"/>', 16)}</button><aside class="h3-panel" aria-label="Objects"><i class="h3-edge" title="Drag to resize"></i><button type="button" class="h3-grab" aria-label="Open or close the panel"><i></i></button><div class="h3-body"></div></aside>
+    <input type="file" class="h3-file" accept=".glb,model/gltf-binary" hidden><input type="file" class="h3-photo" accept="image/*" hidden></div>`;
   const $ = (s) => root.querySelector(s), canvas = $('canvas'), stage = $('.h3-stage'), body = $('.h3-body'), panel = $('.h3-panel'), file = $('.h3-file');
 
   /* ---------- Renderer: sharp when still, lighter while moving if this device can't keep up ---------- */
@@ -445,7 +446,7 @@ export function mount(root, api) {
     if (OUT.has(o.s) && pref.mode !== 'walk' && r.id !== 'yard') r = ROOMS.find((q) => q.id === 'yard');
     const inside = inRoom(r, at[0], at[1]);
     items[id] = { b: 0, f: 0, u: '', m: '', y: 0, r: 0, ...o, k: 0, x: inside ? at[0] : (r.r[0] + r.r[2]) / 2, z: inside ? at[1] : (r.r[1] + r.r[3]) / 2 };
-    const n = !('r' in o) && !o.m && SEATS[o.n]; if (!(n && free(id, r, false, n === 2 ? [0, 32] : [n > 4 || o.s === 'round' ? 34 : 0, 34]))) free(id, r, 'r' in o);
+    const n = !('r' in o) && !o.m && SEATS[o.n]; if (!(n && free(id, r, false, n === 1 ? [0, 0] : n === 2 ? [0, 32] : [n > 4 || o.s === 'round' ? 34 : 0, 34]))) free(id, r, 'r' in o);
     if (n) { withSeats(id, n); return id; } sync(); later(id); flush(); placed(id); return id;
   }
   const OUT = new Set(['grill', 'firepit', 'hammock', 'picnic', 'lounge', 'shed', 'hoop']);
@@ -462,8 +463,9 @@ export function mount(root, api) {
     o.w -= pad[0]; o.d -= pad[1]; Object.assign(o, best ? { x: best[1], z: best[2], r: best[3] } : { x, z, r: keep ? r0 : 0 }); if (isSmall(o)) { rest(o, !!best); if (!keep) { const f = facing(o); if (f) o.r = f.r; } } return !!best;
   }
   /* Dining tables arrive with their chairs, each its own object */
-  const SEATS = { 'Dining table for 4': 4, 'Dining table for 6': 6, 'Round dining table': 4, 'Patio table': 4, 'Bar table': 2 };
+  const SEATS = { 'Dining table for 4': 4, 'Dining table for 6': 6, 'Round dining table': 4, 'Patio table': 4, 'Bar table': 2, 'Projector stand': 1 }; // a stand comes with its projector on top
   function seat(id, n) {
+    if (n === 1) { if (Object.keys(items).length >= 250) return { ids: [], left: 0 }; const p = items[id], k = newId(); items[k] = { b: 0, f: 0, u: '', m: '', ...tpl(ALL.find((q) => q.n === 'Projector')), k: 0, x: p.x, z: p.z, y: p.y + p.h, r: p.r }; return { ids: [k], left: 0 }; }
     const o = items[id], stool = n === 2, t = ALL.find((q) => q.n === (stool ? 'Bar stool' : 'Dining chair')), W = (o.w * INCH) / 2, D = (o.d * INCH) / 2, half = (t.d * INCH) / 2, ids = [];
     const spots = stool ? [[-W / 2, 1, 0], [W / 2, 1, 0]] : o.s === 'round' ? [[0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] : [[-W / 2, 1, 0], [W / 2, 1, 0], [-W / 2, -1, 0], [W / 2, -1, 0], ...(n > 4 ? [[0, 0, 1], [0, 0, -1]] : [])];
     for (const [u, v, e] of spots) { // tuck a chair further under when a wall is close; leave it out if even that doesn't fit
@@ -800,6 +802,13 @@ export function mount(root, api) {
   }
 
   /* ---------- Panel: list, edit, add ---------- */
+  const shell = $('.h3'), wide = (v) => clamp(Math.round(v), 260, Math.max(260, Math.min(620, innerWidth * 0.55)));
+  function panelSize() { shell.style.setProperty('--pw', wide(pref.pw || 320) + 'px'); shell.classList.toggle('gone', !!pref.gone); panel.inert = !!pref.gone && !small.matches; }
+  { const edge = $('.h3-edge'); let from = null; // computer: drag the panel's edge, double-click for the normal width
+    edge.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); from = { x: e.clientX, w: panel.offsetWidth }; edge.setPointerCapture(e.pointerId); shell.classList.add('sizing'); });
+    edge.addEventListener('pointermove', (e) => { if (!from) return; pref.pw = wide(from.w + from.x - e.clientX); panelSize(); });
+    const end = () => { if (!from) return; from = null; shell.classList.remove('sizing'); savePref(); }; edge.addEventListener('pointerup', end); edge.addEventListener('pointercancel', end);
+    edge.addEventListener('dblclick', () => { pref.pw = 320; savePref(); panelSize(); }); small.addEventListener('change', panelSize); panelSize(); }
   function swap(html, dir = 1) {
     body.getAnimations().forEach((a) => a.cancel()); body.innerHTML = html; body.scrollTop = 0;
     body.animate([{ opacity: 0, transform: `translateX(${dir * 14}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: EASE });
@@ -842,6 +851,8 @@ export function mount(root, api) {
   body.addEventListener('scroll', () => { if (panel.dataset.view === 'list') listTop = body.scrollTop; }, { passive: true });
   const field = (k, label, v, extra = '') => `<label><span>${label}</span><input data-f="${k}" inputmode="text" autocomplete="off" value="${esc(v)}" title="Drag sideways to change, or click to type" ${extra}></label>`;
   const inch = (v) => `${rnd(v, 4)}″`, posX = (o) => inch(Math.round(((o.x - X0) / INCH) * 4) / 4), posZ = (o) => inch(Math.round(((o.z - Z0) / INCH) * 4) / 4);
+  const gallery = (list, add) => `<div class="h3-photos">${list.map((p, i) => `<span><a href="${esc(p)}" target="_blank" rel="noopener noreferrer"><img src="${esc(p)}" alt="Reference photo ${i + 1}" loading="lazy" referrerpolicy="no-referrer"></a><button type="button" data-unphoto="${i}" aria-label="Remove this photo">×</button></span>`).join('')}${add && list.length < 4 ? '<button type="button" class="h3-addphoto" data-act="photo">+ Photo</button>' : ''}</div>`;
+  body.addEventListener('error', (e) => { if (e.target.closest?.('.h3-photos')) e.target.closest('span')?.remove(); }, true); // a store that won't share its picture
   const SOLD = new Set(['tv', 'screen', 'tvstandup']), SWITCH = (o) => (o.m ? '' : o.s === 'screen' ? 'Rolled up' : o.s === 'projector' ? 'On the wall' : DOORED.has(o.s) ? 'Doors open' : '');
   function flag(b) { // the shape moves between its two states
     const id = sel, o = items[id], from = o.f ? 1 : 0, to = 1 - from, t = things.get(id);
@@ -864,6 +875,7 @@ export function mount(root, api) {
       ${o.m ? '' : `<h3>Color</h3><div class="h3-colors">${['#f3f1ec', '#c9c2b4', '#8c8f86', '#474b55', '#1f2023', '#9a6b3f', '#c99c62', '#4f7a45', '#3d5a7c', '#b5483a'].map((c) => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}<label class="h3-any" title="Any color"><input type="color" value="${esc(o.c)}" aria-label="Any color"></label></div>`}
       ${SWITCH(o) ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!!o.f}" data-act="flag"><span>${SWITCH(o)}</span><i></i></button>` : ''}
       ${o.b ? '' : `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!!o.k}" data-act="keep"><span>Show when Furnished is off</span><i></i></button>`}
+      ${o.b ? '' : `<h3>Reference photos</h3>${gallery(photosOf(o.i), true)}`}
       ${o.u ? `<a class="btn h3-link" href="${esc(o.u)}" target="_blank" rel="noopener noreferrer">Open product page</a>` : ''}
       <div class="h3-acts"><button type="button" class="btn" data-act="copy">Duplicate</button>${LOCKED.has(sel) ? '' : '<button type="button" class="btn danger" data-act="del">Delete</button>'}</div>`, dir);
     outline();
@@ -941,21 +953,40 @@ export function mount(root, api) {
     panel.dataset.view = 'own'; if (small.matches) sheet(true);
     swap(`<div class="h3-head"><button type="button" class="btn icon" data-act="back" aria-label="Back to all objects">${I('<path d="m15 18-6-6 6-6"/>')}</button><h2>Your own object</h2></div><form class="h3-form" novalidate>
       <label class="wide"><span>Product link (optional)</span><span class="h3-url"><input name="u" type="url" placeholder="https://…" autocomplete="off"><button type="button" class="btn" data-act="lookup">Look up</button></span></label>
-      <label class="wide"><span>Or paste the size from the page</span><input name="p" autocomplete="off" placeholder="84&quot;W x 38&quot;D x 33&quot;H"></label><p class="h3-msg" role="status"></p>
+      <label class="wide"><span>Or paste the size from the page</span><input name="p" autocomplete="off" placeholder="84&quot;W x 38&quot;D x 33&quot;H"></label><p class="h3-msg" role="status"></p><div class="h3-got"></div>
       <label class="wide"><span>Name</span><input name="n" maxlength="60" autocomplete="off" placeholder="My couch, or 65 in TV"></label>
       <label class="wide"><span>Looks like</span><select name="s">${Object.entries(LOOKS).map(([k, t]) => `<option value="${k}"${k === 'box' ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       <div class="h3-grid"><label><span>Width</span><input name="w" autocomplete="off" placeholder="84″"></label><label><span>Depth</span><input name="d" autocomplete="off" placeholder="38″"></label><label><span>Height</span><input name="h" autocomplete="off" placeholder="33″"></label></div>
       <p class="h3-tip">Inches, or type 7'2" or 210 cm.</p><label class="h3-crow"><span>Color</span><input name="c" type="color" value="#8c8f86"></label><button class="btn primary" type="submit">Add to the room</button></form>`);
-    const f = body.querySelector('form'); for (const [k, v] of Object.entries(pre)) if (f[k]) f[k].value = v;
+    got = []; showGot(); const f = body.querySelector('form'); f.c.addEventListener('input', () => { f.dataset.hue = '1'; }); for (const [k, v] of Object.entries(pre)) if (f[k]) f[k].value = v;
   }
   const say = (t, bad) => { const m = body.querySelector('.h3-msg'); if (m) { m.textContent = t; m.classList.toggle('bad', !!bad); } };
+  let got = []; // photos for the object being added
+  const showGot = () => { const g = body.querySelector('.h3-got'); if (g) g.innerHTML = `<label class="wide"><span>Reference photos</span></label>${gallery(got, true)}`; };
+  async function mainColor(src) { // the product's own color: the most common one that isn't the backdrop
+    const im = new Image(); im.src = src; await im.decode(); const c = document.createElement('canvas'), n = 72; c.width = c.height = n; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, n, n); g.drawImage(im, 0, 0, n, n); const d = g.getImageData(0, 0, n, n).data, at = (x, y) => { const i = (y * n + x) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+    const back = [at(1, 1), at(n - 2, 1), at(1, n - 2), at(n - 2, n - 2)], bins = new Map(); let seen = 0;
+    for (let y = 8; y < n - 8; y++) for (let x = 8; x < n - 8; x++) { const p = at(x, y); if (back.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 34)) continue; seen++; const k = p.map((v) => v >> 5).join(), b = bins.get(k) || [0, 0, 0, 0]; b[0]++; for (let i = 0; i < 3; i++) b[i + 1] += p[i]; bins.set(k, b); }
+    if (seen < 90) return ''; const b = [...bins.values()].sort((p, q) => q[0] - p[0])[0]; return '#' + [1, 2, 3].map((i) => Math.round(b[i] / b[0]).toString(16).padStart(2, '0')).join('');
+  }
+  const photoFile = $('.h3-photo');
+  photoFile.addEventListener('change', async () => {
+    const p = photoFile.files[0]; photoFile.value = ''; if (!p) return; const id = panel.dataset.view === 'edit' ? sel : '';
+    try {
+      const im = await createImageBitmap(p), k = Math.min(1, 1000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+      let blob; for (const q of [0.82, 0.6, 0.4]) { blob = await new Promise((f) => c.toBlob(f, 'image/jpeg', q)); if (blob.size < 390000) break; }
+      const r = await fetch('/api/photo', { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob }), j = await r.json(); if (!r.ok) { api.toast(j.error || "Couldn't save the photo"); return; }
+      const link = '/api/photo/' + j.id; if (id) { if (items[id]) { change(id, { i: [...photosOf(items[id].i), link].slice(0, 4).join(' ') }, true); if (sel === id && panel.dataset.view === 'edit') showEdit(0); } }
+      else { got = [...got, link].slice(0, 4); showGot(); const f = body.querySelector('.h3-form'), u = URL.createObjectURL(blob), col = await mainColor(u).catch(() => ''); URL.revokeObjectURL(u); if (col && f && !f.dataset.hue) f.c.value = col; }
+    } catch { api.toast("Couldn't open that photo"); }
+  });
   function fill(size, name) { const f = body.querySelector('.h3-form'); if (!f) return; if (name) { if (!f.n.value) f.n.value = name.slice(0, 60); if (f.s.value === 'box') f.s.value = Object.hasOwn(LOOKS, guessShape(name)) ? guessShape(name) : 'box'; } if (size) for (const k of ['w', 'd', 'h']) if (size[k] != null) f[k].value = size[k] + '″'; }
   async function lookup(btn) {
     const f = body.querySelector('.h3-form'), u = f.u.value.trim(); if (!/^https?:\/\/\S+\.\S+/i.test(u)) { say('Paste a full link, starting with https://', true); return; }
     btn.disabled = true; say('Reading the page…');
     try {
       const r = await fetch('/api/product', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: u.replace(/^http:/i, 'https:') }) }), j = await r.json();
-      if (!f.isConnected) return; if (!r.ok) { say(j.error === 'bad link' ? "That link won't open. Paste the size instead." : j.error, true); return; } fill(j.size, j.name);
+      if (!f.isConnected) return; if (!r.ok) { say(j.error === 'bad link' ? "That link won't open. Paste the size instead." : j.error, true); return; } fill(j.size, j.name); if (j.photos?.length) { got = [...j.photos, ...got.filter((p) => p.startsWith('/api/'))].slice(0, 4); showGot(); if (j.pic && !f.dataset.hue) mainColor(j.pic).then((c) => { if (c && f.isConnected && !f.dataset.hue) f.c.value = c; }).catch(() => {}); }
       const miss = j.size && [['w', 'width'], ['d', 'depth'], ['h', 'height']].filter(([k]) => j.size[k] == null).map(([, t]) => t);
       if (j.size) say(miss.length ? `Found part of the size. Add the ${miss.join(' and ')}.` : j.size.sure ? 'Found the size. Check it, then add.' : 'Found a size, but check which number is which.', miss.length); else say('This store hides its sizes. Copy the size from the page and paste it above.', true);
     } catch { say("Couldn't reach that page. Paste the size instead.", true); } finally { btn.disabled = false; }
@@ -978,6 +1009,8 @@ export function mount(root, api) {
     else if (d.m) setMode(d.m); else if (d.room) goRoom(d.room);
     else if (b.classList.contains('h3-tall')) { pref.tall = !pref.tall; b.setAttribute('aria-checked', pref.tall); savePref(); walls(); }
     else if (b.classList.contains('h3-full')) { flush(); setFull(!pref.full); }
+    else if (d.unphoto) { const n = +d.unphoto; if (panel.dataset.view === 'own') { got = got.filter((_, i) => i !== n); showGot(); } else { change(sel, { i: photosOf(items[sel].i).filter((_, i) => i !== n).join(' ') }, true); showEdit(0); } }
+    else if (b.classList.contains('h3-fold-tab')) { pref.gone = !pref.gone; savePref(); panelSize(); }
     else if (b.classList.contains('h3-grab')) { if (!grabbed) sheet(!pref.sheet); }
     else if (d.id) { const o = items[d.id]; if (!shown(o)) setFull(true); select(d.id); focusOn(o); }
     else if (d.keep) { const o = items[d.keep]; change(d.keep, { k: o.k ? 0 : 1 }, true); marks(); }
@@ -986,7 +1019,7 @@ export function mount(root, api) {
     else if (d.all) turnMany(+d.all);
     else if (d.turn) change(sel, { r: (items[sel].r + +d.turn + 360) % 360 }); else if (d.c) { change(sel, { c: d.c }); }
     else if (d.cat) { pref.cat = d.cat; savePref(); results(); } else if (d.t) add(tpl(ALL[+d.t]));
-    else if (d.act) ({ done: () => (sel || group.size ? select(null) : showList()), back: () => showList(), own: () => showOwn(), file: () => file.click(), lookup: () => lookup(b), flip: () => change(sel, { f: items[sel].f ? 0 : 1 }), flag: () => flag(b), copy, copyMany: () => pasteMany([...group].map((id) => items[id])), delMany: removeMany, del: () => remove(sel), reset,
+    else if (d.act) ({ done: () => (sel || group.size ? select(null) : showList()), back: () => showList(), own: () => showOwn(), file: () => file.click(), photo: () => photoFile.click(), lookup: () => lookup(b), flip: () => change(sel, { f: items[sel].f ? 0 : 1 }), flag: () => flag(b), copy, copyMany: () => pasteMany([...group].map((id) => items[id])), delMany: removeMany, del: () => remove(sel), reset,
       keep: () => { const v = items[sel].k ? 0 : 1; b.setAttribute('aria-checked', !!v); if (!v && !pref.full) { pref.full = true; savePref(); $('.h3-full').setAttribute('aria-checked', true); } change(sel, { k: v }, true); } })[d.act]?.();
   });
   const tpl = ({ n, s, w, d, h, c, y }) => ({ n, s, w, d, h, c, y });
@@ -1034,7 +1067,7 @@ export function mount(root, api) {
     e.preventDefault(); const f = e.target, w = parseLen(f.w.value), d = parseLen(f.d.value), h = parseLen(f.h.value) ?? GUESS_H[f.s.value];
     if (!w || !d || !h) { say(`Fill in the ${[!w && 'width', !d && 'depth', !h && 'height'].filter(Boolean).join(' and ')} first`, true); return; }
     const u = f.u.value.trim().replace(/^http:/i, 'https:');
-    add({ n: f.n.value.trim() || LOOKS[f.s.value], s: f.s.value, w: clamp(w, 0.5, 400), d: clamp(d, 0.5, 400), h: clamp(h, 0.5, 400), c: f.c.value, u: /^https:\/\/\S+$/.test(u) ? u : '', y: f.s.value === 'tv' ? 42 : 0 });
+    add({ n: f.n.value.trim() || LOOKS[f.s.value], s: f.s.value, w: clamp(w, 0.5, 400), d: clamp(d, 0.5, 400), h: clamp(h, 0.5, 400), c: f.c.value, u: /^https:\/\/\S+$/.test(u) ? u : '', i: got.join(' '), y: f.s.value === 'tv' ? 42 : 0 });
   });
   // phone: the panel is a bottom sheet you can flick up or down
   let grabbed = false;

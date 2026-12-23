@@ -134,6 +134,24 @@ async function readCapped(res, max) { // stop reading at max bytes
   reader.cancel().catch(() => {});
   return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
 }
+/* Photos a product page offers for link previews: share tags first, then its product data. Only plain https addresses on public sites. */
+function pagePhotos(html, data, base) {
+  const raw = [...html.matchAll(/<meta[^>]+(?:property|name)=["'](?:og:image(?::secure_url|:url)?|twitter:image(?::src)?)["'][^>]*>/gi)].map((m) => /content=(?:"([^"]+)"|'([^']+)')/i.exec(m[0])).map((m) => m?.[1] || m?.[2]);
+  for (const m of data.matchAll(/"image"\s*:\s*(\[[^\]]{1,6000}\]|"[^"]{1,900}")/g)) for (const q of m[1].matchAll(/"((?:https?:)?\\?\/\\?\/[^"]{4,900})"/g)) raw.push(q[1].replace(/\\\//g, '/'));
+  const out = []; for (const v of raw) { let u; try { u = new URL(String(v).replace(/&amp;/g, '&'), base); } catch { continue; } if (u.protocol === 'http:') u.protocol = 'https:'; if (publicHost(u) && u.href.length <= 400 && !/\.svg(?:$|\?)|logo|placeholder|\/(?:undefined|null)$/i.test(u.href) && !out.some((o) => o.split('?')[0] === u.href.split('?')[0])) out.push(u.href); if (out.length === 4) break; }
+  return out;
+}
+async function photoData(link) { // the first photo itself, so the browser can read its color
+  try {
+    let u = new URL(link);
+    for (let hop = 0; hop < 3; hop++) {
+      if (!publicHost(u)) return ''; const r = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(6000), headers: { accept: 'image/jpeg,image/png,image/webp', 'user-agent': 'Mozilla/5.0 (compatible; LinkPreview/1.0)' } });
+      const to = r.status >= 300 && r.status < 400 && r.headers.get('location'); if (to) { u = new URL(to, u); continue; }
+      const type = (r.headers.get('content-type') || '').split(';')[0].toLowerCase(); if (!r.ok || !/^image\/(?:jpeg|png|webp)$/.test(type) || +(r.headers.get('content-length') || 0) > 2_000_000) return '';
+      const b = new Uint8Array(await r.arrayBuffer()); if (b.length > 2_000_000) return ''; let t = ''; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return `data:${type};base64,${btoa(t)}`;
+    }
+  } catch { /* no photo to read */ } return '';
+}
 async function product(req, env) {
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
   if (!hasJson(req)) return json({ error: 'Send JSON.' }, 415);
@@ -159,8 +177,8 @@ async function product(req, env) {
   if (/^(?:access denied|just a moment|robot|attention required|page not found|sorry)/i.test(name)) { name = ''; html = ''; }
   const text = plain(html.replace(/<(script|style|svg)\b(?![^>]*json)[\s\S]*?<\/\1>/gi, ' '));
   const data = [...html.matchAll(/<script[^>]+json[^>]*>([\s\S]{1,400000}?)<\/script>/gi)].map((m) => m[1]).join(' ').slice(0, 600000);
-  const type = guessShape(name);
-  return json({ name, size: html ? parseSize(name, type) || parsePage(text, type) || parsePage(data, type) : null });
+  const type = guessShape(name), photos = pagePhotos(html, data, u), pic = photos.length ? await photoData(photos[0]) : '';
+  return json({ name, photos, pic, size: html ? parseSize(name, type) || parsePage(text, type) || parsePage(data, type) : null });
 }
 async function models(req, env, url) {
   const id = url.pathname.slice('/api/model/'.length);
@@ -181,6 +199,28 @@ async function models(req, env, url) {
   if (n >= MODELS_PER_DAY) return json({ error: 'Too many 3D files today. Try again tomorrow.' }, 429);
   await env.STATE.put(rate, String(n + 1), { expirationTtl: 2 * 86400 });
   await env.STATE.put('model:' + key, buf);
+  return json({ id: key }, 201);
+}
+const PHOTO_MAX = 400_000, PHOTOS_PER_DAY = 40;
+async function photos(req, env, url) { // reference photos someone adds by hand, shrunk by the browser first
+  const id = url.pathname.slice('/api/photo/'.length);
+  if (req.method === 'GET' && /^[a-f0-9]{24}$/.test(id)) {
+    const f = await env.STATE.get('photo:' + id, 'arrayBuffer');
+    return f ? new Response(f, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } }) : json({ error: 'not found' }, 404);
+  }
+  if (url.pathname !== '/api/photo') return json({ error: 'not found' }, 404);
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+  if ((req.headers.get('content-type') || '').split(';')[0] !== 'image/jpeg') return json({ error: 'Send a photo.' }, 415);
+  if (+(req.headers.get('content-length') || 0) > PHOTO_MAX) return json({ error: 'That photo is too big.' }, 413);
+  const buf = await req.arrayBuffer(), b = new Uint8Array(buf);
+  if (b.length > PHOTO_MAX) return json({ error: 'That photo is too big.' }, 413);
+  if (b.length < 100 || b[0] !== 0xff || b[1] !== 0xd8 || b[2] !== 0xff) return json({ error: "That isn't a working photo." }, 400);
+  const key = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].slice(0, 12).map((x) => x.toString(16).padStart(2, '0')).join('');
+  if (await env.STATE.get('photo:' + key, 'stream')) return json({ id: key });
+  const rate = 'photo-rate:' + new Date().toISOString().slice(0, 10), n = +(await env.STATE.get(rate)) || 0;
+  if (n >= PHOTOS_PER_DAY) return json({ error: 'Too many photos today. Try again tomorrow.' }, 429);
+  await env.STATE.put(rate, String(n + 1), { expirationTtl: 2 * 86400 });
+  await env.STATE.put('photo:' + key, buf);
   return json({ id: key }, 201);
 }
 async function lookups(req, env, url) {
@@ -238,6 +278,9 @@ export default {
     if (url.pathname === '/api/product') return product(req, env);
     if (url.pathname === '/api/model' || url.pathname.startsWith('/api/model/')) {
       try { return await models(req, env, url); } catch { return json({ error: 'Cloudflare could not save the file. Try again.' }, 503); }
+    }
+    if (url.pathname === '/api/photo' || url.pathname.startsWith('/api/photo/')) {
+      try { return await photos(req, env, url); } catch { return json({ error: 'Cloudflare could not save the photo. Try again.' }, 503); }
     }
     if (url.pathname === '/api/feedback' || url.pathname.startsWith('/api/feedback/')) {
       try { return await feedback(req, env, url); } catch { return json({ error: 'Cloudflare could not save the note. Try again.' }, 503); }
