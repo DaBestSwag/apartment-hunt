@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildShape, mirrorGlass, footprint, tops, levels, seats, bodySize, stature, CATALOG, LOOKS, SHAPES, KIND, INCH } from './h3d-furniture.js';
+import { buildShape, mirrorGlass, footprint, tops, levels, seats, bodySize, stature, CATALOG, LOOKS, SHAPES, KIND, OUTFITS, HATS, outfitFor, INCH } from './h3d-furniture.js';
 import { START, LOCKED } from './h3d-items.js';
 import { makeSun, moment, now as clock, dayEnds, plain } from './h3d-sun.js';
 import { parseSize, parseLen, guessShape, readSold, soldDims, soldAs } from './h3d-size.js';
@@ -36,7 +36,7 @@ function unpack(s) {
   if (o.s === 'chairstack' && o.d === 38 && o.h === 14) [o.d, o.h] = [14, 38]; // saved while the stack still lay flat
   const num = (v, a, b, d) => (Number.isFinite(v) ? clamp(v, a, b) : d), str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   return { n: str(o.n, 60) || 'Object', s: Object.hasOwn(SHAPES, o.s) ? o.s : 'box', x: num(o.x, -30, 30, 2), z: num(o.z, -30, 30, 2), y: num(o.y, 0, 200, 0), r: num(o.r, 0, 360, 0) % 360,
-    w: num(o.w, 0.5, 400, 24), d: num(o.d, 0.5, 400, 24), h: num(o.h, 0.5, 400, 24), c: /^#[0-9a-f]{6}$/i.test(o.c) ? o.c : '#b9a078', b: o.b ? 1 : 0, k: o.p ? 1 : 0, f: o.s === 'person' || o.s === 'freddy' ? Math.round(num(o.f, 0, 4, 0)) : o.f ? 1 : 0, t: num(o.t, 0, 95, 0), i: photosOf(o.i).join(' '),
+    w: num(o.w, 0.5, 400, 24), d: num(o.d, 0.5, 400, 24), h: num(o.h, 0.5, 400, 24), c: /^#[0-9a-f]{6}$/i.test(o.c) ? o.c : '#b9a078', b: o.b ? 1 : 0, k: o.p ? 1 : 0, f: o.s === 'person' || o.s === 'freddy' ? Math.round(num(o.f, 0, 4, 0)) : o.f ? 1 : 0, t: num(o.t, 0, 95, 0), a: o.s === 'freddy' ? Math.round(num(o.a, 0, OUTFITS.length - 1, 0)) : '', ha: o.s === 'freddy' ? Math.round(num(o.ha, 0, HATS.length - 1, 0)) : '', ve: o.s === 'freddy' && o.ve ? 1 : '', i: photosOf(o.i).join(' '),
     dr: HOOKED.has(o.s) && Number.isInteger(o.dr) && o.dr && Math.abs(o.dr) <= 5 ? o.dr : '', du: HOOKED.has(o.s) && o.dr ? num(o.du, 0, 1, 0.4) : '',
     u: /^https:\/\//.test(o.u) ? str(o.u, 600) : '', m: /^[a-f0-9]{24}$/.test(o.m) ? o.m : '' };
 }
@@ -260,7 +260,7 @@ export function mount(root, api) {
   const hookY = (o, s) => Math.max(0, rnd(s.h / INCH - o.h - 4, 4)), hookOn = (o, q) => { if (o.dr !== q.dr) o.y = hookY(o, q.s); o.dr = q.dr; o.du = q.du; hinge(o); };
   function unhook(o) { if (o.dr) { o.r = (Math.round(o.r / 90) * 90) % 360; o.dr = o.du = ''; } }
   const PERSON = (o) => (o.s === 'person' || o.s === 'freddy') && !o.m, tallOf = (o) => (PERSON(o) ? stature(o) : o.h);
-  const shapeKey = (o) => [o.m || o.s, o.w, o.h, o.d, o.c, o.f, PERSON(o) && o.f === 1 ? o.y : '', o.dr ? 'd' + Math.abs(o.dr) + '/' + o.y : ''].join();
+  const shapeKey = (o) => [o.m || o.s, o.w, o.h, o.d, o.c, o.f, PERSON(o) && o.f === 1 ? o.y : '', o.s === 'freddy' ? 'a' + [o.a || 0, o.ha || 0, o.ve || 0].join('.') : '', o.dr ? 'd' + Math.abs(o.dr) + '/' + o.y : ''].join();
   function place(id) { const o = items[id], t = things.get(id); if (o.dr) { hinge(o); tweens.delete('face' + id); } t.obj.position.set(o.x, baseOf(o) + o.y * INCH, o.z); if (!tweens.has('face' + id)) t.obj.rotation.y = (o.r * Math.PI) / 180; }
   function sync() { // make the scene match `items`
     for (const [id, t] of things) if (!items[id]) { things.delete(id); t.glass?.free(); pop(t, 0, () => { objects.remove(t.obj); }); }
@@ -316,7 +316,7 @@ export function mount(root, api) {
   }
   function dress(t, o, key) {
     let g = geoCache.get(key);
-    if (!g || o.m) { g = buildShape(o.m ? 'box' : o.s, o.w, o.h, o.d, o.c, PERSON(o) ? [o.f, o.y] : o.f); if (!o.m) { geoCache.set(key, g); if (geoCache.size > 300) { const k = geoCache.keys().next().value; geoCache.delete(k); } } }
+    if (!g || o.m) { g = buildShape(o.m ? 'box' : o.s, o.w, o.h, o.d, o.c, PERSON(o) ? [o.f, o.y, o.a, o.ha, o.ve] : o.f); if (!o.m) { geoCache.set(key, g); if (geoCache.size > 300) { const k = geoCache.keys().next().value; geoCache.delete(k); } } }
     const mesh = new THREE.Mesh(g, itemMat); mesh.castShadow = o.h > 1; mesh.receiveShadow = true; t.obj.clear(); t.obj.add(mesh); t.glass?.free(); t.glass = null; if (!o.m && /mirror$/.test(o.s)) t.obj.add((t.glass = mirrorOf(o)));
     t.hook = null; if (o.dr) { // a flat steel hook over the top of the door
       const s = swing[Math.abs(o.dr) - 1], y0 = (o.y + o.h * 0.96) * INCH, up = Math.max(0.01, s.h - y0 + 0.012), z = (-o.d * INCH) / 2, g = new THREE.Group(), bar = (w, h, d, y, q) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(0, y, q), mats.pale); g.add(m); };
@@ -1275,6 +1275,7 @@ export function mount(root, api) {
       ${LOCKED.has(sel) ? '<p class="h3-lock">Locked in its original place</p>' : `${SOLD.has(o.s) && !o.m && !(o.s === 'tvstandup' && o.w / o.h > 1.7) ? `<h3>Screen size, as sold</h3><div class="h3-grid">${field('sold', 'Diagonal', inch(soldAs(o)))}</div>` : ''}
       <h3>Size</h3><div class="h3-grid">${field('w', 'Width', inch(o.w))}${PERSON(o) ? '' : field('d', 'Depth', inch(o.d))}${field('h', 'Height', inch(tallOf(o)))}</div>
       ${PERSON(o) ? `<h3>Pose</h3><div class="h3-turn h3-pose">${[['stand', 'Stand'], ['sit', 'Sit'], ['lie', 'Lie down']].map(([k, t]) => `<button type="button" class="btn" data-pose="${k}" aria-pressed="${k === poseOf(o)}">${t}</button>`).join('')}</div>` : ''}
+      ${o.s === 'freddy' && !o.m ? `<h3>Outfit</h3><div class="h3-pose h3-fits">${OUTFITS.map((q, i) => `<button type="button" class="btn" data-fit="${i}" aria-pressed="${i === (o.a || 0)}">${q.n}</button>`).join('')}</div><h3>Hat</h3><div class="h3-pose h3-fits">${HATS.map((q, i) => `<button type="button" class="btn" data-hat="${i}" aria-pressed="${i === (o.ha || 0)}">${q}</button>`).join('')}</div><button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!!o.ve}" data-act="vest"><span>Hi-vis vest</span><i></i></button>` : ''}
       <h3>Position</h3><div class="h3-grid">${field('x', 'X · across', posX(o))}${field('y', 'Y · off floor', inch(o.y))}${field('z', 'Z · along', posZ(o))}</div>
       <h3>Turn</h3><div class="h3-turn"><button type="button" class="btn" data-turn="-15" aria-label="Turn left 15 degrees">${I('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/>')}</button><button type="button" class="btn" data-turn="90">90°</button><button type="button" class="btn" data-turn="15" aria-label="Turn right 15 degrees">${I('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>')}</button>${(o.s === 'sectional' || o.s === 'patiosectional' || o.s === 'ldesk') && !o.m ? '<button type="button" class="btn" data-act="flip">Flip</button>' : ''}</div>`}
       ${o.s === 'shed' ? `<h3>Transparency</h3><label class="h3-range"><input type="range" min="0" max="95" step="5" value="${o.t || 0}" aria-label="Transparency"><output>${o.t || 0}%</output></label>` : ''}
@@ -1290,7 +1291,7 @@ export function mount(root, api) {
     outline();
   }
   const poseOf = (o) => ['stand', 'sit', 'lie', 'sit', 'lie'][o.f];
-  function fields() { const o = sel && items[sel]; if (!o || panel.dataset.view !== 'edit') return; if (PERSON(o)) body.querySelectorAll('[data-pose]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.pose === poseOf(o))); for (const [k, v] of [['sold', inch(soldAs(o))], ['w', inch(o.w)], ['d', inch(o.d)], ['h', inch(tallOf(o))], ['x', posX(o)], ['y', inch(o.y)], ['z', posZ(o)]]) { const i = body.querySelector(`[data-f="${k}"]`); if (i && i !== document.activeElement) i.value = v; } }
+  function fields() { const o = sel && items[sel]; if (!o || panel.dataset.view !== 'edit') return; if (PERSON(o)) body.querySelectorAll('[data-pose]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.pose === poseOf(o))); if (o.s === 'freddy') { body.querySelectorAll('[data-fit]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.fit === (o.a || 0))); body.querySelectorAll('[data-hat]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.hat === (o.ha || 0))); body.querySelector('[data-act="vest"]')?.setAttribute('aria-checked', !!o.ve); const i = body.querySelector('.h3-any input'); if (i && i !== document.activeElement) i.value = o.c; } for (const [k, v] of [['sold', inch(soldAs(o))], ['w', inch(o.w)], ['d', inch(o.d)], ['h', inch(tallOf(o))], ['x', posX(o)], ['y', inch(o.y)], ['z', posZ(o)]]) { const i = body.querySelector(`[data-f="${k}"]`); if (i && i !== document.activeElement) i.value = v; } }
   function select(id, quiet) { // quiet: placed or dragged, so it is selected without opening its panel
     const view = panel.dataset.view; if (!group.size && id === sel && (quiet || (id === null) === (view !== 'edit'))) return; const was = sel || group.size; group.clear(); sel = id; held();
     if (id && quiet && view !== 'edit') { if (view !== 'list') showList(); if (small.matches) sheet(false); } else if (id) { showEdit(); if (small.matches) { sheet(true); reveal(items[id]); } } else if (was && ['edit', 'many'].includes(panel.dataset.view)) { showList(); if (small.matches) sheet(false); } outline(); }
@@ -1432,6 +1433,9 @@ export function mount(root, api) {
     else if (d.part != null) { saving.room = d.part; body.querySelectorAll('[data-part]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); counted(); }
     else if (d.all) turnMany(+d.all);
     else if (d.pose) setPose(d.pose);
+    else if (d.fit) { change(sel, outfitFor(items[sel], +d.fit), true); settleIn(sel); fields(); }
+    else if (d.hat) { change(sel, { ha: +d.hat }, true); settleIn(sel); fields(); }
+    else if (d.act === 'vest') { change(sel, { ve: items[sel].ve ? '' : 1 }, true); settleIn(sel); fields(); }
     else if (d.turn) change(sel, { r: (items[sel].r + +d.turn + 360) % 360 }); else if (d.c) { change(sel, { c: d.c }); }
     else if (d.cat) { pref.cat = d.cat; savePref(); results(); if (query && body.querySelector('.h3-none')) { query = ''; body.querySelector('.h3-find').value = ''; results(); } } /* nothing in this filter matches the search: show the filter itself */ else if (d.t) add(tpl(ALL[+d.t]));
     else if (d.act) ({ savePlan: () => showPlan(), done: () => (sel || group.size ? select(null) : showList()), back: () => showList(), own: () => showOwn(), file: () => file.click(), photo: () => photoFile.click(), lookup: () => lookup(b), flip: () => change(sel, { f: items[sel].f ? 0 : 1 }), lineup: () => { const t = tableOf(sel); if (t) lineChairs(t); }, flag: () => flag(b), copy, copyMany: () => pasteMany([...group].map((id) => items[id])), delMany: removeMany, del: () => remove(sel), reset,

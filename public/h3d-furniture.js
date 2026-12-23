@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { OUTFITS, HATS, outfitFor, wear } from './h3d-outfits.js';
+export { OUTFITS, HATS, outfitFor };
 import * as MORE from './h3d-objects.js'; // bathroom, cleaning, tech, fitness, pets and other small things
 
 export const INCH = 0.0254;
@@ -116,7 +118,7 @@ export function mirrorGlass(s, wIn, hIn, dIn) {
   return (round ? new THREE.CircleGeometry(0.5, 56).scale(W, H, 1) : new THREE.PlaneGeometry(W, H)).translate(0, h / 2, d * (s === 'mirror' ? 0.4 : 0.3) + 0.008);
 }
 /* Freddy's head: a simple face, and a mop of dark curls that is short at the sides. */
-function curls(part, S, tilt, head, skin) {
+function curls(part, S, tilt, head, skin, hat) {
   const at = (g, x, y, z, c) => part(g.translate(x * S, y * S, z * S), tilt, head, c), egg = (r, sx, sy, sz, n = 1) => new THREE.IcosahedronGeometry(r * S, n).scale(sx, sy, sz), hair = ['#3a261b', '#46301f', '#33211a'], brow = '#3a281d', red = shade(skin, 0.8);
   const face = egg(0.06, 0.88, 1.18, 1, 4), v = face.attributes.position; for (let i = 0; i < v.count; i++) { const u = Math.max(0, -v.getY(i) / (0.0708 * S)), k = 1 + 0.32 * u * u; v.setX(i, v.getX(i) * k); v.setZ(i, v.getZ(i) * k); } at(face, 0, 0, 0, skin); // an egg, fuller towards the jaw
   at(new THREE.ConeGeometry(0.0085 * S, 0.026 * S, 8).rotateX(-0.28), 0, -0.004, 0.061, shade(skin, 0.95)); at(egg(0.008, 1.05, 0.75, 0.9), 0, -0.014, 0.062, shade(skin, 0.95));
@@ -129,7 +131,7 @@ function curls(part, S, tilt, head, skin) {
   at(egg(0.0605, 0.9, 1.02, 0.96, 2), 0, 0.016, -0.011, hair[2]);
   const n = 270, g = Math.PI * (3 - Math.sqrt(5));
   for (let i = 0; i < n; i++) {
-    const y = 1 - (i / (n - 1)) * 2, r = Math.sqrt(1 - y * y), x = Math.cos(i * g) * r, z = Math.sin(i * g) * r, line = z > 0.45 ? 0.52 : z > -0.1 ? 0.12 + Math.max(0, z) * 0.7 : -0.42; if (y < line) continue; // the hairline: high in front, above the ears, down to the neck behind
+    const y = 1 - (i / (n - 1)) * 2, r = Math.sqrt(1 - y * y), x = Math.cos(i * g) * r, z = Math.sin(i * g) * r, line = z > 0.45 ? 0.52 : z > -0.1 ? 0.12 + Math.max(0, z) * 0.7 : -0.42; if (y < line || (hat && y > 0.3)) continue; // the hairline: high in front, above the ears, down to the neck behind
     const top = Math.max(0, Math.min(1, (y - 0.1) / 0.5)), k = 0.0098 + top * 0.0042 + (i % 3) * 0.0012, out = 1 + top * 0.13; at(egg(k, 1, 0.9 + (i % 2) * 0.2, 1), x * 0.056 * out, 0.012 + y * 0.064 * out, -0.006 + z * 0.06 * out, hair[i % 3]);
   }
 }
@@ -558,9 +560,9 @@ export const SHAPES = {
     const n = Math.max(1, Math.round(d / 0.045)), s = d / n; for (let i = 0; i < n; i++) folded(p, w - 0.012, h, s * 0.92, i % 2 ? shade(c, 0.9) : c, (g) => g.translate(i % 2 ? 0.006 : -0.006, 0, s * (i + 0.5) - d / 2));
   },
   ladder(p, w, h, d, c) { for (const y of [0, h - 0.06]) p.box(0, y, 0, w, 0.06, d, c); const n = Math.round(w / 0.3); for (let i = 0; i < n; i++) p.box(-w / 2 + (w / n) * (i + 0.5), 0.03, 0, 0.03, h - 0.06, d * 0.6, c); },
-  freddy(p, w, h, d, c, how) { SHAPES.person(p, w, h, d, c, how, true); },
-  person(p, w, h, d, c, how, curly) { // one jointed figure; how = [pose, height of what it sits on in inches]
-    const [k, up] = Array.isArray(how) ? how : [0, 0], S = stature({ f: k, h: h / INCH, d: d / INCH }) * INCH, q = S / 1.778, u = w / 0.508, skin = curly ? '#e0b092' : '#d9a98a', pants = curly ? '#25272d' : '#2c3444', turn = (a) => (a * Math.PI) / 180;
+  freddy(p, w, h, d, c, how) { SHAPES.person(p, w, h, d, c, how, OUTFITS[Array.isArray(how) ? how[2] : 0] || OUTFITS[0]); },
+  person(p, w, h, d, c, how, fit) { // one jointed figure; how = [pose, height of what it sits on in inches, and for Freddy the outfit, hat and vest]; fit: Freddy, in this outfit
+    const [k, up] = Array.isArray(how) ? how : [0, 0], S = stature({ f: k, h: h / INCH, d: d / INCH }) * INCH, q = S / 1.778, u = w / 0.508, skin = fit ? '#e0b092' : '#d9a98a', pants = !fit ? '#2c3444' : fit.pants === 'c' ? c : fit.pants, puff = fit?.puffy ? 1.3 : 1, turn = (a) => (a * Math.PI) / 180;
     const go = (from, a, l) => new THREE.Vector3(from.x, from.y + Math.cos(turn(a)) * l, from.z + Math.sin(turn(a)) * l); // angles: 0 up, 90 to the front, 180 down, -90 to the back
     const limb = (A, B, r, col) => { const v = new THREE.Vector3().subVectors(B, A); p.raw(new THREE.CapsuleGeometry(r, v.length(), 4, 10).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize())).translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2), col); };
     const part = (g, a, at, col) => p.raw(g.rotateX(turn(a)).translate(at.x, at.y, at.z), col), T = 0.245 * S, tr = 0.072 * q;
@@ -573,12 +575,13 @@ export const SHAPES = {
     else { y = tr * 0.8; z = -d / 2 + 0.44 * S; back = -62; thigh = 80; shin = 80; arm = 112; fore = 66; }
     const hip = new THREE.Vector3(0, y, z), neck = go(hip, back, 0.3 * S), tilt = k === 2 ? back : back * 0.7, head = go(neck, tilt, 0.082 * S);
     for (const s of [-1, 1]) {
-      const a = new THREE.Vector3(s * w * 0.17, y, z), b = go(a, thigh, T), e = go(b, shin, T); limb(a, b, tr * Math.min(1.15, u), pants); limb(b, e, 0.053 * q * Math.min(1.15, u), pants);
-      const flat = k === 1 ? 180 : shin; part(new RoundedBoxGeometry(0.095 * q, 0.07 * q, 0.145 * S, 2, 0.03 * q).translate(0, -0.005 * q, 0.035 * S), flat - 180, e, '#23252b');
-      const m = go(hip, back, 0.262 * S); m.x = s * (w / 2 - 0.052 * q); const n = go(m, arm, 0.165 * S), i = go(n, fore, 0.135 * S); limb(m, n, 0.044 * q, c); limb(n, i, 0.034 * q, skin); part(new THREE.IcosahedronGeometry(0.045 * q, 1), 0, go(i, fore, 0.025 * S), skin);
+      const a = new THREE.Vector3(s * w * 0.17, y, z), b = go(a, thigh, T), e = go(b, shin, T); limb(a, b, tr * Math.min(1.15, u), pants); limb(b, e, (fit?.shorts ? 0.047 : 0.053) * q * Math.min(1.15, u), fit?.shorts ? skin : pants);
+      if (fit?.ribs) for (const [A, B, r] of [[a, b, tr * Math.min(1.15, u)], [b, e, 0.053 * q * Math.min(1.15, u)]]) { const v = new THREE.Vector3().subVectors(B, A), l = v.length(), Q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()); for (let i = 0; i < 16; i++) { const t = (i * Math.PI) / 8; p.raw(new THREE.CylinderGeometry(0.0034 * q, 0.0034 * q, l, 5, 1, true).translate(Math.cos(t) * r, 0, Math.sin(t) * r).applyQuaternion(Q).translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2), shade(pants, 0.8)); } } // corduroy
+      const flat = k === 1 ? 180 : shin; part(new RoundedBoxGeometry(0.095 * q, 0.07 * q, 0.145 * S, 2, 0.03 * q).translate(0, -0.005 * q, 0.035 * S), flat - 180, e, fit?.shoes || '#23252b');
+      const m = go(hip, back, 0.262 * S); m.x = s * (w / 2 - 0.052 * q); const n = go(m, arm, 0.165 * S), i = go(n, fore, 0.135 * S); limb(m, n, (fit?.bare ? 0.04 : 0.044) * q * puff, fit?.bare ? skin : c); limb(n, i, (fit?.long ? 0.038 : 0.034) * q * puff, fit?.long ? c : skin); part(new THREE.IcosahedronGeometry(0.045 * q, 1), 0, go(i, fore, 0.025 * S), skin);
     }
     part(new RoundedBoxGeometry(w * 0.68, 0.32 * S, 0.12 * S, 3, 0.055 * S).translate(0, 0.14 * S, 0), back, hip, c); limb(neck, go(neck, tilt, 0.03 * S), 0.045 * q, skin);
-    if (curly) { curls(part, S, tilt, head, skin); return; } part(new THREE.IcosahedronGeometry(0.06 * S, 2).scale(0.88, 1.18, 1), tilt, head, skin); part(new THREE.IcosahedronGeometry(0.063 * S, 2).scale(0.9, 1.06, 0.98).translate(0, 0.014 * S, -0.012 * S), tilt, head, '#3b2a20');
+    if (fit) { wear(fit, S, w, c, (g, col) => part(g, back, hip, col), (g, col) => part(g, tilt, head, col), how?.[3], how?.[4]); curls(part, S, tilt, head, skin, how?.[3]); return; } part(new THREE.IcosahedronGeometry(0.06 * S, 2).scale(0.88, 1.18, 1), tilt, head, skin); part(new THREE.IcosahedronGeometry(0.063 * S, 2).scale(0.9, 1.06, 0.98).translate(0, 0.014 * S, -0.012 * S), tilt, head, '#3b2a20');
   },
   box(p, w, h, d, c) { p.soft(0, 0, 0, w, h, d, c, 0.01); },
   cylinder(p, w, h, d, c) { p.raw(new THREE.CylinderGeometry(0.5, 0.5, h, 32).scale(w, 1, d).translate(0, h / 2, 0), c); },

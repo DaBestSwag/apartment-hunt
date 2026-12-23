@@ -92,7 +92,7 @@ body.h3-carry, body.h3-carry * { cursor: grabbing !important; user-select: none;
 body.h3dmode .histbar { right: auto; left: 28px; bottom: 76px; top: auto; }
 @media (pointer: coarse) {
   .h3-body input:not([type="color"]):not([type="file"]), .h3-body select { min-height: 44px; font-size: 16px; padding: 0 8px; }
-  .h3-tool { min-height: 44px; }
+  .h3-tool, .h3-pose .btn { min-height: 44px; }
   .h3-rooms button, .h3-sort button, .h3-cats button, .h3-sw { min-height: 44px; } .h3-keep { width: 44px; height: 44px; }
   .h3-colors { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; } .h3-colors button, .h3-any { aspect-ratio: auto; height: 44px; border-radius: 12px; }
 }
@@ -181,3 +181,4 @@ body.viewonly .h3 { grid-template-columns: minmax(0, 1fr); height: calc(100vh - 
 @media (max-width: 860px) { body.viewonly .h3 { height: 100vh; height: 100dvh; } body.viewonly .h3-rooms { bottom: env(safe-area-inset-bottom); } body.viewonly .h3-sunbox { bottom: calc(68px + env(safe-area-inset-bottom)); } }
 /* phone: the handles of the selected object sit above the tool buttons, so they can always be grabbed */
 @media (max-width: 860px) { .h3-grips { z-index: 1; } }
+.h3-fits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .h3-fits .btn { padding-inline: 4px; min-width: 0; }
