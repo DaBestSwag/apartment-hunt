@@ -64,7 +64,7 @@ const HOME = [40.707, -73.933], AREAS = {
 };
 export const miles = (area) => { const l = String(area || '').toLowerCase().split(/[,/]/).map((x) => AREAS[x.trim()]).find(Boolean); return l ? Math.hypot((l[0] - HOME[0]) * 69, (l[1] - HOME[1]) * 52.3) : null; };
 const OWNED = /monitor|soundbar|griddle/i; // Evan has these already
-const NOT_BOUGHT = new Set(['person', 'lights', 'jacket', 'hoodie', 'pocket', 'shoes']);
+const NOT_BOUGHT = new Set(['person', 'freddy', 'lights', 'jacket', 'hoodie', 'pocket', 'shoes']);
 const PAGE = 8, TIERKEYS = [['yes', 'Close'], ['near', 'Near'], ['maybe', 'Loose'], ['ask', 'Size not listed'], ['no', 'Too far off']];
 const NOPIC = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3zM6 18v2M18 18v2"/></svg>';
 const read = (v) => { try { const o = typeof v === 'string' && v ? JSON.parse(v) : null; return o && typeof o === 'object' ? o : null; } catch { return null; } };
