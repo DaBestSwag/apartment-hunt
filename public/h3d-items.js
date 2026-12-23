@@ -11,6 +11,7 @@ export const START = {
   radfront: D('Radiator', 'radiator', 2.36, 12.83, 27, 8, 26, '#55585c', 180, { b: 1 }), radback: D('Radiator', 'radiator', 3.58, -3.42, 24, 8, 26, '#55585c', 270, { b: 1 }),
   shed: D('Shed', 'shed', 0.52, -11.85, 103, 74, 75, '#eceade', 0, { b: 1 }), ladder: D('Ladder', 'ladder', 3.52, -7.9, 150, 3, 17, '#b9bcbd', 270, { b: 1, y: 40 }),
   lightsr: D('String lights', 'lights', 3.565, -8.48, 352, 4, 18, '#ffc36a', 270, { y: 62 }), lightsl: D('String lights', 'lights', -3.795, -8.48, 352, 4, 18, '#ffc36a', 90, { y: 62 }),
+  lightsb: D('String lights', 'lights', -0.115, -4.052, 294, 4, 18, '#ffc36a', 180, { y: 133 }), // on the house, above the windows
   bedback: D('Queen bed', 'bed', 2.23, -2.1, 60, 80, 36, '#c9a86a', 270), drawers: D('White drawers', 'dresser', 3.49, -2.35, 44.5, 17, 56.5, '#efede7', 270),
   coats: D('Coat rack', 'rack', 2.95, -0.55, 44, 18, 60, '#2f3136', 180), lowshelf: D('Low shelf + AC', 'cubes', 1.24, -0.92, 32, 14, 24, '#f1f0ec', 90),
   cart: D('Rolling cart', 'cart', 1.98, -3.6, 20, 16, 34, '#f1f0ec'), desk: D('Desk', 'table', 2.56, 0.24, 50, 27, 30, '#5a4030'), monitor: D('Monitor', 'tvstandup', 2.4, 0.06, 27, 8, 20, '#111111', 0, { y: 30 }),

@@ -14,6 +14,9 @@ export function unlit(g) {
   return out;
 }
 
+/* A copy of the lamp turned down: 0 to 1. */
+export function dimmed(g, k) { const out = g.clone(), a = out.attributes.color.array; for (let i = 0; i < a.length; i += 3) if (Math.max(a[i], a[i + 1], a[i + 2]) > 1.001) for (let j = i; j < i + 3; j++) a[j] *= 0.38 + 0.62 * k; return out; }
+
 /* A fire is brighter and has a direction: the map only says what it can reach (its alpha), the drawing does the rest from uFire: the two nearest fires, x y z and strength. */
 export const L = { uLamp: { value: null }, uLampOn: { value: 0 }, uFire: { value: [new THREE.Vector4(), new THREE.Vector4()] } };
 
@@ -36,13 +39,13 @@ export function makeLamps(solids) {
     }
     return Float32Array.from([...sum].flatMap(([id, v]) => [id, ...v]));
   }
-  /* Call once a frame with the lamps there are: [id, object, is it on]. Lamps ease on and off. True while something is still easing. */
+  /* Call once a frame with the lamps there are: [id, object, how bright from 0 (off) to 1]. Lamps ease on and off. True while something is still easing. */
   function step(list, dt, jump) {
     let dirty = false, busy = false; const seen = new Set();
     const ease = (l, to) => { if (l.v === to) return; const d = jump ? 1 : dt * 4; l.v = to > l.v ? Math.min(to, l.v + d) : Math.max(to, l.v - d); dirty = true; if (l.v !== to) busy = true; };
     for (const [id, o, on] of list) {
       seen.add(id); let l = all.get(id); if (!l) { if (!on) continue; all.set(id, (l = { v: 0, key: '' })); }
-      const key = [o.s, o.x.toFixed(2), o.z.toFixed(2), Math.round(o.r), o.w, o.d, o.c].join(); if (on && l.key !== key) { l.key = key; l.f = cast(o); l.fire = KINDS[o.s][0] === 'fire'; dirty = true; } ease(l, on ? 1 : 0);
+      const key = [o.s, o.x.toFixed(2), o.z.toFixed(2), Math.round(o.r), o.w, o.d, o.c].join(); if (on && l.key !== key) { l.key = key; l.f = cast(o); l.fire = KINDS[o.s][0] === 'fire'; dirty = true; } ease(l, +on);
     }
     for (const [id, l] of all) { if (!seen.has(id)) ease(l, 0); if (!l.v) all.delete(id); }
     if (dirty) {
