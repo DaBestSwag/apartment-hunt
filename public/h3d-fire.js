@@ -45,5 +45,7 @@ export function makeFire({ scene, items, things, seen }) {
     }
     lit.sort((a, b) => a[0].g.position.distanceToSquared(cam.position) - b[0].g.position.distanceToSquared(cam.position)); L.uFire.value.forEach((u, i) => { const q = lit[i]; if (q) u.set(q[0].g.position.x, q[0].g.position.y + 0.32, q[0].g.position.z, q[1]); else u.w = 0; }); return live;
   }
-  return { step, get count() { return all.size; } };
+  /* Flames to put on something else: move and scale g, up.value 0 to 1 is how high they burn, free() when done. */
+  const torch = () => { const up = { value: 0 }, g = new THREE.Group(), m = new THREE.Mesh(cards, flame(up)); m.raycast = () => {}; m.frustumCulled = false; m.renderOrder = 8; g.add(m); scene.add(g); return { g, up, free() { scene.remove(g); m.material.dispose(); } }; };
+  return { step, torch, get count() { return all.size; } };
 }

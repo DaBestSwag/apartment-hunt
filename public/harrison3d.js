@@ -12,6 +12,7 @@ import { makeLamps, isLamp, unlit, dimmed, L as LAMP } from './h3d-lamps.js';
 import { makeFire } from './h3d-fire.js';
 import { makeSmokers, OWN, holds } from './h3d-smoke.js';
 import { makeDoers } from './h3d-doing.js';
+import { makeBurns } from './h3d-burn.js';
 import { makeShow, videoId } from './h3d-show.js';
 import { makeSun, moment, now as clock, dayEnds, plain } from './h3d-sun.js';
 import { parseSize, parseLen, guessShape, readSold, soldDims, soldAs } from './h3d-size.js';
@@ -767,7 +768,7 @@ export function mount(root, api) {
     checkDoors(); swingDoors();
     [...group].forEach((id, i) => { const o = items[id], b = (boxes[i] ||= scene.add(new THREE.LineSegments(box.geometry, box.material.clone())) && scene.children.at(-1)); b.renderOrder = 10; b.visible = true; b.position.set(o.x, baseOf(o) + o.y * INCH, o.z); b.rotation.y = (o.r * Math.PI) / 180; b.scale.set(o.w * INCH + 0.02, o.h * INCH + 0.02, o.d * INCH + 0.02); b.material.color.set('#0a84ff'); }); boxes.slice(group.size).forEach((b) => { b.visible = false; });
     const all = group.size > 1 && (grip?.whole || bigBox()); if (all) { box.visible = true; box.material.opacity = 0.45; box.position.set(all.x, baseOf(all) + all.y * INCH, all.z); box.rotation.y = (all.r * Math.PI) / 180; box.scale.set(all.w * INCH + 0.05, all.h * INCH + 0.05, all.d * INCH + 0.05); box.material.color.set('#0a84ff'); invalidate(); return; }
-    box.material.opacity = 1; const o = sel && items[sel]; box.visible = !!o; if (!o) { invalidate(); return; }
+    box.material.opacity = 1; const o = sel && items[sel]; box.visible = !!o && !burns?.on(sel); if (!o) { invalidate(); return; }
     const hit = clash(sel), door = hit ? '' : doorNote(sel);
     box.position.set(o.x, baseOf(o) + yOf(o) * INCH, o.z); box.rotation.y = (o.r * Math.PI) / 180; box.scale.set(o.w * INCH + 0.02, hOf(o) * INCH + 0.02, o.d * INCH + 0.02); box.material.color.set(hit || door ? '#ff9f0a' : '#0a84ff');
     const s = body.querySelector('.h3-fit'); if (s) { s.textContent = hit ? `Overlaps ${hit}` : door || (o.dr ? `Hanging on ${theDoor(swing[Math.abs(o.dr) - 1])}` : 'Fits here'); s.classList.toggle('bad', !!(hit || door)); }
@@ -947,7 +948,7 @@ export function mount(root, api) {
       if (walk && q.id !== 'yard') { const z = q.look[1] < q.at[1] ? z0 + 0.06 : z1 - 0.06; line(q.id + 'y', V(x1 - 0.06, 0, z), V(x1 - 0.06, q.id === 'back' ? 2.73 : q.id === 'bath' ? 2.83 : TOP, z), about); }
       if (walk || one) DOORS.forEach(([dir, c, a, b, pre = 'door '], i) => { const x = dir === 'x' ? (a + b) / 2 : c, z = dir === 'x' ? c : (a + b) / 2; if (x > x0 - 0.25 && x < x1 + 0.25 && z > z0 - 0.25 && z < z1 + 0.25) line('door' + i, dir === 'x' ? V(a, 0.03, c) : V(c, 0.03, a), dir === 'x' ? V(b, 0.03, c) : V(c, 0.03, b), pre, 'door'); });
     }
-    const o = sel && items[sel];
+    const o = sel && !burns?.on(sel) && items[sel];
     if (o) {
       const [A, B, C] = [[-1, 1], [1, 1], [1, -1]].map(([i, j]) => { const a = (o.r * Math.PI) / 180, x = (i * o.w * INCH) / 2, z = (j * o.d * INCH) / 2; return V(o.x + x * Math.cos(a) + z * Math.sin(a), baseOf(o) + o.y * INCH, o.z - x * Math.sin(a) + z * Math.cos(a)); });
       line('objw', A, B, '', 'obj'); line('objd', B, C, '', 'obj'); if (o.h > 1) line('objh', A, A.clone().setY(A.y + o.h * INCH), '', 'obj');
@@ -1032,13 +1033,15 @@ export function mount(root, api) {
   let fire = null;
   function fireStep(dt) { fire ||= makeFire({ scene, items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id) }); return fire.step(dt, cam, renderer.domElement.height, lampOn, light?.on ? 0.75 + 1.1 * (1 - clamp((light.alt + 6) / 18, 0, 1)) : 0.8); }
   /* ---------- People busy with what is next to them: smoking first, then games, cooking, the fire, the computer ---------- */
-  let smokers = null, doers = null, liveT = 0, liveN = 0;
+  let smokers = null, doers = null, burns = null, liveT = 0, liveN = 0;
   function smokeStep(dt) {
-    const held = (id) => drag?.id === id || carry?.id === id || grip?.id === id || grip?.set?.has(id) || ((drag || grip) && (group.has(id) || !!riding?.has(items[id]))) || (sel === id && !PERSON(items[id])) || tweens.has('face' + id);
-    smokers ||= makeSmokers({ scene, items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id), blocked: glowing.blocked, still: held, floor: (id) => baseOf(items[id]), mat: itemMat, phone });
+    const held = (id) => drag?.id === id || carry?.id === id || grip?.id === id || grip?.set?.has(id) || ((drag || grip) && (group.has(id) || !!riding?.has(items[id]))) || (sel === id && !PERSON(items[id])) || tweens.has('face' + id) || !!burns?.on(id);
+    smokers ||= makeSmokers({ scene, items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id), blocked: glowing.blocked, still: held, floor: (id) => baseOf(items[id]), mat: itemMat, phone, away: (id) => !!burns?.on(id) });
     const a = smokers.step(dt, cam, renderer.domElement.height, light?.on ? 0.4 + 0.6 * clamp((light.alt + 6) / 18, 0, 1) : 1);
-    doers ||= makeDoers({ items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id), blocked: glowing.blocked, still: held, floor: (id) => baseOf(items[id]), lit: lampOn, busy: smokers.has, puff: smokers.puff, mat: itemMat }); return doers.step(dt, cam) || a;
+    doers ||= makeDoers({ items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id), blocked: glowing.blocked, still: held, floor: (id) => baseOf(items[id]), lit: lampOn, busy: smokers.has, puff: smokers.puff, mat: itemMat }); const c = doers.step(dt, cam);
+    burns ||= makeBurns({ items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id), walled: glowing.blocked, solid: blocked, floor: (id) => baseOf(items[id]), lit: lampOn, busy: (id) => smokers.has(id) || doers.now().some((d) => d.id === id), puff: smokers.puff, torch: fire.torch, mat: itemMat }); const f = burns.step(dt, cam); burnField(); return a || c || f;
   }
+  const burnField = () => { const b = body.querySelector('[data-act="burn"]'); if (!b || !sel) return; const on = !!burns?.on(sel), can = on || !!burns?.fireFor(sel); b.parentElement.hidden = !can; const t = on ? 'Bring back' : 'Walk into the fire'; if (b.textContent !== t) { b.textContent = t; b.classList.toggle('danger', !on); outline(); } };
   /* ---------- The projector ---------- */
   let show = null;
   const theShow = () => (show ||= makeShow({ stage, canvas, scene, items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id), blocked: (...a) => !!glowing?.blocked(...a), phone, kick: () => invalidate() }));
@@ -1101,7 +1104,7 @@ export function mount(root, api) {
   const wholeSet = () => new Map([...group, ...goWith([...group]).keys()].filter((id) => items[id]).map((id) => [id, { ...items[id] }]));
   function turnSet(set, g, deg) { g.ox ??= g.x; g.oz ??= g.z; g.x = g.ox; g.z = g.oz; const ids = [...set.keys()].filter((id) => items[id]), a = (deg * Math.PI) / 180, c = Math.cos(a), n = Math.sin(a); for (const [id, q] of set) { const x = q.x - g.x, z = q.z - g.z; if (items[id]) { Object.assign(items[id], { x: g.x + x * c + z * n, z: g.z - x * n + z * c, r: (((q.r + deg) % 360) + 360) % 360 }); } } const x0 = items[ids[0]].x, z0 = items[ids[0]].z, bad = deg ? stayAll(ids) : 0; g.x += items[ids[0]].x - x0; g.z += items[ids[0]].z - z0; ids.forEach((id) => place(id)); return bad; }
   function drawGrips() {
-    const all = group.size > 1 && (grip?.whole || bigBox()); grips.classList.toggle('all', !!all); const o = all || (sel && items[sel]), on = !!o && !LOCKED.has(sel) && !ruler && !pref.hand && !drag && !carry; grips.classList.toggle('on', on); if (!on) return;
+    const all = group.size > 1 && (grip?.whole || bigBox()); grips.classList.toggle('all', !!all); const o = all || (sel && items[sel]), on = !!o && !burns?.on(sel) && !LOCKED.has(sel) && !ruler && !pref.hand && !drag && !carry; grips.classList.toggle('on', on); if (!on) return;
     const y = grip ? grip.y : gripY(o), w = (o.w * INCH) / 2, d = (o.d * INCH) / 2, m = onScreen(o.x, y, o.z), at = gripEls.slice(0, 4).map((g) => { const [x, z] = spun(o, g.dataset.x * w, g.dataset.z * d); return onScreen(x, y, z); });
     const big = m && at.every(Boolean) ? Math.max(...at.map((p) => Math.hypot(p[0] - m[0], p[1] - m[1]))) : 99, out = clamp(46 - big, 7, 30); // sit just outside the box, further out on a small object so its middle stays free to drag
     gripEls.slice(0, 4).forEach((g, i) => {
@@ -1430,7 +1433,7 @@ export function mount(root, api) {
       <div class="h3-fit" role="status"></div>
       ${LOCKED.has(sel) ? '<p class="h3-lock">Locked in its original place</p>' : `${SOLD.has(o.s) && !o.m && !(o.s === 'tvstandup' && o.w / o.h > 1.7) ? `<h3>Screen size, as sold</h3><div class="h3-grid">${field('sold', 'Diagonal', inch(soldAs(o)))}</div>` : ''}
       <h3>Size</h3><div class="h3-grid">${field('w', 'Width', inch(o.w))}${PERSON(o) ? '' : field('d', 'Depth', inch(o.d))}${field('h', 'Height', inch(tallOf(o)))}</div>
-      ${PERSON(o) ? `<h3>Pose</h3><div class="h3-turn h3-pose">${[['stand', 'Stand'], ['sit', 'Sit'], ['lie', 'Lie down']].map(([k, t]) => `<button type="button" class="btn" data-pose="${k}" aria-pressed="${k === poseOf(o)}">${t}</button>`).join('')}</div>` : ''}
+      ${PERSON(o) ? `<h3>Pose</h3><div class="h3-turn h3-pose">${[['stand', 'Stand'], ['sit', 'Sit'], ['lie', 'Lie down']].map(([k, t]) => `<button type="button" class="btn" data-pose="${k}" aria-pressed="${k === poseOf(o)}">${t}</button>`).join('')}</div><div class="h3-turn" hidden><button type="button" class="btn danger" data-act="burn">Walk into the fire</button></div>` : ''}
       ${o.s === 'freddy' && !o.m ? wardrobe(o) : ''}
       <h3>Position</h3><div class="h3-grid">${field('x', 'X · across', posX(o))}${field('y', 'Y · off floor', inch(o.y))}${field('z', 'Z · along', posZ(o))}</div>
       <h3>Turn</h3><div class="h3-turn"><button type="button" class="btn" data-turn="-15" aria-label="Turn left 15 degrees">${I('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/>')}</button><button type="button" class="btn" data-turn="90">90°</button><button type="button" class="btn" data-turn="15" aria-label="Turn right 15 degrees">${I('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>')}</button>${(o.s === 'sectional' || o.s === 'patiosectional' || o.s === 'ldesk') && !o.m ? '<button type="button" class="btn" data-act="flip">Flip</button>' : ''}</div>`}
@@ -1605,6 +1608,7 @@ export function mount(root, api) {
     else if (d.hat) { change(sel, { ha: +d.hat }, true); settleIn(sel); fields(); }
     else if (d.hold) { if (+d.hold !== +(items[sel].jo || 0)) change(sel, { jo: +d.hold || '', jc: '' }, true); fields(); }
     else if (d.jc) { change(sel, { jc: d.jc }, true); fields(); }
+    else if (d.act === 'burn') { if (burns?.on(sel)) burns.back(sel); else burns?.start(sel); burnField(); outline(); }
     else if (d.act === 'pj') runShow(sel, !items[sel].pj);
     else if (d.act === 'loud') { theShow().sound(!show.loud); showFields(); }
     else if (d.act === 'yt0') { change(sel, { yt: '' }, true); showFields(); }
@@ -1682,6 +1686,6 @@ export function mount(root, api) {
     hide() { show?.awake(false); flush(); keepView(); active = false; keys.clear(); cancelAnimationFrame(raf); raf = 0; },
     flush,
     refresh() { endSpin(); if (drag || carry || grip || scrub) return; items = readItems(); if (sel && !items[sel]) { sel = null; held(); showList(); } sync(); if (group.size) outline(); if (panel.dataset.view === 'edit') { fields(); const n = body.querySelector('.h3-name'); if (n && n !== document.activeElement) n.value = items[sel].n; } else if (panel.dataset.view === 'list') results(false); }, // undo, redo
-    debug: { eye: (p, t) => { tweens.delete('cam'); cam.position.set(...p); ctl.target.set(...t); ctl.update(); invalidate(); }, smokers: () => smokers?.now() ?? [], show: () => show?.now() ?? [], doers: () => doers?.now() ?? [], stages: () => doers?.stages() ?? [], frames: () => stats.frames, hostOf: (id) => hostOf(items[id])?.n, sun: () => light, shine: (day, min) => { pref.sun.day = day; pref.sun.min = min; shine(); sunHours(); }, lookInto, fits: (id) => fits(items[id]), into: () => into, sides, ridersOf: (id) => [...ridersOf([id]).keys()], tight: () => tight.map((t) => [t.s.n, items[t.id]?.n, t.deg].join(' | ')), facing: (id) => facing(items[id]), groups, swing, rules: () => rules.map((m) => [m.a.toArray(), m.b.toArray(), ftHalf(m.a.distanceTo(m.b))]), project(x, y, z) { const p = V(x, y, z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; }, clash, select, stats, Q, cam, renderer, items: () => items, pose(x, y, z, yaw, pitch, fov) { tweens.delete('cam'); goal = null; cam.position.set(x, y, z); look.yaw = yaw; look.pitch = pitch; cam.fov = fov; cam.updateProjectionMatrix(); cam.rotation.set(pitch, yaw, 0); invalidate(); }, screen(id) { const o = items[id], p = new THREE.Vector3(o.x, baseOf(o) + (o.y + o.h * 0.6) * INCH, o.z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; } },
+    debug: { burns: () => burns?.now() ?? [], eye: (p, t) => { tweens.delete('cam'); cam.position.set(...p); ctl.target.set(...t); ctl.update(); invalidate(); }, smokers: () => smokers?.now() ?? [], show: () => show?.now() ?? [], doers: () => doers?.now() ?? [], stages: () => doers?.stages() ?? [], frames: () => stats.frames, hostOf: (id) => hostOf(items[id])?.n, sun: () => light, shine: (day, min) => { pref.sun.day = day; pref.sun.min = min; shine(); sunHours(); }, lookInto, fits: (id) => fits(items[id]), into: () => into, sides, ridersOf: (id) => [...ridersOf([id]).keys()], tight: () => tight.map((t) => [t.s.n, items[t.id]?.n, t.deg].join(' | ')), facing: (id) => facing(items[id]), groups, swing, rules: () => rules.map((m) => [m.a.toArray(), m.b.toArray(), ftHalf(m.a.distanceTo(m.b))]), project(x, y, z) { const p = V(x, y, z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; }, clash, select, stats, Q, cam, renderer, items: () => items, pose(x, y, z, yaw, pitch, fov) { tweens.delete('cam'); goal = null; cam.position.set(x, y, z); look.yaw = yaw; look.pitch = pitch; cam.fov = fov; cam.updateProjectionMatrix(); cam.rotation.set(pitch, yaw, 0); invalidate(); }, screen(id) { const o = items[id], p = new THREE.Vector3(o.x, baseOf(o) + (o.y + o.h * 0.6) * INCH, o.z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; } },
   };
 }

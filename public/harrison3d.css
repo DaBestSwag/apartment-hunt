@@ -196,3 +196,4 @@ body.viewonly .h3 { grid-template-columns: minmax(0, 1fr); height: calc(100vh - 
 .h3-shownote { margin: 6px 2px 10px; font-size: 13px; color: var(--muted); }
 .h3-yt { display: block; } .h3-yt span { display: block; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
 .h3-yt input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 12px; font-size: 16px; }
+.h3-turn[hidden] { display: none; } .h3-pose + .h3-turn { margin-top: 8px; }
