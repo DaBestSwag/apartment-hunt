@@ -114,7 +114,7 @@ body.h3dmode .histbar { right: auto; left: 28px; bottom: 76px; top: auto; }
   .h3-hint { top: 122px; }
 }
 /* Four tabs in the header */
-#tabs { flex-basis: 430px; }
+#tabs { flex-basis: 540px; }
 #tabs .sh { display: none; }
 @media (max-width: 560px) { #tabs { flex: 1 0 100%; order: 2; } #tabs .lg { display: none; } #tabs .sh { display: inline; } .bar { justify-content: flex-end; } }
 /* dragging never selects the words around it */

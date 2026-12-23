@@ -1658,6 +1658,16 @@ function openH3d() {
     if (prefs.view !== 'h3d') h3d.hide();
   }).catch((e) => { console.error(e); h3dP = null; el.innerHTML = '<p class="empty">The 3D view couldn\u2019t load. Check your connection, then open this tab again.</p>'; });
 }
+/* 14H Buy: what to buy for 14 Harrison, read from the 3D model, and the listings found for it. Saved in edits.buy (see buy.js). */
+let buy = null, buyP = null;
+function openBuy() {
+  if (buy) { buy.refresh(); return; }
+  const el = $('#view-buy'); el.innerHTML ||= '<p class="empty">Loading…</p>';
+  buyP ||= import('./buy.js').then((m) => {
+    buy = m.mount(el, { store, toast: (msg, un) => toast(msg, un), undo: () => undo(), shut: (k) => collapsed[k], items: () => edits.h3d || {}, get: () => edits.buy || {},
+      save: (patch) => { if (VIEW_ONLY) return; edits.buy = { ...edits.buy, ...patch }; store.set('edits', edits); } });
+  }).catch((e) => { console.error(e); buyP = null; el.innerHTML = '<p class="empty">This tab couldn\u2019t load. Check your connection, then open it again.</p>'; });
+}
 const VIEW_ONLY = new URLSearchParams(location.search).has('view'); // /14-harrison-3d?view: a link to share, only the 3D tab and nothing to edit (sync.js saves nothing either)
 if (VIEW_ONLY) document.body.classList.add('viewonly');
 const H3D_PATH = '/14-harrison-3d'; // the 3D tab's own link; every other tab lives at /
@@ -1672,13 +1682,14 @@ function showView(v, first = false, fromBack = false) {
   setSeg($('#tabs'), 'v', v);
   const next = $('#view-' + v), prev = shownView && shownView !== v ? $('#view-' + shownView) : null;
   const enter = () => {
-    document.body.classList.toggle('mapmode', v === 'map'); document.body.classList.toggle('inqmode', v === 'inq'); document.body.classList.toggle('h3dmode', v === 'h3d');
+    document.body.classList.toggle('mapmode', v === 'map'); document.body.classList.toggle('inqmode', v === 'inq'); document.body.classList.toggle('h3dmode', v === 'h3d'); document.body.classList.toggle('buymode', v === 'buy');
     next.hidden = false;
     // Map work first, then the fade, so the fade never starts on a busy frame. Pins are rebuilt only if something changed while the map was hidden
     // (rebuilding all of them on every switch made them pop in again and re-zoomed the map).
     if (v === 'board') renderBoard();
     if (v === 'inq') renderInq();
     if (v === 'h3d') openH3d();
+    if (v === 'buy') openBuy();
     if (v === 'map') { const fresh = !map; ensureMap(); sheetInit(); if (fresh || mapStale) renderMap(); else { renderMini(); syncMarkers(); } layoutPills(); setTimeout(() => map.invalidateSize(), 0); }
     if (!first) next.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
   };
@@ -2753,7 +2764,7 @@ function reapply() {
     if (was.get(l.id) !== isMine(l)) { markerLayer.removeLayer(m); markers.delete(l.id); } // a find became yours (or back): new pin shape
     else updateMarker(l);
   }
-  renderAll(); renderPlaces(); syncMarkers(); h3d?.refresh();
+  renderAll(); renderPlaces(); syncMarkers(); h3d?.refresh(); if (prefs.view === 'buy') buy?.refresh();
 }
 // Going back to an older copy must un-set, not delete, what the step added: sync never deletes, so a missing field would come
 // back from the other device. Edits fields go to null, a place to { gone: true }, a board grouping to null.

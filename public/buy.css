@@ -1,0 +1,32 @@
+/* 14H Buy tab */
+.buy-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 12px; }
+.buy-tabs { flex: 0 0 240px; }
+.buy-sum { flex: 1 1 220px; min-width: 0; color: var(--muted); font-weight: 600; font-size: 14px; }
+.buy-add { min-width: 192px; }
+.buy-body { padding-bottom: 70px; }
+@media (pointer: coarse) { .buy-tools .lsearch input { height: 44px; } }
+.buy-tools { display: grid; grid-template-columns: minmax(180px, 300px) minmax(0, 1fr); gap: 10px; align-items: center; margin-bottom: 8px; }
+.buy-tools .lsearch { margin: 0; } .buy-tools .lsearch input { padding-left: 14px; }
+.buy-chips { align-items: center; }
+.buy-rows { display: grid; gap: 8px; padding: 2px 2px 14px; }
+.buy-row { display: grid; grid-template-columns: minmax(180px, 1.3fr) 250px 210px auto; gap: 10px 18px; align-items: center; padding: 12px 14px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); transition: opacity .2s; }
+.buy-row.buy-lst { grid-template-columns: minmax(200px, 1fr) 90px 190px auto; } .buy-row.off { opacity: .5; }
+.buy-what { min-width: 0; } .buy-what h3 { font-size: 16px; font-weight: 650; letter-spacing: -.01em; overflow-wrap: anywhere; } .buy-what h3 b { color: var(--accent); } .buy-what p span, .buy-dim { color: var(--muted); font-size: 13px; }
+.buy-seg { flex: none; min-width: 0; width: 100%; } .buy-seg button { font-size: 13px; padding: 0 2px; }
+.buy-aim { margin-top: 4px; }
+.buy-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; } .buy-end [data-go] { min-width: 112px; }
+.buy-max { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.buy-max input { width: 74px; height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--fill); color: var(--text); font: 600 16px var(--font); outline: none; transition: box-shadow .2s; } .buy-max input:focus { box-shadow: 0 0 0 2px var(--accent); }
+.buy-price { font-size: 18px; font-weight: 700; } .buy-price small { display: block; font-size: 12px; font-weight: 600; } .buy-price.over { color: var(--no-t); }
+.buy-tier { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--fill); }
+.buy-tier[data-k="yes"] { background: color-mix(in srgb, var(--yes) 20%, transparent); color: var(--yes-t); } .buy-tier[data-k="near"] { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.buy-tier[data-k="maybe"] { background: color-mix(in srgb, var(--maybe) 22%, transparent); color: var(--maybe-t); } .buy-tier[data-k="no"] { background: color-mix(in srgb, var(--no) 18%, transparent); color: var(--no-t); }
+.buy-for { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; color: var(--muted); font-weight: 600; font-size: 14px; } .buy-for > div { width: 230px; } .buy-hid { padding: 2px 6px; }
+.buy-one { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1100px) { .buy-row { grid-template-columns: minmax(0, 1fr) 250px; } .buy-row.buy-lst { grid-template-columns: minmax(0, 1fr) auto; } .buy-end { grid-column: 1 / -1; justify-content: flex-start; } }
+@media (max-width: 860px) {
+  .buy-tabs { flex: 1 1 100%; } .buy-tools { grid-template-columns: minmax(0, 1fr); }
+  .buy-row:not(.buy-lst) { grid-template-columns: minmax(0, 1fr); } .buy-max input { height: 44px; }
+}
+@media (max-width: 560px) { #tabs button { font-size: 13px; padding: 0 2px; } }
+@media (max-width: 860px) { body.buymode .histbar { top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); } }
