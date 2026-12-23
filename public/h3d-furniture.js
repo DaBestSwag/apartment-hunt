@@ -565,8 +565,8 @@ export const SHAPES = {
   },
   ladder(p, w, h, d, c) { for (const y of [0, h - 0.06]) p.box(0, y, 0, w, 0.06, d, c); const n = Math.round(w / 0.3); for (let i = 0; i < n; i++) p.box(-w / 2 + (w / n) * (i + 0.5), 0.03, 0, 0.03, h - 0.06, d * 0.6, c); },
   freddy(p, w, h, d, c, how) { SHAPES.person(p, w, h, d, c, how, wearing({ ...(Array.isArray(how) ? how[2] : null), c })); },
-  person(p, w, h, d, c, how, fit) { // one jointed figure; how = [pose, height of what it sits on in inches, and for Freddy the object itself, for his clothes]; fit: Freddy, in this outfit
-    const [k, up] = Array.isArray(how) ? how : [0, 0], S = stature({ f: k, h: h / INCH, d: d / INCH }) * INCH, q = S / 1.778, u = w / 0.508, skin = fit ? '#e0b092' : '#d9a98a', pants = !fit ? '#2c3444' : fit.pants, puff = fit?.puffy ? 1.3 : 1, turn = (a) => (a * Math.PI) / 180;
+  person(p, w, h, d, c, how, fit) { // one jointed figure; how = [pose, height of what it sits on in inches, and for Freddy the object itself, for his clothes, and 'legs' or 'torso' for just that part]; fit: Freddy, in this outfit
+    const [k, up, , only] = Array.isArray(how) ? how : [0, 0], S = stature({ f: k, h: h / INCH, d: d / INCH }) * INCH, q = S / 1.778, u = w / 0.508, skin = fit ? '#e0b092' : '#d9a98a', pants = !fit ? '#2c3444' : fit.pants, puff = fit?.puffy ? 1.3 : 1, turn = (a) => (a * Math.PI) / 180;
     const go = (from, a, l) => new THREE.Vector3(from.x, from.y + Math.cos(turn(a)) * l, from.z + Math.sin(turn(a)) * l); // angles: 0 up, 90 to the front, 180 down, -90 to the back
     const limb = (A, B, r, col) => { const v = new THREE.Vector3().subVectors(B, A); p.raw(new THREE.CapsuleGeometry(r, v.length(), 4, 10).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize())).translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2), col); };
     const part = (g, a, at, col) => p.raw(g.rotateX(turn(a)).translate(at.x, at.y, at.z), col), T = 0.245 * S, tr = 0.072 * q;
@@ -579,12 +579,12 @@ export const SHAPES = {
     else { y = tr * 0.8; z = -d / 2 + 0.44 * S; back = -62; thigh = 80; shin = 80; arm = 112; fore = 66; }
     const hip = new THREE.Vector3(0, y, z), neck = go(hip, back, 0.3 * S), tilt = k === 2 ? back : back * 0.7, head = go(neck, tilt, 0.082 * S);
     for (const s of [-1, 1]) {
-      const a = new THREE.Vector3(s * w * 0.17, y, z), b = go(a, thigh, T), e = go(b, shin, T); limb(a, b, tr * Math.min(1.15, u), pants); limb(b, e, (fit?.shorts ? 0.047 : 0.053) * q * Math.min(1.15, u), fit?.shorts ? skin : pants);
+      const a = new THREE.Vector3(s * w * 0.17, y, z), b = go(a, thigh, T), e = go(b, shin, T); if (only !== 'torso') { limb(a, b, tr * Math.min(1.15, u), pants); limb(b, e, (fit?.shorts ? 0.047 : 0.053) * q * Math.min(1.15, u), fit?.shorts ? skin : pants);
       if (fit?.ribs) for (const [A, B, r] of [[a, b, tr * Math.min(1.15, u)], [b, e, 0.053 * q * Math.min(1.15, u)]]) { const v = new THREE.Vector3().subVectors(B, A), l = v.length(), Q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()); for (let i = 0; i < 16; i++) { const t = (i * Math.PI) / 8; p.raw(new THREE.CylinderGeometry(0.0034 * q, 0.0034 * q, l, 5, 1, true).translate(Math.cos(t) * r, 0, Math.sin(t) * r).applyQuaternion(Q).translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2), shade(pants, 0.8)); } } // corduroy
-      const flat = k === 1 ? 180 : shin; part(new RoundedBoxGeometry(0.095 * q, 0.07 * q, 0.145 * S, 2, 0.03 * q).translate(0, -0.005 * q, 0.035 * S), flat - 180, e, fit?.shoes || '#23252b');
+      const flat = k === 1 ? 180 : shin; part(new RoundedBoxGeometry(0.095 * q, 0.07 * q, 0.145 * S, 2, 0.03 * q).translate(0, -0.005 * q, 0.035 * S), flat - 180, e, fit?.shoes || '#23252b'); } if (only) continue;
       const m = go(hip, back, 0.262 * S); m.x = s * (w / 2 - 0.052 * q); const n = go(m, arm, 0.165 * S), i = go(n, fore, 0.135 * S); limb(m, n, (fit?.bare ? 0.04 : 0.044) * q * puff, fit?.bare ? skin : c); limb(n, i, (fit?.long ? 0.038 : 0.034) * q * puff, fit?.long ? c : skin); part(new THREE.IcosahedronGeometry(0.045 * q, 1), 0, go(i, fore, 0.025 * S), skin);
     }
-    part(new RoundedBoxGeometry(w * 0.68, 0.32 * S, 0.12 * S, 3, 0.055 * S).translate(0, 0.14 * S, 0), back, hip, c); limb(neck, go(neck, tilt, 0.03 * S), 0.045 * q, skin);
+    if (only === 'legs') return; part(new RoundedBoxGeometry(w * 0.68, 0.32 * S, 0.12 * S, 3, 0.055 * S).translate(0, 0.14 * S, 0), back, hip, c); limb(neck, go(neck, tilt, 0.03 * S), 0.045 * q, skin);
     if (fit) { wear(fit, S, w, c, (g, col) => part(g, back, hip, col), (g, col) => part(g, tilt, head, col), how?.[2]?.ha, how?.[2]?.ve); curls(part, S, tilt, head, skin, how?.[2]?.ha, how?.[2]?.hc || HAIR); return; } part(new THREE.IcosahedronGeometry(0.06 * S, 2).scale(0.88, 1.18, 1), tilt, head, skin); part(new THREE.IcosahedronGeometry(0.063 * S, 2).scale(0.9, 1.06, 0.98).translate(0, 0.014 * S, -0.012 * S), tilt, head, '#3b2a20');
   },
   box(p, w, h, d, c) { p.soft(0, 0, 0, w, h, d, c, 0.01); },
@@ -595,6 +595,15 @@ export const SHAPES = {
 const POSED = [[1, 12 / 70], [0.53, 0.35], [0.17, 1], [0.5, 0.78], [0.34, 0.95]];
 export const bodySize = (f, tall) => POSED[f].map((k) => k * tall);
 export const stature = (o) => { const f = o.f || 0, by = f > 1 ? 1 : 0; return Math.round(((by ? o.d : o.h) / POSED[f][by]) * 2) / 2; };
+/* A person in pieces that can move: legs, torso with the head, and both arms, each arm piece starting at its joint and pointing up. Joints in metres, in the person's own space. */
+export function limbs(o) {
+  const fit = o.s === 'freddy' ? wearing(o) : null, k = o.f || 0, S = stature(o) * INCH, q = S / 1.778, w = o.w * INCH, d = o.d * INCH, skin = fit ? '#e0b092' : '#d9a98a', puff = fit?.puffy ? 1.3 : 1, L1 = 0.165 * S, L2 = 0.135 * S, tr = 0.072 * q, T = 0.245 * S;
+  const go = (from, a, l) => new THREE.Vector3(from.x, from.y + Math.cos((a * Math.PI) / 180) * l, from.z + Math.sin((a * Math.PI) / 180) * l), low = clampTo(Math.max(0, 0.285 * S - (o.y || 0) * INCH - tr), T * 0.6);
+  const [y, z, back, arm, fore, sit] = [[0.53 * S, 0, 0, 178, 170, 0], [tr, -d / 2 + 0.085 * S, -6, 163, 106, 0], [0.062 * S, -0.03 * S, -90, 90, 90, 1.15], [tr, -d / 2 + 0.23 * S, -22, 160, 100, 0.12], [tr * 0.8, -d / 2 + 0.44 * S, -62, 112, 66, 0.6]][k]; void low;
+  const hip = new THREE.Vector3(0, y, z), neck = go(hip, back, 0.3 * S), tilt = k === 2 ? back : back * 0.7, head = go(neck, tilt, 0.082 * S), t = (tilt * Math.PI) / 180, side = [-1, 1];
+  const shoulder = side.map((s) => { const m = go(hip, back, 0.262 * S); m.x = s * (w / 2 - 0.052 * q); return m; }), idle = shoulder.map((m) => go(go(m, arm, L1), fore, L2 + 0.025 * S)), piece = (fn) => { const p = painter(); fn(p); return p.done(); }, pill = (p, r, l, c) => p.raw(new THREE.CapsuleGeometry(r, l, 4, 10).translate(0, l / 2, 0), c), part = (n) => buildShape(o.s, o.w, o.h, o.d, o.c, [k, o.y, o, n]);
+  return { S, hip, shoulder, idle, side, sit, L1, L2: L2 + 0.025 * S, mouth: new THREE.Vector3(0, -0.0355 * S, 0.062 * S).applyAxisAngle(new THREE.Vector3(1, 0, 0), t).add(head), legs: part('legs'), torso: part('torso'), upper: side.map(() => piece((p) => pill(p, (fit?.bare ? 0.04 : 0.044) * q * puff, L1, fit?.bare ? skin : o.c))), fore: side.map(() => piece((p) => { pill(p, (fit?.long ? 0.038 : 0.034) * q * puff, L2, fit?.long ? o.c : skin); p.raw(new THREE.IcosahedronGeometry(0.045 * q, 1).translate(0, L2 + 0.025 * S, 0), skin); })) };
+}
 /* Where a person fits on a piece: where their back (or the top of their head) goes, in metres around its middle; y in inches; r the way they face; f the pose.
    alt: only when asked for (lying on a couch, sitting on the edge of a bed). tall in inches. */
 export function seats(o, tall = 70) {

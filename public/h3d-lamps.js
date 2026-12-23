@@ -50,5 +50,5 @@ export function makeLamps(solids) {
     }
     return busy;
   }
-  return { step, at: (x, z) => [...data.subarray((Math.floor((z - Z0) / S) * NX + Math.floor((x - X0) / S)) * 4)].slice(0, 3), get count() { return all.size; } };
+  return { step, blocked, at: (x, z) => [...data.subarray((Math.floor((z - Z0) / S) * NX + Math.floor((x - X0) / S)) * 4)].slice(0, 3), get count() { return all.size; } };
 }
