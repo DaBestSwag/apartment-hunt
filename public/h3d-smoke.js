@@ -17,6 +17,19 @@ export const OWN = [null, { s: 'joint', n: 'Joint', w: 6.4, h: 0.95, d: 0.95, c:
 export const holds = (o) => !o.m && (o.s === 'person' || o.s === 'freddy' || BEASTS.has(o.s)); // has hands
 const ONE = OWN[1], STUB = 0.42;
 
+/* How an arm bends, for anyone whose figure is in pieces (S: F the pieces, turn of the torso, where the hands go, the arm meshes). */
+const via = (v, S) => v.clone().sub(S.F.hip).applyQuaternion(S.turn).add(S.F.hip);
+const yaw = (S) => { const f = V(0, 0, 1).applyQuaternion(S.turn); return Q(0, Math.atan2(f.x, f.z)); };
+const near = V(), clear = (S, p, r) => { // moves p out of the legs of someone sitting or lying down
+  for (const [a, b, R] of S.F.lap || []) { const d = b.clone().sub(a); near.copy(a).addScaledVector(d, clamp(p.clone().sub(a).dot(d) / d.lengthSq(), 0, 1)); const v = p.clone().sub(near); v.y = Math.max(v.y, 0.01); const l = v.length(); if (l < R + r) p.addScaledVector(v, (R + r - l) / l); } return p;
+};
+export function bend(S, i) { // shoulder, elbow, hand
+  const { F } = S, a = via(F.shoulder[i], S), v = S.hand[i].clone().sub(a), give = F.toy ? clamp(v.length() / ((F.L1 + F.L2) * 0.98), 1, 1.6) : 1, L1 = F.L1 * give, L2 = F.L2 * give, // short arms stretch: they are soft
+    l = clamp(v.length(), 0.2 * (L1 + L2), (L1 + L2) * 0.998); v.normalize(); const pole = V(F.side[i] * 0.75, -1, -0.35).applyQuaternion(F.back ? S.turn.clone().multiply(Q(F.back)) : yaw(S)); pole.addScaledVector(v, -pole.dot(v)).normalize();
+  const x = (l * l + L1 * L1 - L2 * L2) / (2 * l), e = a.clone().addScaledVector(v, x).addScaledVector(pole, Math.sqrt(Math.max(0, L1 * L1 - x * x))), end = a.clone().addScaledVector(v, l), [u, f] = S.arms[i]; if (F.lap?.length) { clear(S, e, F.thick * 0.8); const m = e.clone().add(end).multiplyScalar(0.5); e.add(clear(S, m.clone(), F.thick * 0.7).sub(m).multiplyScalar(2)); } u.position.copy(a); u.quaternion.setFromUnitVectors(UP, e.clone().sub(a).normalize()); f.position.copy(e); f.quaternion.setFromUnitVectors(UP, end.clone().sub(e).normalize()); u.scale.y = F.lap?.length ? e.distanceTo(a) / L1 : give; f.scale.y = F.lap?.length ? end.distanceTo(e) / L2 : give; return end;
+}
+export { via, clear };
+
 export function makeSmokers({ scene, items, things, seen, blocked, still, floor, mat, phone }) {
   const all = new Map(), taken = new Map(), eye = new THREE.Frustum(), m4 = new THREE.Matrix4(), ball = new THREE.Sphere(), flameMat = new THREE.MeshBasicMaterial({ color: '#ffb03a' }), emberMat = new THREE.MeshBasicMaterial({ color: '#ff5a1c' }), dot = new THREE.IcosahedronGeometry(1, 1), kit = {};
 
@@ -69,14 +82,9 @@ export function makeSmokers({ scene, items, things, seen, blocked, still, floor,
     const a = things.get(S.id).obj, b = things.get(id).obj, o = items()[id], p = b.position.clone(), q = b.quaternion.clone(), back = a.quaternion.clone().invert(); if (o.s === 'joints') p.add(V(0, o.h * INCH * 0.6, 0));
     return { p: p.sub(a.position).applyQuaternion(back), q: back.multiply(q) };
   }
-  const grip = (S, x, over = S.over) => S.H.g.clone().applyQuaternion(x.q).add(x.p).add(V(0, -1, 0).applyQuaternion(x.q).lerp(UP, over).multiplyScalar((S.H.off || 0) * S.F.hand)), // held from below, picked up from above
-    via = (v, S) => v.clone().sub(S.F.hip).applyQuaternion(S.turn).add(S.F.hip);
-  const yaw = (S) => { const f = V(0, 0, 1).applyQuaternion(S.turn); return Q(0, Math.atan2(f.x, f.z)); };
+  const grip = (S, x, over = S.over) => S.H.g.clone().applyQuaternion(x.q).add(x.p).add(V(0, -1, 0).applyQuaternion(x.q).lerp(UP, over).multiplyScalar((S.H.off || 0) * S.F.hand)); // held from below, picked up from above
   const at = (S, point, q, spot) => { const r = yaw(S).multiply(q); return { q: r, p: spot.clone().sub(point.clone().applyQuaternion(r)) }; }; // turned like q, with `point` of it at `spot`
   const toMouth = (S) => at(S, S.H.m, S.H.mouth, via(S.F.mouth, S)), toHold = (S) => at(S, S.H.g, S.H.hold, via(S.F.mouth.clone().add(V(S.F.side[S.main] * 0.1 * S.F.S, (S.H.ember ? -0.16 : -0.2) * S.F.S, 0.13 * S.F.S).applyQuaternion(Q(S.F.back || 0))), S));
-  const near = V(), clear = (S, p, r) => { // moves p out of the legs of someone sitting or lying down
-    for (const [a, b, R] of S.F.lap || []) { const d = b.clone().sub(a); near.copy(a).addScaledVector(d, clamp(p.clone().sub(a).dot(d) / d.lengthSq(), 0, 1)); const v = p.clone().sub(near); v.y = Math.max(v.y, 0.01); const l = v.length(); if (l < R + r) p.addScaledVector(v, (R + r - l) / l); } return p;
-  };
   function trayFor(S) { let best = null, far = S.F.toy ? (S.F.L1 + S.F.L2) * 3.3 : REACH + 0.1; const all = items(); for (const id in all) if (all[id].s === 'ashtray' && !all[id].m && seen(id) && things.has(id)) { const p = local(S, id).p, l = S.F.toy ? p.distanceTo(S.F.shoulder[S.F.main]) : Math.hypot(p.x, p.z); if (l < far) { far = l; best = id; } } return best; }
   const ashAt = (S, y) => (S.tray && things.has(S.tray) && items()[S.tray] ? local(S, S.tray).p.add(V(0, items()[S.tray].h * INCH + y, 0)) : S.F.shoulder[S.main].clone().add(V(S.F.side[S.main] * 0.13 * S.F.S, y - 0.2 * S.F.S, 0.17 * S.F.S))), overTray = (S, y) => at(S, S.H.tip, S.H.ash, ashAt(S, 0.012 + y)); // no ashtray near: out to the side, over the ground
 
@@ -99,11 +107,6 @@ export function makeSmokers({ scene, items, things, seen, blocked, still, floor,
   function begin(S, step) { S.step = step; S.t = 0; S.from = { hand: S.hand.map((v) => v.clone()), x: S.held && { p: S.held.p.clone(), q: S.held.q.clone() } }; if (step.x && !S.from.x) S.from.x = S.own ? at(S, S.H.g, S.H.hold, S.hand[S.main].clone().add(V(0, (S.H.off || 0) * S.F.hand, 0))) : local(S, S.item); if (step.free) { if (taken.get(S.item) === S.id) taken.delete(S.item); } }
   function stop(S) { S.ending = true; S.plan = []; S.sitTo = 0; begin(S, S.own && S.held ? { n: 'back', ms: 320, x: (q) => at(q, q.H.g, q.H.hold, via(q.F.idle[q.main], q)), last: true, gone: true } : S.held ? { n: 'putdown', ms: 320, x: (q) => local(q, q.item), last: true } : { n: 'back', ms: 320, last: true }); }
 
-  function bend(S, i) { // shoulder, elbow, hand
-    const { F } = S, a = via(F.shoulder[i], S), v = S.hand[i].clone().sub(a), give = F.toy ? clamp(v.length() / ((F.L1 + F.L2) * 0.98), 1, 1.6) : 1, L1 = F.L1 * give, L2 = F.L2 * give, // short arms stretch: they are soft
-      l = clamp(v.length(), 0.2 * (L1 + L2), (L1 + L2) * 0.998); v.normalize(); const pole = V(F.side[i] * 0.75, -1, -0.35).applyQuaternion(F.back ? S.turn.clone().multiply(Q(F.back)) : yaw(S)); pole.addScaledVector(v, -pole.dot(v)).normalize();
-    const x = (l * l + L1 * L1 - L2 * L2) / (2 * l), e = a.clone().addScaledVector(v, x).addScaledVector(pole, Math.sqrt(Math.max(0, L1 * L1 - x * x))), end = a.clone().addScaledVector(v, l), [u, f] = S.arms[i]; if (F.lap?.length) { clear(S, e, F.thick * 0.8); const m = e.clone().add(end).multiplyScalar(0.5); e.add(clear(S, m.clone(), F.thick * 0.7).sub(m).multiplyScalar(2)); } u.position.copy(a); u.quaternion.setFromUnitVectors(UP, e.clone().sub(a).normalize()); f.position.copy(e); f.quaternion.setFromUnitVectors(UP, end.clone().sub(e).normalize()); u.scale.y = F.lap?.length ? e.distanceTo(a) / L1 : give; f.scale.y = F.lap?.length ? end.distanceTo(e) / L2 : give; return end;
-  }
   function act(S, dt) {
     const { F } = S, P = things.get(S.id).obj; if (!S.step || S.t >= 1) { if (S.step?.last) { drop(S); return; } if (S.step?.n === 'putdown') { S.held = null; home(S.item); if (S.single) S.single.visible = false; } if (S.step?.n === 'toss') letGo(S); if (!S.plan.length) { const id = !S.own && pick(S.id); if (S.own) round(S); else if (id) { S.item = id; taken.set(id, S.id); round(S); } else if (pick(S.id, true)) S.plan = [{ n: 'wait', ms: 1200, free: true }]; /* somebody else has it: wait for a turn */ else { stop(S); return; } } begin(S, S.plan.shift()); }
     const s = S.step; S.t = Math.min(1, S.t + (dt * 1000) / s.ms); const u = s.now ? 1 : ease(S.t), main = S.main, off = 1 - main;
@@ -142,5 +145,5 @@ export function makeSmokers({ scene, items, things, seen, blocked, still, floor,
     for (const S of [...all.values()]) { ball.center.copy(things.get(S.id).obj.position); ball.center.y += 0.8; ball.radius = 1.8; if (!eye.intersectsSphere(ball) && !S.ending) continue; if (calm.matches && !S.ending) { act(S, 0); continue; } live = true; act(S, dt); }
     if (fall(dt)) live = true; if (air || live) drift(dt); return live || air > 0;
   }
-  return { step, now: () => [...all.values()].map((S) => ({ id: S.id, item: S.item, own: S.own, left: S.left, butts: butts.map((b) => [...b.m.position.toArray(), b.y]), step: S.step?.n, t: S.t, tray: S.tray, held: S.held?.p.toArray(), at: S.held?.p.clone().applyQuaternion(things.get(S.id).obj.quaternion).add(things.get(S.id).obj.position).toArray() })), get air() { return air; }, clear() { for (const S of [...all.values()]) drop(S); } };
+  return { step, now: () => [...all.values()].map((S) => ({ id: S.id, item: S.item, own: S.own, left: S.left, butts: butts.map((b) => [...b.m.position.toArray(), b.y]), step: S.step?.n, t: S.t, tray: S.tray, held: S.held?.p.toArray(), at: S.held?.p.clone().applyQuaternion(things.get(S.id).obj.quaternion).add(things.get(S.id).obj.position).toArray() })), get air() { return air; }, has: (id) => all.has(id), puff(...a) { puff(...a); air = Math.max(1, air); }, clear() { for (const S of [...all.values()]) drop(S); } };
 }

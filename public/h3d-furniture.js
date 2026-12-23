@@ -42,12 +42,15 @@ function garment(p, w, h, d, c) { // a top on a hanger, on a wall hook: body and
   for (const s of [-1, 1]) { const q = [[0.34, 0.83], [0.29, 0.62], [0.36, 0.12], [0.47, 0.13], [0.44, 0.66]].map(([x, y]) => [x * s, y]); cut(s > 0 ? q : q.reverse(), d * 0.55, shade(c, 0.92)); }
   p.box(0, h * 0.92, 0, 0.008, h * 0.06, 0.008, METAL); p.box(0, h * 0.965, -d / 4, 0.03, h * 0.035, d / 2, DARK);
 }
-function foosTop(p, w, h, d, c, t) { // the foosball box: field, men on eight rods, handles sticking out on both long sides
+function foosTop(p, w, h, d, c, t, bare) { // the foosball box: field, men on eight rods, handles sticking out on both long sides
   const b = d * (d / w > 0.875 ? 0.568 : 0.62), y0 = h - t, k = 0.022, red = '#d2342f', blue = '#2f62c4', rows = [[1, red], [2, red], [3, blue], [5, red], [5, blue], [3, red], [2, blue], [1, blue]];
   p.box(0, y0, 0, w - 0.02, t * 0.25, b - 0.02, shade(c, 0.8)); p.box(0, y0 + t * 0.25, 0, w - k * 2, 0.004, b - k * 2, '#2f8f55'); p.box(0, y0 + t * 0.25 + 0.004, 0, 0.008, 0.001, b - k * 2, '#f4f6f8');
   for (const s of [-1, 1]) { p.box(0, y0, s * (b / 2 - k / 2), w, t, k, c); p.box(s * (w / 2 - k / 2), y0, 0, k, t, b, c); p.box(s * (w / 2 - k - 0.004), y0 + t * 0.27, 0, 0.006, t * 0.36, b * 0.3, '#141416'); }
-  rows.forEach(([n, col], i) => { const x = ((i + 0.5) / 8 - 0.5) * (w - k * 2), y = h - t * 0.24, s = col === red ? 1 : -1, L = d - 0.06; p.raw(new THREE.CylinderGeometry(0.0065, 0.0065, L, 8).rotateX(Math.PI / 2).translate(x, y, 0), METAL); p.raw(new THREE.CylinderGeometry(0.016, 0.016, 0.1, 10).rotateX(Math.PI / 2).translate(x, y, s * (d / 2 - 0.05)), '#17181a'); for (let j = 0; j < n; j++) { const z = ((j + 0.5) / n - 0.5) * (b - 0.08) * (n > 1 ? 1 : 0); p.box(x, y - t * 0.42, z, 0.016, t * 0.5, 0.022, col); p.ball(x, y + t * 0.12, z, 0.012, '#e8c39e'); } });
+  if (!bare) rows.forEach(([n, col], i) => { const x = ((i + 0.5) / 8 - 0.5) * (w - k * 2), y = h - t * 0.24, s = col === red ? 1 : -1, L = d - 0.06; p.raw(new THREE.CylinderGeometry(0.0065, 0.0065, L, 8).rotateX(Math.PI / 2).translate(x, y, 0), METAL); p.raw(new THREE.CylinderGeometry(0.016, 0.016, 0.1, 10).rotateX(Math.PI / 2).translate(x, y, s * (d / 2 - 0.05)), '#17181a'); for (let j = 0; j < n; j++) { const z = ((j + 0.5) / n - 0.5) * (b - 0.08) * (n > 1 ? 1 : 0); p.box(x, y - t * 0.42, z, 0.016, t * 0.5, 0.022, col); p.ball(x, y + t * 0.12, z, 0.012, '#e8c39e'); } });
 }
+/* The same table in play (h3d-doing.js): the field, and each rod on its own, lying along z around its middle. */
+export function foosPlan(o) { const w = o.w * INCH, h = o.h * INCH, d = o.d * INCH, t = o.s === 'multigame' ? 0.152 : Math.min(0.24, h * 0.3), b = d * (o.s === 'multigame' || d / w > 0.875 ? 0.568 : 0.62), k = 0.022; return { w, d, b, x: w / 2 - k, z: b / 2 - k, y: h - t * 0.75 + 0.004, goal: b * 0.15, rods: [[1, 1], [2, 1], [3, -1], [5, 1], [5, -1], [3, 1], [2, -1], [1, -1]].map(([n, s], i) => ({ n, s, x: ((i + 0.5) / 8 - 0.5) * (w - k * 2), y: h - t * 0.24, grip: s * (d / 2 - 0.05), men: Array.from({ length: n }, (_, j) => ((j + 0.5) / n - 0.5) * (b - 0.08) * (n > 1 ? 1 : 0)), room: n > 1 ? Math.min(0.06, (b - 0.08) / n / 2) : b * 0.2 })) }; }
+function foosRod(p, w, h, d, i, s) { const { rods } = foosPlan({ s, w: w / INCH, h: h / INCH, d: d / INCH }), r = rods[i], t = s === 'multigame' ? 0.152 : Math.min(0.24, h * 0.3), col = r.s > 0 ? '#d2342f' : '#2f62c4'; p.raw(new THREE.CylinderGeometry(0.0065, 0.0065, d - 0.06, 8).rotateX(Math.PI / 2), METAL); p.raw(new THREE.CylinderGeometry(0.016, 0.016, 0.1, 10).rotateX(Math.PI / 2).translate(0, 0, r.grip), '#17181a'); for (const z of r.men) { p.box(0, -t * 0.42, z, 0.016, t * 0.5, 0.022, col); p.ball(0, t * 0.12, z, 0.012, '#e8c39e'); } }
 function shutTable(p, w, h, d, c, z, x = 0) { // one plastic table folded in half, standing on its long edge: two moulded halves, hinges on top, a carry handle on the front
   const t = d * 0.44; for (const s of [-1, 1]) { p.soft(x, 0, z + s * (d / 2 - t / 2), w, h - 0.008, t, c, Math.min(0.012, t * 0.4)); p.box(x, h * 0.07, z + s * (d / 2 - 0.0004), w * 0.88, h * 0.8, 0.0012, shade(c, 0.9)); p.cyl(x + s * w * 0.32, h - 0.014, z, 0.008, 0.014, '#7d8389', 0.008, 10); }
   p.box(x, h * 0.1, z, w * 0.9, h * 0.78, d * 0.1, '#7d8389'); p.box(x, h - 0.075, z + d / 2, Math.min(0.13, w * 0.2), 0.022, 0.004, '#3a3c41');
@@ -527,12 +530,12 @@ export const SHAPES = {
     p.soft(0, h - 0.055, 0, w, 0.055, d, '#ffffff', 0.015); p.box(0, h, 0.02, w * 0.6, 0.003, d * 0.5, '#d9dde0'); p.cyl(0, h, -d * 0.34, 0.012, 0.12, '#c4c8cd', 0.012, 8); p.box(0, h + 0.11, -d * 0.24, 0.02, 0.016, 0.1, '#c4c8cd'); },
   tub(p, w, h, d, c) { p.box(0, 0, 0, w, h * 0.3, d, c); for (const s of [-1, 1]) { p.box(0, 0, s * (d / 2 - 0.04), w, h, 0.08, c); p.box(s * (w / 2 - 0.05), 0, 0, 0.1, h, d, c); } },
   radiator(p, w, h, d, c) { const n = Math.max(3, Math.round(w / 0.065)); for (let i = 0; i < n; i++) p.soft(-w / 2 + (w / n) * (i + 0.5), 0.04, 0, (w / n) * 0.72, h - 0.04, d, c, 0.02); p.box(0, 0.12, 0, w * 0.98, 0.04, d * 0.3, c); p.legs(w, d, 0.06, 0.04, c); },
-  grill(p, w, h, d, c) { // gas grill: cabinet with doors, burner knobs, rounded hood, side shelves
-    const bw = w * 0.52, shelf = h * 0.74;
+  grill(p, w, h, d, c, how) { // gas grill: cabinet with doors, burner knobs, rounded hood, side shelves. how: 'open' without its hood, 'lid' only the hood
+    const bw = w * 0.52, shelf = h * 0.74, lid = () => { p.soft(0, shelf, -d * 0.03, bw, h - shelf, d * 0.8, c, 0.1); p.box(0, shelf + (h - shelf) * 0.42, d * 0.41, bw * 0.8, 0.022, 0.035, METAL); }; if (how === 'lid') { lid(); p.box(0, shelf - 0.004, -d * 0.03, bw * 0.9, 0.006, d * 0.68, '#1a1a1c'); return; }
     for (const x of [-1, 1]) for (const z of [-1, 1]) p.ball(x * bw * 0.42, 0.035, z * d * 0.36, 0.035, '#111');
     p.box(0, 0.06, 0, bw, shelf - 0.18, d * 0.84, shade(c, 0.85)); for (const x of [-1, 1]) { p.box(x * bw * 0.245, 0.09, d * 0.42, bw * 0.46, shelf - 0.25, 0.015, c); p.box(x * bw * 0.06, shelf * 0.42, d * 0.45, 0.014, 0.14, 0.018, METAL); }
     p.box(0, shelf - 0.12, 0.01, bw, 0.13, d * 0.92, METAL); for (let i = 0; i < 4; i++) p.box((i - 1.5) * bw * 0.22, shelf - 0.085, d * 0.48, 0.045, 0.045, 0.03, '#1a1a1c');
-    p.soft(0, shelf, -d * 0.03, bw, h - shelf, d * 0.8, c, 0.1); p.box(0, shelf + (h - shelf) * 0.42, d * 0.41, bw * 0.8, 0.022, 0.035, METAL);
+    if (how === 'open') { p.box(0, shelf, -d * 0.03, bw * 0.96, 0.006, d * 0.76, '#141416'); const n = Math.round((bw * 0.92) / 0.028); for (let i = 0; i < n; i++) p.box(-bw * 0.46 + ((i + 0.5) * bw * 0.92) / n, shelf + 0.006, -d * 0.03, 0.008, 0.008, d * 0.72, '#55585d'); } else lid();
     for (const x of [-1, 1]) p.box(x * (bw / 2 + (w - bw) / 4), shelf - 0.04, 0, (w - bw) / 2, 0.03, d * 0.8, METAL);
   },
   firepit(p, w, h, d, c) { // a cast bowl with a rolled rim, a bed of ash and embers, logs leaned together; the flames are drawn by h3d-fire.js
@@ -567,9 +570,9 @@ export const SHAPES = {
     p.raw(new THREE.CylinderGeometry(r * 0.26, r * 0.26, 0.01, 18).rotateX(Math.PI / 2).translate(0, Math.min(h - 0.13, 0.08 + r * 4.9), z), '#3b3d44');
   },
   /* ---- Games ---- */
-  foosball(p, w, h, d, c) { foosTop(p, w, h, d, c, Math.min(0.24, h * 0.3)); const b = d * 0.62, t = Math.min(0.24, h * 0.3); p.legs(w * 0.94, b * 0.94, h - t, 0.075, shade(c, 0.75), 0); for (const x of [-1, 1]) p.box(x * w * 0.43, h * 0.16, 0, 0.04, 0.06, b * 0.8, shade(c, 0.7)); },
-  multigame(p, w, h, d, c) { // the 10-in-1 set: foosball on top, the other playing boards stacked on the pool base under it
-    const b = d * 0.568, t = 0.152, base = 0.67; foosTop(p, w, h - 0.0, d, c, t); p.legs(w * 0.84, b * 0.96, base - 0.1, 0.06, shade(c, 0.8), 0); p.box(0, base - 0.1, 0, w * 0.844, 0.1, b * 0.96, c); p.box(0, base - 0.018, 0, w * 0.8, 0.019, b * 0.88, '#2f7d4f'); const n = Math.max(0, h - t - base); p.box(0, base, 0, w * 0.78, n * 0.45, b * 0.82, '#2c4f8f'); p.box(0, base + n * 0.5, 0, w * 0.78, n * 0.45, b * 0.82, '#e9e4d6');
+  foosball(p, w, h, d, c, how) { if (how?.rod != null) { foosRod(p, w, h, d, how.rod); return; } foosTop(p, w, h, d, c, Math.min(0.24, h * 0.3), how === 'bare'); const b = d * 0.62, t = Math.min(0.24, h * 0.3); p.legs(w * 0.94, b * 0.94, h - t, 0.075, shade(c, 0.75), 0); for (const x of [-1, 1]) p.box(x * w * 0.43, h * 0.16, 0, 0.04, 0.06, b * 0.8, shade(c, 0.7)); },
+  multigame(p, w, h, d, c, how) { // the 10-in-1 set: foosball on top, the other playing boards stacked on the pool base under it
+    if (how?.rod != null) { foosRod(p, w, h, d, how.rod, 'multigame'); return; } const b = d * 0.568, t = 0.152, base = 0.67; foosTop(p, w, h - 0.0, d, c, t, how === 'bare'); p.legs(w * 0.84, b * 0.96, base - 0.1, 0.06, shade(c, 0.8), 0); p.box(0, base - 0.1, 0, w * 0.844, 0.1, b * 0.96, c); p.box(0, base - 0.018, 0, w * 0.8, 0.019, b * 0.88, '#2f7d4f'); const n = Math.max(0, h - t - base); p.box(0, base, 0, w * 0.78, n * 0.45, b * 0.82, '#2c4f8f'); p.box(0, base + n * 0.5, 0, w * 0.78, n * 0.45, b * 0.82, '#e9e4d6');
   },
   pingpong(p, w, h, d, c) { const t = 0.022, y = h - t, line = '#f4f6f8', L = (x, z, a, b) => p.box(x, h - 0.0005, z, a, 0.002, b, line); for (const s of [-1, 1]) { p.box(s * (w / 4 + 0.003), y, 0, w / 2 - 0.006, t, d, c); p.box(s * w * 0.25, y - 0.05, 0, w * 0.46, 0.05, d * 0.94, shade(c, 0.45)); for (const z of [-1, 1]) for (const k of [0.13, 0.4]) p.box(s * w * k, 0, z * d * 0.36, 0.035, y - 0.04, 0.035, '#2b2d31'); }
     L(0, 0, w, 0.006); for (const s of [-1, 1]) { L(0, s * (d / 2 - 0.01), w, 0.02); L(s * (w / 2 - 0.01), 0, 0.02, d); p.box(0, h - 0.03, s * (d / 2 + 0.03), 0.02, 0.18, 0.02, '#2b2d31'); p.box(0, h - 0.01, s * d / 2, 0.02, 0.02, 0.07, '#2b2d31'); } p.box(0, h + 0.002, 0, 0.004, 0.14, d + 0.05, '#dfe4ea'); p.box(0, h + 0.142, 0, 0.008, 0.012, d + 0.05, line); },
@@ -702,7 +705,7 @@ export function footprint(o) {
 export function buildShape(shape, wIn, hIn, dIn, color, flip) {
   const p = painter();
   (Object.hasOwn(SHAPES, shape) ? SHAPES[shape] : SHAPES.box)(p, wIn * INCH, hIn * INCH, dIn * INCH, color, flip);
-  const g = p.done(); if (!Object.hasOwn(MORE.SHAPES, shape)) return g;
+  const g = p.done(); if (!Object.hasOwn(MORE.SHAPES, shape) || typeof flip === 'string') return g; // a string: only a part of it
   g.computeBoundingBox(); const { min: a, max: b } = g.boundingBox, k = [wIn, hIn, dIn].map((v, i) => (v * INCH) / Math.max(1e-4, b.getComponent(i) - a.getComponent(i))); // stretched the last bit, so it is exactly the size it says
   return g.translate(-(a.x + b.x) / 2, -a.y, -(a.z + b.z) / 2).scale(...k);
 }
