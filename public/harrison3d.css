@@ -115,3 +115,5 @@ body.h3dmode .histbar { right: auto; left: 28px; bottom: 76px; top: auto; }
 #tabs { flex-basis: 430px; }
 #tabs .sh { display: none; }
 @media (max-width: 560px) { #tabs { flex: 1 0 100%; order: 2; } #tabs .lg { display: none; } #tabs .sh { display: inline; } .bar { justify-content: flex-end; } }
+/* dragging never selects the words around it */
+.h3 { -webkit-user-select: none; user-select: none; } .h3 input, .h3 select { -webkit-user-select: text; user-select: text; }

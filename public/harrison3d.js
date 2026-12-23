@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildShape, CATALOG, LOOKS, SHAPES, INCH } from './h3d-furniture.js';
-import { parseSize, parseLen, guessShape } from './h3d-size.js';
+import { parseSize, parseLen, guessShape, readSold, soldDims, soldAs } from './h3d-size.js';
 
 const YARD = -0.99, BACK = -3.93, TOP = 3.04, LOW = 1.1, EYE = 1.6, X0 = 1.14, Z0 = -3.88; // X0, Z0: where the X and Z numbers start (living room's plain wall, back wall)
 const ROOMS = [ // inner size x0,z0,x1,z1; at/look = where Walk puts you
@@ -21,7 +21,7 @@ const ROOMS = [ // inner size x0,z0,x1,z1; at/look = where Walk puts you
 /* What's in the place now. b = built in (always shown); the rest is the current tenants' furniture. x, z in metres; sizes in inches; r = which way it faces. */
 const D = (n, s, x, z, w, d, h, c, r = 0, more = {}) => ({ n, s, x, z, w, d, h, c, r, y: 0, ...more });
 const START = {
-  grill: D('Gas grill', 'grill', 1.3, -6.4, 52, 24, 46, '#26272a', 0, { k: 1 }), hammock: D('Hammock', 'hammock', -2.3, -8.7, 114, 44, 48, '#b5483a', 90, { k: 1 }),
+  hammock: D('Hammock', 'hammock', -2.3, -8.7, 114, 44, 48, '#b5483a', 90, { k: 1 }),
   stove: D('Stove', 'stove', 3.37, 4.99, 30, 26, 46, '#1f2023', 270, { b: 1 }), sink: D('Sink + cabinets', 'sinkcounter', 3.39, 5.99, 47, 25, 36, '#c89455', 270, { b: 1 }),
   uppers: D('Wall cabinets', 'upper', 3.5, 5.95, 53, 16, 30, '#c89455', 270, { b: 1, y: 65 }), fridge: D('Fridge', 'fridge', 3.32, 7.0, 30, 31, 67, '#26272a', 270, { b: 1 }),
   toilet: D('Toilet', 'toilet', 3.36, 7.9, 16, 27, 31, '#f4f4f1', 270, { b: 1 }), vanity: D('Bathroom sink', 'vanity', 3.49, 8.5, 21, 17, 33, '#f1efe9', 270, { b: 1 }),
@@ -144,7 +144,12 @@ export function mount(root, api) {
   wall('z', 3.46, 9.62, 11.1, [[9.78, 10.98, 0, 2.05, 'door']], { top: 2.4 }); wall('x', 11.1, 3.41, 3.9, [], { top: 2.4 }); // double closet, open shelf above
   // Back bedroom closet: the video shows a trimmed opening with no doors on it. The scan only has the space behind it, so where the opening starts and ends is an estimate.
   wall('z', 0.9, -3.88, -1.85, [[-3.55, -2.05, 0, 2.05, 'door']], { t: 0.08, top: 2.75 });
-  put('full', 'trim', 0.31, 1.72, -3.88, 0.72, 1.74, -1.9); put('full', 'dark', 0.6, 1.62, -3.88, 0.63, 1.65, -1.9);
+  put('base', 'trim', 0.31, 1.72, -3.88, 0.74, 1.745, -1.9); put('base', 'trim', 0.725, 1.69, -3.88, 0.745, 1.745, -1.9); // shelf with a front lip
+  put('base', 'trim', 0.31, 1.63, -3.88, 0.33, 1.72, -1.9); for (const z of [-3.88, -1.92]) put('base', 'trim', 0.31, 1.63, z, 0.72, 1.72, z + 0.02); // the strips it rests on
+  put('base', 'trim', 0.31, 0, -3.88, 0.325, 0.11, -1.9); for (const z of [-3.88, -1.915]) put('base', 'trim', 0.31, 0, z, 0.86, 0.11, z + 0.015); put('base', 'trim', 0.86, 0.002, -3.55, 0.945, 0.014, -2.05); // baseboards and the strip across the opening
+  const rod = (m, x, y, z, l, r2, dir) => { const g = new THREE.CylinderGeometry(r2, r2, l, 10); if (dir === 'z') g.rotateX(Math.PI / 2); else if (dir) g.rotateZ(dir); (G.base[m] ||= []).push(g.translate(x, y, z)); };
+  rod('bark', 0.6, 1.6, -2.89, 1.96, 0.016, 'z'); for (const z of [-3.87, -1.91]) rod('bulb', 0.6, 1.6, z, 0.02, 0.035, 'z'); put('base', 'bark', 0.59, 1.6, -2.9, 0.61, 1.72, -2.88); // rod, end cups, middle hanger
+  for (const z of [-3.6, -3.45, -3.36, -3.1, -2.72, -2.6]) { rod('brass', 0.6, 1.575, z, 0.07, 0.004); for (const s of [-1, 1]) rod('bark', 0.6 + s * 0.095, 1.5, z, 0.215, 0.007, s * 1.12); rod('bark', 0.6, 1.455, z, 0.38, 0.005, Math.PI / 2); } // empty hangers
   put('full', 'trim', 3.46, 2.36, 9.62, 3.85, 2.4, 11.1); for (const g of ['low', 'full']) put(g, 'trim', 3.51, 0.02, 9.64, 3.84, 0.5, 11.04);
   put('full', 'trim', 3.51, 1.78, 9.64, 3.84, 1.81, 11.04); put('full', 'dark', 3.62, 1.68, 9.64, 3.65, 1.71, 11.04);
   // thin skins where a room isn't plain white: cream front bedroom, bathroom tile, siding outside, kitchen backsplash
@@ -170,24 +175,23 @@ export function mount(root, api) {
   slab('hatch', -1.0, YARD + 0.36, -4.75, 1.25, 0.06, 1.55, -0.42, 0); for (const x of [-1.66, -0.34]) slab('trim', x, YARD + 0.38, -4.75, 0.07, 0.08, 1.6, -0.42, 0);
   for (const x of [2.33, 3.32]) slab('dark', x, YARD + 1.32, -4.9, 0.045, 0.045, 1.35, -0.73, 0);
   const tree = (x, z, h, r, g = 'base') => { (G[g].bark ||= []).push(new THREE.CylinderGeometry(r * 0.5, r, h, 8).translate(x, YARD + h / 2, z)); for (let i = 0; i < 7; i++) { const a = i * 2.4, l = h * 0.32; G[g].bark.push(new THREE.CylinderGeometry(r * 0.1, r * 0.28, l, 5).translate(0, l / 2, 0).rotateZ(0.75).rotateY(a).translate(x, YARD + h * (0.5 + i * 0.07), z)); } };
-  tree(0.75, -4.75, 3.6, 0.06); tree(-1.4, -13.7, 5.2, 0.15, 'full'); tree(1.9, -13.8, 5.6, 0.17, 'full');
+  tree(-1.4, -13.7, 5.2, 0.15, 'full'); tree(1.9, -13.8, 5.6, 0.17, 'full');
   // ceilings and bulbs (walking only)
   for (const [x0, z0, x1, z1, y] of [[0.73, 9.52, 3.95, 13.05, TOP], [0.73, 7.56, 3.81, 9.57, 2.83], [0.95, -0.24, 3.81, 7.6, TOP], [0.21, BACK - 0.05, 3.81, -0.19, 2.73]]) put('ceil', 'wall', x0, y, z0, x1, y + 0.05, z1);
   for (const [x, z, y] of [[2.4, 2.6, TOP], [2.4, 5.6, TOP], [2.4, -2.0, 2.73], [2.3, 11.3, TOP], [1.55, 8.6, 2.83]]) (G.ceil.bulb ||= []).push(new THREE.SphereGeometry(0.06, 12, 8).translate(x, y - 0.14, z));
   // open door leaves, drawn in place: [hinge x, hinge z, length, height, direction it points, material]
-  const leaf = (x0, z0, x1, z1, h, m = 'trim') => { for (const g of ['low', 'full']) { put(g, m, Math.min(x0, x1), 0.01, Math.min(z0, z1), Math.max(x0, x1), g === 'low' ? Math.min(LOW, h) : h, Math.max(z0, z1)); } };
-  leaf(2.15, 7.96, 2.83, 8.0, 2.02); leaf(0.98, 0.03, 1.02, 0.87, 2.03, 'entry');
-  for (const [x, y, z] of [[1.04, 1.02, 0.78], [1.04, 1.25, 0.78], [2.0, 1.0, -0.9]]) (G.full.brass ||= []).push(new THREE.SphereGeometry(0.032, 10, 8).translate(x, y, z));
   solids.push({ x0: 0.97, x1: 1.03, z0: 0.02, z1: 0.88, y0: 0, y1: 2.05 }); // the front door stays shut
-  /* Doors that rest closed and swing open by themselves when you walk up to them: hinge x, z, width, height, open angle, which side of the hinge it hangs */
-  const swing = [[3.19, BACK, 0.74, 1.98, 1.65], [2.03, -0.19, 0.75, 2.29, -1.6], [1.16, 9.57, 0.77, 2.45, -1.6, 1]].map(([x, z, w, h, open, side = -1]) => {
-    const o = new THREE.Group(), leafM = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.045).translate((side * w) / 2, h / 2, 0), mats.trim), knob = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8).scale(1, 1, 2.6).translate(side * (w - 0.07), 1, 0), mats.brass);
+  /* Doors rest a little ajar, on the side they open to, and swing the rest of the way when you walk up to them.
+     hinge x, z, width, height, how far they open, side of the hinge they hang (1 or -1), direction of the wall (0 = along x), material */
+  const AJAR = 0.3, swing = [[3.19, BACK, 0.74, 1.98, 1.65], [2.03, -0.19, 0.75, 2.29, -1.6], [1.16, 9.57, 0.77, 2.45, -1.6, 1], [2.1, 8.0, 0.7, 2.02, 1.55, 1, -Math.PI / 2], [1.0, 0.02, 0.86, 2.03, AJAR, 1, -Math.PI / 2, 'entry']].map(([x, z, w, h, turn, side = -1, wallDir = 0, m = 'trim']) => {
+    const o = new THREE.Group(), leafM = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.045).translate((side * w) / 2, h / 2, 0), mats[m]), knob = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8).scale(1, 1, 2.6).translate(side * (w - 0.07), 1, 0), mats.brass);
     leafM.castShadow = leafM.receiveShadow = true; o.add(leafM, knob); o.position.set(x, 0.005, z);
     if (z === BACK) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.24, 0.052).translate(-w / 2 + (i - 1) * 0.18, 1.12 + j * 0.27, 0), mats.pane); p.userData.pane = true; o.add(p); }
-    scene.add(o); return { o, x: x + (side * w) / 2, z, open, h, is: false };
+    const rest = wallDir + Math.sign(turn) * AJAR; o.rotation.y = rest; scene.add(o);
+    return { o, x: x + (Math.cos(wallDir) * side * w) / 2, z: z - (Math.sin(wallDir) * side * w) / 2, rest, open: wallDir + turn, h, is: false };
   });
   function doorCut(k) { for (const s of swing) { s.o.scale.y = k; s.o.children.forEach((c, i) => { if (i) c.visible = k > 0.95; }); } } // the overview cuts walls and doors at the same height
-  function doorsNear(p) { for (const s of swing) { const near = pref.mode === 'walk' && Math.hypot(p.x - s.x, p.z - s.z) < 1.35; if (near === s.is) continue; s.is = near; const a = s.o.rotation.y, b = near ? s.open : 0; tween(s, 480, (k) => { s.o.rotation.y = a + (b - a) * k; }, redrawShadow); } }
+  function doorsNear(p) { for (const s of swing) { const near = pref.mode === 'walk' && Math.hypot(p.x - s.x, p.z - s.z) < 1.35; if (near === s.is) continue; s.is = near; const a = s.o.rotation.y, b = near ? s.open : s.rest; tween(s, 480, (k) => { s.o.rotation.y = a + (b - a) * k; }, redrawShadow); } }
   const groups = {};
   for (const [g, by] of Object.entries(G)) {
     const o = groups[g] = new THREE.Group();
@@ -269,10 +273,23 @@ export function mount(root, api) {
     const y0 = baseOf(o) + o.y * INCH + 0.03, y1 = y0 + o.h * INCH - 0.06, A = corners(o);
     for (const s of solids) if (s.y1 > y0 && s.y0 < y1 && !apart(A, [[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]])) return 'a wall';
     for (const [k, p] of Object.entries(items)) {
-      if (k === id || !shown(p) || p.h <= 1 || (TUCK.has(o.s) && TBL.has(p.s)) || (TUCK.has(p.s) && TBL.has(o.s))) continue;
-      const q = baseOf(p) + p.y * INCH; if (q + p.h * INCH > y0 && q < y1 && !apart(A, corners(p))) return p.n;
+      if (k === id || !shown(p) || p.h <= 1 || (TUCK.has(o.s) && TBL.has(p.s)) || (TUCK.has(p.s) && TBL.has(o.s)) || (p.s === 'stove' && isSmall(o) && o.y >= 36) || (o.s === 'stove' && isSmall(p) && p.y >= 36)) continue;
+      const q = baseOf(p) + p.y * INCH; if (q + (isSmall(o) ? topOf(p) : p.h) * INCH > y0 && q < y1 && !apart(A, corners(p))) return p.n;
     }
     return '';
+  }
+  const SMALL = new Set(['airfryer', 'dishrack', 'spice', 'pots', 'pot', 'pan', 'microwave', 'toaster', 'coffee', 'kettle', 'knives', 'tvstandup', 'laptop', 'keyboard']), HOLDS = new Set(['counter', 'sinkcounter', 'stove', 'table', 'round', 'desk', 'ldesk', 'standing', 'island', 'dresser', 'nightstand', 'wardrobe', 'cart', 'cubes', 'washer', 'dishwasher', 'box', 'bench']);
+  const isSmall = (o) => SMALL.has(o.s) || (o.s === 'dishwasher' && o.h < 24), topOf = (p) => (p.s === 'stove' ? Math.min(36, p.h) : p.h);
+  const holders = (o) => Object.values(items).filter((p) => p !== o && shown(p) && HOLDS.has(p.s) && !isSmall(p) && p.y + topOf(p) < 52);
+  const over = (p, x, z) => { const a = (p.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), u = x - p.x, v = z - p.z; return Math.abs(u * c - v * s) <= (p.w * INCH) / 2 + 0.03 && Math.abs(u * s + v * c) <= (p.d * INCH) / 2 + 0.03; };
+  function rest(o, whole) { // whole: only counts when all of it fits on top
+    if (!isSmall(o)) return true; const pts = whole ? corners(o, 0) : [[o.x, o.z]];
+    o.y = Math.max(0, ...holders(o).filter((p) => pts.every(([x, z]) => over(p, x, z))).map((p) => p.y + topOf(p))); return o.y > 0;
+  }
+  function land(o, floor, grab = 0, dx = 0, dz = 0) { // where the pointer is aiming: the highest counter or table top under it, otherwise the floor
+    let best = null; for (const p of holders(o)) { const y = baseOf(p) + (p.y + topOf(p)) * INCH, q = onPlane(y + grab); if (q && over(p, q.x + dx, q.z + dz) && (!best || y > best.at)) best = { at: y, x: q.x + dx, y: p.y + topOf(p), z: q.z + dz }; }
+    if (!best) { const q = onPlane(floor + grab); if (!q || q.distanceTo(cam.position) > 60) return false; best = { x: clamp(q.x + dx, -5, 5), y: 0, z: clamp(q.z + dz, -14, 14) }; }
+    o.x = best.x; o.y = best.y; o.z = best.z; return true;
   }
   function snap(o) { // edges click onto walls within 4 inches (square-on objects only)
     if (o.r % 90) return;
@@ -308,12 +325,12 @@ export function mount(root, api) {
     items[id] = { b: 0, f: 0, u: '', m: '', y: 0, r: 0, ...o, k: 1, x: inside ? at[0] : (r.r[0] + r.r[2]) / 2, z: inside ? at[1] : (r.r[1] + r.r[3]) / 2 };
     free(id, r); sync(); later(id); flush(); select(id); return id;
   }
-  const OUT = new Set(['grill', 'firepit', 'hammock', 'picnic', 'lounge', 'shed']);
+  const OUT = new Set(['grill', 'firepit', 'hammock', 'picnic', 'lounge', 'shed', 'hoop']);
   const inRoom = (r, x, z) => x > r.r[0] && x < r.r[2] && z > r.r[1] && z < r.r[3];
   function free(id, r) { // nearest open spot in that room, trying a quarter turn too; otherwise it stays in the middle and says what it overlaps
     const o = items[id], x = o.x, z = o.z; let best = null;
-    for (const turn of [0, 90]) for (let i = r.r[0] + 0.1; i < r.r[2]; i += 0.2) for (let j = r.r[1] + 0.1; j < r.r[3]; j += 0.2) { const q = Math.hypot(i - x, j - z) + (turn ? 0.4 : 0); if (best && q >= best[0]) continue; Object.assign(o, { x: i, z: j, r: turn }); if (!clash(id)) best = [q, i, j, turn]; }
-    Object.assign(o, best ? { x: best[1], z: best[2], r: best[3] } : { x, z, r: 0 });
+    for (const turn of [0, 90]) for (let i = r.r[0] + 0.1; i < r.r[2]; i += 0.2) for (let j = r.r[1] + 0.1; j < r.r[3]; j += 0.2) { const q = Math.hypot(i - x, j - z) + (turn ? 0.4 : 0); if (best && q >= best[0]) continue; Object.assign(o, { x: i, z: j, r: turn }); if (rest(o, true) && !clash(id)) best = [q, i, j, turn]; }
+    Object.assign(o, best ? { x: best[1], z: best[2], r: best[3] } : { x, z, r: 0 }); if (isSmall(o)) rest(o, !!best);
   }
   function remove(id) { const n = items[id].n; delete items[id]; delete pend[id]; flush(); api.save({ [id]: START[id] ? 'x' : null }); sync(); if (sel === id) select(null); api.toast(`${n} deleted`, api.undo); }
 
@@ -463,7 +480,7 @@ export function mount(root, api) {
     pd.look = ruler || pref.hand || e.shiftKey; // Hand, or Shift held: only the view moves
     tweens.delete('cam'); goal = null; pd.id = e.pointerId; pd.x = pd.lx = e.clientX; pd.y = pd.ly = e.clientY; pd.moved = false; look.vy = look.vp = 0;
     const h = pd.look ? null : hitItem(e); // a mouse can grab any furniture; built-in things, and fingers, need it selected first
-    if (h && (h.id === sel || (e.pointerType === 'mouse' && (!items[h.id].b || e.altKey)))) { const y = clamp(h.y, -10, cam.position.y - 0.25), p = onPlane(y), o = items[h.id]; if (p) { drag = { id: h.id, alt: e.altKey, y, dx: o.x - p.x, dz: o.z - p.z, x: o.x, z: o.z }; e.stopImmediatePropagation(); canvas.setPointerCapture(e.pointerId); } }
+    if (h && (h.id === sel || (e.pointerType === 'mouse' && (!items[h.id].b || e.altKey)))) { const y = clamp(h.y, -10, cam.position.y - 0.25), p = onPlane(y), o = items[h.id]; if (p) { const q = { ...o }; rest(q); drag = { id: h.id, grab: y - baseOf(o) - o.y * INCH, drops: isSmall(o) && Math.abs(q.y - o.y) < 0.5, was: o.y, alt: e.altKey, y, dx: o.x - p.x, dz: o.z - p.z, x: o.x, z: o.z }; e.stopImmediatePropagation(); canvas.setPointerCapture(e.pointerId); } }
     else if (pref.mode === 'walk') canvas.setPointerCapture(e.pointerId);
   }
   canvas.addEventListener('pointermove', (e) => {
@@ -474,7 +491,7 @@ export function mount(root, api) {
     pd.moved = true;
     if (rule) { ruleTo(e); invalidate(); return; }
     if (drag?.alt && Object.keys(items).length < 250) { const id = newId(); items[id] = { ...items[drag.id], b: 0, k: 1 }; Object.assign(drag, { id, alt: false }); sync(); } // the copy moves, the original stays
-    if (drag) { if (drag.id !== sel) select(drag.id); aim(e); const p = onPlane(drag.y), o = items[drag.id]; if (!p || !o || p.distanceTo(cam.position) > 45) return; o.x = clamp(p.x + drag.dx, -5, 5); o.z = clamp(p.z + drag.dz, -14, 14); snap(o); place(sel); if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); }
+    if (drag) { if (drag.id !== sel) select(drag.id); aim(e); const p = onPlane(drag.y), o = items[drag.id]; if (!p || !o || p.distanceTo(cam.position) > 45) return; if (drag.drops) { if (!land(o, baseOf(o), drag.grab, drag.dx, drag.dz)) return; } else { o.x = clamp(p.x + drag.dx, -5, 5); o.z = clamp(p.z + drag.dz, -14, 14); } snap(o); place(sel); if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); }
     else if (pref.mode === 'walk') { const k = 0.0042 * (cam.fov / 68); look.vy = (e.clientX - pd.lx) * k; look.vp = (e.clientY - pd.ly) * k; look.yaw += look.vy; look.pitch = clamp(look.pitch + look.vp, -1.3, 1.3); invalidate(); }
     pd.lx = e.clientX; pd.ly = e.clientY; pd.t = performance.now();
   });
@@ -483,7 +500,7 @@ export function mount(root, api) {
     if (e.pointerId !== pd.id) return; pd.id = null;
     if (rule) { const m = rule; rule = null; if (pd.moved && e.type === 'pointerup' && m.b && m.a.distanceTo(m.b) > 0.02) rules = [...rules, m].slice(-12); tools(); return; }
     if (performance.now() - (pd.t || 0) > 60) look.vy = look.vp = 0;
-    if (drag) { const d = drag; drag = null; if (pd.moved && items[d.id]) { redrawShadow(); later(d.id); flush(); } else if (items[d.id]) { Object.assign(items[d.id], { x: d.x, z: d.z }); if (e.type === 'pointerup') select(d.id); } invalidate(); return; }
+    if (drag) { const d = drag; drag = null; if (pd.moved && items[d.id]) { redrawShadow(); later(d.id); flush(); } else if (items[d.id]) { Object.assign(items[d.id], { x: d.x, z: d.z, y: d.was }); if (e.type === 'pointerup') select(d.id); } invalidate(); return; }
     if (pd.moved || e.type === 'pointercancel' || ruler) { invalidate(); return; }
     const h = pd.look ? null : hitItem(e); if (h) { select(h.id); return; }
     if (pref.mode === 'walk') { const p = onPlane(baseY(cam.position.z)); if (p && ray.ray.direction.y < -0.05) goal = { x: p.x, z: p.z }; }
@@ -562,10 +579,12 @@ export function mount(root, api) {
     return Object.entries(items).filter(([, o]) => wanted(catOf(o), o.n, roomOf(o), catOf(o))).sort(by[pref.sort] || by.room).map(([id, o]) => `<div class="h3-row${shown(o) ? '' : ' off'}"><button type="button" class="h3-pick" data-id="${esc(id)}"><i style="background:${esc(o.c)}"></i><span><b>${esc(o.n)}</b><small>${esc(roomOf(o))} · ${o.w}″ × ${o.d}″</small></span></button>`
       + (o.b ? '' : `<button type="button" class="h3-keep${o.k ? ' on' : ''}" data-keep="${esc(id)}" aria-pressed="${!!o.k}" aria-label="Keep ${esc(o.n)} when empty" title="Keep when empty">${PIN}</button>`) + '</div>');
   }
-  const cards = () => (pref.cat === 'Here now' ? [] : ALL.map((t, i) => (wanted(t.cat, t.n, t.cat, LOOKS[t.s] || '') ? `<button type="button" class="h3-card" data-t="${i}" title="Click to add, or drag into the room"><span class="h3-pic"></span><b>${esc(t.n)}</b><small>${t.w}″ × ${t.d}″</small></button>` : '')).filter(Boolean));
+  let soldI = -1; // a TV or projector screen typed by its advertised size, like "65 in tv"
+  const soldAt = (q) => { const n = ({ tv: 'TV ', screen: 'Projector screen ', tvstandup: 'Monitor ' })[q.s] + q.n + '"'; let i = ALL.findIndex((t) => t.n === n); if (i < 0) i = ALL.push({ n, s: q.s, w: q.w, d: q.d, h: q.h, c: q.s === 'screen' ? '#f4f4f1' : '#111111', y: q.s === 'tvstandup' ? 0 : Math.max(0, Math.round(58 - q.h / 2)), cat: 'Decor', made: 1 }) - 1; return i; };
+  const cards = () => (pref.cat === 'Here now' ? [] : ALL.map((t, i) => ((soldI >= 0 ? i === soldI : !t.made && wanted(t.cat, t.n, t.cat, LOOKS[t.s] || '')) ? `<button type="button" class="h3-card" data-t="${i}" title="Click to add, or drag into the room"><span class="h3-pic"></span><b>${esc(t.n)}</b><small>${t.w}″ × ${t.d}″</small></button>` : '')).filter(Boolean));
   function section(key, title, n, html) { const shut = !!pref.shut[key] && !query; return `<section class="h3-sec${shut ? ' shut' : ''}"><button type="button" class="h3-sh" data-shut="${key}" aria-expanded="${!shut}">${I('<path d="m6 9 6 6 6-6"/>', 16)}<span>${title} · ${n}</span></button><div class="h3-fold"><div>${html}</div></div></section>`; }
   function results(fade = true) { // what's in the apartment, then what can be added, both narrowed by the same search and filter
-    const el = body.querySelector('.h3-results'); if (!el) return; const a = pref.cat === 'To add' ? [] : rows(), b = cards();
+    const el = body.querySelector('.h3-results'); if (!el) return; const q = readSold(query); soldI = q ? soldAt(q) : -1; const a = pref.cat === 'To add' || q ? [] : rows(), b = cards();
     el.innerHTML = (a.length ? section('here', 'In the apartment', a.length, `<div class="h3-sort" role="group" aria-label="Sort">${[['room', 'Room'], ['name', 'Name'], ['size', 'Size']].map(([k, t]) => `<button type="button" data-sort="${k}" class="${pref.sort === k ? 'on' : ''}">${t}</button>`).join('')}</div>${a.join('')}`) : '')
       + (b.length ? section('add', 'Add', b.length, `<div class="h3-cards">${b.join('')}</div>`) : '') || '<p class="h3-none">Nothing matches. Use “My size or link” to add your own.</p>';
     body.querySelectorAll('.h3-cats button').forEach((c) => { const on = c.dataset.cat === pref.cat; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
@@ -583,11 +602,13 @@ export function mount(root, api) {
   body.addEventListener('scroll', () => { if (panel.dataset.view === 'list') listTop = body.scrollTop; }, { passive: true });
   const field = (k, label, v, extra = '') => `<label><span>${label}</span><input data-f="${k}" inputmode="text" autocomplete="off" value="${esc(v)}" ${extra}></label>`;
   const inch = (v) => `${rnd(v, 4)}″`, posX = (o) => inch(Math.round(((o.x - X0) / INCH) * 4) / 4), posZ = (o) => inch(Math.round(((o.z - Z0) / INCH) * 4) / 4);
+  const SOLD = new Set(['tv', 'screen', 'tvstandup']);
   function showEdit(dir = 1) {
     $('.h3-hint').classList.remove('on');
     const o = items[sel]; panel.dataset.view = 'edit';
     swap(`<div class="h3-head"><button type="button" class="btn icon" data-act="done" aria-label="Back to all objects">${I('<path d="m15 18-6-6 6-6"/>')}</button><input class="h3-name" data-f="n" value="${esc(o.n)}" maxlength="60" aria-label="Name"></div>
       <div class="h3-fit" role="status"></div>
+      ${SOLD.has(o.s) && !o.m && !(o.s === 'tvstandup' && o.w / o.h > 1.7) ? `<h3>Screen size, as sold</h3><div class="h3-grid">${field('sold', 'Diagonal', inch(soldAs(o)))}</div>` : ''}
       <h3>Size</h3><div class="h3-grid">${field('w', 'Width', inch(o.w))}${field('d', 'Depth', inch(o.d))}${field('h', 'Height', inch(o.h))}</div>
       <h3>Position</h3><div class="h3-grid">${field('x', 'X · across', posX(o))}${field('y', 'Y · off floor', inch(o.y))}${field('z', 'Z · along', posZ(o))}</div>
       <h3>Turn</h3><div class="h3-turn"><button type="button" class="btn" data-turn="-15" aria-label="Turn left 15 degrees">${I('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/>')}</button><button type="button" class="btn" data-turn="90">90°</button><button type="button" class="btn" data-turn="15" aria-label="Turn right 15 degrees">${I('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>')}</button>${(o.s === 'sectional' || o.s === 'ldesk') && !o.m ? '<button type="button" class="btn" data-act="flip">Flip</button>' : ''}</div>
@@ -597,7 +618,7 @@ export function mount(root, api) {
       <div class="h3-acts"><button type="button" class="btn" data-act="copy">Duplicate</button><button type="button" class="btn danger" data-act="del">Delete</button></div>`, dir);
     outline();
   }
-  function fields() { const o = sel && items[sel]; if (!o || panel.dataset.view !== 'edit') return; for (const [k, v] of [['w', inch(o.w)], ['d', inch(o.d)], ['h', inch(o.h)], ['x', posX(o)], ['y', inch(o.y)], ['z', posZ(o)]]) { const i = body.querySelector(`[data-f="${k}"]`); if (i && i !== document.activeElement) i.value = v; } }
+  function fields() { const o = sel && items[sel]; if (!o || panel.dataset.view !== 'edit') return; for (const [k, v] of [['sold', inch(soldAs(o))], ['w', inch(o.w)], ['d', inch(o.d)], ['h', inch(o.h)], ['x', posX(o)], ['y', inch(o.y)], ['z', posZ(o)]]) { const i = body.querySelector(`[data-f="${k}"]`); if (i && i !== document.activeElement) i.value = v; } }
   function select(id) { if (id === sel && (id === null) === (panel.dataset.view !== 'edit')) return; const was = sel; sel = id; held(); if (id) { showEdit(); if (small.matches) sheet(true); } else if (was && panel.dataset.view === 'edit') { showList(); if (small.matches) sheet(false); } outline(); }
   let clip = null; // Ctrl/Cmd+C, then V as many times as you like
   function copy() { const o = items[sel]; if (o) add({ ...o, b: 0 }); }
@@ -626,14 +647,14 @@ export function mount(root, api) {
       const { t, id } = hold.el.dataset; if (t && Object.keys(items).length >= 250) { hold = null; return; }
       if (id && !shown(items[id])) setFull(true);
       const ghost = document.createElement('div'); ghost.className = 'h3-ghost'; ghost.textContent = t ? ALL[+t].n : items[id].n; document.body.append(ghost); document.body.classList.add('h3-carry');
-      carry = { id: id || newId(), t: t && ALL[+t], was: id && { x: items[id].x, z: items[id].z }, ghost };
+      carry = { id: id || newId(), t: t && ALL[+t], was: id && { x: items[id].x, y: items[id].y, z: items[id].z }, ghost };
     }
     carry.ghost.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 10}px)`;
     const b = canvas.getBoundingClientRect(), over = e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom; carry.ghost.classList.toggle('in', over); carry.over = false;
     if (!over) { putBack(); return; }
     aim(e); let p = onPlane(0); if (p && p.z < BACK - 0.06) p = onPlane(YARD); if (!p || p.distanceTo(cam.position) > 60) return;
     if (!items[carry.id]) { items[carry.id] = { b: 0, f: 0, u: '', m: '', r: 0, ...tpl(carry.t), k: 1, x: p.x, z: p.z }; sync(); }
-    carry.over = true; const o = items[carry.id]; o.x = clamp(p.x, -5, 5); o.z = clamp(p.z, -14, 14); snap(o); place(carry.id); redrawShadow();
+    carry.over = true; const o = items[carry.id]; if (!isSmall(o) || !land(o, p.y)) { o.x = clamp(p.x, -5, 5); o.z = clamp(p.z, -14, 14); } snap(o); place(carry.id); redrawShadow();
   });
   function putBack() { const o = items[carry.id]; if (!o) return; if (carry.was) { Object.assign(o, carry.was); place(carry.id); redrawShadow(); } else { delete items[carry.id]; sync(); } }
   const drop = (ok) => { hold = null; if (!carry) return; const c = carry; if (!ok || !c.over) putBack(); carry = null; dropped = performance.now(); c.ghost.remove(); document.body.classList.remove('h3-carry'); if (ok && c.over) { later(c.id); flush(); select(c.id); } };
@@ -644,7 +665,7 @@ export function mount(root, api) {
     swap(`<div class="h3-head"><button type="button" class="btn icon" data-act="back" aria-label="Back to all objects">${I('<path d="m15 18-6-6 6-6"/>')}</button><h2>Your own object</h2></div><form class="h3-form" novalidate>
       <label class="wide"><span>Product link (optional)</span><span class="h3-url"><input name="u" type="url" placeholder="https://…" autocomplete="off"><button type="button" class="btn" data-act="lookup">Look up</button></span></label>
       <label class="wide"><span>Or paste the size from the page</span><input name="p" autocomplete="off" placeholder="84&quot;W x 38&quot;D x 33&quot;H"></label><p class="h3-msg" role="status"></p>
-      <label class="wide"><span>Name</span><input name="n" maxlength="60" autocomplete="off" placeholder="My couch"></label>
+      <label class="wide"><span>Name</span><input name="n" maxlength="60" autocomplete="off" placeholder="My couch, or 65 in TV"></label>
       <label class="wide"><span>Looks like</span><select name="s">${Object.entries(LOOKS).map(([k, t]) => `<option value="${k}"${k === 'box' ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       <div class="h3-grid"><label><span>Width</span><input name="w" autocomplete="off" placeholder="84″"></label><label><span>Depth</span><input name="d" autocomplete="off" placeholder="38″"></label><label><span>Height</span><input name="h" autocomplete="off" placeholder="33″"></label></div>
       <p class="h3-tip">Inches, or type 7'2" or 210 cm.</p><label class="h3-crow"><span>Color</span><input name="c" type="color" value="#8c8f86"></label><button class="btn primary" type="submit">Add to the room</button></form>`);
@@ -699,12 +720,14 @@ export function mount(root, api) {
     if (!k || !o) return;
     if (k === 'n') { change(sel, { n: e.target.value.trim().slice(0, 60) || o.n }); return; }
     const neg = /^\s*-/.test(e.target.value), v = parseLen(e.target.value.replace(/^\s*-/, '')); e.target.blur();
-    if (v != null) change(sel, k === 'x' ? { x: clamp(X0 + (neg ? -v : v) * INCH, -5, 5) } : k === 'z' ? { z: clamp(Z0 + (neg ? -v : v) * INCH, -14, 14) } : k === 'y' ? { y: clamp(neg ? 0 : v, 0, 200) } : { [k]: clamp(v, 0.5, 400) });
+    if (v != null && k === 'sold') { const q = clamp(v, 15, 300), name = /^(TV|Projector screen|Monitor)( [\d.]+")?$/.exec(o.n); change(sel, { ...soldDims(q, o.s), d: o.d, ...(name ? { n: name[1] + ' ' + q + '"' } : {}) }); if (name) body.querySelector('.h3-name').value = o.n; }
+    else if (v != null) change(sel, k === 'x' ? { x: clamp(X0 + (neg ? -v : v) * INCH, -5, 5) } : k === 'z' ? { z: clamp(Z0 + (neg ? -v : v) * INCH, -14, 14) } : k === 'y' ? { y: clamp(neg ? 0 : v, 0, 200) } : { [k]: clamp(v, 0.5, 400) });
     fields();
   });
   body.addEventListener('input', (e) => {
     if (e.target.classList.contains('h3-find')) { query = e.target.value.trim(); results(false); return; }
-    if (e.target.closest('.h3-any') && sel) change(sel, { c: e.target.value }); if (e.target.name === 'p') { const f = e.target.form, s = parseSize(e.target.value, f.s.value); if (s) { fill(s); say(s.sure ? 'Got it. Check the numbers, then add.' : 'Read as width × depth × height. Check the numbers.'); } } });
+    if (e.target.closest('.h3-any') && sel) change(sel, { c: e.target.value }); if (e.target.name === 'n' || e.target.name === 'p') { const f = e.target.form, q = readSold(e.target.value); if (q) { f.s.value = q.s; fill(q); say('Sold as ' + q.n + '″: really ' + q.w + '″ wide and ' + q.h + '″ tall.'); return; } }
+    if (e.target.name === 'p') { const f = e.target.form, s = parseSize(e.target.value, f.s.value); if (s) { fill(s); say(s.sure ? 'Got it. Check the numbers, then add.' : 'Read as width × depth × height. Check the numbers.'); } } });
   body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset?.f) e.target.blur(); });
   body.addEventListener('submit', (e) => {
     e.preventDefault(); const f = e.target, w = parseLen(f.w.value), d = parseLen(f.d.value), h = parseLen(f.h.value) ?? GUESS_H[f.s.value];

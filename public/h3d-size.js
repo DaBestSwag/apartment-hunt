@@ -15,6 +15,15 @@ const SEP = '\\s*(?:x|,|by|/|\\||;)?\\s*';
 const unit = (u) => { u = (u || '').toLowerCase().replace('.', ''); return u.startsWith('in') ? 'in' : u === 'feet' ? 'ft' : u; };
 const key = (l) => { l = l.toLowerCase(); return l.startsWith('dia') ? 'o' : l === 'wide' ? 'w' : l === 'tall' ? 'h' : l[0]; };
 
+/* TVs and projector screens are sold by the diagonal of the picture: '65 in tv' -> 65. soldDims turns that into the real size (16:9 picture plus the frame). */
+export const soldDims = (n, s = 'tv') => { const e = s === 'screen' ? [5, 5] : s === 'tvstandup' ? [0.5, 5.4] : [0.5, 0.9]; // a monitor also stands about 4.5 inches up on its foot
+  return { w: Math.round((n * 0.8716 + e[0]) * 2) / 2, h: Math.round((n * 0.4903 + e[1]) * 2) / 2, d: s === 'tvstandup' ? 8 : 3 }; };
+export const soldAs = (o) => Math.round((o.w - (o.s === 'screen' ? 5 : 0.5)) / 0.8716);
+export function readSold(text) {
+  const t = clean(text), s = /projector|projection/i.test(t) ? 'screen' : /\btvs?\b|television/i.test(t) ? 'tv' : /\bmonitors?\b/i.test(t) && !/wide|stand|arm|mount|desk/i.test(t) ? 'tvstandup' : ''; if (!s) return null;
+  const n = +(t.match(/(?:^|[^\d.])(\d{2,3}(?:\.\d)?)(?![\d.])/) || [])[1]; return n >= 15 && n <= (s === 'tv' ? 120 : 300) ? { n, s, ...soldDims(n, s) } : null;
+}
+
 /* parseSize('84"W x 38"D x 33"H') -> { w, d, h, sure } in inches, or null. type helps with "length" (a bed is long front to back, a table side to side). */
 export function parseSize(text, type = '') {
   const all = clean(text), from = all.search(/overall (?:product )?dimensions|product dimensions|assembled (?:product )?dimensions|\boverall\b/i);
@@ -84,9 +93,9 @@ export function parseLen(v) {
 /* What a product probably is, from its name -> a template shape in h3d-furniture.js */
 export function guessShape(name) {
   const n = String(name || '').toLowerCase();
-  const rules = [[/sectional|chaise|l-shaped sofa/, 'sectional'], [/ottoman|pouf/, 'ottoman'], [/sofa|couch|loveseat|futon|settee/, 'sofa'], [/night ?stand|bedside/, 'nightstand'], [/bunk/, 'bunk'], [/bed ?frame|\bbed\b|mattress/, 'bed'],
+  const rules = [[/air ?fryer/, 'airfryer'], [/spice/, 'spice'], [/dish (?:drying )?rack|dish drainer/, 'dishrack'], [/(?:drying|clothes|laundry) rack|clothes ?horse|airer/, 'airer'], [/dishwasher/, 'dishwasher'], [/microwave|toaster oven/, 'microwave'], [/toaster/, 'toaster'], [/coffee (?:maker|machine)|espresso/, 'coffee'], [/kettle/, 'kettle'], [/(?:pots?|pans?|cookware)\b.*(?:set|rack)|cookware/, 'pots'], [/\bpan\b|skillet/, 'pan'], [/\bpots?\b(?!.*plant)/, 'pot'], [/trash|garbage/, 'bin'], [/keyboard/, 'keyboard'], [/laptop|macbook|chromebook/, 'laptop'], [/\bmonitor\b(?!.*(?:stand|arm|desk))/, 'tvstandup'], [/projector screen|projection screen/, 'screen'], [/basketball|hoop/, 'hoop'], [/sectional|chaise|l-shaped sofa/, 'sectional'], [/ottoman|pouf/, 'ottoman'], [/sofa|couch|loveseat|futon|settee/, 'sofa'], [/night ?stand|bedside/, 'nightstand'], [/bunk/, 'bunk'], [/bed ?frame|\bbed\b|mattress/, 'bed'],
     [/office chair|desk chair|gaming chair/, 'office'], [/armchair|arm chair|recliner|accent chair|lounge chair/, 'armchair'], [/stool/, 'stool'], [/bench/, 'bench'], [/chair/, 'chair'], [/desk/, 'desk'],
     [/tv stand|media (?:console|unit)|tv unit|sideboard|credenza/, 'dresser'], [/round.*table|table.*round/, 'round'], [/table/, 'table'], [/dresser|chest of drawers|drawer/, 'dresser'], [/wardrobe|armoire|cabinet/, 'wardrobe'],
-    [/book|shelf|shelving|shelves/, 'shelf'], [/\brug\b|carpet/, 'rug'], [/lamp/, 'lamp'], [/\btv\b|television|monitor/, 'tv'], [/plant|tree/, 'plant'], [/mirror/, 'mirror'], [/fridge|refrigerator/, 'fridge'], [/washer|dryer/, 'washer'], [/grill|bbq/, 'grill']];
+    [/book|shelf|shelving|shelves/, 'shelf'], [/\brug\b|carpet/, 'rug'], [/lamp/, 'lamp'], [/\btv\b|television/, 'tv'], [/plant|tree/, 'plant'], [/mirror/, 'mirror'], [/fridge|refrigerator/, 'fridge'], [/washer|dryer/, 'washer'], [/grill|bbq/, 'grill']];
   return (rules.find(([re]) => re.test(n)) || [0, 'box'])[1];
 }

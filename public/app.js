@@ -1656,9 +1656,14 @@ function openH3d() {
     if (prefs.view !== 'h3d') h3d.hide();
   }).catch((e) => { console.error(e); h3dP = null; el.innerHTML = '<p class="empty">The 3D view couldn\u2019t load. Check your connection, then open this tab again.</p>'; });
 }
-function showView(v, first = false) {
+const H3D_PATH = '/14-harrison-3d'; // the 3D tab's own link; every other tab lives at /
+function showView(v, first = false, fromBack = false) {
+  const path = v === 'h3d' ? H3D_PATH : '/';
+  if (!fromBack && location.pathname !== path && (v === 'h3d' || location.pathname === H3D_PATH)) history[first ? 'replaceState' : 'pushState'](null, '', path + location.search);
+  document.title = v === 'h3d' ? '14 Harrison 3D' : 'Apt.ai';
   if (v !== 'h3d') h3d?.hide();
   if (v !== 'inq') inqPeek = null;
+  if (!first && v !== 'h3d') lastTab = v;
   prefs.view = v; store.set('view', v);
   setSeg($('#tabs'), 'v', v);
   const next = $('#view-' + v), prev = shownView && shownView !== v ? $('#view-' + shownView) : null;
@@ -3315,7 +3320,10 @@ new ResizeObserver(() => document.documentElement.style.setProperty('--bar-h', $
 }
 buildFilters();
 setSeg($('#group-seg'), 'g', prefs.group);
+if (location.pathname === H3D_PATH) prefs.view = 'h3d';
 showView(prefs.view, true);
+let lastTab = prefs.view === 'h3d' ? 'map' : prefs.view; // what Back returns to from the 3D tab
+addEventListener('popstate', () => { const v = location.pathname === H3D_PATH ? 'h3d' : lastTab; if (v !== prefs.view) showView(v, false, true); });
 renderHeader();
 load();
 

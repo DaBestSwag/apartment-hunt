@@ -295,7 +295,8 @@ export default {
       }
       return json({ error: 'method' }, 405);
     }
-    const res = await env.ASSETS.fetch(req);
+    if (url.pathname === '/14-harrison-3d/') return Response.redirect(url.origin + '/14-harrison-3d' + url.search, 301); // the page's files load relative to the top folder
+    const res = await env.ASSETS.fetch(url.pathname === '/14-harrison-3d' ? new Request(new URL('/', url), req) : req); // the 3D tab's own link serves the same page
     if (!(res.headers.get('content-type') || '').includes('text/html')) return res;
     return new HTMLRewriter().on('head', { element(e) { e.append('<script src="sync.js"></script>', { html: true }); } }).transform(res);
   },
