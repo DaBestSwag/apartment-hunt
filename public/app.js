@@ -579,6 +579,7 @@ function passes(l, inq = false) { // inq: the Inquiries tab, where the Inquiry f
   const f = prefs.filters;
   return matchesQuery(l) && (!f.rooms.length || (l.rooms != null && (f.rooms[0][0] === '=' ? l.rooms === Number(f.rooms[0].slice(1)) : l.rooms >= Number(f.rooms[0]))))
     && (!f.st?.length || l.star === 'Yes') // Starred only
+    && (!f.om?.length || !isOff(l)) // On market only: hides off-market and rented places
     && (!f.pmax?.length || l.price == null || l.price <= Number(f.pmax[0])) // Max price; no price known: stays visible
     && (!f.mv.length || !l.move || l.move <= moveCut(f.mv[0])) // no date known: stays visible
     && (inq || !f.iq?.length || !!inqOf(l) === (f.iq[0] === 'yes')) // Inquiry: Not yet / Inquired
@@ -652,7 +653,7 @@ function buildFilters() {
     // Yes/no filters: one button each, tapped through any -> yes (green tick) -> no (red cross) -> any.
     + `<div class="grp" role="group" aria-label="Yes or no">${tri('yard', 'Yes,No', 'Yard')}${[['private', 'Private'], ['shared', 'Shared']].map(([value, text]) =>
       `<button type="button" class="chip-btn" data-f="ys" data-v="${value}">${text}</button>`).join('')}</div><div class="grp" role="group" aria-label="Basement and inquiry">${tri('basement', 'Yes,No', 'Basement')}${tri('iq', 'yes,no', 'Inquired')}</div>`
-    + `<div class="grp"><button type="button" class="chip-btn" data-c="maybe" data-f="st" data-v="on" title="Places you starred">★ Starred</button><button type="button" class="chip-btn" data-c="maybe" data-f="rv" data-v="on">⚠ To check</button><button type="button" class="chip-btn" data-f="rm" data-v="on">Removed</button><button type="button" class="chip-btn" data-f="dm" data-v="on">Dismissed</button></div>`
+    + `<div class="grp"><button type="button" class="chip-btn" data-c="maybe" data-f="st" data-v="on" title="Places you starred">★ Starred</button><button type="button" class="chip-btn" data-f="om" data-v="on" title="Hide places that are off the market or rented">On market</button><button type="button" class="chip-btn" data-c="maybe" data-f="rv" data-v="on">⚠ To check</button><button type="button" class="chip-btn" data-f="rm" data-v="on">Removed</button><button type="button" class="chip-btn" data-f="dm" data-v="on">Dismissed</button></div>`
     + '<div class="grp"><button type="button" class="chip-btn clearf" data-clear>Clear all</button></div>'; // always there (dimmed with nothing on), so the row never shifts
   $$('.filters').forEach((el) => { el.innerHTML = html; });
   syncFilters();
@@ -666,7 +667,7 @@ prefs.filters.rooms ||= [];
 prefs.filters.mv = (prefs.filters.mv || []).filter((v) => moveOpts().includes(v)); // a saved month that has passed drops off
 prefs.filters.iq ||= []; prefs.filters.pmax ||= []; prefs.filters.st ||= [];
 if (!Array.isArray(prefs.filters.src)) { const o = prefs.src; prefs.filters.src = o === 'mine' ? ['mine'] : o === 'bot' ? ['bot'] : o === 'all' ? ['bot', 'all'] : o === 'manny' ? ['manny'] : []; } // from the old map switch
-prefs.filters.ys ||= []; prefs.filters.pri ||= []; prefs.filters.rv ||= []; prefs.filters.rm ||= []; prefs.filters.dm ||= []; prefs.filters.nw ||= [];
+prefs.filters.ys ||= []; prefs.filters.pri ||= []; prefs.filters.rv ||= []; prefs.filters.rm ||= []; prefs.filters.dm ||= []; prefs.filters.nw ||= []; prefs.filters.om ||= [];
 const syncFilters = () => {
   $$('.filters .chip-btn[data-f]:not(.tri)').forEach((b) => {
     const exact = b.dataset.f === 'rooms' && prefs.filters.rooms[0] === '=' + b.dataset.v, on = exact || prefs.filters[b.dataset.f].includes(b.dataset.v);
