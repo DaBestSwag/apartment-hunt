@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildShape, mirrorGlass, footprint, tops, levels, seats, bodySize, stature, CATALOG, LOOKS, SHAPES, INCH } from './h3d-furniture.js';
+import { buildShape, mirrorGlass, footprint, tops, levels, seats, bodySize, stature, CATALOG, LOOKS, SHAPES, KIND, INCH } from './h3d-furniture.js';
 import { START, LOCKED } from './h3d-items.js';
 import { makeSun, moment, now as clock, dayEnds, plain } from './h3d-sun.js';
 import { parseSize, parseLen, guessShape, readSold, soldDims, soldAs } from './h3d-size.js';
@@ -351,15 +351,16 @@ export function mount(root, api) {
   const apart = (A, B) => { for (const P of [A, B]) for (let i = 0; i < 4; i++) { const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % 4], nx = z1 - z0, nz = x0 - x1, pr = (Q2) => Q2.map(([x, z]) => x * nx + z * nz), a = pr(A), b = pr(B); if (Math.max(...a) <= Math.min(...b) || Math.max(...b) <= Math.min(...a)) return true; } return false; };
   const areas = (o, g = 0.025) => { const a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return footprint(o).map(([x0, z0, x1, z1]) => { const e = Math.min(g, (x1 - x0) / 2 - 0.005, (z1 - z0) / 2 - 0.005); return [[x0 + e, z0 + e], [x1 - e, z0 + e], [x1 - e, z1 - e], [x0 + e, z1 - e]].map(([x, z]) => [o.x + x * c + z * s, o.z - x * s + z * c]); }); }; // the floor it really covers: an L is two rectangles
   const touch = (A, B) => A.some((a) => B.some((b) => !apart(a, b)));
-  const TUCK = new Set(['chair', 'foldchair', 'office', 'stool', 'bench']), TBL = new Set(['plastic', 'table', 'round', 'desk', 'standing', 'island', 'picnic', 'ldesk', 'poker', 'pingpong', 'beerpong']);
+  const TUCK = new Set(['chair', 'foldchair', 'office', 'stool', 'bench', 'barchair']), TBL = new Set(['plastic', 'table', 'round', 'desk', 'standing', 'island', 'picnic', 'ldesk', 'poker', 'pingpong', 'beerpong']);
   const rolled = (o) => o.s === 'screen' && o.f && !o.m, yOf = (o) => (rolled(o) ? o.y + o.h - 4 : o.y), hOf = (o) => (rolled(o) ? 4 : o.h);
+  const pairs = (a, b) => (a.s === 'umbrella' && TBL.has(b.s)) || (a.s === 'overtoilet' && b.s === 'toilet') || (a.s === 'showercurtain' && b.s === 'tub'); // made to go through or around each other
   function clash(id) {
     const o = items[id]; if (!o || o.h <= 1 || o.s === 'lights') return ''; // lights are only a cable: nothing bumps into them
     const y0 = baseOf(o) + yOf(o) * INCH + 0.03, y1 = y0 + hOf(o) * INCH - 0.06, A = corners(o), L = areas(o);
     if (o.s !== 'hammock' && !o.dr) for (const s of solids) if (s.y1 > y0 && s.y0 < y1 && touch(L, [[[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]]])) return 'a wall';
     for (const [k, p] of Object.entries(items)) {
-      if (k === id || !shown(p) || p.h <= 1 || p.s === 'lights' || (p.s === 'shed' && o.h + o.y < p.h * 0.84 && A.every(([x, z]) => over(p, x, z))) || (TUCK.has(o.s) && TBL.has(p.s)) || (TUCK.has(p.s) && TBL.has(o.s)) || (PERSON(o) && o.f && TBL.has(p.s)) || (PERSON(p) && p.f && TBL.has(o.s)) || on(o, p) || on(p, o)) continue;
-      const q = baseOf(p) + yOf(p) * INCH; if (q + hOf(p) * INCH > y0 && q < y1 && touch(L, areas(p))) return p.n;
+      if (k === id || !shown(p) || p.h <= 1 || p.s === 'lights' || pairs(o, p) || pairs(p, o) || (p.s === 'shed' && o.h + o.y < p.h * 0.84 && A.every(([x, z]) => over(p, x, z))) || (TUCK.has(o.s) && TBL.has(p.s)) || (TUCK.has(p.s) && TBL.has(o.s)) || (PERSON(o) && o.f && TBL.has(p.s)) || (PERSON(p) && p.f && TBL.has(o.s)) || on(o, p) || on(p, o)) continue;
+      const q = baseOf(p) + yOf(p) * INCH; const flat = WALLED.has(o.s) && WALLED.has(p.s); if (q + hOf(p) * INCH > y0 && q < y1 && touch(flat ? areas(o, 0.004) : L, areas(p, flat ? 0.004 : 0.025))) return p.n; // flat things on one wall are only an inch deep
     }
     return '';
   }
@@ -377,8 +378,8 @@ export function mount(root, api) {
     return tight;
   }
   const swingDoors = () => doorsNear(cam.position), doorNote = (id) => { const t = tight.find((q) => q.id === id); return t ? `Blocks the ${t.s.n.toLowerCase()}: ${t.deg < 15 ? 'it can’t open' : `it opens only ${t.deg}°`}` : ''; };
-  const SMALL = new Set(['papertowel', 'tissue', 'foodbox', 'shoes', 'pocket', 'colander', 'sauce', 'dishsoap', 'sponges', 'airfryer', 'crock', 'cups', 'bowl', 'bowls', 'chips', 'cereal', 'cookies', 'popcorn', 'snackjar', 'griddle', 'induction', 'dishrack', 'spice', 'spinrack', 'pots', 'pot', 'pan', 'microwave', 'toaster', 'coffee', 'kettle', 'knives', 'tvstandup', 'laptop', 'keyboard', 'projector', 'books', 'plates', 'mugs', 'folded', 'crate', 'beers', 'soundbar', 'satellite', 'ampbox']), LIGHT = new Set(['minibin', 'box', 'cylinder', 'plant', 'basket', 'hamper', 'cooler', 'bin', 'lamp', 'subwoofer']), HOLDS = new Set(['plastic', 'shoerack', 'grill', 'utensildrawer', 'airfryer', 'dishrack', 'spice', 'spinrack', 'toaster', 'subwoofer', 'partyspeaker', 'radiator', 'multigame', 'foosball', 'pool', 'pingpong', 'airhockey', 'beerpong', 'poker', 'induction', 'griddle', 'shelf', 'console', 'wire', 'upper', 'ledge', 'projstand', 'fridge', 'minifridge', 'crate', 'cooler', 'basket', 'hamper', 'books', 'folded', 'microwave', 'ottoman', 'ac', 'picnic', 'vanity', 'cylinder', 'stool', 'counter', 'sinkcounter', 'stove', 'table', 'round', 'desk', 'ldesk', 'standing', 'island', 'dresser', 'nightstand', 'wardrobe', 'cart', 'cubes', 'washer', 'dishwasher', 'box', 'bench']);
-  const WALLED = new Set(['darts', 'ledge', 'lights', 'jacket', 'hoodie', 'utensils', 'panrack', 'sconce', 'globe', 'wallmirror', 'roundmirror']), HANGS = new Set(['projector', ...WALLED]), STACKS = new Set(['washer', 'dishwasher', 'cubes', 'box', 'dresser', 'nightstand', 'cooler', 'crate', 'bench']); // bigger things that go on top of each other
+  const SMALL = new Set(['papertowel', 'tissue', 'foodbox', 'shoes', 'pocket', 'colander', 'sauce', 'dishsoap', 'sponges', 'airfryer', 'crock', 'cups', 'bowl', 'bowls', 'chips', 'cereal', 'cookies', 'popcorn', 'snackjar', 'griddle', 'induction', 'dishrack', 'spice', 'spinrack', 'pots', 'pot', 'pan', 'microwave', 'toaster', 'coffee', 'kettle', 'knives', 'tvstandup', 'laptop', 'keyboard', 'projector', 'books', 'plates', 'mugs', 'folded', 'crate', 'beers', 'soundbar', 'satellite', 'ampbox', ...KIND.small]), LIGHT = new Set([...KIND.light, 'minibin', 'box', 'cylinder', 'plant', 'basket', 'hamper', 'cooler', 'bin', 'lamp', 'subwoofer']), HOLDS = new Set([...KIND.holds, 'plastic', 'shoerack', 'grill', 'utensildrawer', 'airfryer', 'dishrack', 'spice', 'spinrack', 'toaster', 'subwoofer', 'partyspeaker', 'radiator', 'multigame', 'foosball', 'pool', 'pingpong', 'airhockey', 'beerpong', 'poker', 'induction', 'griddle', 'shelf', 'console', 'wire', 'upper', 'ledge', 'projstand', 'fridge', 'minifridge', 'crate', 'cooler', 'basket', 'hamper', 'books', 'folded', 'microwave', 'ottoman', 'ac', 'picnic', 'vanity', 'cylinder', 'stool', 'counter', 'sinkcounter', 'stove', 'table', 'round', 'desk', 'ldesk', 'standing', 'island', 'dresser', 'nightstand', 'wardrobe', 'cart', 'cubes', 'washer', 'dishwasher', 'box', 'bench']);
+  const WALLED = new Set(['darts', 'ledge', 'lights', 'jacket', 'hoodie', 'utensils', 'panrack', 'sconce', 'globe', 'wallmirror', 'roundmirror', ...KIND.wall]), HANGS = new Set(['projector', ...WALLED]), STACKS = new Set(['washer', 'dishwasher', 'cubes', 'box', 'dresser', 'nightstand', 'cooler', 'crate', 'bench', 'movingbox', 'trunk', 'keg']); // bigger things that go on top of each other
   const isSmall = (o) => !o.m && (SMALL.has(o.s) || ((o.s === 'dishwasher' || o.s === 'utensildrawer') && o.h < 24)), stows = (o) => isSmall(o) || (LIGHT.has(o.s) && o.h <= 30 && Math.max(o.w, o.d) <= 40);
   let riding = new Set(); // what is standing on the thing being dragged: not somewhere to land
   const holders = (o) => Object.values(items).filter((p) => p !== o && shown(p) && !p.m && !riding.has(p) && (stows(o) ? HOLDS.has(p.s) : STACKS.has(o.s) && STACKS.has(p.s) && p.h > 3 && o.w * o.d <= p.w * p.d * 1.15));
@@ -562,7 +563,7 @@ export function mount(root, api) {
     const Y = WALL_Y[o.s] ?? o.y; let best = null; for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = new THREE.Raycaster(new THREE.Vector3(o.x, baseOf(o) + 0.7, o.z), new THREE.Vector3(x, 0, z)), w = wallAt(q, baseOf(o) + (Y + o.h / 2) * INCH); if (w && (!best || w.far < best.far)) best = w; }
     if (best) { hang(o, best); o.y = Y; } return !!best;
   }
-  const BACKED = new Set(['shoerack', 'foldedchair', 'arcade', 'partyspeaker', 'subwoofer', 'bed', 'console', 'bunk', 'sofa', 'sectional', 'armchair', 'patiosofa', 'patiosectional', 'patiochair', 'desk', 'ldesk', 'deskset', 'standing', 'dresser', 'utensildrawer', 'wardrobe', 'shelf', 'cubes', 'tv', 'screen', 'nightstand', 'mirror', 'rack', 'wire', 'fridge', 'minifridge', 'stove', 'counter', 'washer', 'dishwasher', 'cart', 'bin', 'hamper', 'basket', ...WALLED, 'table', 'island', 'shed', 'hoop', 'grill']), SEAT = new Set(['chair', 'foldchair', 'office']), backed = (o) => BACKED.has(o.s) && !(o.s === 'table' && o.h < 24); // a coffee table belongs out in the room
+  const BACKED = new Set(['shoerack', 'foldedchair', 'arcade', 'partyspeaker', 'subwoofer', 'bed', 'console', 'bunk', 'sofa', 'sectional', 'armchair', 'patiosofa', 'patiosectional', 'patiochair', 'desk', 'ldesk', 'deskset', 'standing', 'dresser', 'utensildrawer', 'wardrobe', 'shelf', 'cubes', 'tv', 'screen', 'nightstand', 'mirror', 'rack', 'wire', 'fridge', 'minifridge', 'stove', 'counter', 'washer', 'dishwasher', 'cart', 'bin', 'hamper', 'basket', ...WALLED, ...KIND.back, 'table', 'island', 'shed', 'hoop', 'grill']), SEAT = new Set(['chair', 'foldchair', 'office', 'barchair']), backed = (o) => BACKED.has(o.s) && !(o.s === 'table' && o.h < 24); // a coffee table belongs out in the room
   function facing(o) { // which way it should face where it stands: chairs look at the table, small things sit like their desk, the rest put their back to the wall
     if (o.m || o.dr) return null;
     if (stows(o)) { const p = holders(o).find((q) => on(o, q)); if (p) return { key: 'on' + p.x + p.z, r: p.r }; if (isSmall(o)) return null; }
@@ -706,11 +707,14 @@ export function mount(root, api) {
     if (o.dr) { // a copy goes on the other side of the same door, or on a wall if something hangs there already
       const q = items[id]; if (!Object.entries(items).some(([k, p]) => k !== id && p.dr === -o.dr)) { q.dr = -o.dr; hinge(q); sync(); later(id); flush(); placed(id); return id; } hinge(q); unhook(q); o = { ...o, dr: '', du: '' }; delete o.r; q.r = 0; q.y = 38;
     }
+    if (o.s === 'overtoilet' && !('r' in o)) { // around the toilet, back to the same wall
+      const q = items[id], t = Object.values(items).find((p) => p.s === 'toilet' && shown(p)); if (t && !Object.values(items).some((p) => p !== q && p.s === 'overtoilet' && Math.hypot(p.x - t.x, p.z - t.z) < 0.6)) { const a = (t.r * Math.PI) / 180, g = ((q.d - t.d) / 2) * INCH; q.r = t.r; q.x = t.x + Math.sin(a) * g; q.z = t.z + Math.cos(a) * g; stayIn(q, true); sync(); later(id); flush(); placed(id); return id; }
+    }
     if (PERSON(o) && o.f) { const q = hostOf(o) && best(items[id], seatSpots(hostOf(o), stature(o)).filter((s) => s.f === o.f), o.x, o.z); if (q) { takeSeat(items[id], q); sync(); later(id); flush(); placed(id); return id; } rise(items[id]); } // a copy of someone sitting: next to them, or standing if it is full
     const n = !('r' in o) && !o.m && SEATS[o.n]; if (!(n && free(id, r, false, n === 1 ? [0, 0] : n === 2 ? [0, 32] : [n > 4 || o.s === 'round' ? 34 : 0, 34]))) { free(id, r, 'r' in o); if (WALLED.has(items[id].s) && !('r' in o)) toWall(items[id]); stayIn(items[id], true); }
     if (n) { withSeats(id, n); return id; } sync(); later(id); flush(); placed(id); return id;
   }
-  const OUT = new Set(['grill', 'firepit', 'hammock', 'picnic', 'lounge', 'shed', 'hoop']);
+  const OUT = new Set([...KIND.out, 'grill', 'firepit', 'hammock', 'picnic', 'lounge', 'shed', 'hoop']);
   const inRoom = (r, x, z) => x > r.r[0] && x < r.r[2] && z > r.r[1] && z < r.r[3];
   function free(id, r, keep, pad = [0, 0]) { // nearest open spot in that room, facing the way that suits it and clear of the doors; otherwise it stays in the middle and says what it overlaps
     const o = items[id], x = o.x, z = o.z, r0 = o.r, back = !keep && !pad[0] && (backed(o) || SEAT.has(o.s)) && !o.m; let best = null; o.w += pad[0]; o.d += pad[1];
@@ -1353,7 +1357,7 @@ export function mount(root, api) {
       <label class="wide"><span>Product link (optional)</span><span class="h3-url"><input name="u" type="url" placeholder="https://…" autocomplete="off"><button type="button" class="btn" data-act="lookup">Look up</button></span></label>
       <label class="wide"><span>Or paste the size from the page</span><input name="p" autocomplete="off" placeholder="84&quot;W x 38&quot;D x 33&quot;H"></label><p class="h3-msg" role="status"></p><div class="h3-got"></div>
       <label class="wide"><span>Name</span><input name="n" maxlength="60" autocomplete="off" placeholder="My couch, or 65 in TV"></label>
-      <label class="wide"><span>Looks like</span><select name="s">${Object.entries(LOOKS).map(([k, t]) => `<option value="${k}"${k === 'box' ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="wide"><span>Looks like</span><select name="s">${Object.entries(LOOKS).sort((a, b) => a[1].localeCompare(b[1])).map(([k, t]) => `<option value="${k}"${k === 'box' ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       <div class="h3-grid"><label><span>Width</span><input name="w" autocomplete="off" placeholder="84″"></label><label><span>Depth</span><input name="d" autocomplete="off" placeholder="38″"></label><label><span>Height</span><input name="h" autocomplete="off" placeholder="33″"></label></div>
       <p class="h3-tip">Inches, or type 7'2" or 210 cm.</p><label class="h3-crow"><span>Color</span><input name="c" type="color" value="#8c8f86"></label><button class="btn primary" type="submit">Add to the room</button></form>`);
     got = []; showGot(); const f = body.querySelector('form'); f.c.addEventListener('input', () => { f.dataset.hue = '1'; }); for (const [k, v] of Object.entries(pre)) if (f[k]) f[k].value = v;
@@ -1471,7 +1475,7 @@ export function mount(root, api) {
     e.preventDefault(); const f = e.target, w = parseLen(f.w.value), d = parseLen(f.d.value), h = parseLen(f.h.value) ?? (f.s.value === 'ledge' ? 1.5 : GUESS_H[f.s.value]);
     if (!w || !d || !h) { say(`Fill in the ${[!w && 'width', !d && 'depth', !h && 'height'].filter(Boolean).join(' and ')} first`, true); return; }
     const u = f.u.value.trim().replace(/^http:/i, 'https:');
-    add({ n: f.n.value.trim() || LOOKS[f.s.value].replace(/ \(.*/, ''), s: f.s.value, w: clamp(w, 0.5, 400), d: clamp(d, 0.5, 400), h: clamp(h, 0.5, 400), c: f.c.value, u: /^https:\/\/\S+$/.test(u) ? u : '', i: got.join(' '), y: { tv: 42, ledge: 54, jacket: 38, hoodie: 38, lights: 62, wallmirror: 42, roundmirror: 46 }[f.s.value] || 0 });
+    add({ n: f.n.value.trim() || LOOKS[f.s.value].replace(/ \(.*/, ''), s: f.s.value, w: clamp(w, 0.5, 400), d: clamp(d, 0.5, 400), h: clamp(h, 0.5, 400), c: f.c.value, u: /^https:\/\/\S+$/.test(u) ? u : '', i: got.join(' '), y: { tv: 42, ledge: 54, jacket: 38, hoodie: 38, lights: 62, wallmirror: 42, roundmirror: 46 }[f.s.value] ?? (ALL.find((t) => t.s === f.s.value)?.y || 0) });
   });
   // phone: the panel is a bottom sheet you can flick up or down
   let grabbed = false;

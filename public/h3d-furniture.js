@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import * as MORE from './h3d-objects.js'; // bathroom, cleaning, tech, fitness, pets and other small things
 
 export const INCH = 0.0254;
 const col = new THREE.Color();
@@ -69,6 +70,7 @@ const consoleShelf = (h) => [h * 0.56, h - 0.028];
 /* Where things can stand on a piece, seen from above: all of it, except a grill, which has a shelf on each side of the hood. */
 export function tops(o) { if (o.s !== 'grill') return footprint(o); const w = (o.w * INCH) / 2, d = o.d * INCH * 0.4, b = w * 0.52; return [[-w, -d, -b, d], [b, -d, w, d]]; }
 export function levels(o) {
+  if (Object.hasOwn(MORE.LEVELS, o.s)) return MORE.LEVELS[o.s](o.h * INCH).map(([y, gap, inside]) => [y / INCH, gap / INCH, inside]);
   const h = o.h * INCH, up = (l) => l.map(([y, gap]) => [y / INCH, gap / INCH, true]), top = [[o.h, 1e3, false]];
   switch (o.s) {
     case 'shelf': { const n = nShelf(h), g = (h - SHELF_T) / n; return [...up(Array.from({ length: n }, (_, i) => [i * g + SHELF_T, g - SHELF_T])), ...top]; }
@@ -574,6 +576,11 @@ export function seats(o, tall = 70) {
   switch (o.s) {
     case 'chair': put(0, -d / 2 + 0.035, Math.min(0.46, h * 0.53) + 0.025); break;
     case 'foldchair': put(0, -d / 2 + 0.07, h * 0.56 + 0.01); break;
+    case 'barchair': put(0, -d / 2 + 0.06, h * 0.68 + 0.055); break;
+    case 'campchair': put(0, -d * 0.36, h * 0.46 + 0.015); break;
+    case 'adirondack': put(0, -d * 0.16, h * 0.33 + 0.01); break;
+    case 'beanbag': put(0, -d * 0.12, h * 0.66); break;
+    case 'hottub': put(0, -d / 2 + 0.3, h * 0.3, 0, 3); put(0, d / 2 - 0.3, h * 0.3, 180, 3); break;
     case 'office': put(0, -d * 0.36 + 0.04, Math.min(0.48, h * 0.48) + 0.04); break;
     case 'deskset': { const cd = Math.min(0.62, d * 0.55); put(-w * 0.1, d / 2 - cd / 2 + cd * 0.36 - 0.04, Math.min(0.48, h * 0.48) + 0.04, 180); break; }
     case 'stool': put(0, -0.13, h); break;
@@ -605,6 +612,7 @@ export function seats(o, tall = 70) {
 export function footprint(o) {
   const w = o.w * INCH, d = o.d * INCH, a = w / 2, b = d / 2, s = o.f ? -1 : 1, L = (t, side, cw) => [[-a, -b, a, -b + t], side > 0 ? [a - cw, -b, a, b] : [-a, -b, -a + cw, b]];
   if (o.m) return [[-a, -b, a, b]];
+  if (Object.hasOwn(MORE.FOOT, o.s)) { const [x, z] = MORE.FOOT[o.s](); return [[-Math.min(a, x / 2), -Math.min(b, z / 2), Math.min(a, x / 2), Math.min(b, z / 2)]]; }
   if (o.s === 'sectional' || o.s === 'patiosectional') return L(Math.min(d, 0.95), s, Math.min(0.95, w * 0.4));
   if (o.s === 'ldesk') { const t = Math.min(0.6, d * 0.5, w * 0.45); return L(t, -s, t); }
   return [[-a, -b, a, b]];
@@ -612,7 +620,9 @@ export function footprint(o) {
 export function buildShape(shape, wIn, hIn, dIn, color, flip) {
   const p = painter();
   (Object.hasOwn(SHAPES, shape) ? SHAPES[shape] : SHAPES.box)(p, wIn * INCH, hIn * INCH, dIn * INCH, color, flip);
-  return p.done();
+  const g = p.done(); if (!Object.hasOwn(MORE.SHAPES, shape)) return g;
+  g.computeBoundingBox(); const { min: a, max: b } = g.boundingBox, k = [wIn, hIn, dIn].map((v, i) => (v * INCH) / Math.max(1e-4, b.getComponent(i) - a.getComponent(i))); // stretched the last bit, so it is exactly the size it says
+  return g.translate(-(a.x + b.x) / 2, -a.y, -(a.z + b.z) / 2).scale(...k);
 }
 
 /* name, shape, w, d, h (inches), colour, height off the floor */
@@ -635,3 +645,6 @@ export const CATALOG = {
 };
 export const LOOKS = { bed: 'Bed', sofa: 'Couch', sectional: 'Sectional', armchair: 'Armchair', ottoman: 'Ottoman', chair: 'Chair', office: 'Desk chair', stool: 'Stool', bench: 'Bench', table: 'Table', round: 'Round table', desk: 'Desk', ldesk: 'L-shaped desk', deskset: 'Desk with chair', standing: 'Standing desk', dresser: 'Drawers', console: 'TV console', nightstand: 'Nightstand', wardrobe: 'Cabinet with doors', shelf: 'Bookshelf', cubes: 'Cube shelf', wire: 'Metal shelf', tv: 'TV', rug: 'Rug', lamp: 'Lamp', plant: 'Plant', mirror: 'Mirror', wallmirror: 'Wall mirror', roundmirror: 'Round wall mirror', fridge: 'Fridge', minifridge: 'Mini fridge', washer: 'Washer / dryer', grill: 'Grill', airfryer: 'Air fryer', induction: 'Induction cooktop', griddle: 'Flat top griddle', dishrack: 'Dish rack', spinrack: 'Rotary spice rack', airer: 'Clothes drying rack', ledge: 'Wall shelf (floating)', lights: 'String lights', jacket: 'Jacket', hoodie: 'Hoodie', projector: 'Projector', projstand: 'Projector stand', cooler: 'Cooler', beers: 'Cans of beer', shoerack: 'Shoe rack', shoes: 'Shoes', pocket: 'Keys, wallet, phone', books: 'Books', plates: 'Plates', mugs: 'Mugs', cups: 'Cups', colander: 'Colander', papertowel: 'Paper towels', tissue: 'Tissue box', patiosofa: 'Outdoor sofa', patiosectional: 'Outdoor sectional', patiochair: 'Outdoor armchair', plastic: 'Plastic table', foodbox: 'Tupperware', sauce: 'Sauce jars', dishsoap: 'Dish soap', sponges: 'Sponges', utensildrawer: 'Utensil drawer', crock: 'Jar of spatulas and utensils', bowl: 'Bowl', bowls: 'Bowls', chips: 'Chips snack', cereal: 'Cereal or snack box', cookies: 'Cookies snack', popcorn: 'Popcorn snack', snackjar: 'Snack jar', folded: 'Folded clothes', crate: 'Storage bin', basket: 'Laundry basket', hamper: 'Laundry hamper', spice: 'Spice rack', pots: 'Pots and pans', pot: 'Pot', pan: 'Pan', panrack: 'Hanging pans', utensils: 'Hanging utensils', sconce: 'Wall sconce', globe: 'Globe wall light', dishwasher: 'Dishwasher', microwave: 'Microwave', toaster: 'Toaster', coffee: 'Coffee maker', kettle: 'Kettle', knives: 'Knife block', bin: 'Trash can', minibin: 'Mini trash can', screen: 'Projector screen', tvstandup: 'Monitor', laptop: 'Laptop', keyboard: 'Keyboard', hoop: 'Basketball hoop', cylinder: 'Cylinder', bunk: 'Bunk bed', foldchair: 'Folding chair', foldedchair: 'Folding chair, folded', chairstack: 'Stack of folding chairs, folded', multigame: 'Multi game table', foosball: 'Foosball table', pool: 'Pool table', pingpong: 'Ping pong table', airhockey: 'Air hockey table', beerpong: 'Beer pong table', poker: 'Poker table', darts: 'Dartboard', arcade: 'Arcade machine', partyspeaker: 'Party speaker', soundbar: 'Soundbar', subwoofer: 'Subwoofer', satellite: 'Small speaker', ampbox: 'Amp box', box: 'Plain box' };
 export { WHITE };
+Object.assign(SHAPES, MORE.SHAPES); for (const [k, n] of Object.entries(MORE.LOOKS)) LOOKS[k] ??= n;
+{ const last = CATALOG.Other; delete CATALOG.Other; for (const [k, l] of Object.entries(MORE.CATALOG)) (CATALOG[k] ||= []).push(...l); CATALOG.Other = last; }
+export const KIND = MORE.KIND;

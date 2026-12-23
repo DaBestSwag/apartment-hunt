@@ -18,12 +18,14 @@ const STEPS = [['found', 'Found'], ['pick', 'Picked'], ['sent', 'Messaged'], ['r
 const KINDS = [ // in this order; the first whose shapes hold the object
   ['Couches', 'sofa sectional armchair ottoman patiosofa patiosectional patiochair lounge'],
   ['Tables and counters', 'table round plastic island desk ldesk deskset standing counter picnic'],
-  ['Chairs', 'chair foldchair foldedchair chairstack office stool bench'],
-  ['Beds and storage', 'bed bunk dresser wardrobe shelf cubes wire console shoerack rack nightstand cart ledge'],
-  ['TV and games', 'tv foosball pool pingpong beerpong poker airhockey multigame arcade darts hoop'],
-  ['Outdoor', 'grill firepit hammock cooler'],
-  ['Electronics and appliances', 'tvstandup screen laptop keyboard soundbar subwoofer satellite partyspeaker projector projstand microwave airfryer minifridge fridge dishwasher induction griddle washer ac'],
-  ['Lights and decor', 'lamp sconce globe rug roundrug plant mirror wallmirror roundmirror'],
+  ['Chairs', 'chair foldchair foldedchair chairstack office stool bench barchair beanbag cushion campchair adirondack'],
+  ['Beds and storage', 'bed bunk dresser wardrobe shelf cubes wire console shoerack rack nightstand cart ledge trunk filecab safe coattree overtoilet suitcase'],
+  ['TV and games', 'tv foosball pool pingpong beerpong poker airhockey multigame arcade darts hoop cornhole blocktower keg'],
+  ['Outdoor', 'grill firepit hammock cooler umbrella patioheater planterbox hottub torch propane wheelie hosereel'],
+  ['Electronics and appliances', 'tvstandup screen laptop keyboard soundbar subwoofer satellite partyspeaker projector projstand microwave airfryer minifridge fridge dishwasher induction griddle washer ac boxfan towerfan standfan heater windowac purifier dehumidifier humidifier watercooler gameconsole gamepad pc router printer powerstrip headphones turntable micstand guitar guitaramp piano tripod softbox blender standmixer ricecooker multicooker toasteroven icemaker'],
+  ['Lights and decor', 'lamp sconce globe rug roundrug plant mirror wallmirror roundmirror tablelamp desklamp frame gallery clock alarmclock curtains blinds vase candles whiteboard pegboard neon partylight'],
+  ['Fitness and bikes', 'dumbbells dbrack kettlebell yogaroll weightbench exbike treadmill punchbag bicycle skateboard'],
+  ['Bathroom and cleaning', 'tproll tpstand plunger toiletbrush towelbar towels brushcup toiletries soappump medcabinet scale showercurtain stickvac robovac broom mopbucket detergent spray ironing stepladder extinguisher toolbox movingbox bin minibin hamper basket airer'],
 ];
 /* What counts as the same kind of thing when looking for listings: one group in Inquiry each. The first test that fits wins; anything else is its own group. */
 const CATS = [
