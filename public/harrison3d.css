@@ -197,3 +197,14 @@ body.viewonly .h3 { grid-template-columns: minmax(0, 1fr); height: calc(100vh - 
 .h3-yt { display: block; } .h3-yt span { display: block; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
 .h3-yt input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 12px; font-size: 16px; }
 .h3-turn[hidden] { display: none; } .h3-pose + .h3-turn { margin-top: 8px; }
+/* Walk: look only, the panel and the edit buttons are away */
+body.h3dmode.h3walk .histbar, .h3.walking .h3-panel, .h3.walking .h3-fold-tab, .h3.walking [data-tool="select"], .h3.walking [data-tool="hand"], .h3.walking [data-tool="lamps"] { display: none; }
+.h3.walking { grid-template-columns: minmax(0, 1fr) 0px; column-gap: 0; }
+@media (max-width: 860px) { .h3.walking .h3-rooms { bottom: env(safe-area-inset-bottom); } .h3.walking .h3-sunbox { bottom: calc(68px + env(safe-area-inset-bottom)); } }
+/* The little person you drag onto the floor */
+.h3-peg { position: absolute; z-index: 3; right: 12px; bottom: 64px; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--card) 86%, transparent); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); box-shadow: 0 2px 12px rgba(0,0,0,.18); color: #f0a020; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .14s var(--ease); }
+.h3-peg b { display: grid; pointer-events: none; transition: transform .32s var(--ease); } .h3-peg:active { transform: scale(.96); }
+.h3-peg.held { z-index: 20; transform: none; -webkit-backdrop-filter: none; backdrop-filter: none; } .h3-peg.held b { transition: none; filter: drop-shadow(0 6px 6px rgba(0,0,0,.35)); } .h3-peg.no b { opacity: .5; }
+@media (max-width: 860px) { .h3-peg { bottom: calc(126px + env(safe-area-inset-bottom)); } .h3.walking .h3-peg { bottom: calc(68px + env(safe-area-inset-bottom)); } .h3-stage:has(.h3-sunbox.on) .h3-peg { display: none; } body.viewonly .h3-peg { bottom: calc(68px + env(safe-area-inset-bottom)); } }
+@media (min-width: 861px) { .h3-stage:has(.h3-sunbox.on) .h3-peg { bottom: 12px; } .h3-rooms { right: 64px; } .h3-peg { bottom: 12px; } }
+@media (prefers-reduced-motion: reduce) { .h3-peg b { transition: none; } }

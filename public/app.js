@@ -2790,6 +2790,7 @@ document.addEventListener('keydown', (e) => {
   if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k !== 'z' && k !== 'y') return;
+  if (document.body.matches('.h3dmode.h3walk')) return; // walking through the 3D model is look only
   if (e.target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return; // typing undo stays the field's own
   if (document.querySelector('dialog[open]')) return;
   e.preventDefault();
