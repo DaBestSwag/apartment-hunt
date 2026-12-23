@@ -51,6 +51,7 @@ const PIN = I('<path d="M12 17v5"/><path d="M8 3h8l-1 7 3 4H6l3-4z"/>', 16);
 function unpack(s) {
   let o; try { o = JSON.parse(s); } catch { return null; }
   if (!o || typeof o !== 'object') return null;
+  if (o.s === 'chairstack' && o.d === 38 && o.h === 14) [o.d, o.h] = [14, 38]; // saved while the stack still lay flat
   const num = (v, a, b, d) => (Number.isFinite(v) ? clamp(v, a, b) : d), str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   return { n: str(o.n, 60) || 'Object', s: Object.hasOwn(SHAPES, o.s) ? o.s : 'box', x: num(o.x, -30, 30, 2), z: num(o.z, -30, 30, 2), y: num(o.y, 0, 200, 0), r: num(o.r, 0, 360, 0) % 360,
     w: num(o.w, 0.5, 400, 24), d: num(o.d, 0.5, 400, 24), h: num(o.h, 0.5, 400, 24), c: /^#[0-9a-f]{6}$/i.test(o.c) ? o.c : '#b9a078', b: o.b ? 1 : 0, k: o.p ? 1 : 0, f: o.f ? 1 : 0, t: num(o.t, 0, 95, 0), i: photosOf(o.i).join(' '),
@@ -1254,7 +1255,7 @@ export function mount(root, api) {
     else if (d.part != null) { saving.room = d.part; body.querySelectorAll('[data-part]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); counted(); }
     else if (d.all) turnMany(+d.all);
     else if (d.turn) change(sel, { r: (items[sel].r + +d.turn + 360) % 360 }); else if (d.c) { change(sel, { c: d.c }); }
-    else if (d.cat) { pref.cat = d.cat; savePref(); results(); } else if (d.t) add(tpl(ALL[+d.t]));
+    else if (d.cat) { pref.cat = d.cat; savePref(); results(); if (query && body.querySelector('.h3-none')) { query = ''; body.querySelector('.h3-find').value = ''; results(); } } /* nothing in this filter matches the search: show the filter itself */ else if (d.t) add(tpl(ALL[+d.t]));
     else if (d.act) ({ savePlan: () => showPlan(), done: () => (sel || group.size ? select(null) : showList()), back: () => showList(), own: () => showOwn(), file: () => file.click(), photo: () => photoFile.click(), lookup: () => lookup(b), flip: () => change(sel, { f: items[sel].f ? 0 : 1 }), flag: () => flag(b), copy, copyMany: () => pasteMany([...group].map((id) => items[id])), delMany: removeMany, del: () => remove(sel), reset,
       into: () => lookInto(sel), out: () => lookOut(), solo: () => { pref.solo = !pref.solo; savePref(); b.setAttribute('aria-checked', !pref.solo); }, keep: () => { const v = items[sel].k ? 0 : 1; b.setAttribute('aria-checked', !!v); if (!v && !pref.full) { pref.full = true; savePref(); $('.h3-full').setAttribute('aria-checked', true); } change(sel, { k: v }, true); } })[d.act]?.();
   });
@@ -1294,7 +1295,7 @@ export function mount(root, api) {
     fields();
   });
   body.addEventListener('input', (e) => {
-    if (e.target.classList.contains('h3-find')) { query = e.target.value.trim(); results(false); return; }
+    if (e.target.classList.contains('h3-find')) { query = e.target.value.trim(); if (query && pref.cat !== 'All') { pref.cat = 'All'; savePref(); } results(false); return; } /* a search looks through everything; a filter picked afterwards narrows it */
     if (e.target.type === 'range' && sel) { const o = items[sel]; o.t = +e.target.value; e.target.nextElementSibling.textContent = o.t + '%'; clear(things.get(sel), o); later(sel); invalidate(); return; }
     if (e.target.closest('.h3-any') && sel) change(sel, { c: e.target.value }); if (e.target.name === 'n' || e.target.name === 'p') { const f = e.target.form, q = readSold(e.target.value); if (q) { f.s.value = q.s; fill(q); say('Sold as ' + q.n + '″: really ' + q.w + '″ wide and ' + q.h + '″ tall.'); return; } }
     if (e.target.name === 'p') { const f = e.target.form, s = parseSize(e.target.value, f.s.value); if (s) { fill(s); say(s.sure ? 'Got it. Check the numbers, then add.' : 'Read as width × depth × height. Check the numbers.'); } } });
