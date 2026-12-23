@@ -823,7 +823,7 @@ export function mount(root, api) {
     lookOut(true);
     const r = ROOMS.find((q) => q.id === id), off = !r || (pref.mode !== 'walk' && room === r); room = off ? null : r;
     root.querySelectorAll('[data-room]').forEach((b) => b.classList.toggle('on', b.dataset.room === (room?.id || 'all'))); labels.visible = pref.mode !== 'walk' && !room;
-    if (!r && pref.mode === 'walk') setMode('over'); else if (pref.mode === 'walk') fly(spot(r), 750); else fly(overview(pref.mode, room)); invalidate();
+    if (!r && pref.mode === 'walk') setMode('over'); if (pref.mode === 'walk') fly(spot(r), 750); else fly(overview(room ? pref.mode : 'top', room)); invalidate(); // All: straight from above, like a floor plan
   }
   let hintT = 0;
   function hint() { const h = $('.h3-hint'); h.textContent = ruler ? (phone ? 'Drag between two points · a second finger turns the view' : 'Drag between two points to measure · Esc when done') : pref.hand ? (pref.mode === 'walk' ? 'Drag to look around' : 'Drag to slide the view · V to go back to selecting') : pref.mode === 'walk' ? (phone ? 'Drag to look · two fingers to slide · tap the floor to walk there' : 'Drag empty space to look · click the floor or use W A S D to walk') : VIEW ? (phone ? 'Drag to turn · pinch to zoom' : 'Drag to turn · Shift-drag to slide · scroll to zoom') : phone ? 'Drag to turn · two fingers to slide or zoom · tap an object to edit' : 'Drag to turn · Shift-drag to slide · drag furniture to move · Alt-drag to copy · Shift-click to pick several'; h.classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.remove('on'), 4200); }

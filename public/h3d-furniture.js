@@ -123,7 +123,7 @@ export function mirrorGlass(s, wIn, hIn, dIn) {
 }
 /* Freddy's head: a simple face, and a mop of dark curls that is short at the sides. */
 function curls(part, S, tilt, head, skin, hat) {
-  const at = (g, x, y, z, c) => part(g.translate(x * S, y * S, z * S), tilt, head, c), egg = (r, sx, sy, sz, n = 1) => new THREE.IcosahedronGeometry(r * S, n).scale(sx, sy, sz), hair = ['#3a261b', '#46301f', '#33211a'], brow = '#3a281d', red = shade(skin, 0.8);
+  const at = (g, x, y, z, c) => part(g.translate(x * S, y * S, z * S), tilt, head, c), egg = (r, sx, sy, sz, n = 1) => new THREE.IcosahedronGeometry(r * S, n).scale(sx, sy, sz), hair = ['#503524', '#5f412a', '#472f23'], brow = '#4a3325', red = shade(skin, 0.8);
   const face = egg(0.06, 0.88, 1.18, 1, 4), v = face.attributes.position; for (let i = 0; i < v.count; i++) { const u = Math.max(0, -v.getY(i) / (0.0708 * S)), k = 1 + 0.32 * u * u; v.setX(i, v.getX(i) * k); v.setZ(i, v.getZ(i) * k); } at(face, 0, 0, 0, skin); // an egg, fuller towards the jaw
   at(new THREE.ConeGeometry(0.0085 * S, 0.026 * S, 8).rotateX(-0.28), 0, -0.004, 0.061, shade(skin, 0.95)); at(egg(0.008, 1.05, 0.75, 0.9), 0, -0.014, 0.062, shade(skin, 0.95));
   at(new RoundedBoxGeometry(0.018 * S, 0.0042 * S, 0.006 * S, 1, 0.002 * S), 0, -0.0355, 0.0533, red);
