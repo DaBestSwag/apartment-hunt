@@ -382,11 +382,22 @@ const moveCut = (v) => (v === 'now' ? today() : v);
 function friendMi(l) {
   const p = Object.values(places).find((x) => x && !x.gone && /nayla/i.test(x.name || '') && Number.isFinite(x.lat)), at = p && posOf(l);
   if (!at) return null;
-  const kx = 69.172 * Math.cos(at[0] * Math.PI / 180), a = 37.8 * Math.PI / 180, x = (p.lng - at[1]) * kx, y = (p.lat - at[0]) * 69.0;
-  return { name: p.name.replace(/\s*(house|place|apartment|apt)$/i, '').trim() || p.name, mi: Math.round((Math.abs(x * Math.cos(a) + y * Math.sin(a)) + Math.abs(y * Math.cos(a) - x * Math.sin(a))) * 10) / 10 };
+  return { name: p.name.replace(/\s*(house|place|apartment|apt)$/i, '').trim() || p.name, mi: Math.round(gridMi(at, [p.lat, p.lng]) * 10) / 10 };
+}
+// Walking miles between two points along Bushwick's street grid (turned about 38 degrees), as for the park.
+function gridMi([la1, ln1], [la2, ln2]) {
+  const kx = 69.172 * Math.cos(la1 * Math.PI / 180), a = 37.8 * Math.PI / 180, x = (ln2 - ln1) * kx, y = (la2 - la1) * 69.0;
+  return Math.abs(x * Math.cos(a) + y * Math.sin(a)) + Math.abs(y * Math.cos(a) - x * Math.sin(a));
+}
+// No washer/dryer in the unit (No or not sure): walking miles to the nearest laundromat (public/laundromats.js, from OpenStreetMap).
+function laundryHtml(l) {
+  const at = l.wd !== 'Yes' && posOf(l), all = window.LAUNDROMATS || [];
+  if (!at || !all.length) return '';
+  const near = all.reduce((b, p) => { const d = gridMi(at, p); return d < b.d ? { d, p } : b; }, { d: Infinity });
+  return `<span title="${esc(near.p[2])}">${Math.round(near.d * 10) / 10} mi to laundromat</span>`;
 }
 const friendHtml = (l) => { const f = friendMi(l); return f ? `${f.mi} mi to ${esc(f.name)}` : ''; };
-const miHtml = (l) => [l.mi != null ? `${l.mi} mi to park` : '', friendHtml(l)].filter(Boolean).join(' · ');
+const miHtml = (l) => [l.mi != null ? `${l.mi} mi to park` : '', friendHtml(l), laundryHtml(l)].filter(Boolean).join(' · ');
 const streetEasyPath = (l) => {
   const path = extra[l.zpid]?.se?.path;
   if (/^\/building\/[a-z0-9_\-\/]+$/.test(path || '')) return path;
@@ -1783,7 +1794,7 @@ function inqRow({ id, l, k, q, reps, tour, offer, clash }) {
   const site = q.site || (l?.manny ? 'Manny' : /streeteasy/i.test(l?.link) ? 'StreetEasy' : /zillow/i.test(l?.link) ? 'Zillow' : '');
   const sent = q.manual ? 'Marked by you' : q.date ? 'Sent ' + inqWhen(q.date) : '';
   const fu = typeof q.fu === 'string' && !isNaN(Date.parse(q.fu)) ? 'Followed up ' + inqWhen(q.fu) : ''; // set by the follow-up sender (KV "inquired")
-  const meta = [l && `<span class="inq-pr">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc"></span>'}${esc(l.priceRaw || '—')}</span>`, l && friendHtml(l), site && esc(site), sent && esc(sent), fu && esc(fu)].filter(Boolean).map((m, i) => `<span class="inq-mi">${i ? '<span class="dot">·</span> ' : ''}${m}</span>`).join(' ');
+  const meta = [l && `<span class="inq-pr">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc"></span>'}${esc(l.priceRaw || '—')}</span>`, l && friendHtml(l), l && laundryHtml(l), site && esc(site), sent && esc(sent), fu && esc(fu)].filter(Boolean).map((m, i) => `<span class="inq-mi">${i ? '<span class="dot">·</span> ' : ''}${m}</span>`).join(' ');
   const full = l?.address || q.address || reps[0]?.address || '(no address)', cut = full.indexOf(',');
   const addr = cut > 0 ? `${esc(full.slice(0, cut))}<span class="inq-city">${esc(full.slice(cut))}</span>` : esc(full), f = isFolded(id), p = l ? photosOf(l) : [];
   const ph = p.length ? `<button type="button" class="inq-ph" data-lb="${esc(id)}" aria-label="Open photos of ${esc(full)}"><img src="${thumb(p[0])}" alt="" loading="lazy" decoding="async"></button>` : '<span class="inq-ph none" aria-hidden="true"></span>';
