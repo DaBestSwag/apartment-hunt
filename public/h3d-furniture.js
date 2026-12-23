@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { OUTFITS, HATS, outfitFor, wear } from './h3d-outfits.js';
-export { OUTFITS, HATS, outfitFor };
+import { OUTFITS, TOPS, BOTTOMS, HATS, wearing, putOn, wear } from './h3d-outfits.js';
+export { OUTFITS, TOPS, BOTTOMS, HATS, wearing, putOn };
 import * as MORE from './h3d-objects.js'; // bathroom, cleaning, tech, fitness, pets and other small things
 
 export const INCH = 0.0254;
@@ -564,9 +564,9 @@ export const SHAPES = {
     const n = Math.max(1, Math.round(d / 0.045)), s = d / n; for (let i = 0; i < n; i++) folded(p, w - 0.012, h, s * 0.92, i % 2 ? shade(c, 0.9) : c, (g) => g.translate(i % 2 ? 0.006 : -0.006, 0, s * (i + 0.5) - d / 2));
   },
   ladder(p, w, h, d, c) { for (const y of [0, h - 0.06]) p.box(0, y, 0, w, 0.06, d, c); const n = Math.round(w / 0.3); for (let i = 0; i < n; i++) p.box(-w / 2 + (w / n) * (i + 0.5), 0.03, 0, 0.03, h - 0.06, d * 0.6, c); },
-  freddy(p, w, h, d, c, how) { SHAPES.person(p, w, h, d, c, how, OUTFITS[Array.isArray(how) ? how[2] : 0] || OUTFITS[0]); },
-  person(p, w, h, d, c, how, fit) { // one jointed figure; how = [pose, height of what it sits on in inches, and for Freddy the outfit, hat and vest]; fit: Freddy, in this outfit
-    const [k, up] = Array.isArray(how) ? how : [0, 0], S = stature({ f: k, h: h / INCH, d: d / INCH }) * INCH, q = S / 1.778, u = w / 0.508, skin = fit ? '#e0b092' : '#d9a98a', pants = !fit ? '#2c3444' : fit.pants === 'c' ? c : fit.pants, puff = fit?.puffy ? 1.3 : 1, turn = (a) => (a * Math.PI) / 180;
+  freddy(p, w, h, d, c, how) { SHAPES.person(p, w, h, d, c, how, wearing({ ...(Array.isArray(how) ? how[2] : null), c })); },
+  person(p, w, h, d, c, how, fit) { // one jointed figure; how = [pose, height of what it sits on in inches, and for Freddy the object itself, for his clothes]; fit: Freddy, in this outfit
+    const [k, up] = Array.isArray(how) ? how : [0, 0], S = stature({ f: k, h: h / INCH, d: d / INCH }) * INCH, q = S / 1.778, u = w / 0.508, skin = fit ? '#e0b092' : '#d9a98a', pants = !fit ? '#2c3444' : fit.pants, puff = fit?.puffy ? 1.3 : 1, turn = (a) => (a * Math.PI) / 180;
     const go = (from, a, l) => new THREE.Vector3(from.x, from.y + Math.cos(turn(a)) * l, from.z + Math.sin(turn(a)) * l); // angles: 0 up, 90 to the front, 180 down, -90 to the back
     const limb = (A, B, r, col) => { const v = new THREE.Vector3().subVectors(B, A); p.raw(new THREE.CapsuleGeometry(r, v.length(), 4, 10).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize())).translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2), col); };
     const part = (g, a, at, col) => p.raw(g.rotateX(turn(a)).translate(at.x, at.y, at.z), col), T = 0.245 * S, tr = 0.072 * q;
@@ -585,7 +585,7 @@ export const SHAPES = {
       const m = go(hip, back, 0.262 * S); m.x = s * (w / 2 - 0.052 * q); const n = go(m, arm, 0.165 * S), i = go(n, fore, 0.135 * S); limb(m, n, (fit?.bare ? 0.04 : 0.044) * q * puff, fit?.bare ? skin : c); limb(n, i, (fit?.long ? 0.038 : 0.034) * q * puff, fit?.long ? c : skin); part(new THREE.IcosahedronGeometry(0.045 * q, 1), 0, go(i, fore, 0.025 * S), skin);
     }
     part(new RoundedBoxGeometry(w * 0.68, 0.32 * S, 0.12 * S, 3, 0.055 * S).translate(0, 0.14 * S, 0), back, hip, c); limb(neck, go(neck, tilt, 0.03 * S), 0.045 * q, skin);
-    if (fit) { wear(fit, S, w, c, (g, col) => part(g, back, hip, col), (g, col) => part(g, tilt, head, col), how?.[3], how?.[4]); curls(part, S, tilt, head, skin, how?.[3]); return; } part(new THREE.IcosahedronGeometry(0.06 * S, 2).scale(0.88, 1.18, 1), tilt, head, skin); part(new THREE.IcosahedronGeometry(0.063 * S, 2).scale(0.9, 1.06, 0.98).translate(0, 0.014 * S, -0.012 * S), tilt, head, '#3b2a20');
+    if (fit) { wear(fit, S, w, c, (g, col) => part(g, back, hip, col), (g, col) => part(g, tilt, head, col), how?.[2]?.ha, how?.[2]?.ve); curls(part, S, tilt, head, skin, how?.[2]?.ha); return; } part(new THREE.IcosahedronGeometry(0.06 * S, 2).scale(0.88, 1.18, 1), tilt, head, skin); part(new THREE.IcosahedronGeometry(0.063 * S, 2).scale(0.9, 1.06, 0.98).translate(0, 0.014 * S, -0.012 * S), tilt, head, '#3b2a20');
   },
   box(p, w, h, d, c) { p.soft(0, 0, 0, w, h, d, c, 0.01); },
   cylinder(p, w, h, d, c) { p.raw(new THREE.CylinderGeometry(0.5, 0.5, h, 32).scale(w, 1, d).translate(0, h / 2, 0), c); },

@@ -1,26 +1,39 @@
 // What Freddy can wear. The body itself is `person` in h3d-furniture.js; this adds what goes on top of it.
-// c: the color of the top (the color buttons change it); pants "c": the same color as the top. Saved by number in `a`: only add new ones at the end.
+// Everything is saved by number, so only add new ones at the end of a list. `a`: the outfit; `tp` and `bt`: a top or bottoms picked instead of the outfit's own;
+// `c` and `bc`: the color of the top and of the bottoms; `ha`: the hat; `ve`: the hi-vis vest.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { shade, tint } from './h3d-objects.js';
 
 const DENIM = '#3d5878', WHITE = '#f3f1ec', INK = '#1a1b1f', PI = Math.PI;
-export const OUTFITS = [
-  { n: 'T-shirt', c: '#1d1e22', pants: '#25272d', shoes: '#23252b' },
-  { n: 'Button-up', c: '#2a2628', pants: '#1b1c20', shoes: '#2b211b' },
-  { n: 'Hoodie', c: '#8c8f86', pants: DENIM, shoes: '#e9e7e2', long: true },
-  { n: 'Suit', c: '#26324a', pants: 'c', shoes: '#3a2418', long: true },
-  { n: 'Basketball', c: '#5b2a86', pants: 'c', shoes: '#f3f1ec', bare: true, shorts: true },
-  { n: 'Beach', c: '#f3f1ec', pants: '#2f8a94', shoes: '#c9a06a', bare: true, shorts: true },
-  { n: 'Winter', c: '#b5382f', pants: '#2c3444', shoes: '#6b4a2e', long: true, puffy: true, hat: 4 },
-  { n: 'Pajamas', c: '#7f9cc0', pants: 'c', shoes: '#d8cfc0', long: true },
-  { n: 'Work', c: '#39404d', pants: DENIM, shoes: '#b98a4a', hat: 1, vest: 1 },
-  { n: 'Corduroys', c: '#f3f1ec', pants: '#d9a32b', shoes: '#7a4f2c', ribs: true },
+/* over: it hangs over the waistband. */
+export const TOPS = [
+  { n: 'T-shirt', c: '#1d1e22' }, { n: 'White tee', c: WHITE }, { n: 'Button-up', c: '#2a2628' }, { n: 'Hoodie', c: '#8c8f86', long: true, over: true }, { n: 'Suit jacket', c: '#26324a', long: true, over: true },
+  { n: 'Jersey', c: '#5b2a86', bare: true, over: true }, { n: 'Tank top', c: WHITE, bare: true }, { n: 'Puffer', c: '#b5382f', long: true, puffy: true, over: true }, { n: 'Pajama top', c: '#7f9cc0', long: true, over: true },
 ];
-/* Worn with any outfit; saved by number in `ha`, the vest in `ve`. An outfit's hat and vest above are only what it starts with. */
+/* with: takes the color of this top when worn together, so a suit stays one color. */
+export const BOTTOMS = [
+  { n: 'Black pants', c: '#25272d', shoes: '#23252b' }, { n: 'Dress pants', c: '#1b1c20', shoes: '#2b211b', waist: 'belt' }, { n: 'Jeans', c: DENIM, shoes: '#e9e7e2' }, { n: 'Suit pants', c: '#26324a', shoes: '#3a2418', with: 4 },
+  { n: 'Gym shorts', c: '#5b2a86', shoes: WHITE, shorts: true, with: 5 }, { n: 'Swim shorts', c: '#2f8a94', shoes: '#c9a06a', shorts: true, waist: 'cord' }, { n: 'Snow pants', c: '#2c3444', shoes: '#6b4a2e' }, { n: 'Pajama pants', c: '#7f9cc0', shoes: '#d8cfc0', with: 8 }, { n: 'Corduroys', c: '#d9a32b', shoes: '#7a4f2c', ribs: true },
+];
+export const OUTFITS = [
+  { n: 'T-shirt', top: 0, bottom: 0 }, { n: 'Button-up', top: 2, bottom: 1 }, { n: 'Hoodie', top: 3, bottom: 2 }, { n: 'Suit', top: 4, bottom: 3 }, { n: 'Basketball', top: 5, bottom: 4 }, { n: 'Beach', top: 6, bottom: 5 }, { n: 'Winter', top: 7, bottom: 6, hat: 4 },
+  { n: 'Pajamas', top: 8, bottom: 7 }, { n: 'Work', top: 0, bottom: 2, c: '#39404d', shoes: '#b98a4a', hat: 1, vest: 1 }, { n: 'Corduroys', top: 1, bottom: 8 },
+];
 export const HATS = ['None', 'Hard hat', 'Cap', 'Flipped cap', 'Beanie', 'Bucket hat', 'Cowboy hat'];
-/* What he has on after changing outfit: a hat or vest that came with the old one goes with it, one that was picked stays. */
-export const outfitFor = (o, i) => { const was = OUTFITS[o.a || 0], to = OUTFITS[i], keep = (now, had, gets) => ((now || 0) === (had || 0) ? gets || 0 : now || 0); return { a: i, c: to.c, ha: keep(o.ha, was.hat, to.hat), ve: keep(o.ve, was.vest, to.vest) }; };
+const has = (l, v) => Number.isInteger(v) && v >= 0 && v < l.length;
+/* What he has on right now. */
+export function wearing(o) {
+  const fit = OUTFITS[o.a || 0] || OUTFITS[0], own = !has(BOTTOMS, o.bt), top = has(TOPS, o.tp) ? o.tp : fit.top, bottom = own ? fit.bottom : o.bt, t = TOPS[top], b = BOTTOMS[bottom];
+  return { ...t, top, bottom, fit: own && !has(TOPS, o.tp) ? o.a || 0 : -1, pants: o.bc || (b.with === top ? o.c : b.c), shoes: (own && fit.shoes) || b.shoes, shorts: b.shorts, ribs: b.ribs, waist: t.over ? '' : b.waist };
+}
+/* The changes for putting on a whole outfit, one top or one pair of bottoms. A hat or vest that came with the old outfit goes with it, one that was picked stays. */
+export function putOn(o, part, i) {
+  const now = wearing(o), own = OUTFITS[o.a || 0], keep = (v, had, gets) => ((v || 0) === (had || 0) ? gets || 0 : v || 0);
+  if (part === 'top') return i === now.top ? {} : { tp: i === own.top ? '' : i, c: (i === own.top && own.c) || TOPS[i].c };
+  if (part === 'bottom') return i === now.bottom ? {} : { bt: i === own.bottom ? '' : i, bc: '' };
+  const to = OUTFITS[i]; return { a: i, tp: '', bt: '', bc: '', c: to.c || TOPS[to.top].c, ha: keep(o.ha, own.hat, to.hat), ve: keep(o.ve, own.vest, to.vest) };
+}
 
 /* S: how tall he is; w: how wide; torso(g, color) and head(g, color) put a piece on his chest or his head, wherever those are in this pose. Sizes are parts of his height. */
 export function wear(fit, S, w, c, torso, head, hat, vest) {
@@ -34,28 +47,29 @@ export function wear(fit, S, w, c, torso, head, hat, vest) {
   };
   const buttons = (l, q) => { for (const y of l) put(torso, new THREE.IcosahedronGeometry(0.0034 * S, 1), 0, y, 0.0625, q); }, belt = (q, metal) => { put(torso, new RoundedBoxGeometry(w * 0.68 - 0.018 * S, 0.016 * S, 0.108 * S, 2, 0.007 * S), 0, 0.004, 0, q); put(torso, box(0.017, 0.014, 0.004), 0, 0.004, 0.0545, metal); };
   const dome = (a, h, b, y, z, q) => put(head, new THREE.SphereGeometry(1, 24, 10, 0, PI * 2, 0, PI / 2).scale(a * S, h * S, b * S), 0, y, z, q), hoop = (a, h, b, y, z, q) => put(head, new THREE.CylinderGeometry(1, 1.02, h * S, 28).scale(a * S, 1, b * S), 0, y, z, q);
+  if (fit.waist === 'belt') belt(INK, '#c4c8cd');
+  if (fit.waist === 'cord') { put(torso, new RoundedBoxGeometry(w * 0.68 - 0.014 * S, 0.02 * S, 0.112 * S, 2, 0.009 * S), 0, 0.002, 0, fit.pants); for (const s of [-1, 1]) put(torso, box(0.004, 0.03, 0.003).rotateZ(s * 0.35), s * 0.005, -0.004, 0.0575, WHITE); }
   switch (fit.n) {
     case 'Button-up':
-      patch(0.0, 0.285, -0.007, 0.007, shade(c, 1.5)); buttons([0.05, 0.1, 0.15, 0.2], '#d9d5cc'); belt(INK, '#c4c8cd');
+      patch(0.0, 0.285, -0.007, 0.007, shade(c, 1.5)); buttons([0.05, 0.1, 0.15, 0.2], '#d9d5cc');
       for (const s of [-1, 1]) { put(torso, box(0.036, 0.02, 0.005).rotateX(-0.75).rotateZ(-s * 0.5), s * 0.021, 0.288, 0.045, shade(c, 1.7)); patch(0.185, 0.215, s * 0.047 - 0.014, s * 0.047 + 0.014, s > 0 ? shade(c, 1.35) : c); } break;
     case 'Hoodie':
       put(torso, new THREE.SphereGeometry(0.052 * S, 18, 12).scale(1.12, 0.62, 0.85), 0, 0.298, -0.034, shade(c, 0.9)); put(torso, new THREE.TorusGeometry(0.036 * S, 0.012 * S, 8, 22).rotateX(PI / 2 - 0.25), 0, 0.302, 0.004, c);
       patch(0.03, 0.105, (y) => -0.062 + (y - 0.03) * 0.3, (y) => 0.062 - (y - 0.03) * 0.3, shade(c, 0.82), 0.003); for (const s of [-1, 1]) patch(0.195 + s * 0.008, 0.283, s * 0.017 - 0.0018, s * 0.017 + 0.0018, WHITE, 0.003); patch(-0.012, 0.012, -hw * 0.93, hw * 0.93, shade(c, 0.8)); break;
-    case 'Suit': {
+    case 'Suit jacket': {
       const v = (y) => Math.max(0.0005, (y - 0.115) * 0.2); patch(0.115, 0.292, (y) => -v(y), v, WHITE); patch(0.13, 0.268, (y) => -0.0045 - (0.27 - y) * 0.028, (y) => 0.0045 + (0.27 - y) * 0.028, '#a3232b', 0.0035); put(torso, box(0.014, 0.013, 0.008, 0.003), 0, 0.274, 0.053, '#8b1c23');
       for (const s of [-1, 1]) { const a = (y) => s * v(y), b = (y) => s * (v(y) + 0.004 + Math.max(0, 0.021 - Math.abs(y - 0.225) * 0.2)); patch(0.115, 0.29, s > 0 ? a : b, s > 0 ? b : a, shade(c, 1.45), 0.003); put(torso, box(0.03, 0.016, 0.005).rotateX(-0.8).rotateZ(-s * 0.55), s * 0.018, 0.291, 0.042, WHITE); }
       buttons([0.05, 0.095], INK); patch(0.0, 0.112, -0.0012, 0.0012, shade(c, 0.6)); patch(0.205, 0.217, 0.049, 0.071, WHITE, 0.003); break;
     }
-    case 'Basketball':
+    case 'Jersey':
       for (const back of [false, true]) { const m = back ? -1 : 1, bar = (x0, x1, y0, y1) => patch(y0, y1, Math.min(m * x0, m * x1), Math.max(m * x0, m * x1), WHITE, 0.0015, back); bar(-0.026, -0.017, 0.115, 0.195); bar(-0.004, 0.03, 0.186, 0.195); bar(-0.004, 0.005, 0.152, 0.186); bar(-0.004, 0.03, 0.151, 0.16); bar(0.021, 0.03, 0.124, 0.151); bar(-0.004, 0.03, 0.115, 0.124); for (const s of [-1, 1]) bar(s * hw * 0.8, s * hw * 0.92, 0.012, 0.24); }
       put(torso, new THREE.TorusGeometry(0.034 * S, 0.0045 * S, 6, 24).rotateX(PI / 2 - 0.12), 0, 0.3, 0.002, WHITE); break;
-    case 'Beach':
-      put(torso, new RoundedBoxGeometry(w * 0.68 - 0.014 * S, 0.02 * S, 0.112 * S, 2, 0.009 * S), 0, 0.002, 0, fit.pants); for (const s of [-1, 1]) put(torso, box(0.004, 0.03, 0.003).rotateZ(s * 0.35), s * 0.005, -0.004, 0.0575, WHITE);
+    case 'Tank top':
       put(torso, new THREE.TorusGeometry(0.036 * S, 0.0035 * S, 6, 24).rotateX(PI / 2 - 0.12), 0, 0.3, 0.002, shade(c, 0.86)); break;
-    case 'Winter':
+    case 'Puffer':
       for (let i = 0; i < 5; i++) put(torso, new RoundedBoxGeometry(w * (i === 4 ? 0.68 : 0.735), 0.066 * S, 0.148 * S, 3, 0.03 * S), 0, 0.012 + i * 0.06, 0, i % 2 ? shade(c, 0.88) : c); put(torso, box(0.005, 0.26, 0.003), 0, 0.135, 0.0745, INK);
       put(torso, new THREE.TorusGeometry(0.041 * S, 0.0175 * S, 10, 24).rotateX(PI / 2), 0, 0.309, 0, '#e8dcc0'); break;
-    case 'Pajamas':
+    case 'Pajama top':
       for (const back of [false, true]) for (const x of [-0.75, -0.5, -0.25, 0.25, 0.5, 0.75]) patch(0.012, 0.272, x * hw - 0.002, x * hw + 0.002, WHITE, 0.0012, back); patch(0, 0.283, -0.0035, 0.0035, shade(c, 0.8)); buttons([0.05, 0.11, 0.17, 0.23], WHITE);
       for (const s of [-1, 1]) put(torso, box(0.034, 0.018, 0.005).rotateX(-0.75).rotateZ(-s * 0.55), s * 0.02, 0.288, 0.045, tint(c, 0.25)); break;
     default:

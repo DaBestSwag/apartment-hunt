@@ -2784,7 +2784,7 @@ function histGo(from, to, msg) {
   to.push(back);
   reapply(); histBtns(); toast(msg);
 }
-const undo = () => { h3d?.flush(); histGo(undoStack, redoStack, 'Undone'); };
+const undo = () => { h3d?.flush(); queueMicrotask(() => histGo(undoStack, redoStack, 'Undone')); }; // after the step that flush just made is on the stack
 const redo = () => histGo(redoStack, undoStack, 'Redone');
 document.addEventListener('keydown', (e) => {
   if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
