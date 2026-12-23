@@ -21,7 +21,7 @@
 .buy-tier { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--fill); }
 .buy-tier[data-k="yes"] { background: color-mix(in srgb, var(--yes) 20%, transparent); color: var(--yes-t); } .buy-tier[data-k="near"] { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
 .buy-tier[data-k="maybe"] { background: color-mix(in srgb, var(--maybe) 22%, transparent); color: var(--maybe-t); } .buy-tier[data-k="no"] { background: color-mix(in srgb, var(--no) 18%, transparent); color: var(--no-t); }
-.buy-for { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; color: var(--muted); font-weight: 600; font-size: 14px; } .buy-for > div { width: 230px; } .buy-hid { padding: 2px 6px; }
+.buy-for { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; color: var(--muted); font-weight: 600; font-size: 14px; } .buy-for > div { width: 230px; } .buy-hid { min-width: 236px; }
 .buy-one { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 1100px) { .buy-row { grid-template-columns: minmax(0, 1fr) 250px; } .buy-row.buy-lst { grid-template-columns: minmax(0, 1fr) auto; } .buy-end { grid-column: 1 / -1; justify-content: flex-start; } }
 @media (max-width: 860px) {
