@@ -797,8 +797,19 @@ export function mount(root, api) {
     return shot(top ? (wide ? [-0.02, 1, 0] : [0, 1, 0.02]) : r ? (wide ? [-0.17, 1, 0] : [0, 1, 0.17]) /* one room: from above, almost a floor plan */ : wide ? [-1, 1.1, -0.1] : [-0.42, 1.25, 1], (R[0] + R[2]) / 2, (R[1] + R[3]) / 2, rect(R, r?.id === 'yard' ? YARD : 0));
   }
   function fly(to, ms = 650) { // { p, t } or { p, yaw, pitch }
-    const p0 = cam.position.clone(), t0 = ctl.target.clone(), y0 = look.yaw, a0 = look.pitch, dy = to.yaw == null ? 0 : ((to.yaw - y0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI; goal = null;
+    const p0 = cam.position.clone(), t0 = ctl.target.clone(), y0 = look.yaw, a0 = look.pitch, dy = to.yaw == null ? 0 : ((to.yaw - y0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI; goal = null; bound = to;
     tween('cam', ms, (k) => { cam.position.lerpVectors(p0, to.p, k); if (to.t) { ctl.target.lerpVectors(t0, to.t, k); cam.lookAt(ctl.target); } else { look.yaw = y0 + dy * k; look.pitch = a0 + (to.pitch - a0) * k; cam.rotation.set(look.pitch, look.yaw, 0); } });
+  }
+  /* The view is remembered on this device, so a reload opens right where you were. */
+  let bound = null, viewT = 0, viewWas = '';
+  function keepView() { // mid-flight it keeps where the camera is headed; looking inside a cupboard isn't kept
+    clearTimeout(viewT); viewT = 0; if (into || !ready) return; const go = tweens.has('cam') && bound, p = go ? go.p : cam.position, n = (q) => q.toArray() /* exact: straight down, a hair's width decides which way is up */, v = { m: pref.mode, r: room?.id || '', p: n(p), ...(pref.mode === 'walk' ? { a: [go?.yaw ?? look.yaw, go?.pitch ?? look.pitch].map((x) => +x.toFixed(4)) } : { t: n(go?.t || ctl.target) }) }, k = JSON.stringify(v);
+    if (k !== viewWas) { viewWas = k; api.store.set('h3dcam', v); }
+  }
+  function lastView() { // puts the camera back; false when there is nothing usable to go back to
+    const v = api.store.get('h3dcam', null), ok = (a, n) => Array.isArray(a) && a.length === n && a.every((x) => Number.isFinite(x) && Math.abs(x) < 80); if (!v || v.m !== pref.mode || !ok(v.p, 3) || !(v.m === 'walk' ? ok(v.a, 2) : ok(v.t, 3))) return false;
+    cam.position.set(...v.p); if (v.m === 'walk') { [look.yaw, look.pitch] = v.a; cam.rotation.set(look.pitch, look.yaw, 0); } else { ctl.target.set(...v.t); ctl.update(); }
+    room = ROOMS.find((q) => q.id === v.r) || null; root.querySelectorAll('[data-room]').forEach((b) => b.classList.toggle('on', b.dataset.room === (room?.id || 'all'))); labels.visible = pref.mode !== 'walk' && !room; return true;
   }
   const spot = (r) => { const y = r.id === 'yard' ? YARD : 0, dx = r.look[0] - r.at[0], dz = r.look[1] - r.at[1]; return { p: new THREE.Vector3(r.at[0], y + EYE, r.at[1]), yaw: Math.atan2(-dx, -dz), pitch: -0.12 }; };
   let room = null;
@@ -1175,6 +1186,7 @@ export function mount(root, api) {
     Q.now = now; Q.run = busy; if (!busy) Q.slow = Q.n = 0;
     clearTimeout(sharpT); setRes(busy ? maxDpr * Q.level : renderer.getPixelRatio());
     if (lampStep(dt)) busy = true; seeThrough(); fadeNames(); cam.updateMatrixWorld(); const wait = reflect(); renderer.render(scene, cam); drawMarks(); drawGrips(); stats.frames++;
+    if (!busy && !viewT) viewT = setTimeout(keepView, 300);
     if (busy) invalidate(); else if (wait) { if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); } else if (renderer.getPixelRatio() < maxDpr) sharpT = setTimeout(() => { if (!raf && active) { setRes(maxDpr); renderer.render(scene, cam); } }, 160);
   }
   const stats = { frames: 0 };
@@ -1523,13 +1535,13 @@ export function mount(root, api) {
 
   /* ---------- Start ---------- */
   items = readItems(); $('.h3-full').setAttribute('aria-checked', pref.full); if (![...CATS, 'Here now', 'To add'].includes(pref.cat)) pref.cat = 'All'; tools(); panel.classList.toggle('open', pref.sheet); showList(0);
-  resize(); setMode(['over', 'top', 'walk'].includes(pref.mode) ? pref.mode : 'over', true); sync(); ready = true; if (pref.sun.on) setSun(true);
+  resize(); setMode(['over', 'top', 'walk'].includes(pref.mode) ? pref.mode : 'over', true); lastView(); sync(); ready = true; if (pref.sun.on) setSun(true);
   new ResizeObserver(resize).observe(stage); dark.addEventListener('change', () => { paintBg(); invalidate(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { flush(); keys.clear(); } else invalidate(); }); addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { flush(); keepView(); keys.clear(); } else invalidate(); }); addEventListener('pagehide', () => { flush(); keepView(); });
   $('.h3-load').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: EASE }).onfinish = () => { $('.h3-load').hidden = true; };
   return {
     show() { active = true; resize(); invalidate(); },
-    hide() { flush(); active = false; keys.clear(); cancelAnimationFrame(raf); raf = 0; },
+    hide() { flush(); keepView(); active = false; keys.clear(); cancelAnimationFrame(raf); raf = 0; },
     flush,
     refresh() { endSpin(); if (drag || carry || grip || scrub) return; items = readItems(); if (sel && !items[sel]) { sel = null; held(); showList(); } sync(); if (group.size) outline(); if (panel.dataset.view === 'edit') { fields(); const n = body.querySelector('.h3-name'); if (n && n !== document.activeElement) n.value = items[sel].n; } else if (panel.dataset.view === 'list') results(false); }, // undo, redo
     debug: { hostOf: (id) => hostOf(items[id])?.n, sun: () => light, shine: (day, min) => { pref.sun.day = day; pref.sun.min = min; shine(); sunHours(); }, lookInto, fits: (id) => fits(items[id]), into: () => into, sides, ridersOf: (id) => [...ridersOf([id]).keys()], tight: () => tight.map((t) => [t.s.n, items[t.id]?.n, t.deg].join(' | ')), facing: (id) => facing(items[id]), groups, swing, rules: () => rules.map((m) => [m.a.toArray(), m.b.toArray(), ftHalf(m.a.distanceTo(m.b))]), project(x, y, z) { const p = V(x, y, z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; }, clash, select, stats, Q, cam, renderer, items: () => items, pose(x, y, z, yaw, pitch, fov) { tweens.delete('cam'); goal = null; cam.position.set(x, y, z); look.yaw = yaw; look.pitch = pitch; cam.fov = fov; cam.updateProjectionMatrix(); cam.rotation.set(pitch, yaw, 0); invalidate(); }, screen(id) { const o = items[id], p = new THREE.Vector3(o.x, baseOf(o) + (o.y + o.h * 0.6) * INCH, o.z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; } },
