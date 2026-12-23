@@ -364,14 +364,15 @@ export function mount(root, api) {
     }
     const g = onPlane(floor + grab), gFar = g ? g.distanceTo(cam.position) : Infinity;
     if (HANGS.has(o.s)) { const w = wallAt(); if (w && w.far < Math.min(gFar, best ? best.far : Infinity)) { hang(o, w); return true; } if (o.s === 'projector') o.f = 0; }
-    if (!best) { if (gFar > 60) return false; best = { x: clamp(g.x + dx, -5, 5), y: WALLED.has(o.s) ? o.y : 0, z: clamp(g.z + dz, -14, 14) }; }
+    if (!best) { if (gFar > 60) return false; best = { x: g.x + dx, y: WALLED.has(o.s) ? o.y : 0, z: g.z + dz }; Object.assign(best, onSite(best.x, best.z)); }
     o.x = best.x; o.y = best.y; o.z = best.z; if (best.r != null) o.r = best.r; return true;
   }
+  const onSite = (x, z) => (z < BACK ? { x: clamp(x, -3.84, 3.61), z: Math.max(z, -12.95) } : { x: clamp(x, 0.85, 3.7), z: Math.min(z, 13) }); // dragged past a wall: stays inside the apartment or yard
   function within(p, o, at) { // keep a thing on a shelf from poking out through the sides or back
     const a = ((o.r - p.r) * Math.PI) / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), hw = ((o.w * c + o.d * s) * INCH) / 2, hd = ((o.w * s + o.d * c) * INCH) / 2, b = (p.r * Math.PI) / 180, C = Math.cos(b), S = Math.sin(b), mx = Math.max(0, (p.w * INCH) / 2 - hw - 0.03), mz = Math.max(0, (p.d * INCH) / 2 - hd - 0.015);
     const x = at.x - p.x, z = at.z - p.z, u = clamp(x * C - z * S, -mx, mx), v = clamp(x * S + z * C, -mz, mz); return { x: p.x + u * C + v * S, z: p.z - u * S + v * C };
   }
-  const WALL_Y = { projector: 80, ledge: 54 }; // where the On the wall switch puts it
+  const WALL_Y = { projector: 80 }; // where the On the wall switch puts it
   const inside = (x, z) => ROOMS.some((r) => inRoom(r, x, z)) || (x > 0.8 && x < 3.8 && z > BACK && z < 13);
   function wallAt(rays = ray, y) { // the wall under the pointer, seen from inside a room
     for (const h of rays.intersectObjects(wallsNow().filter((m) => !swing.some((s) => s.o.children[0] === m)), false)) { const n = h.face.normal; if (Math.abs(n.y) > 0.3 || !inside(h.point.x + n.x * 0.12, h.point.z + n.z * 0.12)) continue; return { far: h.distance, x: h.point.x, z: h.point.z, y: y ?? h.point.y, nx: n.x, nz: n.z }; }
@@ -380,8 +381,8 @@ export function mount(root, api) {
   }
   function hang(o, w) { o.r = (Math.round((Math.atan2(w.nx, w.nz) * 180) / Math.PI) + 360) % 360; o.x = w.x + w.nx * ((o.d * INCH) / 2 + 0.004); o.z = w.z + w.nz * ((o.d * INCH) / 2 + 0.004); o.y = Math.max(0, Math.round((w.y - baseOf(o)) / INCH - o.h / 2)); if (o.s === 'projector') o.f = 1; }
   function toWall(o) { // the nearest wall around it
-    let best = null; for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = new THREE.Raycaster(new THREE.Vector3(o.x, baseOf(o) + 0.7, o.z), new THREE.Vector3(x, 0, z)), w = wallAt(q, baseOf(o) + (WALL_Y[o.s] + o.h / 2) * INCH); if (w && (!best || w.far < best.far)) best = w; }
-    if (best) { hang(o, best); o.y = WALL_Y[o.s]; } return !!best;
+    const Y = WALL_Y[o.s] ?? o.y; let best = null; for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = new THREE.Raycaster(new THREE.Vector3(o.x, baseOf(o) + 0.7, o.z), new THREE.Vector3(x, 0, z)), w = wallAt(q, baseOf(o) + (Y + o.h / 2) * INCH); if (w && (!best || w.far < best.far)) best = w; }
+    if (best) { hang(o, best); o.y = Y; } return !!best;
   }
   const BACKED = new Set(['bed', 'bunk', 'sofa', 'sectional', 'armchair', 'desk', 'ldesk', 'deskset', 'standing', 'dresser', 'wardrobe', 'shelf', 'cubes', 'tv', 'screen', 'nightstand', 'mirror', 'rack', 'wire', 'fridge', 'stove', 'counter', 'washer', 'dishwasher', 'cart', 'bin', 'hamper', 'basket', 'panrack', ...WALLED, 'table', 'island', 'shed', 'hoop', 'grill']), SEAT = new Set(['chair', 'office']), backed = (o) => BACKED.has(o.s) && !(o.s === 'table' && o.h < 24); // a coffee table belongs out in the room
   function facing(o) { // which way it should face where it stands: chairs look at the table, small things sit like their desk, the rest put their back to the wall
@@ -471,7 +472,7 @@ export function mount(root, api) {
     if (OUT.has(o.s) && pref.mode !== 'walk' && r.id !== 'yard') r = ROOMS.find((q) => q.id === 'yard');
     const inside = inRoom(r, at[0], at[1]);
     items[id] = { b: 0, f: 0, u: '', m: '', y: 0, r: 0, ...o, k: 0, x: inside ? at[0] : (r.r[0] + r.r[2]) / 2, z: inside ? at[1] : (r.r[1] + r.r[3]) / 2 };
-    const n = !('r' in o) && !o.m && SEATS[o.n]; if (!(n && free(id, r, false, n === 1 ? [0, 0] : n === 2 ? [0, 32] : [n > 4 || o.s === 'round' ? 34 : 0, 34]))) free(id, r, 'r' in o);
+    const n = !('r' in o) && !o.m && SEATS[o.n]; if (!(n && free(id, r, false, n === 1 ? [0, 0] : n === 2 ? [0, 32] : [n > 4 || o.s === 'round' ? 34 : 0, 34]))) { free(id, r, 'r' in o); if (WALLED.has(items[id].s) && !('r' in o)) toWall(items[id]); }
     if (n) { withSeats(id, n); return id; } sync(); later(id); flush(); placed(id); return id;
   }
   const OUT = new Set(['grill', 'firepit', 'hammock', 'picnic', 'lounge', 'shed', 'hoop']);
@@ -480,8 +481,9 @@ export function mount(root, api) {
     const o = items[id], x = o.x, z = o.z, r0 = o.r, back = !keep && !pad[0] && (backed(o) || SEAT.has(o.s)) && !o.m; let best = null; o.w += pad[0]; o.d += pad[1];
     for (const turn of keep ? [r0] : back ? [0, 90, 180, 270] : [0, 90]) for (let i = r.r[0] + 0.1; i < r.r[2]; i += 0.2) for (let j = r.r[1] + 0.1; j < r.r[3]; j += 0.2) {
       let q = Math.hypot(i - x, j - z) + (turn && !back ? 0.4 : 0); if (best && q >= best[0]) continue; Object.assign(o, { x: i, z: j, r: turn }); if (isSmall(o) && !rest(o, true)) continue;
-      if (back) { const f = facing(o); if (!f || f.r !== turn) q += 1.5; else { snap(o); } if (best && q >= best[0]) continue; }
-      if (clash(id)) continue; const d = Math.hypot(o.w, o.d) * INCH; if (swing.some((s) => Math.hypot(o.x - s.x, o.z - s.z) < s.w + d / 2) && checkDoors().some((t) => t.id === id)) q += 4;
+      if (back) { const f = facing(o); if (!f || f.r !== turn) { if (WALLED.has(o.s)) continue; q += 1.5; } else if (WALLED.has(o.s) && /^[xz]-?[\d.]+$/.test(f.key)) { const k = f.key[0]; o[k] = +f.key.slice(1) + (f.r === 0 || f.r === 90 ? 1 : -1) * ((o.d * INCH) / 2 + 0.004); } else { snap(o); } if (best && q >= best[0]) continue; }
+      if (WALLED.has(o.s) && pref.mode !== 'walk' && Math.sin((o.r * Math.PI) / 180) * (cam.position.x - o.x) + Math.cos((o.r * Math.PI) / 180) * (cam.position.z - o.z) < 0) q += 6; // a wall you can see the front of
+      if (best && q >= best[0]) continue; if (clash(id)) continue; const d = Math.hypot(o.w, o.d) * INCH; if (swing.some((s) => Math.hypot(o.x - s.x, o.z - s.z) < s.w + d / 2) && checkDoors().some((t) => t.id === id)) q += 4;
       if (pref.mode !== 'walk') { v3.set(o.x, baseOf(o) + (o.y + o.h * 0.6) * INCH, o.z); const far = v3.distanceTo(cam.position); ray.set(cam.position, v3.sub(cam.position).normalize()); const w = ray.intersectObjects(wallsNow(), false)[0]; if (w && w.distance < far - 0.05) q += 2; } // hidden behind a wall from here
       if (!best || q < best[0]) best = [q, o.x, o.z, turn];
     }
@@ -741,7 +743,7 @@ export function mount(root, api) {
       showAll(); const twin = (id) => { const n = newId(); items[n] = { ...items[id], b: 0, k: 0 }; return n; };
       if (drag.all) { const to = new Map([...drag.all].map(([id, at]) => [id, [twin(id), at]])); drag.id = to.get(drag.id)[0]; drag.all = new Map(to.values()); sync(); selectMany(drag.all.keys()); } else { drag.id = twin(drag.id); drag.load = new Map(); sync(); } drag.alt = false;
     }
-    if (drag) { if (!drag.all && drag.id !== sel) select(drag.id, true); aim(e); const p = onPlane(drag.y), o = items[drag.id]; if (!p || !o || p.distanceTo(cam.position) > 45) return; if (drag.drops) { if (!land(o, baseOf(o), drag.grab, drag.dx, drag.dz)) return; } else { o.x = clamp(p.x + drag.dx, -5, 5); o.z = clamp(p.z + drag.dz, -14, 14); } if (!drag.all) { settle(drag.id, drag); if (holders(o).some((p) => on(o, p))) lineUp(o, null); else if (HANGS.has(o.s) && o.y > 0.4) lineUp(o, null, o.r % 180 !== 0, o.r % 180 === 0); else snap(o, drag); if (!tweens.has('face' + drag.id)) things.get(drag.id).obj.rotation.y = (o.r * Math.PI) / 180; } place(drag.id); if (drag.load.size) follow(drag.from, o, drag.load); if (drag.all) { const at = drag.all.get(drag.id), dx = o.x - at.x, dz = o.z - at.z; for (const [id, a] of drag.all) { Object.assign(items[id], { x: a.x + dx, z: a.z + dz }); place(id); } } if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); }
+    if (drag) { if (!drag.all && drag.id !== sel) select(drag.id, true); aim(e); const p = onPlane(drag.y), o = items[drag.id]; if (!p || !o || p.distanceTo(cam.position) > 45) return; if (drag.drops) { if (!land(o, baseOf(o), drag.grab, drag.dx, drag.dz)) return; } else { Object.assign(o, onSite(p.x + drag.dx, p.z + drag.dz)); } if (!drag.all) { settle(drag.id, drag); if (holders(o).some((p) => on(o, p))) lineUp(o, null); else if (HANGS.has(o.s) && o.y > 0.4) lineUp(o, null, o.r % 180 !== 0, o.r % 180 === 0); else snap(o, drag); if (!tweens.has('face' + drag.id)) things.get(drag.id).obj.rotation.y = (o.r * Math.PI) / 180; } place(drag.id); if (drag.load.size) follow(drag.from, o, drag.load); if (drag.all) { const at = drag.all.get(drag.id), dx = o.x - at.x, dz = o.z - at.z; for (const [id, a] of drag.all) { Object.assign(items[id], { x: a.x + dx, z: a.z + dz }); place(id); } } if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); }
     else if (pref.mode === 'walk') { const k = 0.0042 * (cam.fov / 68); look.vy = (e.clientX - pd.lx) * k; look.vp = (e.clientY - pd.ly) * k; look.yaw += look.vy; look.pitch = clamp(look.pitch + look.vp, -1.3, 1.3); invalidate(); }
     pd.lx = e.clientX; pd.ly = e.clientY; pd.t = performance.now();
   });
@@ -968,7 +970,7 @@ export function mount(root, api) {
     if (!over) { putBack(); return; }
     aim(e); let p = onPlane(0); if (p && p.z < BACK - 0.06) p = onPlane(YARD); if (!p || p.distanceTo(cam.position) > 60) return;
     if (!items[carry.id]) { items[carry.id] = { b: 0, f: 0, u: '', m: '', r: 0, ...tpl(carry.t), k: 0, x: p.x, z: p.z }; sync(); }
-    carry.over = true; const o = items[carry.id]; riding = new Set(); if (!(stows(o) || HANGS.has(o.s) || STACKS.has(o.s)) || !land(o, p.y)) { o.x = clamp(p.x, -5, 5); o.z = clamp(p.z, -14, 14); } settle(carry.id, carry); if (holders(o).some((q) => on(o, q))) lineUp(o, null); else if (HANGS.has(o.s) && o.y > 0.4) lineUp(o, null, o.r % 180 !== 0, o.r % 180 === 0); else snap(o, carry); if (shapeKey(o) !== things.get(carry.id)?.key) sync(); place(carry.id); redrawShadow();
+    carry.over = true; const o = items[carry.id]; riding = new Set(); if (!(stows(o) || HANGS.has(o.s) || STACKS.has(o.s)) || !land(o, p.y)) { Object.assign(o, onSite(p.x, p.z)); } settle(carry.id, carry); if (holders(o).some((q) => on(o, q))) lineUp(o, null); else if (HANGS.has(o.s) && o.y > 0.4) lineUp(o, null, o.r % 180 !== 0, o.r % 180 === 0); else snap(o, carry); if (shapeKey(o) !== things.get(carry.id)?.key) sync(); place(carry.id); redrawShadow();
   });
   function putBack() { const o = items[carry.id]; if (!o) return; if (carry.was) { Object.assign(o, carry.was); place(carry.id); redrawShadow(); } else { delete items[carry.id]; sync(); } }
   const drop = (ok) => { hold = null; if (!carry) return; const c = carry; if (!ok || !c.over) putBack(); carry = null; dropped = performance.now(); c.ghost.remove(); document.body.classList.remove('h3-carry'); if (ok && c.over) { const n = c.t && SEATS[c.t.n]; if (n) withSeats(c.id, n); else { later(c.id); flush(); placed(c.id); } } };
@@ -1089,10 +1091,10 @@ export function mount(root, api) {
     if (e.target.name === 'p') { const f = e.target.form, s = parseSize(e.target.value, f.s.value); if (s) { fill(s); say(s.sure ? 'Got it. Check the numbers, then add.' : 'Read as width × depth × height. Check the numbers.'); } } });
   body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset?.f) e.target.blur(); });
   body.addEventListener('submit', (e) => {
-    e.preventDefault(); const f = e.target, w = parseLen(f.w.value), d = parseLen(f.d.value), h = parseLen(f.h.value) ?? GUESS_H[f.s.value];
+    e.preventDefault(); const f = e.target, w = parseLen(f.w.value), d = parseLen(f.d.value), h = parseLen(f.h.value) ?? (f.s.value === 'ledge' ? 1.5 : GUESS_H[f.s.value]);
     if (!w || !d || !h) { say(`Fill in the ${[!w && 'width', !d && 'depth', !h && 'height'].filter(Boolean).join(' and ')} first`, true); return; }
     const u = f.u.value.trim().replace(/^http:/i, 'https:');
-    add({ n: f.n.value.trim() || LOOKS[f.s.value], s: f.s.value, w: clamp(w, 0.5, 400), d: clamp(d, 0.5, 400), h: clamp(h, 0.5, 400), c: f.c.value, u: /^https:\/\/\S+$/.test(u) ? u : '', i: got.join(' '), y: f.s.value === 'tv' ? 42 : 0 });
+    add({ n: f.n.value.trim() || LOOKS[f.s.value].replace(/ \(.*/, ''), s: f.s.value, w: clamp(w, 0.5, 400), d: clamp(d, 0.5, 400), h: clamp(h, 0.5, 400), c: f.c.value, u: /^https:\/\/\S+$/.test(u) ? u : '', i: got.join(' '), y: { tv: 42, ledge: 54, jacket: 38, hoodie: 38, lights: 62 }[f.s.value] || 0 });
   });
   // phone: the panel is a bottom sheet you can flick up or down
   let grabbed = false;
