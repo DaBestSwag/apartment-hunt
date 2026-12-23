@@ -14,15 +14,16 @@ const tint = (c, k) => '#' + col.set(c).lerp(new THREE.Color('#fff'), k).getHexS
 const WOOD = '#9a6b3f', DARK = '#2b2b2e', METAL = '#8d9299', WHITE = '#f3f1ec', LINEN = '#f4f1ea';
 
 function painter() {
-  const parts = [];
+  const parts = [], tags = []; let tag = '';
   const add = (g, c) => {
     g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv');
     col.set(c);
     const n = g.attributes.position.count, a = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; }
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g);
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); parts.push(g); tags.push(tag);
   };
   const p = {
+    part: (n = '') => { tag = n; }, rig: (r) => { p.bones = r; }, tags, parts, // for the ones that hold things: which piece comes next, and where its joints are
     raw: add, // a ready-made geometry in this item's space
     // box by its middle (x, z), bottom y, and size
     box: (x, y, z, w, h, d, c) => { if (w > 0 && h > 0 && d > 0) add(new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z), c); },
@@ -595,14 +596,24 @@ export const SHAPES = {
 const POSED = [[1, 12 / 70], [0.53, 0.35], [0.17, 1], [0.5, 0.78], [0.34, 0.95]];
 export const bodySize = (f, tall) => POSED[f].map((k) => k * tall);
 export const stature = (o) => { const f = o.f || 0, by = f > 1 ? 1 : 0; return Math.round(((by ? o.d : o.h) / POSED[f][by]) * 2) / 2; };
+/* The same for a gremlin or a teddy bear: its own drawing cut at the shoulders and elbows, so at rest it looks exactly the same. */
+const LEFTY = new Set(['gremlinfat', 'gremlinparty', 'gremlinwizard']); // the other hand is full
+function toyLimbs(o) {
+  const p = painter(); SHAPES[o.s](p, o.w * INCH, o.h * INCH, o.d * INCH, o.c); const { bones: B, parts, tags } = p, box = new THREE.Box3(); for (const g of parts) { g.computeBoundingBox(); box.union(g.boundingBox); }
+  const size = box.getSize(new THREE.Vector3()), T = new THREE.Matrix4().makeScale((o.w * INCH) / size.x, (o.h * INCH) / size.y, (o.d * INCH) / size.z).multiply(new THREE.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2)); // the same last stretch as buildShape
+  const v = (a) => new THREE.Vector3(...B.at(a)).applyMatrix4(T), piece = (n) => { const g = mergeGeometries(parts.filter((_, i) => tags[i] === n)); return g.applyMatrix4(T); }, UP = new THREE.Vector3(0, 1, 0);
+  const arms = B.arms.map((a) => a.map(v)), own = (g, a, b) => g.translate(-a.x, -a.y, -a.z).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(b.clone().sub(a).normalize(), UP)), k = B.k, out = { S: B.S * k, hip: v(B.hip), shoulder: arms.map((a) => a[0]), idle: arms.map((a) => a[2]), side: [-1, 1], sit: 0, L1: arms[0][0].distanceTo(arms[0][1]), L2: arms[0][1].distanceTo(arms[0][2]), mouth: v(B.mouth), toy: k, hand: B.hand * k, main: LEFTY.has(o.s) ? 0 : 1, pocket: v(B.pocket), legs: piece('legs'), torso: piece(''), upper: arms.map((a, i) => own(piece('u' + i), a[0], a[1])), fore: arms.map((a, i) => own(piece('f' + i), a[1], a[2])) };
+  parts.forEach((g) => g.dispose()); return out;
+}
 /* A person in pieces that can move: legs, torso with the head, and both arms, each arm piece starting at its joint and pointing up. Joints in metres, in the person's own space. */
 export function limbs(o) {
+  if (MORE.BEASTS.has(o.s)) return toyLimbs(o);
   const fit = o.s === 'freddy' ? wearing(o) : null, k = o.f || 0, S = stature(o) * INCH, q = S / 1.778, w = o.w * INCH, d = o.d * INCH, skin = fit ? '#e0b092' : '#d9a98a', puff = fit?.puffy ? 1.3 : 1, L1 = 0.165 * S, L2 = 0.135 * S, tr = 0.072 * q, T = 0.245 * S;
   const go = (from, a, l) => new THREE.Vector3(from.x, from.y + Math.cos((a * Math.PI) / 180) * l, from.z + Math.sin((a * Math.PI) / 180) * l), low = clampTo(Math.max(0, 0.285 * S - (o.y || 0) * INCH - tr), T * 0.6);
   const [y, z, back, arm, fore, sit] = [[0.53 * S, 0, 0, 178, 170, 0], [tr, -d / 2 + 0.085 * S, -6, 163, 106, 0], [0.062 * S, -0.03 * S, -90, 90, 90, 1.15], [tr, -d / 2 + 0.23 * S, -22, 160, 100, 0.12], [tr * 0.8, -d / 2 + 0.44 * S, -62, 112, 66, 0.6]][k]; void low;
   const hip = new THREE.Vector3(0, y, z), neck = go(hip, back, 0.3 * S), tilt = k === 2 ? back : back * 0.7, head = go(neck, tilt, 0.082 * S), t = (tilt * Math.PI) / 180, side = [-1, 1];
   const shoulder = side.map((s) => { const m = go(hip, back, 0.262 * S); m.x = s * (w / 2 - 0.052 * q); return m; }), idle = shoulder.map((m) => go(go(m, arm, L1), fore, L2 + 0.025 * S)), piece = (fn) => { const p = painter(); fn(p); return p.done(); }, pill = (p, r, l, c) => p.raw(new THREE.CapsuleGeometry(r, l, 4, 10).translate(0, l / 2, 0), c), part = (n) => buildShape(o.s, o.w, o.h, o.d, o.c, [k, o.y, o, n]);
-  return { S, hip, shoulder, idle, side, sit, L1, L2: L2 + 0.025 * S, mouth: new THREE.Vector3(0, -0.0355 * S, 0.062 * S).applyAxisAngle(new THREE.Vector3(1, 0, 0), t).add(head), legs: part('legs'), torso: part('torso'), upper: side.map(() => piece((p) => pill(p, (fit?.bare ? 0.04 : 0.044) * q * puff, L1, fit?.bare ? skin : o.c))), fore: side.map(() => piece((p) => { pill(p, (fit?.long ? 0.038 : 0.034) * q * puff, L2, fit?.long ? o.c : skin); p.raw(new THREE.IcosahedronGeometry(0.045 * q, 1).translate(0, L2 + 0.025 * S, 0), skin); })) };
+  return { S, hip, shoulder, idle, side, sit, hand: 1, main: 1, pocket: hip.clone().add(new THREE.Vector3(0.1 * S, k ? 0.05 * S : -0.01 * S, 0.035 * S)), L1, L2: L2 + 0.025 * S, mouth: new THREE.Vector3(0, -0.0355 * S, 0.062 * S).applyAxisAngle(new THREE.Vector3(1, 0, 0), t).add(head), legs: part('legs'), torso: part('torso'), upper: side.map(() => piece((p) => pill(p, (fit?.bare ? 0.04 : 0.044) * q * puff, L1, fit?.bare ? skin : o.c))), fore: side.map(() => piece((p) => { pill(p, (fit?.long ? 0.038 : 0.034) * q * puff, L2, fit?.long ? o.c : skin); p.raw(new THREE.IcosahedronGeometry(0.045 * q, 1).translate(0, L2 + 0.025 * S, 0), skin); })) };
 }
 /* Where a person fits on a piece: where their back (or the top of their head) goes, in metres around its middle; y in inches; r the way they face; f the pose.
    alt: only when asked for (lying on a couch, sitting on the edge of a bed). tall in inches. */
@@ -682,4 +693,4 @@ export const LOOKS = { bed: 'Bed', sofa: 'Couch', sectional: 'Sectional', armcha
 export { WHITE };
 Object.assign(SHAPES, MORE.SHAPES); for (const [k, n] of Object.entries(MORE.LOOKS)) LOOKS[k] ??= n;
 { const last = CATALOG.Other; delete CATALOG.Other; for (const [k, l] of Object.entries(MORE.CATALOG)) (CATALOG[k] ||= []).push(...l); CATALOG.Other = last; }
-export const KIND = MORE.KIND;
+export const KIND = MORE.KIND, { JOINT, JOINTS, BEASTS, coneAt } = MORE;
