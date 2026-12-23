@@ -59,7 +59,7 @@ const pack = (o) => JSON.stringify(Object.fromEntries(Object.entries({ ...o, x: 
 export function mount(root, api) {
   const phone = matchMedia('(pointer: coarse)').matches || innerWidth < 700, dark = matchMedia('(prefers-color-scheme: dark)');
   const small = matchMedia('(max-width: 860px)');
-  const pref = { mode: 'over', full: false, sheet: false, sort: 'room', shut: {}, ...api.store.get('h3dview', {}) };
+  const pref = { mode: 'over', full: false, dims: true, hand: false, cat: 'All', sheet: false, sort: 'room', shut: {}, ...api.store.get('h3dview', {}) };
   const savePref = () => api.store.set('h3dview', pref);
   root.innerHTML = `<div class="h3">
     <div class="h3-stage"><canvas aria-label="3D model of 14 Harrison. Drag to look around, tap an object to edit it." tabindex="0"></canvas>
@@ -67,6 +67,8 @@ export function mount(root, api) {
         <nav class="seg h3-modes" role="tablist" aria-label="3D view" style="--n:3"><span class="ind"></span><button type="button" role="tab" data-m="over">Overview</button><button type="button" role="tab" data-m="top">Top</button><button type="button" role="tab" data-m="walk">Walk</button></nav>
         <button type="button" class="h3-sw h3-full" role="switch" aria-checked="false" title="Show the current tenants' furniture"><span>Furnished</span><i></i></button>
       </div>
+      <svg class="h3-marks" aria-hidden="true"></svg>
+      <div class="h3-tools" role="group" aria-label="Tools">${[['select', 'Select', 'V', 'Click an object to edit it, drag it to move it', '<path d="m5 3 14 8-6.5 1.5L9 19z"/>'], ['hand', 'Hand', 'H', 'Drag to slide the view (or hold Shift)', '<path d="M12 3v18"/><path d="M3 12h18"/><path d="m9 6 3-3 3 3"/><path d="m9 18 3 3 3-3"/><path d="m6 9-3 3 3 3"/><path d="m18 9 3 3-3 3"/>'], ['ruler', 'Ruler', 'M', 'Drag between two points to measure', '<path d="M2.5 15.5 15.5 2.5l6 6-13 13z"/><path d="m7 11 2 2"/><path d="m10 8 3 3"/><path d="m13 5 2 2"/>'], ['dims', 'Sizes', '', 'Show room, door and object sizes', '<path d="M3 5v14"/><path d="M21 5v14"/><path d="M3 12h18"/><path d="m7 8-4 4 4 4"/><path d="m17 8 4 4-4 4"/>'], ['clear', 'Clear', '', 'Clear the measurements', '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>']].map(([k, n, key, tip, d]) => `<button type="button" class="h3-tool h3-${k}" data-tool="${k}" aria-label="${n}: ${tip}" title="${tip}">${I(d)}<span>${n}</span>${key ? `<kbd>${key}</kbd>` : ''}</button>`).join('')}</div>
       <div class="h3-rooms" role="group" aria-label="Go to a room">${ROOMS.map((r) => `<button type="button" data-room="${r.id}">${r.n === 'Living room + kitchen' ? 'Living room' : r.n}</button>`).join('')}</div>
       <div class="h3-hint" aria-hidden="true"></div>
       <div class="h3-load">Loading 3D…</div>
@@ -98,7 +100,7 @@ export function mount(root, api) {
   const M = (o) => new THREE.MeshLambertMaterial(o);
   const mats = {
     wall: M({ color: '#efece5' }), cream: M({ color: '#ebe5cb' }), trim: M({ color: '#fbfaf7' }), glass: M({ color: '#bfdcec', transparent: true, opacity: 0.35, depthWrite: false }), entry: M({ color: '#4b4f47' }), dark: M({ color: '#3a3836' }), conc: M({ color: '#9b9992' }),
-    slate: M({ color: '#5c6266' }), bark: M({ color: '#5a4a3d' }), hatch: M({ color: '#6d4a40' }), pale: M({ color: '#c9cdd0' }), bulb: new THREE.MeshBasicMaterial({ color: '#fff1cf' }), brass: M({ color: '#c9a24b' }),
+    bark: M({ color: '#5a4a3d' }), hatch: M({ color: '#6d4a40' }), pane: M({ color: '#a9c6d6' }), pale: M({ color: '#c9cdd0' }), bulb: new THREE.MeshBasicMaterial({ color: '#fff1cf' }), brass: M({ color: '#c9a24b' }),
     wood: M({ map: tex(512, 0.72, 2.4, (g, s) => { for (let i = 0; i < 9; i++) for (let j = -1; j < 3; j++) { const w = s / 9, y = (j + (i * 0.37) % 1) * s * 0.5; g.fillStyle = `hsl(${25 + rand() * 6} ${46 + rand() * 8}% ${41 + rand() * 7}%)`; g.fillRect(i * w, y, w, s * 0.5); g.fillStyle = 'rgba(60,30,10,.35)'; g.fillRect(i * w, y, w, 2); g.fillRect(i * w, y, 1.5, s * 0.5); for (let k = 0; k < 5; k++) { g.fillStyle = `rgba(70,35,10,${rand() * 0.1})`; g.fillRect(i * w + rand() * w, y, 1.5, s * 0.5); } } }) }),
     leaves: M({ map: tex(512, 2.6, 2.6, (g, s) => { g.fillStyle = '#5f5a3c'; g.fillRect(0, 0, s, s); for (let i = 0; i < 2600; i++) { g.fillStyle = ['#a98d4c', '#8a6d3a', '#c0a862', '#6d6a3a', '#75572f', '#58602f'][i % 6]; g.save(); g.translate(rand() * s, rand() * s); g.rotate(rand() * 6.3); g.fillRect(-5, -2.5, 6 + rand() * 6, 3 + rand() * 3); g.restore(); } }) }),
     siding: M({ map: tex(64, 0.4, 0.4, (g, s) => { g.fillStyle = '#e6e5df'; g.fillRect(0, 0, s, s); g.fillStyle = 'rgba(70,65,50,.4)'; g.fillRect(0, 0, s, 3); g.fillRect(0, s / 2, s, 3); }) }),
@@ -139,6 +141,9 @@ export function mount(root, api) {
   wall('x', 7.56, 1.09, 3.76, [[1.15, 1.98, 0, 2.1, 'door']]); wall('z', 2.1, 7.56, 9.57, [[8.0, 8.7, 0, 2.05, 'door']]);
   wall('x', 9.57, 0.78, 3.9, [DF]); wall('x', 13.0, 0.73, 3.95, [W1, W2]);
   wall('z', 3.46, 9.62, 11.1, [[9.78, 10.98, 0, 2.05, 'door']], { top: 2.4 }); wall('x', 11.1, 3.41, 3.9, [], { top: 2.4 }); // double closet, open shelf above
+  // Back bedroom closet: the video shows a trimmed opening with no doors on it. The scan only has the space behind it, so where the opening starts and ends is an estimate.
+  wall('z', 0.9, -3.88, -1.85, [[-3.55, -2.05, 0, 2.05, 'door']], { t: 0.08, top: 2.75 });
+  put('full', 'trim', 0.31, 1.72, -3.88, 0.72, 1.74, -1.9); put('full', 'dark', 0.6, 1.62, -3.88, 0.63, 1.65, -1.9);
   put('full', 'trim', 3.46, 2.36, 9.62, 3.85, 2.4, 11.1); for (const g of ['low', 'full']) put(g, 'trim', 3.51, 0.02, 9.64, 3.84, 0.5, 11.04);
   put('full', 'trim', 3.51, 1.78, 9.64, 3.84, 1.81, 11.04); put('full', 'dark', 3.62, 1.68, 9.64, 3.65, 1.71, 11.04);
   // thin skins where a room isn't plain white: cream front bedroom, bathroom tile, siding outside, kitchen backsplash
@@ -153,7 +158,7 @@ export function mount(root, api) {
   // floors
   put('base', 'wood', 0.73, -0.06, 8.34, 3.95, 0, 13.05); put('base', 'wood', 0.95, -0.06, -1.9, 3.81, 0, 8.4); put('base', 'wood', 0.21, -0.06, BACK - 0.03, 3.81, 0, -1.8); put('base', 'btile', 2.15, 0, 7.61, 3.71, 0.008, 9.52);
   put('base', 'leaves', -3.94, YARD - 0.08, -13.05, 3.71, YARD, BACK - 0.05);
-  // fences, steps, cellar hatch, stone slabs, trees
+  // fences, steps, cellar hatch, trees
   const F = { t: 0.08, mat: 'fence', bottom: YARD, low: 1.35 };
   wall('z', 3.66, -13.05, BACK - 0.07, [], { ...F, top: YARD + 2.3 }); wall('x', -13.0, -3.94, 3.7, [], { ...F, top: YARD + 2.2 }); wall('z', -3.89, -13.05, BACK - 0.07, [], { ...F, top: YARD + 2.1 });
   for (const g of ['low', 'full']) put(g, 'pale', -3.85, YARD, -13, -3.78, YARD + 0.85, BACK - 0.07);
@@ -163,7 +168,6 @@ export function mount(root, api) {
   const slab = (m, x, y, z, w, h, d, rx, ry) => (G.base[m] ||= []).push(new THREE.BoxGeometry(w, h, d).rotateX(rx).rotateY(ry).translate(x, y, z));
   slab('hatch', -1.0, YARD + 0.36, -4.75, 1.25, 0.06, 1.55, -0.42, 0); for (const x of [-1.66, -0.34]) slab('trim', x, YARD + 0.38, -4.75, 0.07, 0.08, 1.6, -0.42, 0);
   for (const x of [2.33, 3.32]) slab('dark', x, YARD + 1.32, -4.9, 0.045, 0.045, 1.35, -0.73, 0);
-  for (const [x, z, a] of [[1.2, -6.3, 0.2], [0.35, -6.7, 0.9], [-0.7, -6.4, 0.1]]) slab('slate', x, YARD + 0.015, z, 1.25, 0.04, 0.6, 0, a);
   const tree = (x, z, h, r, g = 'base') => { (G[g].bark ||= []).push(new THREE.CylinderGeometry(r * 0.5, r, h, 8).translate(x, YARD + h / 2, z)); for (let i = 0; i < 7; i++) { const a = i * 2.4, l = h * 0.32; G[g].bark.push(new THREE.CylinderGeometry(r * 0.1, r * 0.28, l, 5).translate(0, l / 2, 0).rotateZ(0.75).rotateY(a).translate(x, YARD + h * (0.5 + i * 0.07), z)); } };
   tree(0.75, -4.75, 3.6, 0.06); tree(-1.4, -13.7, 5.2, 0.15, 'full'); tree(1.9, -13.8, 5.6, 0.17, 'full');
   // ceilings and bulbs (walking only)
@@ -171,9 +175,18 @@ export function mount(root, api) {
   for (const [x, z, y] of [[2.4, 2.6, TOP], [2.4, 5.6, TOP], [2.4, -2.0, 2.73], [2.3, 11.3, TOP], [1.55, 8.6, 2.83]]) (G.ceil.bulb ||= []).push(new THREE.SphereGeometry(0.06, 12, 8).translate(x, y - 0.14, z));
   // open door leaves, drawn in place: [hinge x, hinge z, length, height, direction it points, material]
   const leaf = (x0, z0, x1, z1, h, m = 'trim') => { for (const g of ['low', 'full']) { put(g, m, Math.min(x0, x1), 0.01, Math.min(z0, z1), Math.max(x0, x1), g === 'low' ? Math.min(LOW, h) : h, Math.max(z0, z1)); } };
-  leaf(3.15, -3.88, 3.19, -3.16, 1.96); leaf(2.0, -0.26, 2.04, -0.98, 2.28); leaf(1.97, 7.5, 2.01, 6.7, 2.07); leaf(2.15, 7.96, 2.83, 8.0, 2.02); leaf(1.12, 9.63, 1.16, 10.38, 2.43); leaf(0.98, 0.03, 1.02, 0.87, 2.03, 'entry');
+  leaf(1.97, 7.5, 2.01, 6.7, 2.07); leaf(2.15, 7.96, 2.83, 8.0, 2.02); leaf(1.12, 9.63, 1.16, 10.38, 2.43); leaf(0.98, 0.03, 1.02, 0.87, 2.03, 'entry');
   for (const [x, y, z] of [[1.04, 1.02, 0.78], [1.04, 1.25, 0.78], [1.95, 1.0, 6.78], [2.0, 1.0, -0.9], [1.18, 1.0, 10.3]]) (G.full.brass ||= []).push(new THREE.SphereGeometry(0.032, 10, 8).translate(x, y, z));
   solids.push({ x0: 0.97, x1: 1.03, z0: 0.02, z1: 0.88, y0: 0, y1: 2.05 }); // the front door stays shut
+  /* Doors that rest closed and swing open by themselves when you walk up to them: hinge x, z, width, height, open angle */
+  const swing = [[3.19, BACK, 0.74, 1.98, 1.65], [2.03, -0.19, 0.75, 2.29, -1.6]].map(([x, z, w, h, open]) => {
+    const o = new THREE.Group(), leafM = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.045).translate(-w / 2, h / 2, 0), mats.trim), knob = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8).scale(1, 1, 2.6).translate(0.07 - w, 1, 0), mats.brass);
+    leafM.castShadow = leafM.receiveShadow = true; o.add(leafM, knob); o.position.set(x, 0.005, z);
+    if (z === BACK) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.24, 0.052).translate(-w / 2 + (i - 1) * 0.18, 1.12 + j * 0.27, 0), mats.pane); p.userData.pane = true; o.add(p); }
+    scene.add(o); return { o, x: x - w / 2, z, open, h, is: false };
+  });
+  function doorCut(k) { for (const s of swing) { s.o.scale.y = k; s.o.children.forEach((c, i) => { if (i) c.visible = k > 0.95; }); } } // the overview cuts walls and doors at the same height
+  function doorsNear(p) { for (const s of swing) { const near = pref.mode === 'walk' && Math.hypot(p.x - s.x, p.z - s.z) < 1.35; if (near === s.is) continue; s.is = near; const a = s.o.rotation.y, b = near ? s.open : 0; tween(s, 480, (k) => { s.o.rotation.y = a + (b - a) * k; }, redrawShadow); } }
   const groups = {};
   for (const [g, by] of Object.entries(G)) {
     const o = groups[g] = new THREE.Group();
@@ -185,18 +198,17 @@ export function mount(root, api) {
   }
   const labels = new THREE.Group(); scene.add(labels);
   for (const r of ROOMS) if (!r.nolab) {
-    const c = document.createElement('canvas'); c.width = 640; c.height = 176; const g = c.getContext('2d');
-    g.fillStyle = 'rgba(20,20,22,.78)'; g.beginPath(); g.roundRect(4, 4, 632, 168, 60); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center';
-    g.font = '700 58px system-ui, sans-serif'; g.fillText(r.n, 320, 78, 590); g.font = '500 48px system-ui, sans-serif'; g.fillStyle = '#d5d5da'; g.fillText(roomSize(r), 320, 142, 590);
+    const c = document.createElement('canvas'); c.width = 640; c.height = 104; const g = c.getContext('2d');
+    g.fillStyle = 'rgba(20,20,22,.78)'; g.beginPath(); g.roundRect(4, 4, 632, 96, 48); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center';
+    g.font = '700 58px system-ui, sans-serif'; g.fillText(r.n, 320, 73, 590);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(2.5, 0.69, 1); s.position.set((r.r[0] + r.r[2]) / 2, r.id === 'yard' ? 0.2 : 1.5, r.id === 'yard' ? -8.6 : (r.r[1] + r.r[3]) / 2); s.renderOrder = 9; labels.add(s);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(2.3, 0.374, 1); s.position.set((r.r[0] + r.r[2]) / 2, r.id === 'yard' ? 0.2 : 2.5, r.id === 'yard' ? -8.6 : (r.r[1] + r.r[3]) / 2); s.renderOrder = 9; labels.add(s);
   }
-  function roomSize(r) { return `${r.est ? 'about ' : ''}${ft((r.r[2] - r.r[0]) / INCH)} × ${ft((r.r[3] - r.r[1]) / INCH)}`; }
 
   /* ---------- Objects ---------- */
   const itemMat = new THREE.MeshLambertMaterial({ vertexColors: true }), things = new Map(), objects = new THREE.Group(), geoCache = new Map(), models = new Map();
   scene.add(objects);
-  let items = {}, sel = null, adding = null, drag = null;
+  let items = {}, sel = null, drag = null, carry = null;
   const baseOf = (o) => (o.z < BACK - 0.06 ? YARD : 0), shown = (o) => !!(o.b || o.k || pref.full);
   function readItems() {
     const saved = api.get(), out = {};
@@ -250,7 +262,7 @@ export function mount(root, api) {
   /* Does it fit? Footprints that cross a wall or another object at the same height. */
   const corners = (o, g = 0.025) => { const a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), w = Math.max(0.01, (o.w * INCH) / 2 - g), d = Math.max(0.01, (o.d * INCH) / 2 - g); return [[-w, -d], [w, -d], [w, d], [-w, d]].map(([x, z]) => [o.x + x * c + z * s, o.z - x * s + z * c]); };
   const apart = (A, B) => { for (const P of [A, B]) for (let i = 0; i < 4; i++) { const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % 4], nx = z1 - z0, nz = x0 - x1, pr = (Q2) => Q2.map(([x, z]) => x * nx + z * nz), a = pr(A), b = pr(B); if (Math.max(...a) <= Math.min(...b) || Math.max(...b) <= Math.min(...a)) return true; } return false; };
-  const TUCK = new Set(['chair', 'office', 'stool', 'bench']), TBL = new Set(['table', 'round', 'desk', 'standing', 'island', 'picnic']);
+  const TUCK = new Set(['chair', 'office', 'stool', 'bench']), TBL = new Set(['table', 'round', 'desk', 'standing', 'island', 'picnic', 'ldesk']);
   function clash(id) {
     const o = items[id]; if (!o || o.h <= 1) return '';
     const y0 = baseOf(o) + o.y * INCH + 0.03, y1 = y0 + o.h * INCH - 0.06, A = corners(o);
@@ -284,9 +296,11 @@ export function mount(root, api) {
   const flush = () => { clearTimeout(pendT); pendT = 0; const p = pend; pend = {}; if (Object.keys(p).length) api.save(p); };
   const later = (id) => { pend[id] = pack(items[id]); clearTimeout(pendT); pendT = setTimeout(flush, 500); };
   function change(id, patch, now) { Object.assign(items[id], patch); sync(); if (now) { later(id); flush(); } else later(id); }
+  const newId = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  function setFull(v) { pref.full = v; savePref(); $('.h3-full').setAttribute('aria-checked', v); sync(); if (panel.dataset.view === 'list') marks(); }
   function add(o) {
     if (Object.keys(items).length >= 250) { api.toast('That is the most objects this can hold (250)'); return null; }
-    const id = 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), at = pref.mode === 'walk' ? ahead(1.8) : [ctl.target.x, ctl.target.z];
+    const id = newId(), at = pref.mode === 'walk' ? ahead(1.8) : [ctl.target.x, ctl.target.z];
     let r = ROOMS.find((q) => inRoom(q, at[0], at[1])) || ROOMS.find((q) => q.id === (at[1] < BACK ? 'yard' : 'living'));
     if (OUT.has(o.s) && pref.mode !== 'walk' && r.id !== 'yard') r = ROOMS.find((q) => q.id === 'yard');
     const inside = inRoom(r, at[0], at[1]);
@@ -311,10 +325,10 @@ export function mount(root, api) {
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0)), v2 = new THREE.Vector2(), v3 = new THREE.Vector3();
   const aim = (e) => { const b = canvas.getBoundingClientRect(); ray.setFromCamera(v2.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), cam); };
   const onPlane = (y) => { plane.constant = -y; return ray.ray.intersectPlane(plane, v3) ? v3.clone() : null; };
-  const wallsNow = () => (pref.mode === 'walk' ? groups.full : groups.low);
+  const wallsNow = () => [...(pref.mode === 'walk' ? groups.full : groups.low).children.filter((m) => m.material !== mats.glass), ...swing.map((s) => s.o.children[0])];
   function hitItem(e) {
     aim(e); const h = ray.intersectObjects(objects.children.filter((o) => o.visible), true)[0]; if (!h) return null;
-    const w = ray.intersectObjects(wallsNow().children.filter((m) => m.material !== mats.glass), false)[0]; if (w && w.distance < h.distance - 0.03) return null;
+    const w = ray.intersectObjects(wallsNow(), false)[0]; if (w && w.distance < h.distance - 0.03) return null;
     let o = h.object; while (o && !o.userData.id) o = o.parent; return o?.userData.id && items[o.userData.id] ? { id: o.userData.id, y: h.point.y } : null;
   }
   const ahead = (d) => [cam.position.x - Math.sin(look.yaw) * d, cam.position.z - Math.cos(look.yaw) * d];
@@ -344,8 +358,8 @@ export function mount(root, api) {
     cam.fov = walk ? 68 : 42; cam.updateProjectionMatrix();
     if (first || walk !== (was === 'walk')) { // walls grow to full height going in, and drop back coming out
       const a = walk ? LOW / TOP : 1, b = walk ? 1 : LOW / TOP; groups.ceil.visible = false;
-      const end = () => { groups.full.visible = groups.ceil.visible = pref.mode === 'walk'; groups.low.visible = pref.mode !== 'walk'; groups.full.scale.y = 1; redrawShadow(); };
-      if (first) end(); else { groups.low.visible = false; groups.full.visible = true; tween('walls', 600, (k) => { groups.full.scale.y = a + (b - a) * k; }, end); }
+      const end = () => { groups.full.visible = groups.ceil.visible = pref.mode === 'walk'; groups.low.visible = pref.mode !== 'walk'; groups.full.scale.y = 1; doorCut(pref.mode === 'walk' ? 1 : 0.55); doorsNear(cam.position); redrawShadow(); };
+      if (first) end(); else { groups.low.visible = false; groups.full.visible = true; tween('walls', 600, (k) => { groups.full.scale.y = a + (b - a) * k; doorCut(walk ? 0.55 + 0.45 * k : 1 - 0.45 * k); }, end); }
     }
     if (walk) { look.vy = look.vp = 0; const s = spot(room || ROOMS.find((r) => r.id === 'living')); if (first) { cam.position.copy(s.p); look.yaw = s.yaw; look.pitch = s.pitch; cam.rotation.set(s.pitch, s.yaw, 0); } else { cam.rotation.setFromQuaternion(cam.quaternion, 'YXZ'); look.yaw = cam.rotation.y; look.pitch = cam.rotation.x; fly(s, 750); } }
     else { const s = overview(m, room); if (was === 'walk' && !first) ctl.target.set(...ahead(2).flatMap((q, i) => (i ? [0, q] : [q]))); if (first) { cam.position.copy(s.p); ctl.target.copy(s.t); ctl.update(); } else fly(s); }
@@ -357,30 +371,119 @@ export function mount(root, api) {
     if (pref.mode === 'walk') fly(spot(r), 750); else fly(overview(pref.mode, room)); invalidate();
   }
   let hintT = 0;
-  function hint() { const h = $('.h3-hint'); h.textContent = pref.mode === 'walk' ? (phone ? 'Drag to look · tap the floor to walk there' : 'Drag to look · click the floor or use W A S D to walk') : phone ? 'Drag to turn · pinch to zoom · tap an object to edit' : 'Drag to turn · scroll to zoom · click an object to edit'; h.classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.remove('on'), 4200); }
+  function hint() { const h = $('.h3-hint'); h.textContent = ruler ? (phone ? 'Drag between two points · a second finger turns the view' : 'Drag between two points to measure · Esc when done') : pref.hand ? (pref.mode === 'walk' ? 'Drag to look around' : 'Drag to slide the view · V to go back to selecting') : pref.mode === 'walk' ? (phone ? 'Drag to look · tap the floor to walk there' : 'Drag empty space to look · click the floor or use W A S D to walk') : phone ? 'Drag to turn · pinch to zoom · tap an object to edit' : 'Drag to turn · Shift-drag to slide · scroll to zoom · drag furniture to move it'; h.classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.remove('on'), 4200); }
+
+  /* ---------- Sizes and ruler: lines drawn over the picture, so they stay thin and sharp at any zoom ---------- */
+  const DOORS = [['z', 1.0, 0.02, 0.88], ['x', BACK, 2.45, 3.19], ['x', -0.19, 1.28, 2.03], ['x', 7.56, 1.15, 1.98], ['z', 2.1, 8.0, 8.7], ['x', 9.57, 1.16, 1.93], ['z', 3.46, 9.78, 10.98, 'closet '], ['z', 0.9, -3.55, -2.05, 'closet ~']];
+  const ftHalf = (m) => { const t = Math.round((m / INCH) * 2) / 2, f = Math.floor(t / 12), i = t - f * 12, n = Math.floor(i); return `${f}′ ${n}${i === n ? '' : '½'}″`; };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), marksEl = $('.h3-marks'), drawn = new Map();
+  let ruler = false, rule = null, rules = [], ruleN = 0, dead = null;
+  function sizeLines() { // [key, from, to, text, kind]
+    const list = [], walk = pref.mode === 'walk', main = ROOMS.filter((q) => !q.nolab), one = room && (room.id === 'kitchen' ? main.find((q) => q.id === 'living') : room);
+    const line = (k, a, b, pre = '', kind = 'room') => list.push([k, a, b, pre + ft(a.distanceTo(b) / INCH), kind]);
+    for (const q of walk ? main.filter((m) => inRoom(m, cam.position.x, cam.position.z)) : one ? [one] : main) {
+      const [x0, z0, x1, z1] = q.r, y = (q.id === 'yard' ? YARD : 0) + 0.02, about = q.est ? '~' : '', zw = q.id === 'back' ? -0.75 : z0 + 0.45;
+      line(q.id + 'z', V(x1 - 0.35, y, z0), V(x1 - 0.35, y, z1), about); line(q.id + 'x', V(x0, y, zw), V(x1, y, zw), about);
+      if (walk && q.id !== 'yard') { const z = q.look[1] < q.at[1] ? z0 + 0.06 : z1 - 0.06; line(q.id + 'y', V(x1 - 0.06, 0, z), V(x1 - 0.06, q.id === 'back' ? 2.73 : q.id === 'bath' ? 2.83 : TOP, z), about); }
+      if (walk || one) DOORS.forEach(([dir, c, a, b, pre = 'door '], i) => { const x = dir === 'x' ? (a + b) / 2 : c, z = dir === 'x' ? c : (a + b) / 2; if (x > x0 - 0.25 && x < x1 + 0.25 && z > z0 - 0.25 && z < z1 + 0.25) line('door' + i, dir === 'x' ? V(a, 0.03, c) : V(c, 0.03, a), dir === 'x' ? V(b, 0.03, c) : V(c, 0.03, b), pre, 'door'); });
+    }
+    const o = sel && items[sel];
+    if (o) {
+      const [A, B, C] = [[-1, 1], [1, 1], [1, -1]].map(([i, j]) => { const a = (o.r * Math.PI) / 180, x = (i * o.w * INCH) / 2, z = (j * o.d * INCH) / 2; return V(o.x + x * Math.cos(a) + z * Math.sin(a), baseOf(o) + o.y * INCH, o.z - x * Math.sin(a) + z * Math.cos(a)); });
+      line('objw', A, B, '', 'obj'); line('objd', B, C, '', 'obj'); if (o.h > 1) line('objh', A, A.clone().setY(A.y + o.h * INCH), '', 'obj');
+    }
+    return list;
+  }
+  function clip2(x0, y0, x1, y1, w, h) { // the part of a line inside the picture, so its label is never off screen
+    let a = 0, b = 1; const dx = x1 - x0, dy = y1 - y0;
+    for (const [p, q] of [[-dx, x0], [dx, w - x0], [-dy, y0], [dy, h - y0]]) { if (Math.abs(p) < 1e-6) { if (q < 0) return null; } else if (p < 0) a = Math.max(a, q / p); else b = Math.min(b, q / p); }
+    return a < b ? [x0 + dx * a, y0 + dy * a, x0 + dx * b, y0 + dy * b] : null;
+  }
+  const va = V(0, 0, 0), vb = V(0, 0, 0), px = (v) => [((v.x + 1) / 2) * lastW, ((1 - v.y) / 2) * lastH];
+  let homeKey = '', homeD = 1;
+  function fadeNames() { // room names are for finding your way from afar; zoomed in they would cover the furniture
+    if (!labels.visible) return; const key = pref.mode + lastW + 'x' + lastH; if (key !== homeKey) { const o = overview(pref.mode, null); homeKey = key; homeD = o.p.distanceTo(o.t); }
+    const a = clamp((cam.position.distanceTo(ctl.target) / homeD - 0.6) / 0.18, 0, 1); for (const l of labels.children) { l.material.opacity = a; l.visible = a > 0.01; }
+  }
+  function drawMarks() {
+    const list = pref.dims ? sizeLines() : []; for (const m of rule?.b ? [...rules, rule] : rules) list.push(['rule' + m.id, m.a, m.b, ftHalf(m.a.distanceTo(m.b)), 'rule']);
+    const seen = new Set(), near = -0.08;
+    for (const [key, a, b, text, kind] of list) {
+      va.copy(a).applyMatrix4(cam.matrixWorldInverse); vb.copy(b).applyMatrix4(cam.matrixWorldInverse);
+      if (va.z > near && vb.z > near) continue;
+      if (va.z > near) va.lerp(vb, (va.z - near) / (va.z - vb.z)); else if (vb.z > near) vb.lerp(va, (vb.z - near) / (vb.z - va.z));
+      const [x0, y0] = px(va.applyMatrix4(cam.projectionMatrix)), [x1, y1] = px(vb.applyMatrix4(cam.projectionMatrix)), c = clip2(x0, y0, x1, y1, lastW, lastH);
+      if (!c || (kind !== 'rule' && Math.hypot(c[2] - c[0], c[3] - c[1]) < (kind === 'room' && !room && pref.mode !== 'walk' ? 64 : 24))) continue;
+      seen.add(key); let g = drawn.get(key);
+      if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'h3-m ' + kind); g.innerHTML = '<path class="o"/><path class="l"/><circle r="3.5"/><circle r="3.5"/><g><rect rx="10" height="22" y="-11"/><text y="4.5" text-anchor="middle"></text></g>'; marksEl.append(g); drawn.set(key, g); }
+      const [o, l, c0, c1, t] = g.children, path = `M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}`; o.setAttribute('d', path); l.setAttribute('d', path);
+      c0.setAttribute('cx', x0); c0.setAttribute('cy', y0); c1.setAttribute('cx', x1); c1.setAttribute('cy', y1);
+      if (t.lastChild.textContent !== text) { t.lastChild.textContent = text; const w = text.length * 7.4 + 14; t.firstChild.setAttribute('width', w); t.firstChild.setAttribute('x', -w / 2); }
+      const live = rule && key === 'rule' + rule.id; // while dragging, the number sits above the pointer so a finger doesn't cover it
+      t.setAttribute('transform', `translate(${((c[0] + c[2]) / 2).toFixed(1)} ${clamp((c[1] + c[3]) / 2 - (live ? 28 : 0), 14, lastH - 14).toFixed(1)})`);
+    }
+    for (const [k, g] of drawn) if (!seen.has(k)) { drawn.delete(k); g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: EASE }).onfinish = () => g.remove(); }
+  }
+  /* Ruler: from the point you press to the point you drag to. Ends click onto walls and furniture edges; nearly straight lines become straight. */
+  function pick(e) { aim(e); return ray.intersectObjects([...groups.base.children, ...wallsNow(), ...(pref.mode === 'walk' ? groups.ceil.children : []), ...objects.children.filter((o) => o.visible)], true)[0]?.point.clone() || null; }
+  function stick(p) {
+    const boxes = [...solids]; for (const o of Object.values(items)) if (shown(o) && o.r % 90 === 0 && o.h > 1) { const t = o.r % 180 !== 0, hw = ((t ? o.d : o.w) * INCH) / 2, hd = ((t ? o.w : o.d) * INCH) / 2, y = baseOf(o) + o.y * INCH; boxes.push({ x0: o.x - hw, x1: o.x + hw, z0: o.z - hd, z1: o.z + hd, y0: y, y1: y + o.h * INCH }); }
+    let bx = 0.09, bz = 0.09, { x, z } = p;
+    for (const s of boxes) {
+      if (s.y0 > p.y + 0.06 || s.y1 < p.y - 0.06) continue;
+      if (p.z > s.z0 - 0.02 && p.z < s.z1 + 0.02) for (const v of [s.x0, s.x1]) if (Math.abs(v - p.x) < bx) { bx = Math.abs(v - p.x); x = v; }
+      if (p.x > s.x0 - 0.02 && p.x < s.x1 + 0.02) for (const v of [s.z0, s.z1]) if (Math.abs(v - p.z) < bz) { bz = Math.abs(v - p.z); z = v; }
+    }
+    p.x = x; p.z = z; return p;
+  }
+  function ruleTo(e) {
+    const a = rule.a, p = pick(e) || onPlane(a.y); if (!p || p.distanceTo(cam.position) > 60) return;
+    if (pref.mode !== 'walk') p.y = a.y; // looking down: measure level, whatever height the pointer lands on
+    stick(p); const d = ['x', 'y', 'z'].map((k) => Math.abs(p[k] - a[k])), big = Math.max(...d); ['x', 'y', 'z'].forEach((k, i) => { if (d[i] < big * 0.1) p[k] = a[k]; });
+    rule.b = p;
+  }
+  const held = () => root.classList.toggle('editing', !!sel || ruler || rules.length > 0); // .editing tells sync.js not to reload while something is selected or measured
+  function tools() {
+    for (const [k, on] of [['select', !ruler && !pref.hand], ['hand', !ruler && pref.hand], ['ruler', ruler], ['dims', pref.dims]]) root.querySelector(`[data-tool="${k}"]`).setAttribute('aria-pressed', !!on);
+    const c = $('.h3-clear'), on = rules.length > 0, hand = !ruler && pref.hand; c.classList.toggle('on', on); c.tabIndex = on ? 0 : -1; stage.classList.toggle('ruling', ruler); stage.classList.toggle('hand', hand); stage.classList.remove('over');
+    ctl.mouseButtons.LEFT = hand ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; ctl.touches.ONE = hand ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; held(); invalidate();
+  }
+  function setTool(k) { ruler = k === 'ruler'; rule = null; if (!ruler) { pref.hand = k === 'hand'; savePref(); } tools(); hint(); }
+  addEventListener('keydown', (e) => { if (active && e.key === 'Shift' && !typing(e)) stage.classList.add('hand'); });
+  addEventListener('keyup', (e) => { if (e.key === 'Shift') stage.classList.toggle('hand', !ruler && pref.hand); });
 
   /* ---------- Pointer ---------- */
   function onDown(e) {
+    if (ruler && !(e.pointerType === 'mouse' && e.button)) {
+      if (pd.id !== null) { dead = pd.id; pd.id = null; rule = null; } // a second finger: stop measuring and turn the view instead
+      else { const p = pick(e); if (p) { tweens.delete('cam'); goal = null; Object.assign(pd, { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }); rule = { id: ++ruleN, a: stick(p), b: null }; e.stopImmediatePropagation(); canvas.setPointerCapture(e.pointerId); return; } }
+    }
     if (pd.id !== null || (e.pointerType === 'mouse' && e.button)) return;
+    pd.look = ruler || pref.hand || e.shiftKey; // Hand, or Shift held: only the view moves
     tweens.delete('cam'); goal = null; pd.id = e.pointerId; pd.x = pd.lx = e.clientX; pd.y = pd.ly = e.clientY; pd.moved = false; look.vy = look.vp = 0;
-    const h = sel ? hitItem(e) : null;
-    if (h && h.id === sel) { const y = clamp(h.y, -10, cam.position.y - 0.25), p = onPlane(y), o = items[sel]; if (p) { drag = { y, dx: o.x - p.x, dz: o.z - p.z, x: o.x, z: o.z }; e.stopImmediatePropagation(); canvas.setPointerCapture(e.pointerId); } }
+    const h = pd.look ? null : hitItem(e); // a mouse can grab any furniture; built-in things, and fingers, need it selected first
+    if (h && (h.id === sel || (e.pointerType === 'mouse' && !items[h.id].b))) { const y = clamp(h.y, -10, cam.position.y - 0.25), p = onPlane(y), o = items[h.id]; if (p) { drag = { id: h.id, y, dx: o.x - p.x, dz: o.z - p.z, x: o.x, z: o.z }; e.stopImmediatePropagation(); canvas.setPointerCapture(e.pointerId); } }
     else if (pref.mode === 'walk') canvas.setPointerCapture(e.pointerId);
   }
   canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerId === dead) { e.stopImmediatePropagation(); return; }
+    if (pd.id === null && e.pointerType === 'mouse' && !ruler && !pref.hand && !e.shiftKey && !carry) stage.classList.toggle('over', !!hitItem(e));
     if (e.pointerId !== pd.id) return;
     if (!pd.moved && Math.hypot(e.clientX - pd.x, e.clientY - pd.y) < (e.pointerType === 'mouse' ? 4 : 9)) return;
     pd.moved = true;
-    if (drag) { aim(e); const p = onPlane(drag.y), o = items[sel]; if (!p || !o || p.distanceTo(cam.position) > 45) return; o.x = clamp(p.x + drag.dx, -5, 5); o.z = clamp(p.z + drag.dz, -14, 14); snap(o); place(sel); if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); }
+    if (rule) { ruleTo(e); invalidate(); return; }
+    if (drag) { if (drag.id !== sel) select(drag.id); aim(e); const p = onPlane(drag.y), o = items[drag.id]; if (!p || !o || p.distanceTo(cam.position) > 45) return; o.x = clamp(p.x + drag.dx, -5, 5); o.z = clamp(p.z + drag.dz, -14, 14); snap(o); place(sel); if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); }
     else if (pref.mode === 'walk') { const k = 0.0042 * (cam.fov / 68); look.vy = (e.clientX - pd.lx) * k; look.vp = (e.clientY - pd.ly) * k; look.yaw += look.vy; look.pitch = clamp(look.pitch + look.vp, -1.3, 1.3); invalidate(); }
     pd.lx = e.clientX; pd.ly = e.clientY; pd.t = performance.now();
   });
   const up = (e) => {
+    if (e.pointerId === dead) dead = null;
     if (e.pointerId !== pd.id) return; pd.id = null;
+    if (rule) { const m = rule; rule = null; if (pd.moved && e.type === 'pointerup' && m.b && m.a.distanceTo(m.b) > 0.02) rules = [...rules, m].slice(-12); tools(); return; }
     if (performance.now() - (pd.t || 0) > 60) look.vy = look.vp = 0;
-    if (drag) { const d = drag; drag = null; if (pd.moved && items[sel]) { redrawShadow(); later(sel); flush(); } else if (items[sel]) Object.assign(items[sel], { x: d.x, z: d.z }); invalidate(); return; }
-    if (pd.moved || e.type === 'pointercancel') { invalidate(); return; }
-    const h = hitItem(e); if (h) { select(h.id); return; }
+    if (drag) { const d = drag; drag = null; if (pd.moved && items[d.id]) { redrawShadow(); later(d.id); flush(); } else if (items[d.id]) { Object.assign(items[d.id], { x: d.x, z: d.z }); if (e.type === 'pointerup') select(d.id); } invalidate(); return; }
+    if (pd.moved || e.type === 'pointercancel' || ruler) { invalidate(); return; }
+    const h = pd.look ? null : hitItem(e); if (h) { select(h.id); return; }
     if (pref.mode === 'walk') { const p = onPlane(baseY(cam.position.z)); if (p && ray.ray.direction.y < -0.05) goal = { x: p.x, z: p.z }; }
     select(null); invalidate();
   };
@@ -392,7 +495,8 @@ export function mount(root, api) {
     if (!active || typing(e)) return; const k = e.key.toLowerCase(), o = sel && items[sel];
     if ((e.ctrlKey || e.metaKey) && k === 'd' && o) { e.preventDefault(); copy(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (k === 'escape') { if (adding) showAdd(null); else select(null); }
+    if (k === 'v') setTool('select'); else if (k === 'h') setTool('hand'); else if (k === 'm') setTool(ruler ? 'select' : 'ruler');
+    else if (k === 'escape') { if (ruler) setTool('select'); else if (panel.dataset.view === 'own') showList(); else select(null); }
     else if (o && (k === 'delete' || k === 'backspace')) { e.preventDefault(); remove(sel); }
     else if (o && k === 'r') change(sel, { r: (o.r + (e.shiftKey ? 90 : 15)) % 360 });
     else if (o && k.startsWith('arrow')) { e.preventDefault(); const [a, b] = MOVE[k], n = (e.shiftKey ? 12 : 1) * INCH, yaw = pref.mode === 'walk' ? look.yaw : ctl.getAzimuthalAngle(), q = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2), c = Math.round(Math.cos(q)), s = Math.round(Math.sin(q)); change(sel, { x: o.x + (a * c - b * s) * n, z: o.z + (-a * s - b * c) * n }); fields(); }
@@ -415,6 +519,7 @@ export function mount(root, api) {
       let mx = 0, mz = 0; for (const k of keys) { const m = MOVE[k]; if (m) { mx += m[0]; mz += m[1]; } }
       if (mx || mz) { const l = (2.1 * dt) / Math.hypot(mx, mz), s = Math.sin(look.yaw), c = Math.cos(look.yaw); step((mx * c - mz * s) * l, (-mx * s - mz * c) * l); busy = true; }
       else if (goal) { const dx = goal.x - p.x, dz = goal.z - p.z, d = Math.hypot(dx, dz), l = Math.min(d, Math.min(3, 0.6 + d * 2.2) * dt); if (d < 0.06 || !step((dx / d) * l, (dz / d) * l)) goal = null; else busy = true; }
+      doorsNear(p);
       if (!tweens.has('cam')) { const y = baseY(p.z) + EYE; if (Math.abs(y - p.y) > 0.002) { p.y += (y - p.y) * Math.min(1, dt * 12); busy = true; } cam.rotation.set(look.pitch, look.yaw, 0); }
     } else if (!tweens.has('cam') && ctl.update()) busy = true;
     if (drag || pd.id !== null) busy = true;
@@ -422,7 +527,7 @@ export function mount(root, api) {
     if (Q.run) { const ms = now - Q.now; if (ms < 200) { Q.slow += ms; Q.n++; } if (Q.n >= 18) { const avg = Q.slow / Q.n; if (avg > 24 && maxDpr * Q.level > Q.floor) Q.level = Math.max(Q.floor / maxDpr, Q.level * 0.8); else if (avg < 18.5 && Q.level < 1 && Q.tries < 4) { Q.level = Math.min(1, Q.level * 1.25); Q.tries++; } Q.slow = Q.n = 0; } }
     Q.now = now; Q.run = busy; if (!busy) Q.slow = Q.n = 0;
     clearTimeout(sharpT); setRes(busy ? maxDpr * Q.level : renderer.getPixelRatio());
-    renderer.render(scene, cam); stats.frames++;
+    fadeNames(); renderer.render(scene, cam); drawMarks(); stats.frames++;
     if (busy) invalidate(); else if (renderer.getPixelRatio() < maxDpr) sharpT = setTimeout(() => { if (!raf && active) { setRes(maxDpr); renderer.render(scene, cam); } }, 160);
   }
   const stats = { frames: 0 };
@@ -443,30 +548,44 @@ export function mount(root, api) {
   function liftTo(open) { const a = lift, b = open && small.matches ? (panel.offsetHeight - 64) / 2 : 0; if (a !== b) tween('lift', 320, (k) => setLift(a + (b - a) * k)); }
   function sheet(open) { liftTo(open); pref.sheet = open; panel.classList.toggle('open', open); $('.h3-grab').setAttribute('aria-expanded', open); savePref(); }
   const roomOf = (o) => (ROOMS.find((r) => r.id !== 'kitchen' && inRoom(r, o.x, o.z)) || { n: o.z < BACK ? 'Backyard' : 'Hall + closets' }).n;
-  function rows(built) {
-    const list = Object.entries(items).filter(([, o]) => !!o.b === built), by = { name: ([, a], [, b]) => a.n.localeCompare(b.n), size: ([, a], [, b]) => b.w * b.d - a.w * a.d, room: ([, a], [, b]) => roomOf(a).localeCompare(roomOf(b)) || a.n.localeCompare(b.n) };
-    list.sort(by[pref.sort] || by.room);
-    return list.map(([id, o]) => `<div class="h3-row${shown(o) ? '' : ' off'}"><button type="button" class="h3-pick" data-id="${esc(id)}"><i style="background:${esc(o.c)}"></i><span><b>${esc(o.n)}</b><small>${esc(roomOf(o))} · ${o.w}″ × ${o.d}″</small></span></button>`
-      + (built ? '' : `<button type="button" class="h3-keep${o.k ? ' on' : ''}" data-keep="${esc(id)}" aria-pressed="${!!o.k}" aria-label="Keep ${esc(o.n)} when empty" title="Keep when empty">${PIN}</button>`) + '</div>').join('') || '<p class="h3-none">No furniture yet. Use + Add to put something in.</p>';
+  const ALL = Object.entries(CATALOG).flatMap(([cat, list]) => list.map((t) => ({ ...t, cat }))), CATS = Object.keys(CATALOG);
+  const catOf = (o) => (ALL.find((t) => t.n === o.n) || ALL.find((t) => t.s === o.s))?.cat || ({ sinkcounter: 'Appliances', upper: 'Storage', toilet: 'Other', tub: 'Other', vanity: 'Other', tvstandup: 'Decor' })[o.s] || 'Other';
+  let query = '', listTop = 0;
+  const wanted = (cat, ...words) => (pref.cat === 'All' || pref.cat === 'Here now' || pref.cat === 'To add' || pref.cat === cat) && query.toLowerCase().split(/\s+/).every((w) => words.join(' ').toLowerCase().includes(w));
+  function rows() {
+    const by = { name: ([, a], [, b]) => a.n.localeCompare(b.n), size: ([, a], [, b]) => b.w * b.d - a.w * a.d, room: ([, a], [, b]) => roomOf(a).localeCompare(roomOf(b)) || a.n.localeCompare(b.n) };
+    return Object.entries(items).filter(([, o]) => wanted(catOf(o), o.n, roomOf(o), catOf(o))).sort(by[pref.sort] || by.room).map(([id, o]) => `<div class="h3-row${shown(o) ? '' : ' off'}"><button type="button" class="h3-pick" data-id="${esc(id)}"><i style="background:${esc(o.c)}"></i><span><b>${esc(o.n)}</b><small>${esc(roomOf(o))} · ${o.w}″ × ${o.d}″</small></span></button>`
+      + (o.b ? '' : `<button type="button" class="h3-keep${o.k ? ' on' : ''}" data-keep="${esc(id)}" aria-pressed="${!!o.k}" aria-label="Keep ${esc(o.n)} when empty" title="Keep when empty">${PIN}</button>`) + '</div>');
   }
-  function section(key, title, built) { const shut = !!pref.shut[key]; return `<section class="h3-sec${shut ? ' shut' : ''}"><button type="button" class="h3-sh" data-shut="${key}" aria-expanded="${!shut}">${I('<path d="m6 9 6 6 6-6"/>', 16)}<span>${title}</span></button><div class="h3-fold"><div>${rows(built)}</div></div></section>`; }
+  const cards = () => (pref.cat === 'Here now' ? [] : ALL.map((t, i) => (wanted(t.cat, t.n, t.cat, LOOKS[t.s] || '') ? `<button type="button" class="h3-card" data-t="${i}" title="Click to add, or drag into the room"><span class="h3-pic"></span><b>${esc(t.n)}</b><small>${t.w}″ × ${t.d}″</small></button>` : '')).filter(Boolean));
+  function section(key, title, n, html) { const shut = !!pref.shut[key] && !query; return `<section class="h3-sec${shut ? ' shut' : ''}"><button type="button" class="h3-sh" data-shut="${key}" aria-expanded="${!shut}">${I('<path d="m6 9 6 6 6-6"/>', 16)}<span>${title} · ${n}</span></button><div class="h3-fold"><div>${html}</div></div></section>`; }
+  function results(fade = true) { // what's in the apartment, then what can be added, both narrowed by the same search and filter
+    const el = body.querySelector('.h3-results'); if (!el) return; const a = pref.cat === 'To add' ? [] : rows(), b = cards();
+    el.innerHTML = (a.length ? section('here', 'In the apartment', a.length, `<div class="h3-sort" role="group" aria-label="Sort">${[['room', 'Room'], ['name', 'Name'], ['size', 'Size']].map(([k, t]) => `<button type="button" data-sort="${k}" class="${pref.sort === k ? 'on' : ''}">${t}</button>`).join('')}</div>${a.join('')}`) : '')
+      + (b.length ? section('add', 'Add', b.length, `<div class="h3-cards">${b.join('')}</div>`) : '') || '<p class="h3-none">Nothing matches. Use “My size or link” to add your own.</p>';
+    body.querySelectorAll('.h3-cats button').forEach((c) => { const on = c.dataset.cat === pref.cat; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+    if (fade) el.animate([{ opacity: 0.2, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE }); pics();
+  }
   function showList(dir = -1) {
-    adding = null; panel.dataset.view = 'list';
-    swap(`<div class="h3-head"><h2>Objects</h2><button type="button" class="btn primary" data-act="add">+ Add</button></div>
-      <div class="h3-sort" role="group" aria-label="Sort">${[['room', 'Room'], ['name', 'Name'], ['size', 'Size']].map(([k, t]) => `<button type="button" data-sort="${k}" class="${pref.sort === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-      <p class="h3-tip">${PIN} keeps an object in place when Furnished is off.</p>${section('f', 'Furniture', false)}${section('b', 'Built in', true)}
+    panel.dataset.view = 'list'; const top = listTop;
+    swap(`<div class="h3-head"><h2>Objects</h2></div><input type="search" class="h3-find" placeholder="Search objects" aria-label="Search objects" autocomplete="off" value="${esc(query)}">
+      <div class="h3-cats" role="group" aria-label="Filter">${['All', 'Here now', 'To add', ...CATS].map((c) => `<button type="button" data-cat="${c}">${c}</button>`).join('')}</div>
+      <div class="h3-own"><button type="button" class="btn" data-act="own">+ My size or link</button><button type="button" class="btn" data-act="file">+ 3D file</button></div>
+      <div class="h3-results"></div><p class="h3-tip">${PIN} keeps an object in place when Furnished is off.</p>
       <button type="button" class="btn h3-reset" data-act="reset">Reset everything to how it was</button>`, dir);
+    results(false); body.scrollTop = top;
   }
+  body.addEventListener('scroll', () => { if (panel.dataset.view === 'list') listTop = body.scrollTop; }, { passive: true });
   const field = (k, label, v, extra = '') => `<label><span>${label}</span><input data-f="${k}" inputmode="text" autocomplete="off" value="${esc(v)}" ${extra}></label>`;
   const inch = (v) => `${rnd(v, 4)}″`, posX = (o) => inch(Math.round(((o.x - X0) / INCH) * 4) / 4), posZ = (o) => inch(Math.round(((o.z - Z0) / INCH) * 4) / 4);
   function showEdit(dir = 1) {
     $('.h3-hint').classList.remove('on');
-    const o = items[sel]; panel.dataset.view = 'edit'; adding = null;
+    const o = items[sel]; panel.dataset.view = 'edit';
     swap(`<div class="h3-head"><button type="button" class="btn icon" data-act="done" aria-label="Back to all objects">${I('<path d="m15 18-6-6 6-6"/>')}</button><input class="h3-name" data-f="n" value="${esc(o.n)}" maxlength="60" aria-label="Name"></div>
       <div class="h3-fit" role="status"></div>
       <h3>Size</h3><div class="h3-grid">${field('w', 'Width', inch(o.w))}${field('d', 'Depth', inch(o.d))}${field('h', 'Height', inch(o.h))}</div>
       <h3>Position</h3><div class="h3-grid">${field('x', 'X · across', posX(o))}${field('y', 'Y · off floor', inch(o.y))}${field('z', 'Z · along', posZ(o))}</div>
-      <h3>Turn</h3><div class="h3-turn"><button type="button" class="btn" data-turn="-15" aria-label="Turn left 15 degrees">${I('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/>')}</button><button type="button" class="btn" data-turn="90">90°</button><button type="button" class="btn" data-turn="15" aria-label="Turn right 15 degrees">${I('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>')}</button>${o.s === 'sectional' && !o.m ? '<button type="button" class="btn" data-act="flip">Flip</button>' : ''}</div>
+      <h3>Turn</h3><div class="h3-turn"><button type="button" class="btn" data-turn="-15" aria-label="Turn left 15 degrees">${I('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/>')}</button><button type="button" class="btn" data-turn="90">90°</button><button type="button" class="btn" data-turn="15" aria-label="Turn right 15 degrees">${I('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>')}</button>${(o.s === 'sectional' || o.s === 'ldesk') && !o.m ? '<button type="button" class="btn" data-act="flip">Flip</button>' : ''}</div>
       ${o.m ? '' : `<h3>Color</h3><div class="h3-colors">${['#f3f1ec', '#c9c2b4', '#8c8f86', '#474b55', '#1f2023', '#9a6b3f', '#c99c62', '#4f7a45', '#3d5a7c', '#b5483a'].map((c) => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}<label class="h3-any" title="Any color"><input type="color" value="${esc(o.c)}" aria-label="Any color"></label></div>`}
       ${o.b ? '' : `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!!o.k}" data-act="keep"><span>Keep when empty</span><i></i></button>`}
       ${o.u ? `<a class="btn h3-link" href="${esc(o.u)}" target="_blank" rel="noopener noreferrer">Open product page</a>` : ''}
@@ -474,37 +593,49 @@ export function mount(root, api) {
     outline();
   }
   function fields() { const o = sel && items[sel]; if (!o || panel.dataset.view !== 'edit') return; for (const [k, v] of [['w', inch(o.w)], ['d', inch(o.d)], ['h', inch(o.h)], ['x', posX(o)], ['y', inch(o.y)], ['z', posZ(o)]]) { const i = body.querySelector(`[data-f="${k}"]`); if (i && i !== document.activeElement) i.value = v; } }
-  function select(id) { if (id === sel && (id === null) === (panel.dataset.view !== 'edit')) return; const was = sel; sel = id; root.classList.toggle('editing', !!id); if (id) { showEdit(); if (small.matches) sheet(true); } else if (was && panel.dataset.view === 'edit') { showList(); if (small.matches) sheet(false); } outline(); } // .editing also tells sync.js not to reload mid-edit
+  function select(id) { if (id === sel && (id === null) === (panel.dataset.view !== 'edit')) return; const was = sel; sel = id; held(); if (id) { showEdit(); if (small.matches) sheet(true); } else if (was && panel.dataset.view === 'edit') { showList(); if (small.matches) sheet(false); } outline(); }
   function copy() { const o = items[sel]; if (o) add({ ...o, b: 0 }); }
-  const thumbs = new Map();
-  function showAdd(cat) {
-    if (!cat) { showList(); return; }
-    const from = panel.dataset.view; adding = cat; sel = null; root.classList.remove('editing'); outline(); panel.dataset.view = 'add'; api.store.set('h3dcat', cat); if (small.matches) sheet(true);
-    const html = `<div class="h3-head"><button type="button" class="btn icon" data-act="done" aria-label="Back to all objects">${I('<path d="m15 18-6-6 6-6"/>')}</button><h2>Add</h2></div>
-      <div class="h3-own"><button type="button" class="btn" data-act="own">My size or link</button><button type="button" class="btn" data-act="file">3D file</button></div>
-      <div class="h3-cats" role="tablist">${Object.keys(CATALOG).map((c) => `<button type="button" role="tab" data-cat="${c}" aria-selected="${c === cat}" class="${c === cat ? 'on' : ''}">${c}</button>`).join('')}</div>
-      <div class="h3-cards">${CATALOG[cat].map((t, i) => `<button type="button" class="h3-card" data-t="${i}"><span class="h3-pic"></span><b>${esc(t.n)}</b><small>${t.w}″ × ${t.d}″</small></button>`).join('')}</div>`;
-    const x = body.querySelector('.h3-cats')?.scrollLeft || 0; if (from === 'add') { body.innerHTML = html; body.querySelector('.h3-cards').animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE }); } else swap(html);
-    body.querySelector('.h3-cats').scrollLeft = x; body.querySelector('.h3-cats .on').scrollIntoView({ block: 'nearest', inline: 'nearest' }); pics(cat);
-  }
-  let snapR = null, snapT = 0;
-  function pics(cat) { // small pictures of each template, drawn once by a second tiny renderer that is thrown away when idle
-    const cells = [...body.querySelectorAll('.h3-pic')], list = CATALOG[cat]; let i = 0; clearTimeout(snapT);
+  const thumbs = new Map(); let snapR = null, snapT = 0, picN = 0;
+  function pics() { // small pictures of each template, drawn once by a second tiny renderer that is thrown away when idle
+    const todo = [...body.querySelectorAll('.h3-card')], run = ++picN; clearTimeout(snapT);
+    const show = (el, src) => { const im = new Image(); im.src = src; im.alt = ''; im.draggable = false; el.firstChild.append(im); };
+    const left = todo.filter((el) => { const src = thumbs.get(+el.dataset.t); if (src) show(el, src); return !src; });
     const next = () => {
-      if (adding !== cat || i >= list.length) { snapT = setTimeout(() => { snapR?.r.dispose(); snapR?.r.forceContextLoss(); snapR = null; }, 4000); return; }
-      const t = list[i], key = cat + i; let src = thumbs.get(key);
-      if (!src) {
-        if (!snapR) { const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(168, 120, false); const s = new THREE.Scene(), l = new THREE.DirectionalLight('#fff', 2.2); l.position.set(-2, 4, 3); s.add(new THREE.HemisphereLight('#fff', '#998', 2), l); snapR = { r, s, c: new THREE.PerspectiveCamera(28, 1.4, 0.05, 50) }; }
-        const g = buildShape(t.s, t.w, t.h, t.d, t.c), m = new THREE.Mesh(g, itemMat); g.computeBoundingSphere(); const b = g.boundingSphere, { r, s, c } = snapR; s.add(m); c.position.set(b.center.x - b.radius * 1.9, b.center.y + b.radius * 1.7, b.center.z + b.radius * 3); c.lookAt(b.center); r.render(s, c); src = r.domElement.toDataURL(); thumbs.set(key, src); s.remove(m); g.dispose();
-      }
-      const im = new Image(); im.src = src; im.alt = ''; cells[i]?.append(im); i++; setTimeout(next, 0);
+      if (run !== picN) return;
+      const el = left.shift(); if (!el) { snapT = setTimeout(() => { snapR?.r.dispose(); snapR?.r.forceContextLoss(); snapR = null; }, 4000); return; }
+      const t = ALL[+el.dataset.t];
+      if (!snapR) { const q = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); q.setSize(168, 120, false); const s = new THREE.Scene(), l = new THREE.DirectionalLight('#fff', 2.2); l.position.set(-2, 4, 3); s.add(new THREE.HemisphereLight('#fff', '#998', 2), l); snapR = { r: q, s, c: new THREE.PerspectiveCamera(28, 1.4, 0.05, 50) }; }
+      const g = buildShape(t.s, t.w, t.h, t.d, t.c), m = new THREE.Mesh(g, itemMat); g.computeBoundingSphere(); const b = g.boundingSphere, { r: q, s, c } = snapR; s.add(m); c.position.set(b.center.x - b.radius * 1.9, b.center.y + b.radius * 1.7, b.center.z + b.radius * 3); c.lookAt(b.center); q.render(s, c); const src = q.domElement.toDataURL(); thumbs.set(+el.dataset.t, src); s.remove(m); g.dispose();
+      show(el, src); setTimeout(next, drag || pd.id !== null ? 120 : 0);
     };
-    next();
+    setTimeout(next, ready ? 0 : 400);
   }
+  /* Drag straight from the Objects panel into the room (mouse; on a phone, tap to add): a card adds a new one, a row moves the one that's there. */
+  let hold = null, dropped = 0;
+  root.addEventListener('pointerdown', (e) => { const el = e.target.closest('.h3-card, .h3-pick'); if (el && e.pointerType === 'mouse' && !e.button) hold = { el, x: e.clientX, y: e.clientY }; });
+  addEventListener('pointermove', (e) => {
+    if (!hold) return;
+    if (!carry) {
+      if (Math.hypot(e.clientX - hold.x, e.clientY - hold.y) < 7) return;
+      const { t, id } = hold.el.dataset; if (t && Object.keys(items).length >= 250) { hold = null; return; }
+      if (id && !shown(items[id])) setFull(true);
+      const ghost = document.createElement('div'); ghost.className = 'h3-ghost'; ghost.textContent = t ? ALL[+t].n : items[id].n; document.body.append(ghost); document.body.classList.add('h3-carry');
+      carry = { id: id || newId(), t: t && ALL[+t], was: id && { x: items[id].x, z: items[id].z }, ghost };
+    }
+    carry.ghost.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 10}px)`;
+    const b = canvas.getBoundingClientRect(), over = e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom; carry.ghost.classList.toggle('in', over); carry.over = false;
+    if (!over) { putBack(); return; }
+    aim(e); let p = onPlane(0); if (p && p.z < BACK - 0.06) p = onPlane(YARD); if (!p || p.distanceTo(cam.position) > 60) return;
+    if (!items[carry.id]) { items[carry.id] = { b: 0, f: 0, u: '', m: '', r: 0, ...tpl(carry.t), k: 1, x: p.x, z: p.z }; sync(); }
+    carry.over = true; const o = items[carry.id]; o.x = clamp(p.x, -5, 5); o.z = clamp(p.z, -14, 14); snap(o); place(carry.id); redrawShadow();
+  });
+  function putBack() { const o = items[carry.id]; if (!o) return; if (carry.was) { Object.assign(o, carry.was); place(carry.id); redrawShadow(); } else { delete items[carry.id]; sync(); } }
+  const drop = (ok) => { hold = null; if (!carry) return; const c = carry; if (!ok || !c.over) putBack(); carry = null; dropped = performance.now(); c.ghost.remove(); document.body.classList.remove('h3-carry'); if (ok && c.over) { later(c.id); flush(); select(c.id); } };
+  addEventListener('pointerup', () => drop(true)); addEventListener('pointercancel', () => drop(false));
   const GUESS_H = { bed: 40, sofa: 33, sectional: 33, armchair: 33, chair: 34, table: 30, round: 30, desk: 29, rug: 0.5, dresser: 32, tv: 28 };
   function showOwn(pre = {}) {
-    panel.dataset.view = 'own'; adding = null; if (small.matches) sheet(true);
-    swap(`<div class="h3-head"><button type="button" class="btn icon" data-act="back" aria-label="Back to Add">${I('<path d="m15 18-6-6 6-6"/>')}</button><h2>Your own object</h2></div><form class="h3-form" novalidate>
+    panel.dataset.view = 'own'; if (small.matches) sheet(true);
+    swap(`<div class="h3-head"><button type="button" class="btn icon" data-act="back" aria-label="Back to all objects">${I('<path d="m15 18-6-6 6-6"/>')}</button><h2>Your own object</h2></div><form class="h3-form" novalidate>
       <label class="wide"><span>Product link (optional)</span><span class="h3-url"><input name="u" type="url" placeholder="https://…" autocomplete="off"><button type="button" class="btn" data-act="lookup">Look up</button></span></label>
       <label class="wide"><span>Or paste the size from the page</span><input name="p" autocomplete="off" placeholder="84&quot;W x 38&quot;D x 33&quot;H"></label><p class="h3-msg" role="status"></p>
       <label class="wide"><span>Name</span><input name="n" maxlength="60" autocomplete="off" placeholder="My couch"></label>
@@ -538,17 +669,18 @@ export function mount(root, api) {
   }
   file.addEventListener('change', () => { upload(file.files[0]); file.value = ''; });
   root.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (d.m) setMode(d.m); else if (d.room) goRoom(d.room);
-    else if (b.classList.contains('h3-full')) { flush(); pref.full = !pref.full; savePref(); b.setAttribute('aria-checked', pref.full); sync(); if (panel.dataset.view === 'list') marks(); }
+    const b = e.target.closest('button'); if (!b || performance.now() - dropped < 60) return; const d = b.dataset;
+    if (d.tool === 'dims') { pref.dims = !pref.dims; savePref(); tools(); } else if (d.tool === 'clear') { rules = []; tools(); } else if (d.tool) setTool(d.tool);
+    else if (d.m) setMode(d.m); else if (d.room) goRoom(d.room);
+    else if (b.classList.contains('h3-full')) { flush(); setFull(!pref.full); }
     else if (b.classList.contains('h3-grab')) { if (!grabbed) sheet(!pref.sheet); }
-    else if (d.id) { const o = items[d.id]; if (!shown(o)) { pref.full = true; savePref(); $('.h3-full').setAttribute('aria-checked', true); sync(); } select(d.id); focusOn(o); }
+    else if (d.id) { const o = items[d.id]; if (!shown(o)) setFull(true); select(d.id); focusOn(o); }
     else if (d.keep) { const o = items[d.keep]; change(d.keep, { k: o.k ? 0 : 1 }, true); marks(); }
-    else if (d.sort) { pref.sort = d.sort; savePref(); showList(0); }
+    else if (d.sort) { pref.sort = d.sort; savePref(); results(); }
     else if (d.shut) { const s = b.closest('.h3-sec'), on = s.classList.toggle('shut'); pref.shut[d.shut] = on; b.setAttribute('aria-expanded', !on); savePref(); }
     else if (d.turn) change(sel, { r: (items[sel].r + +d.turn + 360) % 360 }); else if (d.c) { change(sel, { c: d.c }); }
-    else if (d.cat) showAdd(d.cat); else if (d.t) add(tpl(CATALOG[adding][+d.t]));
-    else if (d.act) ({ add: () => showAdd(api.store.get('h3dcat', 'Beds') in CATALOG ? api.store.get('h3dcat', 'Beds') : 'Beds'), done: () => (sel ? select(null) : showList()), back: () => showAdd('Beds'), own: () => showOwn(), file: () => file.click(), lookup: () => lookup(b), flip: () => change(sel, { f: items[sel].f ? 0 : 1 }), copy, del: () => remove(sel), reset,
+    else if (d.cat) { pref.cat = d.cat; savePref(); results(); } else if (d.t) add(tpl(ALL[+d.t]));
+    else if (d.act) ({ done: () => (sel ? select(null) : showList()), back: () => showList(), own: () => showOwn(), file: () => file.click(), lookup: () => lookup(b), flip: () => change(sel, { f: items[sel].f ? 0 : 1 }), copy, del: () => remove(sel), reset,
       keep: () => { const v = items[sel].k ? 0 : 1; b.setAttribute('aria-checked', !!v); if (!v && !pref.full) { pref.full = true; savePref(); $('.h3-full').setAttribute('aria-checked', true); } change(sel, { k: v }, true); } })[d.act]?.();
   });
   const tpl = ({ n, s, w, d, h, c, y }) => ({ n, s, w, d, h, c, y });
@@ -564,7 +696,9 @@ export function mount(root, api) {
     if (v != null) change(sel, k === 'x' ? { x: clamp(X0 + (neg ? -v : v) * INCH, -5, 5) } : k === 'z' ? { z: clamp(Z0 + (neg ? -v : v) * INCH, -14, 14) } : k === 'y' ? { y: clamp(neg ? 0 : v, 0, 200) } : { [k]: clamp(v, 0.5, 400) });
     fields();
   });
-  body.addEventListener('input', (e) => { if (e.target.closest('.h3-any') && sel) change(sel, { c: e.target.value }); if (e.target.name === 'p') { const f = e.target.form, s = parseSize(e.target.value, f.s.value); if (s) { fill(s); say(s.sure ? 'Got it. Check the numbers, then add.' : 'Read as width × depth × height. Check the numbers.'); } } });
+  body.addEventListener('input', (e) => {
+    if (e.target.classList.contains('h3-find')) { query = e.target.value.trim(); results(false); return; }
+    if (e.target.closest('.h3-any') && sel) change(sel, { c: e.target.value }); if (e.target.name === 'p') { const f = e.target.form, s = parseSize(e.target.value, f.s.value); if (s) { fill(s); say(s.sure ? 'Got it. Check the numbers, then add.' : 'Read as width × depth × height. Check the numbers.'); } } });
   body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset?.f) e.target.blur(); });
   body.addEventListener('submit', (e) => {
     e.preventDefault(); const f = e.target, w = parseLen(f.w.value), d = parseLen(f.d.value), h = parseLen(f.h.value) ?? GUESS_H[f.s.value];
@@ -581,7 +715,7 @@ export function mount(root, api) {
     g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end); }
 
   /* ---------- Start ---------- */
-  items = readItems(); $('.h3-full').setAttribute('aria-checked', pref.full); panel.classList.toggle('open', pref.sheet); showList(0);
+  items = readItems(); $('.h3-full').setAttribute('aria-checked', pref.full); if (![...CATS, 'Here now', 'To add'].includes(pref.cat)) pref.cat = 'All'; tools(); panel.classList.toggle('open', pref.sheet); showList(0);
   resize(); setMode(['over', 'top', 'walk'].includes(pref.mode) ? pref.mode : 'over', true); sync(); ready = true;
   new ResizeObserver(resize).observe(stage); dark.addEventListener('change', () => { paintBg(); invalidate(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { flush(); keys.clear(); } else invalidate(); }); addEventListener('pagehide', flush);
@@ -590,7 +724,7 @@ export function mount(root, api) {
     show() { active = true; resize(); invalidate(); },
     hide() { flush(); active = false; keys.clear(); cancelAnimationFrame(raf); raf = 0; },
     flush,
-    refresh() { if (drag) return; items = readItems(); if (sel && !items[sel]) { sel = null; root.classList.remove('editing'); showList(); } sync(); if (panel.dataset.view === 'edit') { fields(); const n = body.querySelector('.h3-name'); if (n && n !== document.activeElement) n.value = items[sel].n; } else if (panel.dataset.view === 'list') showList(0); }, // undo, redo
-    debug: { groups, clash, stats, Q, cam, renderer, items: () => items, pose(x, y, z, yaw, pitch, fov) { tweens.delete('cam'); goal = null; cam.position.set(x, y, z); look.yaw = yaw; look.pitch = pitch; cam.fov = fov; cam.updateProjectionMatrix(); cam.rotation.set(pitch, yaw, 0); invalidate(); }, screen(id) { const o = items[id], p = new THREE.Vector3(o.x, baseOf(o) + (o.y + o.h * 0.6) * INCH, o.z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; } },
+    refresh() { if (drag || carry) return; items = readItems(); if (sel && !items[sel]) { sel = null; held(); showList(); } sync(); if (panel.dataset.view === 'edit') { fields(); const n = body.querySelector('.h3-name'); if (n && n !== document.activeElement) n.value = items[sel].n; } else if (panel.dataset.view === 'list') results(false); }, // undo, redo
+    debug: { groups, swing, rules: () => rules.map((m) => [m.a.toArray(), m.b.toArray(), ftHalf(m.a.distanceTo(m.b))]), project(x, y, z) { const p = V(x, y, z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; }, clash, stats, Q, cam, renderer, items: () => items, pose(x, y, z, yaw, pitch, fov) { tweens.delete('cam'); goal = null; cam.position.set(x, y, z); look.yaw = yaw; look.pitch = pitch; cam.fov = fov; cam.updateProjectionMatrix(); cam.rotation.set(pitch, yaw, 0); invalidate(); }, screen(id) { const o = items[id], p = new THREE.Vector3(o.x, baseOf(o) + (o.y + o.h * 0.6) * INCH, o.z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; } },
   };
 }

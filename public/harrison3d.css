@@ -4,8 +4,8 @@ body.h3dmode main { padding-top: 12px; padding-bottom: 12px; }
 #view-h3d { min-height: 0; }
 .h3 { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; height: calc(100vh - var(--bar-h) - 24px); height: calc(100dvh - var(--bar-h) - 24px); min-height: 340px; }
 .h3-stage { position: relative; overflow: hidden; border-radius: 20px; background: var(--card); box-shadow: var(--shadow); min-width: 0; }
-.h3-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.h3-stage canvas:active { cursor: grabbing; }
+.h3-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: default; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.h3-stage.hand canvas { cursor: grab; } .h3-stage.hand canvas:active { cursor: grabbing; } .h3-stage.over canvas { cursor: move; }
 .h3-top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; gap: 10px; pointer-events: none; }
 .h3-top > * { pointer-events: auto; }
 .h3-modes, .h3-top .h3-sw, .h3-rooms button { background: color-mix(in srgb, var(--card) 76%, transparent); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); box-shadow: 0 2px 12px rgba(0,0,0,.14); }
@@ -19,12 +19,26 @@ body.h3dmode main { padding-top: 12px; padding-bottom: 12px; }
 .h3-sw[aria-checked="true"] i { background: var(--yes); }
 .h3-sw[aria-checked="true"] i::after { transform: translateX(16px); }
 .h3-rooms { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
-.h3-rooms::-webkit-scrollbar, .h3-cats::-webkit-scrollbar { display: none; }
+.h3-rooms::-webkit-scrollbar { display: none; }
 .h3-rooms button { flex: none; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; color: var(--text); font: 600 13px var(--font); cursor: pointer; transition: background-color .2s, color .2s, transform .12s var(--ease); }
 .h3-rooms button.on { background: var(--accent); color: #fff; }
 .h3-rooms button:active, .h3-card:active, .h3-pick:active, .h3-keep:active, .h3-sort button:active, .h3-cats button:active { transform: scale(.97); }
 .h3-hint { position: absolute; left: 50%; top: 66px; max-width: calc(100% - 24px); padding: 7px 14px; border-radius: 999px; background: rgba(20,20,22,.72); color: #fff; font-size: 13px; text-align: center; opacity: 0; transform: translate(-50%, -6px); transition: opacity .3s var(--ease), transform .3s var(--ease); pointer-events: none; }
 .h3-hint.on { opacity: 1; transform: translate(-50%, 0); }
+.h3-tools { position: absolute; top: 64px; left: 12px; display: grid; gap: 8px; }
+.h3-tool { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 12px 0 11px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--card) 76%, transparent); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); box-shadow: 0 2px 12px rgba(0,0,0,.14); color: var(--text); font: 600 13px var(--font); cursor: pointer; transition: background-color .2s, color .2s, opacity .2s var(--ease), transform .12s var(--ease); }
+.h3-tool span { flex: 1; text-align: left; } .h3-tool kbd { font: 600 11px var(--font); opacity: .55; }
+.h3-tool:active { transform: scale(.96); }
+.h3-tool[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.h3-clear { opacity: 0; pointer-events: none; } .h3-clear.on { opacity: 1; pointer-events: auto; }
+.h3-stage.ruling canvas, .h3-stage.ruling canvas:active { cursor: crosshair; }
+.h3-marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+.h3-m { --mc: #0a78e6; animation: h3fade .2s var(--ease); } .h3-m.door { --mc: #23804a; } .h3-m.obj { --mc: #6f51f0; } .h3-m.rule { --mc: #d92f24; }
+.h3-m path { fill: none; stroke-linecap: round; } .h3-m .o { stroke: rgba(255,255,255,.75); stroke-width: 4.5; } .h3-m .l { stroke: var(--mc); stroke-width: 2; }
+.h3-m circle { fill: #fff; stroke: var(--mc); stroke-width: 2; } .h3-m rect { fill: var(--mc); } .h3-m text { fill: #fff; font: 700 13px var(--font); font-variant-numeric: tabular-nums; }
+@keyframes h3fade { from { opacity: 0; } }
+.h3-ghost { position: fixed; z-index: 60; left: 0; top: 0; padding: 8px 14px; border-radius: 12px; background: var(--accent); color: #fff; font: 600 13px var(--font); pointer-events: none; box-shadow: 0 8px 24px rgba(0,0,0,.3); transition: opacity .15s; } .h3-ghost.in { opacity: 0; }
+body.h3-carry, body.h3-carry * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
 .h3-load { position: absolute; inset: 0; display: grid; place-items: center; background: var(--card); color: var(--muted); font-weight: 600; }
 
 .h3-panel { display: flex; flex-direction: column; min-height: 0; border-radius: 20px; background: var(--card); box-shadow: var(--shadow); overflow: hidden; }
@@ -51,8 +65,8 @@ body.h3dmode main { padding-top: 12px; padding-bottom: 12px; }
 .h3-kept { width: 100%; margin-top: 16px; }
 .h3-link, .h3-reset { width: 100%; margin-top: 12px; }
 .h3-tip, .h3-none { margin: 8px 0; font-size: 13px; color: var(--muted); } .h3-tip svg { vertical-align: -3px; }
-.h3-sort, .h3-cats { display: flex; gap: 6px; }
-.h3-cats { margin: 0 -16px 12px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+.h3-sort, .h3-cats { display: flex; flex-wrap: wrap; gap: 6px; } .h3-sort { margin: 2px 0 6px; } .h3-find { margin-bottom: 10px; }
+.h3-cats { margin: 0 0 10px; }
 .h3-sort button, .h3-cats button { flex: none; min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--fill); color: var(--text); font: 600 13px var(--font); cursor: pointer; transition: background-color .2s, color .2s, transform .12s var(--ease); }
 .h3-sort .on, .h3-cats .on { background: var(--accent); color: #fff; }
 .h3-sh { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 40px; padding: 0; border: 0; background: none; color: var(--text); font: 700 15px var(--font); cursor: pointer; }
@@ -76,6 +90,7 @@ body.h3dmode main { padding-top: 12px; padding-bottom: 12px; }
 body.h3dmode .histbar { right: auto; left: 28px; bottom: 76px; top: auto; }
 @media (pointer: coarse) {
   .h3-body input:not([type="color"]):not([type="file"]), .h3-body select { min-height: 44px; font-size: 16px; padding: 0 8px; }
+  .h3-tool { min-height: 44px; }
   .h3-rooms button, .h3-sort button, .h3-cats button, .h3-sw { min-height: 44px; } .h3-keep { width: 44px; height: 44px; }
   .h3-colors { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; } .h3-colors button, .h3-any { aspect-ratio: auto; height: 44px; border-radius: 12px; }
 }
@@ -93,7 +108,8 @@ body.h3dmode .histbar { right: auto; left: 28px; bottom: 76px; top: auto; }
   .h3-body { padding: 0 16px calc(16px + env(safe-area-inset-bottom)); }
   .h3-modes.seg { flex: 1 1 auto; } .h3-modes button { font-size: 13px; padding: 0 2px; } .h3-top .h3-sw { font-size: 13px; padding-left: 10px; gap: 6px; }
   body.h3dmode .histbar { left: auto; right: 12px; top: calc(var(--bar-h) + 66px); bottom: auto; }
-  .h3-hint { top: 112px; }
+  .h3-tools { top: 68px; } .h3-tool { width: 44px; padding: 0; justify-content: center; } .h3-tool span, .h3-tool kbd { display: none; }
+  .h3-hint { top: 122px; }
 }
 /* Four tabs in the header */
 #tabs { flex-basis: 430px; }
