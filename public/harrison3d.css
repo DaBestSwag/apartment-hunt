@@ -190,3 +190,9 @@ body.viewonly .h3 { grid-template-columns: minmax(0, 1fr); height: calc(100vh - 
 @media (prefers-reduced-motion: reduce) { .h3-paint { transition: opacity .2s; } }
 
 .h3-lamps { transition: opacity .2s ease, background .2s ease, color .2s ease; } .h3-lamps.none { opacity: .4; }
+/* the projector: the player sits behind the 3D picture and shows through a hole in it */
+.h3-show { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: #000; }
+.h3-show iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; visibility: hidden; background: #000; }
+.h3-shownote { margin: 6px 2px 10px; font-size: 13px; color: var(--muted); }
+.h3-yt { display: block; } .h3-yt span { display: block; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
+.h3-yt input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 12px; font-size: 16px; }
