@@ -1,3 +1,4 @@
 node_modules
 .wrangler
 .feedback-cache/
+.buy-finds.json*

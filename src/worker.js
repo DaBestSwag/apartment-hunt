@@ -300,6 +300,8 @@ export default {
     if (url.pathname === '/api/inquired') return req.method === 'GET' ? json((await env.STATE.get('inquired', 'json')) || []) : json({ error: 'method' }, 405);
     // Replies to those inquiries (KV "replies": [{ address, from, date, via: 'email'|'text', text, site }]), written by a separate job.
     if (url.pathname === '/api/replies') return req.method === 'GET' ? json((await env.STATE.get('replies', 'json')) || []) : json({ error: 'method' }, 405);
+    // 14H Buy: Marketplace listings the furniture search found (KV "buy.finds", written by scripts/buy-finds.mjs), read-only here.
+    if (url.pathname === '/api/buy-finds') return req.method === 'GET' ? json((await env.STATE.get('buy.finds', 'json')) || { sheets: [], list: [] }) : json({ error: 'method' }, 405);
     if (url.pathname === '/api/manny') return req.method === 'GET' ? json((await env.STATE.get('manny', 'json')) || []) : json({ error: 'method' }, 405);
     // StreetEasy page per Zillow ID, found by the daily scan (KV "se.links"): { zpid: "/building/<slug>/<unit>" | "none" }.
     if (url.pathname === '/api/se-links') return req.method === 'GET' ? json((await env.STATE.get('se.links', 'json')) || {}) : json({ error: 'method' }, 405);

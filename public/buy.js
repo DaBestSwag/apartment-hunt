@@ -4,14 +4,17 @@
 //   g:<object id>  { s: need|have|bought|skip, m: max price each, t: 5|10|20 }   settings of a thing (identical objects share one record)
 //   c:<id>         { n, w, d, h, q }                                             something to buy that isn't in the 3D model
 //   l:<id>         { g, n, u, p, w, d, a, f, s }                                 a listing: for which object, title, link, price, size, area, fit note, status
+// Listings found by the Marketplace search live apart from the shared edits (KV "buy.finds", /api/buy-finds, see scripts/BUY-SCAN.md), so there can be
+// thousands: { sheets: [{ id, c: columns, r: rows }], list: [{ no, c: kind of thing, n, p, a, w, d, i: [sheet, position], seen, gone }] }. What you do with one
+// (status, delete) is a small l:m<no> record on top: { s } or { x: 1 }.
 // The site is public: no seller names, phone numbers or messages belong in here.
 import { START, LOCKED } from './h3d-items.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const EASE = 'cubic-bezier(.2,.8,.2,1)', rnd = (v) => Math.round(v * 2) / 2, money = (v) => '$' + Math.round(v).toLocaleString('en-US');
 const ft = (v) => { const t = Math.round(v), f = Math.floor(t / 12); return `${f}′${t - f * 12}″`; };
-const STATES = [['need', 'Need'], ['have', 'Have'], ['bought', 'Bought'], ['skip', 'Skip']], TIERS = [[5, 'Close'], [10, 'Near'], [20, 'Loose']];
-const STEPS = [['found', 'Found'], ['pick', 'Picked'], ['sent', 'Messaged'], ['reply', 'Replied'], ['pickup', 'Pickup set'], ['bought', 'Bought'], ['pass', 'Passed']];
+const STATES = [['need', 'Need'], ['have', 'I have it'], ['bought', 'Bought'], ['skip', 'Skip']], TIERS = [[5, 'Close'], [10, 'Near'], [20, 'Loose']];
+const STEPS = [['found', 'Found'], ['pick', 'Picked'], ['sent', 'Messaged'], ['reply', 'Replied'], ['pickup', 'Pickup set'], ['bought', 'Bought'], ['pass', 'Passed'], ['gone', 'No longer available']];
 const KINDS = [ // in this order; the first whose shapes hold the object
   ['Couches', 'sofa sectional armchair ottoman patiosofa patiosectional patiochair lounge'],
   ['Tables and counters', 'table round plastic island desk ldesk deskset standing counter picnic'],
@@ -22,8 +25,46 @@ const KINDS = [ // in this order; the first whose shapes hold the object
   ['Electronics and appliances', 'tvstandup screen laptop keyboard soundbar subwoofer satellite partyspeaker projector projstand microwave airfryer minifridge fridge dishwasher induction griddle washer ac'],
   ['Lights and decor', 'lamp sconce globe rug roundrug plant mirror'],
 ];
+/* What counts as the same kind of thing when looking for listings: one group in Inquiry each. The first test that fits wins; anything else is its own group. */
+const CATS = [
+  ['sectional', 'Couches', (t) => /^(sofa|sectional)$/.test(t.s)], ['outsectional', 'Outdoor sectionals', (t) => t.s === 'patiosectional'], ['outsofa', 'Outdoor sofas', (t) => t.s === 'patiosofa'],
+  ['console', 'Narrow tables', (t) => /^(table|island)$/.test(t.s) && t.d <= 12], ['kitchencart', 'Kitchen carts and counters', (t) => t.s === 'island'],
+  ['coffee', 'Coffee tables', (t) => t.s === 'table' && /coffee/i.test(t.n)], ['outcoffee', 'Outdoor coffee and side tables', (t) => t.s === 'plastic' && /coffee|side/i.test(t.n)], ['foldtable', 'Plastic and folding tables', (t) => t.s === 'plastic'],
+  ['dintable', 'Dining tables', (t) => /^(table|round)$/.test(t.s)], ['dinchair', 'Dining chairs', (t) => t.s === 'chair'], ['foldchair', 'Folding chairs', (t) => /^(foldchair|foldedchair|chairstack)$/.test(t.s)], ['deskchair', 'Desk chairs', (t) => t.s === 'office'],
+  ['desk', 'Desks', (t) => /desk/.test(t.s)], ['queenbed', 'Queen beds', (t) => t.s === 'bed'], ['dresser', 'Dressers', (t) => t.s === 'dresser'], ['wallshelf', 'Wall shelves', (t) => t.s === 'ledge'],
+  ['tv65', 'TVs', (t) => t.s === 'tv'], ['foosball', 'Foosball tables', (t) => t.s === 'foosball'], ['hoop', 'Basketball hoops', (t) => t.s === 'hoop'], ['grill', 'Gas grills', (t) => t.s === 'grill'], ['firepit', 'Fire pits', (t) => t.s === 'firepit'], ['cooler', 'Coolers', (t) => t.s === 'cooler'],
+  ['minifridge', 'Mini fridges', (t) => /fridge/.test(t.s) && t.h < 50], ['dishwasher', 'Countertop dishwashers', (t) => t.s === 'dishwasher'], ['microwave', 'Microwaves', (t) => t.s === 'microwave'], ['airfryer', 'Air fryers', (t) => t.s === 'airfryer'], ['induction', 'Induction cooktops', (t) => t.s === 'induction'],
+  ['projector', 'Projectors', (t) => t.s === 'projector'], ['screen', 'Projector screens', (t) => t.s === 'screen'], ['partyspeaker', 'Party speakers', (t) => t.s === 'partyspeaker'],
+  ['floorlamp', 'Floor lamps', (t) => t.s === 'lamp'], ['sconce', 'Wall sconces', (t) => t.s === 'sconce'], ['hamper', 'Laundry hampers', (t) => t.s === 'hamper'], ['dishrack', 'Dish drying racks', (t) => t.s === 'dishrack'], ['trashcan', 'Trash cans', (t) => t.s === 'bin'], ['spicerack', 'Spice racks', (t) => t.s === 'spice'], ['panrack', 'Hanging pan racks', (t) => t.s === 'panrack'],
+];
+/* Miles from 14 Harrison Pl. Marketplace only names the town, so this is to the middle of it (a neighborhood when the listing names one). */
+const HOME = [40.707, -73.933], AREAS = {
+  'new york': [40.758, -73.985], 'manhattan': [40.758, -73.985], 'brooklyn': [40.665, -73.95], 'queens': [40.728, -73.795], 'bronx': [40.845, -73.865], 'staten island': [40.58, -74.15], 'bushwick': [40.696, -73.918], 'east williamsburg': [40.714, -73.933],
+  'williamsburg': [40.714, -73.955], 'greenpoint': [40.73, -73.951], 'bed-stuy': [40.687, -73.942], 'crown heights': [40.668, -73.945], 'fort greene': [40.692, -73.974], 'midwood': [40.625, -73.961], 'coney island': [40.576, -73.97], 'west village': [40.736, -74.003],
+  'upper east side': [40.774, -73.956], 'ridgewood': [40.704, -73.902], 'maspeth': [40.723, -73.912], 'middle village': [40.717, -73.877], 'glendale': [40.702, -73.88], 'long island city': [40.745, -73.948], 'sunnyside': [40.743, -73.92], 'woodside': [40.745, -73.903],
+  'astoria': [40.764, -73.923], 'jackson heights': [40.756, -73.885], 'elmhurst': [40.738, -73.88], 'east elmhurst': [40.761, -73.865], 'corona': [40.747, -73.86], 'rego park': [40.726, -73.862], 'forest hills': [40.719, -73.845], 'kew gardens': [40.709, -73.83],
+  'woodhaven': [40.689, -73.858], 'richmond hill': [40.699, -73.831], 'south richmond hill': [40.689, -73.82], 'ozone park': [40.677, -73.847], 'south ozone park': [40.673, -73.815], 'howard beach': [40.657, -73.836], 'jamaica': [40.702, -73.789], 'hollis': [40.712, -73.762],
+  'st albans': [40.691, -73.765], 'saint albans': [40.691, -73.765], 'springfield gardens': [40.665, -73.762], 'rosedale': [40.662, -73.735], 'queens village': [40.719, -73.741], 'bellerose': [40.729, -73.717], 'fresh meadows': [40.734, -73.783], 'flushing': [40.759, -73.83],
+  'college point': [40.787, -73.846], 'whitestone': [40.794, -73.818], 'bayside': [40.768, -73.777], 'little neck': [40.763, -73.732], 'oakland gardens': [40.74, -73.754], 'far rockaway': [40.603, -73.755], 'rockaway park': [40.58, -73.837], 'arverne': [40.592, -73.793],
+  'kew gardens hills': [40.726, -73.82], 'cambria heights': [40.694, -73.738], 'glen oaks': [40.747, -73.711], 'bogota': [40.876, -74.03], 'island park': [40.604, -73.655], 'floral park': [40.724, -73.705], 'new hyde park': [40.735, -73.688], 'garden city': [40.727, -73.634], 'mineola': [40.749, -73.641], 'great neck': [40.8, -73.729], 'manhasset': [40.798, -73.7],
+  'port washington': [40.826, -73.698], 'elmont': [40.701, -73.713], 'franklin square': [40.707, -73.676], 'valley stream': [40.664, -73.708], 'lynbrook': [40.655, -73.672], 'malverne': [40.679, -73.674], 'east rockaway': [40.642, -73.67], 'hewlett': [40.643, -73.696],
+  'lawrence': [40.616, -73.73], 'woodmere': [40.632, -73.713], 'cedarhurst': [40.623, -73.724], 'oceanside': [40.639, -73.64], 'rockville centre': [40.659, -73.641], 'west hempstead': [40.705, -73.65], 'hempstead': [40.706, -73.619], 'uniondale': [40.7, -73.593],
+  'baldwin': [40.656, -73.609], 'freeport': [40.658, -73.583], 'long beach': [40.588, -73.658], 'roosevelt': [40.679, -73.589], 'westbury': [40.756, -73.588], 'hicksville': [40.768, -73.525], 'merrick': [40.663, -73.552], 'east meadow': [40.714, -73.559],
+  'levittown': [40.726, -73.514], 'yonkers': [40.931, -73.899], 'mount vernon': [40.913, -73.837], 'new rochelle': [40.911, -73.782], 'pelham': [40.91, -73.808], 'bronxville': [40.938, -73.832], 'eastchester': [40.955, -73.81], 'scarsdale': [40.989, -73.785],
+  'larchmont': [40.928, -73.752], 'mamaroneck': [40.949, -73.733], 'white plains': [41.034, -73.763], 'jersey city': [40.72, -74.055], 'hoboken': [40.744, -74.032], 'weehawken': [40.77, -74.02], 'weehawk': [40.77, -74.02], 'union city': [40.768, -74.032],
+  'west new york': [40.788, -74.014], 'north bergen': [40.804, -74.012], 'guttenberg': [40.792, -74.004], 'secaucus': [40.79, -74.057], 'edgewater': [40.827, -73.976], 'cliffside park': [40.822, -73.988], 'fairview': [40.813, -73.999], 'fort lee': [40.851, -73.971],
+  'palisades park': [40.848, -73.998], 'ridgefield': [40.834, -74.009], 'ridgefield park': [40.857, -74.022], 'leonia': [40.861, -73.988], 'englewood': [40.893, -73.973], 'teaneck': [40.891, -74.011], 'bergenfield': [40.927, -73.998], 'hackensack': [40.886, -74.043],
+  'little ferry': [40.853, -74.042], 'bayonne': [40.669, -74.114], 'kearny': [40.768, -74.146], 'harrison': [40.746, -74.156], 'newark': [40.736, -74.172], 'east orange': [40.767, -74.205], 'orange': [40.77, -74.233], 'west orange': [40.799, -74.239],
+  'irvington': [40.727, -74.235], 'bloomfield': [40.807, -74.185], 'belleville': [40.794, -74.15], 'nutley': [40.822, -74.16], 'montclair': [40.826, -74.209], 'lyndhurst': [40.812, -74.124], 'north arlington': [40.788, -74.133], 'rutherford': [40.826, -74.107],
+  'east rutherford': [40.834, -74.097], 'carlstadt': [40.84, -74.091], 'clifton': [40.858, -74.164], 'passaic': [40.857, -74.129], 'paterson': [40.917, -74.172], 'garfield': [40.881, -74.113], 'lodi': [40.882, -74.083], 'hasbrouck heights': [40.858, -74.081],
+  'elizabeth': [40.664, -74.211], 'hillside': [40.701, -74.23], 'union': [40.698, -74.263], 'linden': [40.622, -74.245], 'maplewood': [40.731, -74.274], 'south orange': [40.749, -74.261], 'livingston': [40.796, -74.315], 'roselle': [40.664, -74.263],
+  'rahway': [40.608, -74.278], 'perth amboy': [40.507, -74.265], 'fair lawn': [40.94, -74.132], 'paramus': [40.945, -74.071],
+};
+export const miles = (area) => { const l = String(area || '').toLowerCase().split(/[,/]/).map((x) => AREAS[x.trim()]).find(Boolean); return l ? Math.hypot((l[0] - HOME[0]) * 69, (l[1] - HOME[1]) * 52.3) : null; };
 const OWNED = /monitor|soundbar|griddle/i; // Evan has these already
 const NOT_BOUGHT = new Set(['person', 'lights', 'jacket', 'hoodie', 'pocket', 'shoes']);
+const PAGE = 8, TIERKEYS = [['yes', 'Close'], ['near', 'Near'], ['maybe', 'Loose'], ['ask', 'Size not listed'], ['no', 'Too far off']];
+const NOPIC = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3zM6 18v2M18 18v2"/></svg>';
 const read = (v) => { try { const o = typeof v === 'string' && v ? JSON.parse(v) : null; return o && typeof o === 'object' ? o : null; } catch { return null; } };
 const link = (u) => (/^https:\/\/[^\s"'<>]+$/.test(u || '') ? u : '');
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -51,11 +92,17 @@ export function mount(root, api) {
     return [...out.values()].map((t) => {
       t.ids.sort(); const at = t.ids.find((id) => read(r['g:' + id])) || t.ids[0], g = read(r['g:' + at]) || {}; t.id = at; t.qty ||= t.ids.length;
       const k = t.own ? -1 : KINDS.findIndex(([, l]) => l.split(' ').includes(t.s)); t.kind = t.own ? 'Added by you' : KINDS[k]?.[0] || 'Kitchen and small things';
-      t.st = STATES.some(([s]) => s === g.s) ? g.s : OWNED.test(t.n) ? 'have' : t.own || (k >= 0 && k < 6) ? 'need' : ''; t.max = +g.m > 0 ? +g.m : 0; t.tol = TIERS.some(([v]) => v === g.t) ? g.t : 10; t.set = g; return t;
+      t.st = STATES.some(([s]) => s === g.s) ? g.s : OWNED.test(t.n) ? 'have' : t.own || (k >= 0 && k < 6) ? 'need' : ''; t.max = +g.m > 0 ? +g.m : 0; t.tol = TIERS.some(([v]) => v === g.t) ? g.t : 20; t.set = g; const c = t.own ? null : CATS.find(([, , f]) => f(t)); t.cat = c ? c[0] : t.id; t.catN = c ? c[1] : t.n; return t;
     });
   }
   const setThing = (t, patch) => { const o = { ...t.set, ...patch }; for (const k of Object.keys(o)) if (o[k] === '' || o[k] === 0) delete o[k]; save('g:' + t.id, o); };
-  const listings = () => Object.entries(recs()).filter(([k]) => k.startsWith('l:')).map(([id, v]) => ({ ...(read(v) || {}), id, ok: !!read(v) })).filter((l) => l.ok);
+  let finds = { sheets: [], list: [] };
+  function listings() { // the search's finds with your changes on top, then the ones added by hand
+    const r = recs(), out = [], used = new Set();
+    for (const f of finds.list) { const id = 'l:m' + f.no, o = read(r[id]); used.add(id); if (o?.x) continue; out.push({ u: `https://www.facebook.com/marketplace/item/${f.no}/`, ...f, ...o, id, c: f.c, i: f.i, a: o?.a || f.a, s: f.gone && [undefined, 'found', 'pick'].includes(o?.s) ? 'gone' : o?.s || 'found' }); }
+    for (const [id, v] of Object.entries(r)) if (id.startsWith('l:') && !used.has(id)) { const o = read(v); if (o && !o.x) out.push({ s: 'found', ...o, id }); }
+    return out;
+  }
   /* How far off a listing's size is. Sides compare long to long, so "30 x 60" matches a 60 x 30 table. */
   function compare(l, t) {
     const a = [+l.w || 0, +l.d || 0], b = [t.w, t.d]; if (!a[0] || !b[0]) return { off: null, text: 'Size not listed' };
@@ -66,7 +113,7 @@ export function mount(root, api) {
   const tier = (off) => (off === null ? ['ask', 'Ask for size'] : off <= 5 ? ['yes', 'Close'] : off <= 10 ? ['near', 'Near'] : off <= 20 ? ['maybe', 'Loose'] : ['no', 'Too far off']);
   const range = (v, p) => `${Math.ceil(v * (1 - p / 100))}–${Math.floor(v * (1 + p / 100))}`;
   const size = (t) => (t.w && t.d ? `${t.w} × ${t.d}${t.h ? ` × ${t.h}` : ''} in` : 'No size yet'), aim = (t) => (t.w && t.d ? `${range(t.w, t.tol)} × ${range(t.d, t.tol)} in` : 'Any size');
-  const word = (t) => t.n.replace(/\s*\d+(?:\.\d+)?\s*(?:"|″|ft)/g, '').trim(), search = (t) => `https://www.facebook.com/marketplace/nyc/search?query=${encodeURIComponent(/^tv/i.test(t.n) ? t.n.replace(/["″]/g, ' inch') : word(t))}${t.max ? `&maxPrice=${t.max}` : ''}`;
+  const word = (t) => t.n.replace(/\s*\d+(?:\.\d+)?\s*(?:"|″|ft)/g, '').trim(), search = (t) => `https://www.facebook.com/marketplace/nyc/search?query=${encodeURIComponent(/^tv/i.test(t.n) ? t.n.replace(/["″]/g, ' inch') : word(t))}&radius=40${t.max ? `&maxPrice=${t.max}` : ''}`;
   const seg = (attr, l, on, label) => `<div class="seg buy-seg" style="--n:${l.length};--i:${Math.max(0, l.findIndex(([v]) => v === on))}" role="group" aria-label="${esc(label)}">${l.some(([v]) => v === on) ? '<span class="ind"></span>' : ''}${l.map(([v, n]) => `<button type="button" data-${attr}="${v}" class="${v === on ? 'on' : ''}" aria-pressed="${v === on}">${n}</button>`).join('')}</div>`;
   const section = (key, name, n, html) => { const id = 'buy-' + key, shut = !!api.shut(id); return `<section class="buy-sec"><div class="section-head"><button class="collapse" type="button" data-collapse="${esc(id)}" aria-label="Collapse or expand ${esc(name)}" aria-expanded="${!shut}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><h2>${esc(name)} <span class="badge">${n}</span></h2></div><div class="collapsible" data-collapsible="${esc(id)}" data-open="${!shut}"><div class="inner"><div class="buy-rows">${html}</div></div></div></section>`; };
   const hit = (...s) => { const q = find.trim().toLowerCase(); return !q || q.split(/\s+/).every((w) => s.join(' ').toLowerCase().includes(w)); };
@@ -74,37 +121,79 @@ export function mount(root, api) {
   function drawList(all) {
     const n = (s) => all.filter((t) => t.st === s).length, chips = [['all', 'All'], ...STATES, ['', 'Not sorted']];
     $('.buy-chips').innerHTML = chips.map(([v, l]) => `<button type="button" class="chip-btn ${only === v ? 'on' : ''}" data-only="${v}" aria-pressed="${only === v}">${l} · ${v === 'all' ? all.length : n(v)}</button>`).join('') + `<select class="fsel" data-sort aria-label="Sort">${[['size', 'Biggest first'], ['name', 'Name'], ['max', 'Max price']].map(([v, l]) => `<option value="${v}" ${sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-    const by = { size: (a, b) => b.w * b.d - a.w * a.d, name: (a, b) => a.n.localeCompare(b.n), max: (a, b) => b.max - a.max }[sort] || (() => 0), ls = listings();
+    const by = { size: (a, b) => b.w * b.d - a.w * a.d, name: (a, b) => a.n.localeCompare(b.n), max: (a, b) => b.max - a.max }[sort] || (() => 0), ls = grouped(all);
     const show = all.filter((t) => (only === 'all' || t.st === only) && hit(t.n, t.kind, t.yard ? 'yard backyard outdoor' : 'inside')).sort((a, b) => by(a, b) || a.n.localeCompare(b.n));
     body.innerHTML = [...KINDS.map(([k]) => k), 'Added by you', 'Kitchen and small things'].map((k) => {
       const l = show.filter((t) => t.kind === k); if (!l.length) return '';
-      return section(k.toLowerCase().replace(/\W+/g, '-'), k, l.length, l.map((t) => { const m = ls.filter((x) => t.ids.includes(x.g)).length; return `<article class="buy-row" data-id="${esc(t.id)}">
-        <div class="buy-what"><h3>${esc(t.n)}${t.qty > 1 ? ` <b>× ${t.qty}</b>` : ''}</h3><p>${esc(size(t))}${t.w >= 24 ? ` <span>(${ft(t.w)} long)</span>` : ''}</p><p class="buy-dim">${t.own ? 'Not in the 3D model' : t.yard === t.ids.length ? 'Backyard' : t.yard ? `${t.yard} in the backyard, ${t.ids.length - t.yard} inside` : 'Inside'}</p></div>
+      return section(k.toLowerCase().replace(/\W+/g, '-'), k, l.length, l.map((t) => { const m = (ls.get(t.cat)?.l || []).filter((x) => { if (x.g && !t.ids.includes(x.g)) return false; const { off } = compare(x, t); return off === null || off <= t.tol; }).length; return `<article class="buy-row buy-thing" data-id="${esc(t.id)}">
+        <div class="buy-pic" data-draw="${esc(t.id)}">${t.own ? NOPIC : ''}</div><div class="buy-what"><h3>${esc(t.n)}${t.qty > 1 ? ` <b>× ${t.qty}</b>` : ''}</h3><p>${esc(size(t))}${t.w >= 24 ? ` <span>(${ft(t.w)} long)</span>` : ''}</p><p class="buy-dim">${t.own ? 'Not in the 3D model' : t.yard === t.ids.length ? 'Backyard' : t.yard ? `${t.yard} in the backyard, ${t.ids.length - t.yard} inside` : 'Inside'}</p></div>
         <div class="buy-ctl">${seg('st', STATES, t.st, 'Do you need it')}</div>
         <div class="buy-ctl">${t.w && t.d ? seg('tol', TIERS, t.tol, 'How close the size must be') : ''}<p class="buy-dim buy-aim">Look for ${esc(aim(t))}</p></div>
         <div class="buy-end"><label class="buy-max"><span>Max $</span><input inputmode="numeric" maxlength="6" value="${t.max || ''}" placeholder="–" aria-label="Most to pay for each ${esc(t.n)}"></label><a class="btn" href="${esc(search(t))}" target="_blank" rel="noopener">Search</a><button type="button" class="btn" data-go>Matches · ${m}</button>${t.own ? '<button type="button" class="btn" data-del>Delete</button>' : ''}</div></article>`; }).join(''));
     }).join('') || `<p class="empty">Nothing here. Try another filter, or use + Add thing.</p>`;
   }
 
-  function drawInq(all) {
-    const ls = listings(), n = (s) => ls.filter((l) => (l.s || 'found') === s).length;
-    $('.buy-chips').innerHTML = [['all', 'All'], ...STEPS].map(([v, l]) => `<button type="button" class="chip-btn ${step === v ? 'on' : ''}" data-step="${v}" aria-pressed="${step === v}">${l} · ${v === 'all' ? ls.length : n(v)}</button>`).join('');
-    const pool = ls.filter((l) => step === 'all' || (l.s || 'found') === step), used = new Set(), groups = all.map((t) => { const l = pool.filter((x) => t.ids.includes(x.g)); l.forEach((x) => used.add(x.id)); return { t, l }; }).filter((g) => g.l.length); const left = pool.filter((x) => !used.has(x.id)); if (left.length) groups.push({ t: null, l: left });
-    body.innerHTML = groups.map(({ t, l }) => {
-      const rows = l.map((x) => ({ x, c: t ? compare(x, t) : { off: null, text: 'No longer in the 3D model' } })).filter(({ x }) => hit(x.n, x.a, t?.n)).sort((a, b) => (a.x.s === 'pass') - (b.x.s === 'pass') || (a.c.off ?? 999) - (b.c.off ?? 999)), keep = ({ x, c }) => !t || c.off === null || c.off <= t.tol || (x.s && x.s !== 'found'), near = rows.filter(keep), hid = rows.length - near.length, all1 = t && more.has(t.id), show = all1 ? rows : near; if (!rows.length) return '';
-      return section('inq-' + (t ? t.id : 'other'), t ? t.n : 'Other', rows.length, `${t ? `<div class="buy-for"><p>Yours: ${esc(size(t))}${t.max ? ` · up to ${money(t.max)}` : ''}</p>${t.w && t.d ? `<div data-id="${esc(t.id)}">${seg('tol', TIERS, t.tol, 'How close the size must be')}</div>` : ''}</div>` : ''}${show.map(({ x, c }) => { const [k, name] = tier(c.off), over = t?.max && +x.p > t.max; return `<article class="buy-row buy-lst ${x.s === 'pass' ? 'off' : ''}" data-l="${esc(x.id)}">
-        <div class="buy-what"><h3>${link(x.u) ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.n || 'Listing')}</a>` : esc(x.n || 'Listing')}</h3><p>${+x.w ? esc([+x.w, +x.d || '?'].join(' × ')) + ' in' : 'No size in the listing'}${x.a ? ` · ${esc(x.a)}` : ''}</p>${x.f ? `<p class="buy-dim">${esc(x.f)}</p>` : ''}</div>
-        <div class="buy-price ${over ? 'over' : ''}">${Number.isFinite(+x.p) && x.p !== '' && x.p != null ? (+x.p ? money(+x.p) : 'Free') : 'No price'}${over ? '<small>over your max</small>' : ''}</div>
-        <div class="buy-fit"><span class="buy-tier" data-k="${k}">${name}</span><p class="buy-dim">${esc(c.text)}</p></div>
-        <div class="buy-end"><button type="button" class="chip-btn ${(x.s || 'found') !== 'found' && x.s !== 'pass' ? 'on' : ''}" data-pick aria-pressed="${(x.s || 'found') !== 'found' && x.s !== 'pass'}" ${['found', 'pick', undefined].includes(x.s) ? '' : 'disabled'}>Message this one</button><select class="fsel" data-stat aria-label="Status">${STEPS.map(([v, s]) => `<option value="${v}" ${(x.s || 'found') === v ? 'selected' : ''}>${s}</option>`).join('')}</select><button type="button" class="btn icon" data-del aria-label="Delete this listing" title="Delete"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></article>`; }).join('')}${hid ? `<div data-id="${esc(t.id)}"><button type="button" class="btn buy-hid" data-more aria-pressed="${all1}">${all1 ? 'Hide' : 'Show'} ${hid} further off in size</button></div>` : ''}`);
-    }).join('') || `<p class="empty">${ls.length ? 'Nothing matches this filter.' : 'No listings yet. Use + Add furniture listing to save one you found.'}</p>`;
+  /* Listings by kind of thing. One found for several of your things (two coffee tables) is measured against the closest one. */
+  function grouped(all) {
+    const out = new Map(), own = new Map(); for (const t of all) { if (!out.has(t.cat)) out.set(t.cat, { cat: t.cat, name: t.catN, ts: [], l: [] }); out.get(t.cat).ts.push(t); for (const id of t.ids) own.set(id, t); }
+    for (const x of listings()) { const t = own.get(x.g), k = t ? t.cat : x.c || 'other'; if (!out.has(k)) out.set(k, { cat: k, name: CATS.find(([c]) => c === k)?.[1] || 'Other', ts: [], l: [] }); out.get(k).l.push(t ? { ...x, t } : { ...x, g: '' }); }
+    return out;
   }
-  let step = api.store.get('buy.step', 'all'); const more = new Set(); // things whose too-far-off listings are shown
+  const gotIt = (t) => ['have', 'bought', 'skip'].includes(t.st);
+  function drawInq(all) {
+    const gs = [...grouped(all).values()].filter((g) => g.l.length), open = gs.filter((g) => pref.mine || !g.ts.length || g.ts.some((t) => !gotIt(t))), n = Object.fromEntries(TIERKEYS.map(([k]) => [k, 0])), steps = {}; let total = 0;
+    if (pref.cat && !gs.some((g) => g.cat === pref.cat)) pref.cat = '';
+    const rows = open.map((g) => {
+      const mine = g.ts.filter((t) => pref.mine || !gotIt(t)), l = [];
+      for (const x of g.l) {
+        const to = x.t ? [x.t] : mine; if (x.t && !pref.mine && gotIt(x.t)) continue;
+        const c = to.map((t) => ({ t, ...compare(x, t) })).sort((a, b) => (a.off ?? 1e9) - (b.off ?? 1e9))[0] || { off: null, text: 'No longer in the 3D model' }, far = +x.mi > 0 ? +x.mi : miles(x.a); if (pref.cat && g.cat !== pref.cat) continue;
+        if ((pref.mi && !(far <= pref.mi && far !== null)) || !hit(x.n, x.a, g.name, x.f)) continue; steps[x.s] = (steps[x.s] || 0) + 1; total++; if (step !== 'all' && x.s !== step) continue;
+        const k = c.off !== null && c.t && c.off > c.t.tol ? 'no' : tier(c.off)[0]; n[k]++; if (pref.show.includes(k) || !['found', 'gone'].includes(x.s)) l.push({ x, c, far });
+      }
+      const price = (r) => (Number.isFinite(+r.x.p) && r.x.p !== '' && r.x.p != null ? +r.x.p : 1e9), last = (r) => ['pass', 'gone'].includes(r.x.s), fit = (a, b) => (a.c.off ?? 1e6) - (b.c.off ?? 1e6), by = { fit, price: (a, b) => price(a) - price(b) || fit(a, b), mi: (a, b) => (a.far ?? 1e6) - (b.far ?? 1e6) || fit(a, b) }[pref.sort] || fit;
+      return { ...g, mine, l: l.sort((a, b) => last(a) - last(b) || by(a, b)) };
+    }).filter((g) => g.l.length);
+    const sel = (attr, label, on, l) => `<select class="fsel ${on && on !== 'all' && on !== 'fit' ? 'on' : ''}" ${attr} aria-label="${label}">${l.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(on) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+    $('.buy-chips').innerHTML = `<div class="buy-tiers" role="group" aria-label="How close in size">${TIERKEYS.map(([k, name]) => `<button type="button" class="chip-btn ${pref.show.includes(k) ? 'on' : ''}" data-tier="${k}" aria-pressed="${pref.show.includes(k)}">${name} · ${n[k]}</button>`).join('')}<button type="button" class="chip-btn ${pref.mine ? 'on' : ''}" data-showmine aria-pressed="${!!pref.mine}">Things I have</button></div><div class="buy-sels">${sel('data-pref="mi"', 'Miles from 14 Harrison', pref.mi, [[0, 'Any distance'], ...[2, 5, 10, 15, 25].map((v) => [v, `Within ${v} miles`])])}${sel('data-pref="cat"', 'Which thing', pref.cat, [['', 'All furniture'], ...gs.map((g) => [g.cat, `${g.name} · ${g.l.length}`]).sort((a, b) => a[1].localeCompare(b[1]))])}${sel('data-step', 'Status', step, [['all', `Any status · ${total}`], ...STEPS.map(([v, l]) => [v, `${l} · ${steps[v] || 0}`])])}${sel('data-pref="sort"', 'Sort', pref.sort, [['fit', 'Best size first'], ['price', 'Cheapest first'], ['mi', 'Closest first']])}</div>`;
+    body.innerHTML = rows.map((g) => {
+      const max = lim.get(g.cat) || PAGE, left = g.l.length - max;
+      return section('inq-' + g.cat, g.name, g.l.length, `${g.mine.length ? `<div class="buy-mine">${g.mine.map((t) => `<p><span>Yours: ${esc(t.n)}, ${esc(size(t))}${t.max ? `, up to ${money(t.max)}` : ''}</span><button type="button" class="chip-btn ${t.st === 'have' ? 'on' : ''}" data-mine data-id="${esc(t.id)}" aria-pressed="${t.st === 'have'}" aria-label="I have this: ${esc(t.n)}">I have this</button></p>`).join('')}</div>` : ''}${g.l.slice(0, max).map(({ x, c, far }) => { const [k, name] = tier(c.off), over = c.t?.max && +x.p > c.t.max; return `<article class="buy-row buy-lst ${['pass', 'gone'].includes(x.s) ? 'off' : ''}" data-l="${esc(x.id)}">
+        <${link(x.u) ? `a href="${esc(x.u)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"` : 'div'} class="buy-pic" ${x.i && finds.sheets[x.i[0]] ? `data-pic="${+x.i[0]},${+x.i[1]}"` : ''}>${x.i && finds.sheets[x.i[0]] ? '' : NOPIC}</${link(x.u) ? 'a' : 'div'}>
+        <div class="buy-what"><h3>${link(x.u) ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.n || 'Listing')}</a>` : esc(x.n || 'Listing')}</h3><p>${+x.w ? esc([+x.w, +x.d || '?'].join(' × ')) + ' in' : 'No size in the listing'}${x.a ? ` · ${esc(x.a)}` : ''}${far === null ? '' : ` · ${+x.mi > 0 ? '' : 'about '}${Math.max(1, Math.round(far))} mi`}</p>${x.f ? `<p class="buy-dim">${esc(x.f)}</p>` : ''}</div>
+        <div class="buy-price ${over ? 'over' : ''}">${Number.isFinite(+x.p) && x.p !== '' && x.p != null ? (+x.p ? money(+x.p) : 'Free') : 'No price'}${over ? '<small>over your max</small>' : ''}</div>
+        <div class="buy-fit"><span class="buy-tier" data-k="${k}">${name}</span><p class="buy-dim">${esc(c.text)}${g.mine.length > 1 && c.off !== null ? ` than your ${esc(size(c.t))}` : ''}</p></div>
+        <div class="buy-end"><button type="button" class="chip-btn ${!['found', 'pass', 'gone'].includes(x.s) ? 'on' : ''}" data-pick aria-pressed="${!['found', 'pass', 'gone'].includes(x.s)}" ${['found', 'pick'].includes(x.s) ? '' : 'disabled'}>Message this one</button><select class="fsel" data-stat aria-label="Status">${STEPS.map(([v, s]) => `<option value="${v}" ${x.s === v ? 'selected' : ''}>${s}</option>`).join('')}</select><button type="button" class="btn icon" data-del aria-label="Delete this listing" title="Delete"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></article>`; }).join('')}${g.l.length > PAGE ? `<div class="buy-pages"><button type="button" class="btn buy-hid" data-more="${esc(g.cat)}" data-n="${left > 0 ? max + 24 : PAGE}">${left > 0 ? `Show ${Math.min(24, left)} more of ${left}` : 'Show fewer'}</button></div>` : ''}`);
+    }).join('') || `<p class="empty">${gs.length ? 'Nothing matches these filters.' : 'No listings yet. Use + Add furniture listing to save one you found.'}</p>`;
+  }
+  let step = api.store.get('buy.step', 'all'); const lim = new Map(), pref = { show: ['yes', 'near', 'maybe', 'ask'], mi: 0, cat: '', sort: 'fit', mine: false, ...api.store.get('buy.inq', {}) }; // lim: how many listings a group shows
   function render() {
     const all = things(), need = all.filter((t) => t.st === 'need'), set = need.filter((t) => t.max);
     $$('.buy-tabs button').forEach((b, i) => { const on = b.dataset.sub === sub; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); if (on) $('.buy-tabs').style.setProperty('--i', i); });
     $('.buy-sum').textContent = `${plural(need.reduce((n, t) => n + t.qty, 0), 'piece')} to buy · ${set.length ? `up to ${money(set.reduce((n, t) => n + t.max * t.qty, 0))}${set.length < need.length ? ` (${need.length - set.length} without a max price)` : ''}` : 'no max prices set'}`;
-    $('.buy-add').textContent = sub === 'list' ? '+ Add thing' : '+ Add furniture listing'; (sub === 'list' ? drawList : drawInq)(all);
+    $('.buy-add').textContent = sub === 'list' ? '+ Add thing' : '+ Add furniture listing'; (sub === 'list' ? drawList : drawInq)(all); $('.buy-tools').classList.toggle('inq', sub === 'inq'); pictures(all);
+  }
+  /* Pictures. Listings: a square of a sheet of small photos, fetched when it comes near the screen. Things: drawn from the 3D model's own shapes, once each. */
+  const drawn = new Map(), key3 = (t) => [t.s, t.w, t.d, t.h, t.c].join('|'); let eye = null, queue = [], studio = null, busy = false, idle = 0;
+  function pictures(all) {
+    eye?.disconnect(); queue = []; eye = new IntersectionObserver((l) => { for (const { target: e, isIntersecting: on } of l) { if (!on) continue; eye.unobserve(e); if (e.dataset.pic) sheetPic(e); else { const t = all.find((x) => x.id === e.dataset.draw); if (t) { queue.push([e, t]); draw(); } } } }, { rootMargin: '300px' });
+    for (const e of $$('[data-pic], [data-draw]')) { const t = e.dataset.draw && all.find((x) => x.id === e.dataset.draw), src = t && drawn.get(key3(t)); if (t?.own) continue; if (src) e.innerHTML = `<img src="${src}" alt="">`; else eye.observe(e); }
+  }
+  function sheetPic(e) { const [a, i] = e.dataset.pic.split(',').map(Number), { id, c, r } = finds.sheets[a], x = i % c, y = Math.floor(i / c); if (!/^[a-f0-9]{24}$/.test(id)) return; e.style.background = `url(/api/photo/${id}) ${c > 1 ? (x / (c - 1)) * 100 : 0}% ${r > 1 ? (y / (r - 1)) * 100 : 0}% / ${c * 100}% ${r * 100}%`; }
+  async function draw() {
+    if (busy) return; busy = true; clearTimeout(idle);
+    try {
+      const [T, F] = await Promise.all([import('three'), import('./h3d-furniture.js')]);
+      while (queue.length) {
+        const [e, t] = queue.shift(); if (!e.isConnected) continue; let src = drawn.get(key3(t));
+        if (!src) {
+          if (!studio) { const r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), s = new T.Scene(), l = new T.DirectionalLight('#fff', 2.2); r.setSize(240, 240, false); l.position.set(-2, 4, 3); s.add(new T.HemisphereLight('#fff', '#998', 2), l); studio = { r, s, c: new T.PerspectiveCamera(28, 1, 0.05, 80), m: new T.MeshLambertMaterial({ vertexColors: true }) }; }
+          const { r, s, c, m } = studio, g = F.buildShape(t.s, t.w, t.h, t.d, t.c, t.s === 'utensildrawer' ? 0.8 : undefined), o = new T.Mesh(g, m); g.computeBoundingSphere(); const b = g.boundingSphere; s.add(o); c.position.set(b.center.x - b.radius * 2, b.center.y + b.radius * 1.9, b.center.z + b.radius * 3.6); c.lookAt(b.center); r.render(s, c); src = r.domElement.toDataURL(); drawn.set(key3(t), src); s.remove(o); g.dispose();
+        }
+        e.innerHTML = `<img src="${src}" alt="">`; e.firstChild.animate([{ opacity: 0, transform: 'scale(.92)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE }); await new Promise((r) => setTimeout(r));
+      }
+    } catch (e) { console.error(e); queue = []; }
+    busy = false; idle = setTimeout(() => { studio?.r.dispose(); studio?.r.forceContextLoss(); studio = null; }, 4000);
   }
   /* Redraw without a jump: rows that stay glide to their new place, new ones fade in, and the button you pressed keeps the focus. */
   function redraw() {
@@ -115,7 +204,7 @@ export function mount(root, api) {
     if (at && at[1] >= 0) { const r = $$('[data-id], [data-l]').find((e) => key(e) === at[0]); $$('button, input, select, a', r || body)[at[1]]?.focus({ preventScroll: true }); }
   }
   const thing = (el) => { const id = el.closest('[data-id]')?.dataset.id; return id && things().find((t) => t.id === id); }, listing = (el) => { const id = el.closest('[data-l]')?.dataset.l; return id && listings().find((l) => l.id === id); };
-  const setListing = (l, patch) => { const { id, ok, ...o } = l; save(id, { ...o, ...patch }); };
+  const setListing = (l, patch) => save(l.id, { ...read(recs()[l.id]), ...patch }); // a find keeps only what you changed
 
   /* Add a thing or a listing. */
   const fld = (label, name, more = '') => `<label class="fld"><span>${label}</span><input name="${name}" autocomplete="off" ${more}></label>`, num = 'inputmode="decimal" maxlength="6"';
@@ -131,31 +220,36 @@ export function mount(root, api) {
     e.preventDefault(); const f = new FormData(e.target), v = (k) => String(f.get(k) || '').trim(), pos = (k) => { const x = parseFloat(v(k).replace(/[$,]/g, '')); return Number.isFinite(x) && x >= 0 ? x : ''; }, err = (m, k) => { $('.err', dlg).textContent = m; $(`[name="${k}"]`, dlg)?.focus(); };
     if (!v('n')) return err('Give it a name.', 'n');
     if (adding === 'thing') save('c:' + newId(), { n: v('n'), w: pos('w') || 0, d: pos('d') || 0, h: pos('h') || 0, q: Math.max(1, Math.round(pos('q') || 1)) });
-    else { const u = v('u').split(/[?#]/)[0]; if (v('u') && !link(u)) return err('That link should start with https://', 'u'); if (u && listings().some((l) => l.u === u)) return err('That listing is already saved.', 'u'); save('l:' + newId(), { g: v('g'), n: v('n'), u, p: pos('p'), w: pos('w'), d: pos('d'), a: v('a'), s: 'found' }); if (step !== 'found') setStep('all'); }
+    else { const u = v('u').split(/[?#]/)[0]; if (v('u') && !link(u)) return err('That link should start with https://', 'u'); if (u && listings().some((l) => l.u.replace(/\/$/, '') === u.replace(/\/$/, ''))) return err('That listing is already saved.', 'u'); save('l:' + newId(), { g: v('g'), n: v('n'), u, p: pos('p'), w: pos('w'), d: pos('d'), a: v('a'), s: 'found' }); if (step !== 'found') setStep('all'); }
     closeAdd(); redraw(); api.toast(adding === 'thing' ? 'Added to the list' : 'Listing saved', api.undo);
   });
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); closeAdd(); }); dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-close]')) closeAdd(); });
 
-  const setStep = (v) => { step = v; api.store.set('buy.step', v); };
+  const setStep = (v) => { step = v; api.store.set('buy.step', v); }, setPref = (k, v) => { pref[k] = v; api.store.set('buy.inq', pref); };
   function goSub(v) { if (v === sub) return; const dir = v === 'inq' ? 1 : -1; sub = v; api.store.set('buy.sub', v); find = ''; $('.lsearch input').value = ''; render(); body.animate([{ opacity: 0, transform: `translateX(${dir * 16}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE }); }
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || dlg.contains(b)) return; const d = b.dataset;
     if (d.sub) goSub(d.sub); else if (b.classList.contains('buy-add')) openAdd(sub === 'list' ? 'thing' : 'listing');
-    else if ('only' in d) { only = d.only; api.store.set('buy.only', only); redraw(); } else if (d.step) { setStep(d.step); redraw(); }
+    else if ('only' in d) { only = d.only; api.store.set('buy.only', only); redraw(); }
     else if (d.st) { const t = thing(b); if (t) { setThing(t, { s: d.st }); redraw(); } } else if (d.tol) { const t = thing(b); if (t) { setThing(t, { t: +d.tol }); redraw(); } }
-    else if ('more' in d) { const id = b.closest('[data-id]').dataset.id; if (!more.delete(id)) more.add(id); redraw(); }
-    else if ('go' in d) { const t = thing(b); setStep('all'); goSub('inq'); find = t.n; $('.lsearch input').value = t.n; render(); if (!$('.buy-row')) openAdd('listing', t.id); }
+    else if ('more' in d) { lim.set(d.more, +d.n); redraw(); }
+    else if (d.tier) { setPref('show', pref.show.includes(d.tier) ? pref.show.filter((k) => k !== d.tier) : [...pref.show, d.tier]); redraw(); }
+    else if ('showmine' in d) { setPref('mine', !pref.mine); redraw(); }
+    else if ('mine' in d) { const t = thing(b); if (t) { const on = t.st !== 'have'; setThing(t, { s: on ? 'have' : 'need' }); if (on && !pref.mine && pref.cat && things().every((x) => x.cat !== pref.cat || gotIt(x))) setPref('cat', ''); redraw(); api.toast(on ? `${t.n}: you have it` : `${t.n}: back on the list`, api.undo); } }
+    else if ('go' in d) { const t = thing(b); setStep('all'); goSub('inq'); setPref('cat', t.cat); if (['have', 'bought', 'skip'].includes(t.st)) setPref('mine', true); render(); if (!$('.buy-row')) openAdd('listing', t.id); }
     else if ('pick' in d) { const l = listing(b); if (l) { setListing(l, { s: l.s === 'pick' ? 'found' : 'pick' }); redraw(); } }
-    else if ('del' in d) { const l = listing(b), t = !l && thing(b), id = l ? l.id : t?.own; if (id) { save(id, null); redraw(); api.toast(`${l ? 'Listing' : t.n} deleted`, api.undo); } }
+    else if ('del' in d) { const l = listing(b), t = !l && thing(b), id = l ? l.id : t?.own; if (id) { save(id, l && l.no ? { x: 1 } : null); redraw(); api.toast(`${l ? 'Listing' : t.n} deleted`, api.undo); } }
   });
   root.addEventListener('change', (e) => {
     const el = e.target; if (dlg.contains(el)) return; if ('sort' in el.dataset) { sort = el.value; api.store.set('buy.sort', sort); redraw(); }
+    else if (el.dataset.pref) { setPref(el.dataset.pref, el.dataset.pref === 'mi' ? +el.value : el.value); redraw(); } else if ('step' in el.dataset) { setStep(el.value); redraw(); }
     else if ('stat' in el.dataset) { const l = listing(el); if (l) { setListing(l, { s: el.value }); redraw(); } }
     else if (el.closest('.buy-max')) { const t = thing(el), v = Math.round(+el.value.replace(/[^\d.]/g, '')) || 0; if (t && v !== t.max) { setThing(t, { m: v }); redraw(); } else el.value = t?.max || ''; }
   });
-  root.addEventListener('input', (e) => { if (e.target.closest('.lsearch')) { find = e.target.value; (sub === 'list' ? drawList : drawInq)(things()); } });
+  root.addEventListener('input', (e) => { if (e.target.closest('.lsearch')) { find = e.target.value; const all = things(); (sub === 'list' ? drawList : drawInq)(all); pictures(all); } });
   root.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest('.buy-max')) e.target.blur(); });
   root.addEventListener('focusin', (e) => root.classList.toggle('editing', !!e.target.closest('.buy-max, .lsearch'))); root.addEventListener('focusout', () => root.classList.remove('editing')); // a sync waits while you type
   render();
-  return { refresh: redraw };
+  let looked = Date.now(); const load = () => { looked = Date.now(); return fetch('/api/buy-finds', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (Array.isArray(j?.list) && Array.isArray(j.sheets)) { finds = j; redraw(); } }).catch(() => {}); }; load();
+  return { refresh: () => { redraw(); if (Date.now() - looked > 600000) load(); } };
 }
