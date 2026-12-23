@@ -174,7 +174,7 @@ export function mount(root, api) {
   // floors
   put('base', 'wood', 0.73, -0.06, 8.34, 3.95, 0, 13.05); put('base', 'wood', 0.95, -0.06, -1.9, 3.81, 0, 8.4); put('base', 'wood', 0.21, -0.06, BACK - 0.03, 3.81, 0, -1.8); put('base', 'btile', 2.15, 0, 7.61, 3.71, 0.008, 9.52);
   put('base', 'leaves', -3.94, YARD - 0.08, -13.05, 3.71, YARD, BACK - 0.05);
-  // fences, steps, cellar hatch, trees
+  // fences, steps, cellar hatch
   const F = { t: 0.08, mat: 'fence', bottom: YARD, low: 1.35 };
   wall('z', 3.66, -13.05, BACK - 0.07, [], { ...F, top: YARD + 2.3 }); wall('x', -13.0, -3.94, 3.7, [], { ...F, top: YARD + 2.2 }); wall('z', -3.89, -13.05, BACK - 0.07, [], { ...F, top: YARD + 2.1 });
   for (const g of ['low', 'full']) put(g, 'pale', -3.85, YARD, -13, -3.78, YARD + 0.85, BACK - 0.07);
@@ -185,8 +185,6 @@ export function mount(root, api) {
   const slab = (m, x, y, z, w, h, d, rx, ry) => (G.base[m] ||= []).push(new THREE.BoxGeometry(w, h, d).rotateX(rx).rotateY(ry).translate(x, y, z));
   slab('hatch', -1.0, YARD + 0.36, -4.75, 1.25, 0.06, 1.55, -0.42, 0); for (const x of [-1.66, -0.34]) slab('trim', x, YARD + 0.38, -4.75, 0.07, 0.08, 1.6, -0.42, 0);
   for (const x of [2.33, 3.32]) slab('dark', x, YARD + 1.32, -4.9, 0.045, 0.045, 1.35, -0.73, 0);
-  const tree = (x, z, h, r, g = 'base') => { (G[g].bark ||= []).push(new THREE.CylinderGeometry(r * 0.5, r, h, 8).translate(x, YARD + h / 2, z)); for (let i = 0; i < 7; i++) { const a = i * 2.4, l = h * 0.32; G[g].bark.push(new THREE.CylinderGeometry(r * 0.1, r * 0.28, l, 5).translate(0, l / 2, 0).rotateZ(0.75).rotateY(a).translate(x, YARD + h * (0.5 + i * 0.07), z)); } };
-  tree(-1.4, -13.7, 5.2, 0.15, 'full'); tree(1.9, -13.8, 5.6, 0.17, 'full');
   // ceilings and bulbs (walking only)
   for (const [x0, z0, x1, z1, y] of [[0.73, 9.52, 3.95, 13.05, TOP], [0.73, 7.56, 3.81, 9.57, 2.83], [0.95, -0.24, 3.81, 7.6, TOP], [0.21, BACK - 0.05, 3.81, -0.19, 2.73]]) put('ceil', 'wall', x0, y, z0, x1, y + 0.05, z1);
   for (const [x, z, y] of [[2.4, 2.6, TOP], [2.4, 5.6, TOP], [2.4, -2.0, 2.73], [2.3, 11.3, TOP], [1.55, 8.6, 2.83]]) (G.ceil.bulb ||= []).push(new THREE.SphereGeometry(0.06, 12, 8).translate(x, y - 0.14, z));
