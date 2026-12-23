@@ -407,6 +407,28 @@ export function mount(root, api) {
     }
     return best;
   }
+  /* Chairs at one table copy each other: push one in and they all go in, slide or turn one and the others mirror it. A chair taken away from the table goes alone. */
+  function seatAt(o, only) { // the table it sits at, on which side, how far out and how far along
+    let best = null; for (const [k, p] of Object.entries(items)) {
+      if (p === o || (only && k !== only) || p.m || !shown(p) || !TBL.has(p.s) || baseOf(p) !== baseOf(o)) continue;
+      const a = (p.r * Math.PI) / 180, c = Math.cos(a), n = Math.sin(a), dx = o.x - p.x, dz = o.z - p.z, u = dx * c - dz * n, v = dx * n + dz * c, gu = Math.abs(u) - (p.w * INCH) / 2, gv = Math.abs(v) - (p.d * INCH) / 2, out = Math.max(gu, gv); if (out > 0.6 || (best && out >= best.out)) continue;
+      const end = gu > gv, g = end ? Math.sign(u) || 1 : Math.sign(v) || 1; best = { t: k, end, g, out, e: end ? v : u, r: o.r - p.r - (end ? (g > 0 ? 270 : 90) : g > 0 ? 180 : 0) };
+    } return best;
+  }
+  function matesOf(id) {
+    const o = items[id]; if (pref.solo || !o || o.m || o.b || group.size || !TUCK.has(o.s)) return null; const me = seatAt(o); if (!me) return null;
+    const list = Object.entries(items).filter(([k, q]) => k !== id && q.s === o.s && !q.m && !q.b && shown(q)).map(([k, q]) => ({ k, at: seatAt(q), was: { ...q } })).filter((q) => q.at?.t === me.t); return list.length ? { me, list, src: { ...o } } : null;
+  }
+  function mirror(id, m) {
+    if (!m) return; const o = items[id], now = seatAt(o, m.me.t), p = items[m.me.t]; if (!o || !p) return; const ok = now && now.end === m.me.end && now.g === m.me.g, a = (p.r * Math.PI) / 180, c = Math.cos(a), n = Math.sin(a);
+    for (const { k, at, was } of m.list) {
+      const q = items[k]; if (!q) continue; Object.assign(q, was); if (ok) {
+        const same = at.end === m.me.end, way = same && Math.abs(at.e) > 0.05 && Math.abs(m.me.e) > 0.05 ? Math.sign(at.e * m.me.e) : 1, out = at.out + now.out - m.me.out, e = at.e + (same ? (now.e - m.me.e) * way : 0), v = at.g * (((at.end ? p.w : p.d) * INCH) / 2 + out), [x, z] = at.end ? [v, e] : [e, v];
+        q.x = p.x + x * c + z * n; q.z = p.z - x * n + z * c; q.r = (((was.r + (now.r - m.me.r) * (same ? way * at.g * m.me.g : 1)) % 360) + 360) % 360;
+        for (const f of ['w', 'd', 'h', 'c', 'y']) if (o[f] !== m.src[f]) q[f] = o[f];
+      }
+      place(k); }
+  }
   function settle(id, st) { // while dragging: turn once on reaching a new wall or table, so turning it back by hand sticks
     const o = items[id], f = facing(o), key = f?.key || ''; if (key === st.key) return; st.key = key; if (!f || f.r === o.r) return;
     const t = things.get(id), a = t.obj.rotation.y, b = (f.r * Math.PI) / 180, by = ((((b - a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI; o.r = f.r;
@@ -460,7 +482,7 @@ export function mount(root, api) {
   let pend = {}, pendT = 0;
   const flush = () => { clearTimeout(pendT); pendT = 0; const p = pend; pend = {}; if (Object.keys(p).length) api.save(p); };
   const later = (id) => { pend[id] = pack(items[id]); clearTimeout(pendT); pendT = setTimeout(flush, 500); };
-  function change(id, patch, now) { if (LOCKED.has(id) && ['x', 'y', 'z', 'r', 'w', 'd', 'h'].some((k) => k in patch)) return; const o = items[id], was = { ...o }, l = ['x', 'y', 'z', 'r'].some((k) => k in patch) ? ridersOf([id, ...group]) : new Map(); Object.assign(o, patch); follow(was, o, l); l.forEach((_, k) => later(k)); sync(); if (now) { later(id); flush(); } else later(id); }
+  function change(id, patch, now) { if (LOCKED.has(id) && ['x', 'y', 'z', 'r', 'w', 'd', 'h'].some((k) => k in patch)) return; const o = items[id], was = { ...o }, l = ['x', 'y', 'z', 'r'].some((k) => k in patch) ? ridersOf([id, ...group]) : new Map(); const m = matesOf(id); Object.assign(o, patch); mirror(id, m); m?.list.forEach((q) => later(q.k)); follow(was, o, l); l.forEach((_, k) => later(k)); sync(); if (now) { later(id); flush(); } else later(id); }
   const newId = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   function setFull(v) { pref.full = v; savePref(); $('.h3-full').setAttribute('aria-checked', v); sync(); if (panel.dataset.view === 'list') marks(); }
   const showAll = () => { if (!pref.full) setFull(true); }; // adding or dragging in something new: don't let it vanish
@@ -677,11 +699,11 @@ export function mount(root, api) {
     const el = e.target.closest('.h3-grip'), o = sel && items[sel]; if (!el || !o || grip || e.button) return; e.preventDefault(); e.stopPropagation(); endSpin(); tweens.delete('face' + sel); place(sel);
     aim(e); if (el === liftEl || el === tallEl) { // up and down: follow the pointer on an upright sheet through the object, facing the camera
       const n = new THREE.Vector3(cam.position.x - o.x, 0, cam.position.z - o.z).normalize(), sheet = new THREE.Plane().setFromNormalAndCoplanarPoint(n, new THREE.Vector3(o.x, 0, o.z)), at = ray.ray.intersectPlane(sheet, new THREE.Vector3()); if (!at) return; tweens.delete('cam'); goal = null;
-      grip = { id: sel, pid: e.pointerId, el, y: gripY(o), sheet, y0: at.y, on: false, px: e.clientX, py: e.clientY, was: { ...o }, load: ridersOf([sel]) }; riding = new Set([...grip.load.keys()].map((k) => items[k])); el.setPointerCapture(e.pointerId); el.classList.add('go'); liftEl.firstElementChild.textContent = ''; invalidate(); return;
+      grip = { id: sel, pid: e.pointerId, el, y: gripY(o), sheet, y0: at.y, on: false, px: e.clientX, py: e.clientY, was: { ...o }, load: ridersOf([sel]), mates: matesOf(sel) }; riding = new Set([...grip.load.keys()].map((k) => items[k])); el.setPointerCapture(e.pointerId); el.classList.add('go'); liftEl.firstElementChild.textContent = ''; invalidate(); return;
     }
     const y = gripY(o), p = onPlane(y); if (!p) return; tweens.delete('cam'); goal = null;
     const sx = +el.dataset.x || 0, sz = +el.dataset.z || 0, [cx, cz] = spun(o, (sx * o.w * INCH) / 2, (sz * o.d * INCH) / 2), [fx, fz] = spun(o, (-sx * o.w * INCH) / 2, (-sz * o.d * INCH) / 2);
-    grip = { id: sel, pid: e.pointerId, el, y, sx, sz, fx, fz, on: false, px: e.clientX, py: e.clientY, ox: cx - p.x, oz: cz - p.z, was: { ...o }, load: el === spinEl ? ridersOf([sel]) : new Map(), turn: el === spinEl ? o.r - (Math.atan2(p.x - o.x, p.z - o.z) * 180) / Math.PI : 0 }; el.setPointerCapture(e.pointerId); el.classList.add('go'); spinEl.firstElementChild.textContent = ''; invalidate();
+    grip = { id: sel, pid: e.pointerId, el, y, sx, sz, fx, fz, on: false, px: e.clientX, py: e.clientY, ox: cx - p.x, oz: cz - p.z, was: { ...o }, load: el === spinEl ? ridersOf([sel]) : new Map(), mates: matesOf(sel), turn: el === spinEl ? o.r - (Math.atan2(p.x - o.x, p.z - o.z) * 180) / Math.PI : 0 }; el.setPointerCapture(e.pointerId); el.classList.add('go'); spinEl.firstElementChild.textContent = ''; invalidate();
   });
   grips.addEventListener('pointermove', (e) => {
     if (!grip || e.pointerId !== grip.pid) return; if (!grip.on && Math.hypot(e.clientX - grip.px, e.clientY - grip.py) < (e.pointerType === 'mouse' ? 2 : 6)) return; grip.on = true;
@@ -692,7 +714,7 @@ export function mount(root, api) {
         const y = clamp(Math.round((was.y + by) * 2) / 2, 0, 200), stops = e.shiftKey ? [] : [0, ...Object.values(items).filter((p) => p !== o && shown(p) && !riding.has(p) && !p.m && baseOf(p) === baseOf(o) && over(p, o.x, o.z)).flatMap((p) => places(p)).filter((l) => o.h <= l.gap).map((l) => l.y)], near = stops.find((v) => Math.abs(v - y) < 1.6);
         o.y = near ?? y; if (o.s === 'projector' && !o.y) o.f = 0; liftEl.firstElementChild.textContent = ft(o.y); follow(was, o, grip.load);
       }
-      place(grip.id); if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); return;
+      place(grip.id); mirror(grip.id, grip.mates); if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); return;
     }
     const o = items[grip.id], t = things.get(grip.id); aim(e); const p = onPlane(grip.y); if (!o || !t || !p || p.distanceTo(cam.position) > 60) return; const was = grip.was;
     if (grip.el === spinEl) { // turns with the pointer, with a pull towards every 45 degrees; Shift: no pull
@@ -703,16 +725,16 @@ export function mount(root, api) {
       let w = half((x * c - z * s) * grip.sx), d = half((x * s + z * c) * grip.sz); if (e.shiftKey) { const k = Math.max(w / was.w, d / was.d); w = half(was.w * k * INCH); d = half(was.d * k * INCH); }
       const lx = (grip.sx * w * INCH) / 2, lz = (grip.sz * d * INCH) / 2; Object.assign(o, { w, d, x: grip.fx + lx * c + lz * s, z: grip.fz - lx * s + lz * c }); place(grip.id); t.obj.scale.set(w / was.w, 1, d / was.d);
     }
-    if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields();
+    if (!phone) renderer.shadowMap.needsUpdate = true; mirror(grip.id, grip.mates); outline(); fields();
   });
   const letGo = (e) => {
     if (!grip || e.pointerId !== grip.pid) return; const g = grip, o = items[g.id], t = things.get(g.id); grip = null; g.el.classList.remove('go'); if (!o || !t) return;
     if (!g.on) { if (e.type === 'pointerup') { const h = hitItem(e); if (h && e.shiftKey) more(e); else if (h) select(h.id); } invalidate(); return; } // a plain click goes to whatever is under the handle
-    const save = () => { sync(); outline(); fields(); redrawShadow(); later(g.id); g.load?.forEach((_, k) => later(k)); flush(); };
-    t.obj.scale.setScalar(1); if (e.type === 'pointercancel') { Object.assign(o, g.was); g.load?.forEach((q, k) => { items[k] = { ...q }; place(k); }); sync(); outline(); fields(); return; }
+    const save = () => { mirror(g.id, g.mates); g.mates?.list.forEach((q) => later(q.k)); sync(); outline(); fields(); redrawShadow(); later(g.id); g.load?.forEach((_, k) => later(k)); flush(); };
+    t.obj.scale.setScalar(1); if (e.type === 'pointercancel') { Object.assign(o, g.was); mirror(g.id, g.mates); g.load?.forEach((q, k) => { items[k] = { ...q }; place(k); }); sync(); outline(); fields(); return; }
     if (g.el !== spinEl) { save(); return; }
     const a = o.r, b = g.free ? Math.round(a) : near45(a); spinEnd = () => { o.r = b; follow(g.was, o, g.load); o.r = wrap(b); if (items[g.id] === o) save(); };
-    tween('spin', 160, (k) => { if (items[g.id] !== o) return; o.r = a + (b - a) * k; place(g.id); follow(g.was, o, g.load); outline(); }, endSpin);
+    tween('spin', 160, (k) => { if (items[g.id] !== o) return; o.r = a + (b - a) * k; mirror(g.id, g.mates); place(g.id); follow(g.was, o, g.load); outline(); }, endSpin);
   };
   grips.addEventListener('pointerup', letGo); grips.addEventListener('pointercancel', letGo);
 
@@ -728,7 +750,7 @@ export function mount(root, api) {
     pd.look = ruler || pref.hand || e.shiftKey; // Hand, or Shift held: only the view moves
     tweens.delete('cam'); goal = null; pd.id = e.pointerId; pd.x = pd.lx = e.clientX; pd.y = pd.ly = e.clientY; pd.moved = false; look.vy = look.vp = 0;
     const h = pd.look ? null : hitItem(e); // a mouse can grab any furniture; built-in things, and fingers, need it selected first
-    if (h && (h.id === sel || group.has(h.id) || (e.pointerType === 'mouse' && (!items[h.id].b || e.altKey))) && !(LOCKED.has(h.id) && !e.altKey)) { const y = clamp(h.y, -10, cam.position.y - 0.25), p = onPlane(y), o = items[h.id]; if (p) { const q = { ...o }; riding = new Set([...ridersOf([h.id]).keys()].map((k) => items[k])); rest(q); drag = { id: h.id, key: facing(o)?.key || '', all: group.has(h.id) ? new Map([...group, ...ridersOf([...group]).keys()].map((id) => [id, { x: items[id].x, z: items[id].z }])) : null, load: group.has(h.id) ? new Map() : ridersOf([h.id]), from: { ...o }, grab: y - baseOf(o) - o.y * INCH, drops: !group.has(h.id) && (stows(o) ? Math.abs(q.y - o.y) < 0.6 || (HANGS.has(o.s) && !!o.f) : HANGS.has(o.s) || (STACKS.has(o.s) && (o.y < 0.5 || holders(o).some((p) => on(o, p))))), was: o.y, alt: e.altKey, y, dx: o.x - p.x, dz: o.z - p.z, x: o.x, z: o.z }; e.stopImmediatePropagation(); canvas.setPointerCapture(e.pointerId); } }
+    if (h && (h.id === sel || group.has(h.id) || (e.pointerType === 'mouse' && (!items[h.id].b || e.altKey))) && !(LOCKED.has(h.id) && !e.altKey)) { const y = clamp(h.y, -10, cam.position.y - 0.25), p = onPlane(y), o = items[h.id]; if (p) { const q = { ...o }; riding = new Set([...ridersOf([h.id]).keys(), ...(matesOf(h.id)?.list.map((q) => q.k) || [])].map((k) => items[k])); rest(q); drag = { id: h.id, key: facing(o)?.key || '', all: group.has(h.id) ? new Map([...group, ...ridersOf([...group]).keys()].map((id) => [id, { x: items[id].x, z: items[id].z }])) : null, load: group.has(h.id) ? new Map() : ridersOf([h.id]), from: { ...o }, mates: matesOf(h.id), grab: y - baseOf(o) - o.y * INCH, drops: !group.has(h.id) && (stows(o) ? Math.abs(q.y - o.y) < 0.6 || (HANGS.has(o.s) && !!o.f) : HANGS.has(o.s) || (STACKS.has(o.s) && (o.y < 0.5 || holders(o).some((p) => on(o, p))))), was: o.y, alt: e.altKey, y, dx: o.x - p.x, dz: o.z - p.z, x: o.x, z: o.z }; e.stopImmediatePropagation(); canvas.setPointerCapture(e.pointerId); } }
     else if (pref.mode === 'walk') canvas.setPointerCapture(e.pointerId);
   }
   canvas.addEventListener('pointermove', (e) => {
@@ -741,9 +763,9 @@ export function mount(root, api) {
     if (pd.many) { const b = stage.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, m = pd.many; Object.assign(m, { x0: Math.min(x, m.x), y0: Math.min(y, m.y), x1: Math.max(x, m.x), y1: Math.max(y, m.y) }); lasso.hidden = false; Object.assign(lasso.style, { left: m.x0 + 'px', top: m.y0 + 'px', width: m.x1 - m.x0 + 'px', height: m.y1 - m.y0 + 'px' }); return; }
     if (drag?.alt && Object.keys(items).length + (drag.all?.size || 1) <= 250) { // the copy moves, the original stays
       showAll(); const twin = (id) => { const n = newId(); items[n] = { ...items[id], b: 0, k: 0 }; return n; };
-      if (drag.all) { const to = new Map([...drag.all].map(([id, at]) => [id, [twin(id), at]])); drag.id = to.get(drag.id)[0]; drag.all = new Map(to.values()); sync(); selectMany(drag.all.keys()); } else { drag.id = twin(drag.id); drag.load = new Map(); sync(); } drag.alt = false;
+      if (drag.all) { const to = new Map([...drag.all].map(([id, at]) => [id, [twin(id), at]])); drag.id = to.get(drag.id)[0]; drag.all = new Map(to.values()); sync(); selectMany(drag.all.keys()); } else { drag.id = twin(drag.id); drag.load = new Map(); drag.mates = null; sync(); } drag.alt = false;
     }
-    if (drag) { if (!drag.all && drag.id !== sel) select(drag.id, true); aim(e); const p = onPlane(drag.y), o = items[drag.id]; if (!p || !o || p.distanceTo(cam.position) > 45) return; if (drag.drops) { if (!land(o, baseOf(o), drag.grab, drag.dx, drag.dz)) return; } else { Object.assign(o, onSite(p.x + drag.dx, p.z + drag.dz)); } if (!drag.all) { settle(drag.id, drag); if (holders(o).some((p) => on(o, p))) lineUp(o, null); else if (HANGS.has(o.s) && o.y > 0.4) lineUp(o, null, o.r % 180 !== 0, o.r % 180 === 0); else snap(o, drag); if (!tweens.has('face' + drag.id)) things.get(drag.id).obj.rotation.y = (o.r * Math.PI) / 180; } place(drag.id); if (drag.load.size) follow(drag.from, o, drag.load); if (drag.all) { const at = drag.all.get(drag.id), dx = o.x - at.x, dz = o.z - at.z; for (const [id, a] of drag.all) { Object.assign(items[id], { x: a.x + dx, z: a.z + dz }); place(id); } } if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); }
+    if (drag) { if (!drag.all && drag.id !== sel) select(drag.id, true); aim(e); const p = onPlane(drag.y), o = items[drag.id]; if (!p || !o || p.distanceTo(cam.position) > 45) return; if (drag.drops) { if (!land(o, baseOf(o), drag.grab, drag.dx, drag.dz)) return; } else { Object.assign(o, onSite(p.x + drag.dx, p.z + drag.dz)); } if (!drag.all) { settle(drag.id, drag); if (holders(o).some((p) => on(o, p))) lineUp(o, null); else if (HANGS.has(o.s) && o.y > 0.4) lineUp(o, null, o.r % 180 !== 0, o.r % 180 === 0); else snap(o, drag); if (!tweens.has('face' + drag.id)) things.get(drag.id).obj.rotation.y = (o.r * Math.PI) / 180; } place(drag.id); if (drag.mates) mirror(drag.id, drag.mates); if (drag.load.size) follow(drag.from, o, drag.load); if (drag.all) { const at = drag.all.get(drag.id), dx = o.x - at.x, dz = o.z - at.z; for (const [id, a] of drag.all) { Object.assign(items[id], { x: a.x + dx, z: a.z + dz }); place(id); } } if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); }
     else if (pref.mode === 'walk') { const k = 0.0042 * (cam.fov / 68); look.vy = (e.clientX - pd.lx) * k; look.vp = (e.clientY - pd.ly) * k; look.yaw += look.vy; look.pitch = clamp(look.pitch + look.vp, -1.3, 1.3); invalidate(); }
     pd.lx = e.clientX; pd.ly = e.clientY; pd.t = performance.now();
   });
@@ -760,7 +782,7 @@ export function mount(root, api) {
     }
     if (rule) { const m = rule; rule = null; if (pd.moved && e.type === 'pointerup' && m.b && m.a.distanceTo(m.b) > 0.02) { rules = [m]; setTimeout(() => { if (!rules.includes(m)) return; rules = []; tools(); invalidate(); }, 2500); } tools(); return; }
     if (performance.now() - (pd.t || 0) > 60) look.vy = look.vp = 0;
-    if (drag) { const d = drag; drag = null; if (pd.moved && items[d.id]) { redrawShadow(); for (const id of d.all ? d.all.keys() : [d.id, ...d.load.keys()]) later(id); flush(); } else if (items[d.id]) { if (!d.all) { Object.assign(items[d.id], { x: d.x, z: d.z, y: d.was, r: d.from.r, f: d.from.f }); } if (e.type === 'pointerup') select(d.id); } invalidate(); return; }
+    if (drag) { const d = drag; drag = null; if (pd.moved && items[d.id]) { redrawShadow(); for (const id of d.all ? d.all.keys() : [d.id, ...d.load.keys(), ...(d.mates?.list.map((q) => q.k) || [])]) later(id); flush(); } else if (items[d.id]) { if (!d.all) { Object.assign(items[d.id], { x: d.x, z: d.z, y: d.was, r: d.from.r, f: d.from.f }); } if (e.type === 'pointerup') select(d.id); } invalidate(); return; }
     if (pd.moved || e.type === 'pointercancel' || ruler) { invalidate(); return; }
     if (e.shiftKey && !pref.hand) { more(e); return; }
     const h = pd.look ? null : hitItem(e); if (h) { select(h.id); return; }
@@ -901,6 +923,7 @@ export function mount(root, api) {
       ${o.s === 'shed' ? `<h3>Transparency</h3><label class="h3-range"><input type="range" min="0" max="95" step="5" value="${o.t || 0}" aria-label="Transparency"><output>${o.t || 0}%</output></label>` : ''}
       ${o.m ? '' : `<h3>Color</h3><div class="h3-colors">${['#f3f1ec', '#c9c2b4', '#8c8f86', '#474b55', '#1f2023', '#9a6b3f', '#c99c62', '#4f7a45', '#3d5a7c', '#b5483a'].map((c) => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}<label class="h3-any" title="Any color"><input type="color" value="${esc(o.c)}" aria-label="Any color"></label></div>`}
       ${SWITCH(o) ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!!o.f}" data-act="flag"><span>${SWITCH(o)}</span><i></i></button>` : ''}
+      ${TUCK.has(o.s) && !o.m ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!pref.solo}" data-act="solo"><span>Chairs at a table move together</span><i></i></button>` : ''}
       ${o.b ? '' : `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!!o.k}" data-act="keep"><span>Show when Furnished is off</span><i></i></button>`}
       ${o.b ? '' : `<h3>Reference photos</h3>${gallery(photosOf(o.i), true)}`}
       ${o.u ? `<a class="btn h3-link" href="${esc(o.u)}" target="_blank" rel="noopener noreferrer">Open product page</a>` : ''}
@@ -1047,7 +1070,7 @@ export function mount(root, api) {
     else if (d.turn) change(sel, { r: (items[sel].r + +d.turn + 360) % 360 }); else if (d.c) { change(sel, { c: d.c }); }
     else if (d.cat) { pref.cat = d.cat; savePref(); results(); } else if (d.t) add(tpl(ALL[+d.t]));
     else if (d.act) ({ done: () => (sel || group.size ? select(null) : showList()), back: () => showList(), own: () => showOwn(), file: () => file.click(), photo: () => photoFile.click(), lookup: () => lookup(b), flip: () => change(sel, { f: items[sel].f ? 0 : 1 }), flag: () => flag(b), copy, copyMany: () => pasteMany([...group].map((id) => items[id])), delMany: removeMany, del: () => remove(sel), reset,
-      keep: () => { const v = items[sel].k ? 0 : 1; b.setAttribute('aria-checked', !!v); if (!v && !pref.full) { pref.full = true; savePref(); $('.h3-full').setAttribute('aria-checked', true); } change(sel, { k: v }, true); } })[d.act]?.();
+      solo: () => { pref.solo = !pref.solo; savePref(); b.setAttribute('aria-checked', !pref.solo); }, keep: () => { const v = items[sel].k ? 0 : 1; b.setAttribute('aria-checked', !!v); if (!v && !pref.full) { pref.full = true; savePref(); $('.h3-full').setAttribute('aria-checked', true); } change(sel, { k: v }, true); } })[d.act]?.();
   });
   const tpl = ({ n, s, w, d, h, c, y }) => ({ n, s, w, d, h, c, y });
   function marks() { body.querySelectorAll('.h3-row').forEach((r) => { const id = r.querySelector('.h3-pick').dataset.id, o = items[id], k = r.querySelector('.h3-keep'); if (!o) return; r.classList.toggle('off', !shown(o)); k?.classList.toggle('on', !!o.k); k?.setAttribute('aria-pressed', !!o.k); }); }
@@ -1067,12 +1090,12 @@ export function mount(root, api) {
   body.addEventListener('pointermove', (e) => {
     const q = scrub; if (!q || e.pointerId !== q.pid) return; const dx = e.clientX - q.x, o = items[q.id], t = things.get(q.id); if (!o || !t || (!q.on && Math.abs(dx) < 4)) return;
     if (!q.on) { q.on = true; q.i.classList.add('go'); root.classList.add('scrubbing'); }
-    q.load ||= 'xyz'.includes(q.k) ? ridersOf([q.id]) : new Map(); Object.assign(o, setTo(q.was, q.k, Math.round((q.from + dx * (e.shiftKey ? 1 : 0.25)) * 2) / 2)); place(q.id); follow(q.was, o, q.load); t.obj.scale.set(o.w / q.was.w, o.h / q.was.h, o.d / q.was.d); if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); nameNow();
+    q.mates ??= matesOf(q.id); q.load ||= 'xyz'.includes(q.k) ? ridersOf([q.id]) : new Map(); Object.assign(o, setTo(q.was, q.k, Math.round((q.from + dx * (e.shiftKey ? 1 : 0.25)) * 2) / 2)); place(q.id); mirror(q.id, q.mates); follow(q.was, o, q.load); t.obj.scale.set(o.w / q.was.w, o.h / q.was.h, o.d / q.was.d); if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); nameNow();
   });
   const scrubEnd = (e) => {
     const q = scrub; if (!q || e.pointerId !== q.pid) return; scrub = null; q.i.classList.remove('go'); root.classList.remove('scrubbing'); const o = items[q.id], t = things.get(q.id);
     if (!q.on) { if (e.type === 'pointerup' && e.pointerType === 'mouse') { q.i.focus(); q.i.select(); } return; } if (!o || !t) return;
-    if (e.type === 'pointercancel') { Object.assign(o, q.was); follow(q.was, o, q.load); } t.obj.scale.setScalar(1); sync(); outline(); fields(); nameNow(); redrawShadow(); if (e.type === 'pointerup') { later(q.id); q.load.forEach((_, k) => later(k)); flush(); }
+    if (e.type === 'pointercancel') { Object.assign(o, q.was); mirror(q.id, q.mates); follow(q.was, o, q.load); } t.obj.scale.setScalar(1); sync(); outline(); fields(); nameNow(); redrawShadow(); if (e.type === 'pointerup') { later(q.id); q.mates?.list.forEach((x) => later(x.k)); q.load.forEach((_, k) => later(k)); flush(); }
   };
   body.addEventListener('pointerup', scrubEnd); body.addEventListener('pointercancel', scrubEnd);
   body.addEventListener('change', (e) => {
