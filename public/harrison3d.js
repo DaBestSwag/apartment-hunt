@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildShape, footprint, levels, seats, bodySize, stature, CATALOG, LOOKS, SHAPES, INCH } from './h3d-furniture.js';
+import { buildShape, footprint, tops, levels, seats, bodySize, stature, CATALOG, LOOKS, SHAPES, INCH } from './h3d-furniture.js';
 import { makeSun, moment, now as clock, dayEnds, plain } from './h3d-sun.js';
 import { parseSize, parseLen, guessShape, readSold, soldDims, soldAs } from './h3d-size.js';
 
@@ -362,7 +362,7 @@ export function mount(root, api) {
     return tight;
   }
   const swingDoors = () => doorsNear(cam.position), doorNote = (id) => { const t = tight.find((q) => q.id === id); return t ? `Blocks the ${t.s.n.toLowerCase()}: ${t.deg < 15 ? 'it can’t open' : `it opens only ${t.deg}°`}` : ''; };
-  const SMALL = new Set(['airfryer', 'crock', 'cups', 'bowl', 'bowls', 'chips', 'cereal', 'cookies', 'popcorn', 'snackjar', 'griddle', 'induction', 'dishrack', 'spice', 'spinrack', 'pots', 'pot', 'pan', 'microwave', 'toaster', 'coffee', 'kettle', 'knives', 'tvstandup', 'laptop', 'keyboard', 'projector', 'books', 'plates', 'mugs', 'folded', 'crate', 'beers', 'soundbar', 'satellite', 'ampbox']), LIGHT = new Set(['minibin', 'box', 'cylinder', 'plant', 'basket', 'hamper', 'cooler', 'bin', 'lamp', 'subwoofer']), HOLDS = new Set(['utensildrawer', 'airfryer', 'dishrack', 'spice', 'spinrack', 'toaster', 'subwoofer', 'partyspeaker', 'radiator', 'multigame', 'foosball', 'pool', 'pingpong', 'airhockey', 'beerpong', 'poker', 'induction', 'griddle', 'shelf', 'console', 'wire', 'upper', 'ledge', 'projstand', 'fridge', 'minifridge', 'crate', 'cooler', 'basket', 'hamper', 'books', 'folded', 'microwave', 'ottoman', 'ac', 'picnic', 'vanity', 'cylinder', 'stool', 'counter', 'sinkcounter', 'stove', 'table', 'round', 'desk', 'ldesk', 'standing', 'island', 'dresser', 'nightstand', 'wardrobe', 'cart', 'cubes', 'washer', 'dishwasher', 'box', 'bench']);
+  const SMALL = new Set(['dishsoap', 'sponges', 'airfryer', 'crock', 'cups', 'bowl', 'bowls', 'chips', 'cereal', 'cookies', 'popcorn', 'snackjar', 'griddle', 'induction', 'dishrack', 'spice', 'spinrack', 'pots', 'pot', 'pan', 'microwave', 'toaster', 'coffee', 'kettle', 'knives', 'tvstandup', 'laptop', 'keyboard', 'projector', 'books', 'plates', 'mugs', 'folded', 'crate', 'beers', 'soundbar', 'satellite', 'ampbox']), LIGHT = new Set(['minibin', 'box', 'cylinder', 'plant', 'basket', 'hamper', 'cooler', 'bin', 'lamp', 'subwoofer']), HOLDS = new Set(['grill', 'utensildrawer', 'airfryer', 'dishrack', 'spice', 'spinrack', 'toaster', 'subwoofer', 'partyspeaker', 'radiator', 'multigame', 'foosball', 'pool', 'pingpong', 'airhockey', 'beerpong', 'poker', 'induction', 'griddle', 'shelf', 'console', 'wire', 'upper', 'ledge', 'projstand', 'fridge', 'minifridge', 'crate', 'cooler', 'basket', 'hamper', 'books', 'folded', 'microwave', 'ottoman', 'ac', 'picnic', 'vanity', 'cylinder', 'stool', 'counter', 'sinkcounter', 'stove', 'table', 'round', 'desk', 'ldesk', 'standing', 'island', 'dresser', 'nightstand', 'wardrobe', 'cart', 'cubes', 'washer', 'dishwasher', 'box', 'bench']);
   const WALLED = new Set(['darts', 'ledge', 'lights', 'jacket', 'hoodie', 'utensils', 'panrack', 'sconce', 'globe']), HANGS = new Set(['projector', ...WALLED]), STACKS = new Set(['washer', 'dishwasher', 'cubes', 'box', 'dresser', 'nightstand', 'cooler', 'crate', 'bench']); // bigger things that go on top of each other
   const isSmall = (o) => !o.m && (SMALL.has(o.s) || ((o.s === 'dishwasher' || o.s === 'utensildrawer') && o.h < 24)), stows = (o) => isSmall(o) || (LIGHT.has(o.s) && o.h <= 30 && Math.max(o.w, o.d) <= 40);
   let riding = new Set(); // what is standing on the thing being dragged: not somewhere to land
@@ -371,7 +371,7 @@ export function mount(root, api) {
   const DOORED = new Set(['utensildrawer', 'wardrobe', 'counter', 'sinkcounter', 'upper', 'stove']);
   const on = (o, p) => o.dr ? false : PERSON(o) ? !!o.f && o.y > 0.4 && hosts(p, o) : o.y > 0.4 && o !== p && !p.m && p.s !== 'rug' && baseOf(o) === baseOf(p) && over(p, o.x, o.z) && places(p, true).some((l) => Math.abs(l.y - o.y) < 0.6 && o.h <= l.gap + 0.6);
   /* People sit, lie down or stand by themselves, depending on what they are put on. */
-  const near = (p, x, z, g = 0) => { const a = (p.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), u = x - p.x, v = z - p.z, lx = u * c - v * s, lz = u * s + v * c; return footprint(p).some(([x0, z0, x1, z1]) => lx >= x0 - g && lx <= x1 + g && lz >= z0 - g && lz <= z1 + g); };
+  const near = (p, x, z, g = 0) => { const a = (p.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), u = x - p.x, v = z - p.z, lx = u * c - v * s, lz = u * s + v * c; return tops(p).some(([x0, z0, x1, z1]) => lx >= x0 - g && lx <= x1 + g && lz >= z0 - g && lz <= z1 + g); };
   const hosts = (p, o) => p !== o && baseOf(p) === baseOf(o) && near(p, o.x, o.z, 0.12) && seats(p, stature(o)).some((q) => Math.abs(p.y + q.y - o.y) < 1);
   const hostOf = (o) => (o.f && o.y > 0.4 ? Object.values(items).find((p) => shown(p) && hosts(p, o)) : null);
   function pose(o, f, tall = stature(o)) { [o.h, o.d] = bodySize(f, tall); o.f = f; }
@@ -407,7 +407,7 @@ export function mount(root, api) {
   function follow(was, o, l) { // move them the way their piece moved
     const a = ((o.r - was.r) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); for (const [id, q] of l) { const x = q.x - was.x, z = q.z - was.z; if (!items[id]) continue; Object.assign(items[id], { x: o.x + x * c + z * s, z: o.z - x * s + z * c, y: Math.max(0, q.y + o.y - was.y), r: (((q.r + o.r - was.r) % 360) + 360) % 360 }); place(id); }
   }
-  const over = (p, x, z) => { const a = (p.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), u = x - p.x, v = z - p.z; const lx = u * c - v * s, lz = u * s + v * c; return footprint(p).some(([x0, z0, x1, z1]) => lx >= x0 - 0.03 && lx <= x1 + 0.03 && lz >= z0 - 0.03 && lz <= z1 + 0.03); };
+  const over = (p, x, z) => { const a = (p.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), u = x - p.x, v = z - p.z; const lx = u * c - v * s, lz = u * s + v * c; return tops(p).some(([x0, z0, x1, z1]) => lx >= x0 - 0.03 && lx <= x1 + 0.03 && lz >= z0 - 0.03 && lz <= z1 + 0.03); };
   function relevel(was, o, l) { // a piece got taller or shorter: what stands on it goes up or down with its shelf or top
     if (o.h === was.h || o.m) return; const a = levels(was), b = levels(o); for (const [id, q] of l) { if (!items[id]) continue;
       if (PERSON(q)) { const u = seats(was, stature(q)), v = seats(o, stature(q)), i = u.reduce((m, s, j) => (Math.abs(s.y + was.y - q.y) < Math.abs(u[m].y + was.y - q.y) ? j : m), 0); if (v[i] && u[i]) { items[id].y += v[i].y - u[i].y; place(id); } continue; } const i = Math.max(0, a.findLastIndex((v) => v[0] <= q.y - was.y + 0.6)); items[id].y = Math.max(0, items[id].y + b[Math.min(i, b.length - 1)][0] - a[i][0]); place(id); }
@@ -518,7 +518,9 @@ export function mount(root, api) {
   }
   function within(p, o, at) { // keep a thing on a shelf from poking out through the sides or back
     const a = ((o.r - p.r) * Math.PI) / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), hw = ((o.w * c + o.d * s) * INCH) / 2, hd = ((o.w * s + o.d * c) * INCH) / 2, b = (p.r * Math.PI) / 180, C = Math.cos(b), S = Math.sin(b), mx = Math.max(0, (p.w * INCH) / 2 - hw - 0.03), mz = Math.max(0, (p.d * INCH) / 2 - hd - 0.015);
-    const x = at.x - p.x, z = at.z - p.z, u = clamp(x * C - z * S, -mx, mx), v = clamp(x * S + z * C, -mz, mz); return { x: p.x + u * C + v * S, z: p.z - u * S + v * C };
+    const x = at.x - p.x, z = at.z - p.z; let u = clamp(x * C - z * S, -mx, mx), v = clamp(x * S + z * C, -mz, mz);
+    if (p.s === 'grill') { const [b, , e, f] = tops(p)[1], lo = b + hw + 0.005, hi = e - hw, m = Math.max(0, f - hd); u = (u < 0 ? -1 : 1) * (lo > hi ? Math.min(lo, e) : clamp(Math.abs(u), lo, hi)); v = clamp(v, -m, m); } // beside the hood, never in it
+    return { x: p.x + u * C + v * S, z: p.z - u * S + v * C };
   }
   const WALL_Y = { projector: 80 }; // where the On the wall switch puts it
   const inside = (x, z) => ROOMS.some((r) => inRoom(r, x, z)) || (x > 0.8 && x < 3.8 && z > BACK && z < 13);
