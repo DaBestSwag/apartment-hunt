@@ -77,6 +77,7 @@ export function levels(o) {
     case 'island': return [...up([[0.205, h * 0.5 - 0.205], [h * 0.5 + 0.025, h * 0.5 - 0.075]]), ...top];
     case 'wardrobe': case 'counter': case 'sinkcounter': return [...up(cupboard(o.s, h)), ...top];
     case 'upper': return up(cupboard('upper', h));
+    case 'dishrack': return [[o.h * 0.55, 1e3, false]];
     case 'griddle': return [[o.h * PLATE, 1e3, false]];
     case 'stove': return [...up(RACKS), [Math.min(36, o.h), 1e3, false]];
     default: return top;
