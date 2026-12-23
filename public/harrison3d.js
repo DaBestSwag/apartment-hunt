@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildShape, levels, CATALOG, LOOKS, SHAPES, INCH } from './h3d-furniture.js';
+import { buildShape, footprint, levels, CATALOG, LOOKS, SHAPES, INCH } from './h3d-furniture.js';
 import { makeSun, moment, now as clock, dayEnds, plain } from './h3d-sun.js';
 import { parseSize, parseLen, guessShape, readSold, soldDims, soldAs } from './h3d-size.js';
 
@@ -308,15 +308,17 @@ export function mount(root, api) {
   /* Does it fit? Footprints that cross a wall or another object at the same height. */
   const corners = (o, g = 0.025) => { const a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), w = Math.max(0.01, (o.w * INCH) / 2 - g), d = Math.max(0.01, (o.d * INCH) / 2 - g); return [[-w, -d], [w, -d], [w, d], [-w, d]].map(([x, z]) => [o.x + x * c + z * s, o.z - x * s + z * c]); };
   const apart = (A, B) => { for (const P of [A, B]) for (let i = 0; i < 4; i++) { const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % 4], nx = z1 - z0, nz = x0 - x1, pr = (Q2) => Q2.map(([x, z]) => x * nx + z * nz), a = pr(A), b = pr(B); if (Math.max(...a) <= Math.min(...b) || Math.max(...b) <= Math.min(...a)) return true; } return false; };
-  const TUCK = new Set(['chair', 'office', 'stool', 'bench']), TBL = new Set(['table', 'round', 'desk', 'standing', 'island', 'picnic', 'ldesk']);
+  const areas = (o, g = 0.025) => { const a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return footprint(o).map(([x0, z0, x1, z1]) => { const e = Math.min(g, (x1 - x0) / 2 - 0.005, (z1 - z0) / 2 - 0.005); return [[x0 + e, z0 + e], [x1 - e, z0 + e], [x1 - e, z1 - e], [x0 + e, z1 - e]].map(([x, z]) => [o.x + x * c + z * s, o.z - x * s + z * c]); }); }; // the floor it really covers: an L is two rectangles
+  const touch = (A, B) => A.some((a) => B.some((b) => !apart(a, b)));
+  const TUCK = new Set(['chair', 'foldchair', 'office', 'stool', 'bench']), TBL = new Set(['table', 'round', 'desk', 'standing', 'island', 'picnic', 'ldesk', 'poker', 'pingpong', 'beerpong']);
   const rolled = (o) => o.s === 'screen' && o.f && !o.m, yOf = (o) => (rolled(o) ? o.y + o.h - 4 : o.y), hOf = (o) => (rolled(o) ? 4 : o.h);
   function clash(id) {
     const o = items[id]; if (!o || o.h <= 1 || o.s === 'lights') return ''; // lights are only a cable: nothing bumps into them
-    const y0 = baseOf(o) + yOf(o) * INCH + 0.03, y1 = y0 + hOf(o) * INCH - 0.06, A = corners(o);
-    if (o.s !== 'hammock') for (const s of solids) if (s.y1 > y0 && s.y0 < y1 && !apart(A, [[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]])) return 'a wall';
+    const y0 = baseOf(o) + yOf(o) * INCH + 0.03, y1 = y0 + hOf(o) * INCH - 0.06, A = corners(o), L = areas(o);
+    if (o.s !== 'hammock') for (const s of solids) if (s.y1 > y0 && s.y0 < y1 && touch(L, [[[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]]])) return 'a wall';
     for (const [k, p] of Object.entries(items)) {
       if (k === id || !shown(p) || p.h <= 1 || p.s === 'lights' || (p.s === 'shed' && o.h + o.y < p.h * 0.84 && A.every(([x, z]) => over(p, x, z))) || (TUCK.has(o.s) && TBL.has(p.s)) || (TUCK.has(p.s) && TBL.has(o.s)) || on(o, p) || on(p, o)) continue;
-      const q = baseOf(p) + yOf(p) * INCH; if (q + hOf(p) * INCH > y0 && q < y1 && !apart(A, corners(p))) return p.n;
+      const q = baseOf(p) + yOf(p) * INCH; if (q + hOf(p) * INCH > y0 && q < y1 && touch(L, areas(p))) return p.n;
     }
     return '';
   }
@@ -327,15 +329,15 @@ export function mount(root, api) {
       let hit = null;
       for (const [id, o] of Object.entries(items)) {
         const y = baseOf(o) + yOf(o) * INCH; if (o.b || !shown(o) || o.h <= 1 || y > s.h || y + hOf(o) * INCH < 0.03 || Math.hypot(o.x - s.o.position.x, o.z - s.o.position.z) > s.w + (Math.hypot(o.w, o.d) * INCH) / 2) continue;
-        const A = corners(o, 0.01); for (let deg = 0; deg <= 85 && deg < (hit?.deg ?? 99); deg += 5) if (!apart(A, [leafAt(s, deg, 0.05, -0.02), leafAt(s, deg, s.w, -0.02), leafAt(s, deg, s.w, 0.02), leafAt(s, deg, 0.05, 0.02)])) { hit = { s, id, deg }; break; }
+        const A = areas(o, 0.01); for (let deg = 0; deg <= 85 && deg < (hit?.deg ?? 99); deg += 5) if (touch(A, [[leafAt(s, deg, 0.05, -0.02), leafAt(s, deg, s.w, -0.02), leafAt(s, deg, s.w, 0.02), leafAt(s, deg, 0.05, 0.02)]])) { hit = { s, id, deg }; break; }
       }
       if (hit) tight.push(hit);
     }
     return tight;
   }
   const swingDoors = () => doorsNear(cam.position), doorNote = (id) => { const t = tight.find((q) => q.id === id); return t ? `Blocks the ${t.s.n.toLowerCase()}: ${t.deg < 15 ? 'it can’t open' : `it opens only ${t.deg}°`}` : ''; };
-  const SMALL = new Set(['airfryer', 'dishrack', 'spice', 'spinrack', 'pots', 'pot', 'pan', 'microwave', 'toaster', 'coffee', 'kettle', 'knives', 'tvstandup', 'laptop', 'keyboard', 'projector', 'books', 'plates', 'mugs', 'folded', 'crate', 'beers']), LIGHT = new Set(['minibin', 'box', 'cylinder', 'plant', 'basket', 'hamper', 'cooler', 'bin', 'lamp']), HOLDS = new Set(['shelf', 'console', 'wire', 'upper', 'ledge', 'projstand', 'fridge', 'crate', 'cooler', 'basket', 'hamper', 'books', 'folded', 'microwave', 'ottoman', 'ac', 'picnic', 'vanity', 'cylinder', 'stool', 'counter', 'sinkcounter', 'stove', 'table', 'round', 'desk', 'ldesk', 'standing', 'island', 'dresser', 'nightstand', 'wardrobe', 'cart', 'cubes', 'washer', 'dishwasher', 'box', 'bench']);
-  const WALLED = new Set(['ledge', 'lights', 'jacket', 'hoodie', 'utensils', 'panrack', 'sconce', 'globe']), HANGS = new Set(['projector', ...WALLED]), STACKS = new Set(['washer', 'dishwasher', 'cubes', 'box', 'dresser', 'nightstand', 'cooler', 'crate', 'bench']); // bigger things that go on top of each other
+  const SMALL = new Set(['airfryer', 'dishrack', 'spice', 'spinrack', 'pots', 'pot', 'pan', 'microwave', 'toaster', 'coffee', 'kettle', 'knives', 'tvstandup', 'laptop', 'keyboard', 'projector', 'books', 'plates', 'mugs', 'folded', 'crate', 'beers', 'soundbar', 'satellite', 'ampbox']), LIGHT = new Set(['minibin', 'box', 'cylinder', 'plant', 'basket', 'hamper', 'cooler', 'bin', 'lamp', 'subwoofer']), HOLDS = new Set(['shelf', 'console', 'wire', 'upper', 'ledge', 'projstand', 'fridge', 'crate', 'cooler', 'basket', 'hamper', 'books', 'folded', 'microwave', 'ottoman', 'ac', 'picnic', 'vanity', 'cylinder', 'stool', 'counter', 'sinkcounter', 'stove', 'table', 'round', 'desk', 'ldesk', 'standing', 'island', 'dresser', 'nightstand', 'wardrobe', 'cart', 'cubes', 'washer', 'dishwasher', 'box', 'bench']);
+  const WALLED = new Set(['darts', 'ledge', 'lights', 'jacket', 'hoodie', 'utensils', 'panrack', 'sconce', 'globe']), HANGS = new Set(['projector', ...WALLED]), STACKS = new Set(['washer', 'dishwasher', 'cubes', 'box', 'dresser', 'nightstand', 'cooler', 'crate', 'bench']); // bigger things that go on top of each other
   const isSmall = (o) => !o.m && (SMALL.has(o.s) || (o.s === 'dishwasher' && o.h < 24)), stows = (o) => isSmall(o) || (LIGHT.has(o.s) && o.h <= 30 && Math.max(o.w, o.d) <= 40);
   let riding = new Set(); // what is standing on the thing being dragged: not somewhere to land
   const holders = (o) => Object.values(items).filter((p) => p !== o && shown(p) && !p.m && !riding.has(p) && (stows(o) ? HOLDS.has(p.s) : STACKS.has(o.s) && STACKS.has(p.s) && p.h > 3 && o.w * o.d <= p.w * p.d * 1.15));
@@ -348,7 +350,7 @@ export function mount(root, api) {
   function follow(was, o, l) { // move them the way their piece moved
     const a = ((o.r - was.r) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); for (const [id, q] of l) { const x = q.x - was.x, z = q.z - was.z; if (!items[id]) continue; Object.assign(items[id], { x: o.x + x * c + z * s, z: o.z - x * s + z * c, y: Math.max(0, q.y + o.y - was.y), r: (((q.r + o.r - was.r) % 360) + 360) % 360 }); place(id); }
   }
-  const over = (p, x, z) => { const a = (p.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), u = x - p.x, v = z - p.z; return Math.abs(u * c - v * s) <= (p.w * INCH) / 2 + 0.03 && Math.abs(u * s + v * c) <= (p.d * INCH) / 2 + 0.03; };
+  const over = (p, x, z) => { const a = (p.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), u = x - p.x, v = z - p.z; const lx = u * c - v * s, lz = u * s + v * c; return footprint(p).some(([x0, z0, x1, z1]) => lx >= x0 - 0.03 && lx <= x1 + 0.03 && lz >= z0 - 0.03 && lz <= z1 + 0.03); };
   function rest(o, whole) { // whole: only counts when all of it fits on top
     if (!stows(o)) return true; const pts = whole ? corners(o, 0) : [[o.x, o.z]], l = holders(o).filter((p) => pts.every(([x, z]) => over(p, x, z))).flatMap((p) => places(p)).filter((q) => o.h <= q.gap);
     const same = !whole && l.find((q) => Math.abs(q.y - o.y) < 0.6); o.y = same ? same.y : Math.max(0, ...l.filter((q) => !q.inside && (!whole || q.y < 52)).map((q) => q.y)); return o.y > 0;
@@ -410,7 +412,7 @@ export function mount(root, api) {
   function stayIn(o, roam) { // walls are solid: slide it clear of them, and say whether all of it fits there. roam (a drop): too big for this room, so the nearest one it fits in
     const yard = o.z < BACK, [hx, hz] = halves(o), G = 0.004, l = [...ROOMS.filter((q) => q.id !== 'kitchen' && (q.id === 'yard') === yard).map((q) => q.r), ...(yard ? [] : HALLS)], big = roam && l.filter((q) => q[2] - q[0] > 2 * (hx + G) && q[3] - q[1] > 2 * (hz + G)), t = nearest(big?.length ? big : l, o.x, o.z);
     const fit = (v, a, b, h) => (b - a > 2 * h + 2 * G ? clamp(v, a + h + G, b - h - G) : clamp(v, a, b)), inRect = () => o.x - hx > t[0] - 0.02 && o.x + hx < t[2] + 0.02 && o.z - hz > t[1] - 0.02 && o.z + hz < t[3] + 0.02; o.x = fit(o.x, t[0], t[2], hx); o.z = fit(o.z, t[1], t[3], hz); if (!hx) return true;
-    const y0 = baseOf(o) + yOf(o) * INCH + 0.03, y1 = y0 + hOf(o) * INCH - 0.06, near = solids.filter((s) => s.y1 > y0 && s.y0 < y1), hit = () => { const A = corners(o); return near.find((s) => !apart(A, [[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]])); };
+    const y0 = baseOf(o) + yOf(o) * INCH + 0.03, y1 = y0 + hOf(o) * INCH - 0.06, near = solids.filter((s) => s.y1 > y0 && s.y0 < y1), hit = () => { const A = areas(o); return near.find((s) => touch(A, [[[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]]])); };
     for (let i = 0; i < 4; i++) { const s = hit(); if (!s) break; const l = [[s.x0 - hx - G, o.z], [s.x1 + hx + G, o.z], [o.x, s.z0 - hz - G], [o.x, s.z1 + hz + G]].filter(([x, z]) => x > t[0] && x < t[2] && z > t[1] && z < t[3]).sort((a, b) => Math.hypot(a[0] - o.x, a[1] - o.z) - Math.hypot(b[0] - o.x, b[1] - o.z))[0]; if (!l) break; [o.x, o.z] = l; }
     return inRect() && !hit();
   }
@@ -446,7 +448,7 @@ export function mount(root, api) {
     const Y = WALL_Y[o.s] ?? o.y; let best = null; for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = new THREE.Raycaster(new THREE.Vector3(o.x, baseOf(o) + 0.7, o.z), new THREE.Vector3(x, 0, z)), w = wallAt(q, baseOf(o) + (Y + o.h / 2) * INCH); if (w && (!best || w.far < best.far)) best = w; }
     if (best) { hang(o, best); o.y = Y; } return !!best;
   }
-  const BACKED = new Set(['bed', 'console', 'bunk', 'sofa', 'sectional', 'armchair', 'desk', 'ldesk', 'deskset', 'standing', 'dresser', 'wardrobe', 'shelf', 'cubes', 'tv', 'screen', 'nightstand', 'mirror', 'rack', 'wire', 'fridge', 'stove', 'counter', 'washer', 'dishwasher', 'cart', 'bin', 'hamper', 'basket', ...WALLED, 'table', 'island', 'shed', 'hoop', 'grill']), SEAT = new Set(['chair', 'office']), backed = (o) => BACKED.has(o.s) && !(o.s === 'table' && o.h < 24); // a coffee table belongs out in the room
+  const BACKED = new Set(['foldedchair', 'arcade', 'partyspeaker', 'subwoofer', 'bed', 'console', 'bunk', 'sofa', 'sectional', 'armchair', 'desk', 'ldesk', 'deskset', 'standing', 'dresser', 'wardrobe', 'shelf', 'cubes', 'tv', 'screen', 'nightstand', 'mirror', 'rack', 'wire', 'fridge', 'stove', 'counter', 'washer', 'dishwasher', 'cart', 'bin', 'hamper', 'basket', ...WALLED, 'table', 'island', 'shed', 'hoop', 'grill']), SEAT = new Set(['chair', 'foldchair', 'office']), backed = (o) => BACKED.has(o.s) && !(o.s === 'table' && o.h < 24); // a coffee table belongs out in the room
   function facing(o) { // which way it should face where it stands: chairs look at the table, small things sit like their desk, the rest put their back to the wall
     if (o.m) return null;
     if (stows(o)) { const p = holders(o).find((q) => on(o, q)); if (p) return { key: 'on' + p.x + p.z, r: p.r }; if (isSmall(o)) return null; }
@@ -1010,7 +1012,7 @@ export function mount(root, api) {
   const ALL = Object.entries(CATALOG).flatMap(([cat, list]) => list.map((t) => ({ ...t, cat }))), CATS = Object.keys(CATALOG);
   const catOf = (o) => (ALL.find((t) => t.n === o.n) || ALL.find((t) => t.s === o.s))?.cat || ({ sinkcounter: 'Appliances', upper: 'Storage', toilet: 'Other', tub: 'Other', vanity: 'Other', tvstandup: 'Decor' })[o.s] || 'Other';
   let query = '', listTop = 0;
-  const wanted = (cat, ...words) => (pref.cat === 'All' || pref.cat === 'Here now' || pref.cat === 'To add' || pref.cat === cat) && query.toLowerCase().replace(/\bscones?\b/g, 'sconce').split(/\s+/).every((w) => words.join(' ').toLowerCase().includes(w));
+  const wanted = (cat, ...words) => (pref.cat === 'All' || pref.cat === 'Here now' || pref.cat === 'To add' || pref.cat === cat) && query.toLowerCase().replace(/\bscones?\b/g, 'sconce').replace(/foose?ball/g, 'foosball').replace(/table tennis/g, 'ping pong').replace(/billiards?/g, 'pool').split(/\s+/).every((w) => words.join(' ').toLowerCase().includes(w));
   function rows() {
     const by = { name: ([, a], [, b]) => a.n.localeCompare(b.n), size: ([, a], [, b]) => b.w * b.d - a.w * a.d, room: ([, a], [, b]) => roomOf(a).localeCompare(roomOf(b)) || a.n.localeCompare(b.n) };
     return Object.entries(items).filter(([, o]) => wanted(catOf(o), o.n, roomOf(o), catOf(o))).sort(by[pref.sort] || by.room).map(([id, o]) => `<div class="h3-row${shown(o) ? '' : ' off'}"><button type="button" class="h3-pick" data-id="${esc(id)}"><i style="background:${esc(o.c)}"></i><span><b>${esc(o.n)}</b><small>${esc(roomOf(o))} · ${o.w}″ × ${o.d}″</small></span></button>`
