@@ -1,0 +1,80 @@
+// Reads furniture sizes out of text: used by the 3D tab (pasted sizes) and by the Worker (product links). Results are in inches.
+const IN = { '"': 1, in: 1, cm: 1 / 2.54, mm: 1 / 25.4, ft: 12, "'": 12, m: 39.3701 };
+const FR = { '½': '1/2', '¼': '1/4', '¾': '3/4', '⅛': '1/8', '⅜': '3/8', '⅝': '5/8', '⅞': '7/8', '⅓': '1/3', '⅔': '2/3' };
+const clean = (t) => String(t || '')
+  .replace(/&quot;|&#34;|&#x22;|\\"|\\u0022/gi, '"').replace(/&#39;|&#x27;|&apos;/gi, "'").replace(/&nbsp;|\u00a0/gi, ' ')
+  .replace(/[”“″]|''|’’/g, '"').replace(/[’′]/g, "'").replace(/[×✕]/g, 'x')
+  .replace(/[½¼¾⅛⅜⅝⅞⅓⅔]/g, (c) => ' ' + FR[c])
+  .replace(/(\d+)[\s-]+(\d)\/(\d{1,2})(?!\d)/g, (_, a, b, c) => String(+a + b / c))
+  .replace(/(\d+(?:\.\d+)?)\s*(?:'|ft\.?|feet)\s*(\d+(?:\.\d+)?)\s*(?:"|in(?:ches|\.)?)/gi, (_, f, i) => `${f * 12 + +i}"`)
+  .replace(/\s+/g, ' ')
+  .replace(/\b(?:box|boxed|package|packaged|packaging|shipping|carton) (?:dimensions?|size)\b.{0,60}/gi, ' '); // the box it ships in isn't the furniture
+const NUM = '(\\d{1,4}(?:\\.\\d+)?)\\s*("|inches|inch|in\\.?(?![a-z])|cm|mm|feet|ft\\.?|\')?';
+const LAB = '(width|wide|depth|deep|height|high|tall|length|long|diameter|dia\\.?|w|d|h|l)';
+const SEP = '\\s*(?:x|,|by|/|\\||;)?\\s*';
+const unit = (u) => { u = (u || '').toLowerCase().replace('.', ''); return u.startsWith('in') ? 'in' : u === 'feet' ? 'ft' : u; };
+const key = (l) => { l = l.toLowerCase(); return l.startsWith('dia') ? 'o' : l === 'wide' ? 'w' : l === 'tall' ? 'h' : l[0]; };
+
+/* parseSize('84"W x 38"D x 33"H') -> { w, d, h, sure } in inches, or null. type helps with "length" (a bed is long front to back, a table side to side). */
+export function parseSize(text, type = '') {
+  const all = clean(text), from = all.search(/overall (?:product )?dimensions|product dimensions|assembled (?:product )?dimensions|\boverall\b/i);
+  for (const t of from > 0 ? [all.slice(from, from + 600), all] : [all]) {
+    const r = read(t, type);
+    if (r) return r;
+  }
+  return null;
+}
+function read(t, type) {
+  const one = `${NUM}\\s*\\(?${LAB}\\b\\)?`, two = `\\b${LAB}\\s*[:=]?\\s*${NUM}`;
+  const chain = (src, n, l, u) => {
+    const m = new RegExp(`${src}${SEP}${src}(?:${SEP}${src})?`, 'i').exec(t);
+    if (!m) return null;
+    const got = [];
+    for (let i = 1; i + 2 < m.length + 1; i += 3) if (m[i + n]) got.push([key(m[i + l]), +m[i + n], unit(m[i + u])]);
+    return new Set(got.map((g) => g[0])).size === got.length ? got : null;
+  };
+  let got = chain(one, 0, 2, 1) || chain(two, 1, 0, 2), sure = true;
+  if (!got) { // "Width: 89 3/4" ... Depth: 37" ... Height: 32"" anywhere in the text
+    got = [];
+    for (const [k, words] of [['w', 'width'], ['d', 'depth'], ['h', 'height'], ['l', 'length'], ['o', 'diameter']]) {
+      const m = new RegExp(`(?<!(?:seat|arm|leg|package|box|back|bed|drawer|clearance|cushion|shipping|min\\.?|under furniture)\\s)\\b${words}\\b["\\s:=>,a-z{}/<-]{0,40}?${NUM}`, 'i').exec(t);
+      if (m) got.push([k, +m[1], unit(m[2])]);
+    }
+    if (got.length < 2) got = null;
+  }
+  if (!got) { // plain "84 x 38 x 33 in"
+    const m = new RegExp(`${NUM}\\s*x\\s*${NUM}(?:\\s*x\\s*${NUM})?`, 'i').exec(t);
+    if (!m) return null;
+    got = [['w', +m[1], unit(m[2])], ['d', +m[3], unit(m[4])]];
+    if (m[5]) got.push(['h', +m[5], unit(m[6])]);
+    sure = false;
+  }
+  const u0 = got.map((g) => g[2]).filter(Boolean).pop();
+  if (!u0 && !sure) return null; // bare numbers with no unit are too often something else
+  const s = {};
+  for (const [k, v, u] of got) s[k] = Math.round(v * (IN[u || u0 || 'in'] || 1) * 4) / 4;
+  if (s.o) { s.w ??= s.o; s.d ??= s.o; }
+  if (s.l) {
+    if (s.w == null) s.w = s.l;
+    else if (s.d == null) { if (/bed|rug|mattress/i.test(type)) s.d = s.l; else { s.d = s.w; s.w = s.l; } }
+  }
+  const ok = (v) => v == null || (v >= 0.5 && v <= 400);
+  if (!ok(s.w) || !ok(s.d) || !ok(s.h) || [s.w, s.d, s.h].filter((v) => v != null).length < 2) return null;
+  return { w: s.w ?? null, d: s.d ?? null, h: s.h ?? null, sure };
+}
+
+/* One typed length: 84, 84", 7', 7'2", 210 cm -> inches (null when it isn't one). */
+export function parseLen(v) {
+  const m = new RegExp(`^${NUM}$`, 'i').exec(clean(v).trim());
+  return m ? Math.round(+m[1] * (IN[unit(m[2]) || 'in'] || 1) * 4) / 4 : null;
+}
+
+/* What a product probably is, from its name -> a template shape in h3d-furniture.js */
+export function guessShape(name) {
+  const n = String(name || '').toLowerCase();
+  const rules = [[/sectional|chaise|l-shaped sofa/, 'sectional'], [/ottoman|pouf/, 'ottoman'], [/sofa|couch|loveseat|futon|settee/, 'sofa'], [/night ?stand|bedside/, 'nightstand'], [/bunk/, 'bunk'], [/bed ?frame|\bbed\b|mattress/, 'bed'],
+    [/office chair|desk chair|gaming chair/, 'office'], [/armchair|arm chair|recliner|accent chair|lounge chair/, 'armchair'], [/stool/, 'stool'], [/bench/, 'bench'], [/chair/, 'chair'], [/desk/, 'desk'],
+    [/tv stand|media (?:console|unit)|tv unit|sideboard|credenza/, 'dresser'], [/round.*table|table.*round/, 'round'], [/table/, 'table'], [/dresser|chest of drawers|drawer/, 'dresser'], [/wardrobe|armoire|cabinet/, 'wardrobe'],
+    [/book|shelf|shelving|shelves/, 'shelf'], [/\brug\b|carpet/, 'rug'], [/lamp/, 'lamp'], [/\btv\b|television|monitor/, 'tv'], [/plant|tree/, 'plant'], [/mirror/, 'mirror'], [/fridge|refrigerator/, 'fridge'], [/washer|dryer/, 'washer'], [/grill|bbq/, 'grill']];
+  return (rules.find(([re]) => re.test(n)) || [0, 'box'])[1];
+}

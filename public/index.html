@@ -10,14 +10,17 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="subway.css">
+<link rel="stylesheet" href="harrison3d.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" } }</script>
 </head>
 <body>
 <header class="bar">
-  <nav class="seg" id="tabs" role="tablist" aria-label="View" style="--n:3">
+  <nav class="seg" id="tabs" role="tablist" aria-label="View" style="--n:4">
     <span class="ind"></span>
     <button type="button" role="tab" data-v="map">Map</button>
     <button type="button" role="tab" data-v="list">List</button>
     <button type="button" role="tab" data-v="inq">Inquiries</button>
+    <button type="button" role="tab" data-v="h3d" aria-label="14 Harrison 3D"><span class="lg">14 Harrison 3D</span><span class="sh">14 H 3D</span></button>
   </nav>
   <div class="bar-top">
     <div class="brand vh">
@@ -139,6 +142,8 @@
       <div id="map" class="map"></div>
     </div>
   </section>
+
+  <section id="view-h3d" class="view" hidden></section>
 </main>
 
 <div id="lb" class="lb" role="dialog" aria-modal="true" aria-label="Photos" hidden>

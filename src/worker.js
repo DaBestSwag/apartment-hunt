@@ -1,4 +1,5 @@
 import { addedListing, listingSource } from '../public/listing-source.js';
+import { parseSize, guessShape } from '../public/h3d-size.js';
 
 // Apt.ai worker: serves the static site, adds sync.js to the page, and stores listings and edits.
 // GET /api/state  -> { data, ts } (anyone with the link can read; the site is public anyway); ?ts=N -> { same, ts } when unchanged
@@ -121,6 +122,63 @@ async function feedback(req, env, url) {
   await env.STATE.put('feedback-rev', String(Date.now()));
   return json({ ok: true, id });
 }
+/* 14 Harrison 3D tab.
+   POST /api/product { url } -> { name, size } read from a product page (sizes only; never the page itself). Many stores block this: the form then asks for the size text.
+   POST /api/model (a .glb, up to 8 MB, 20 a day) -> { id }; GET /api/model/<id> -> the file (KV "model:<id>", id = fingerprint of the file, so a repeat upload costs nothing) */
+const MODEL_MAX = 8_000_000, MODELS_PER_DAY = 20;
+const publicHost = (u) => u.protocol === 'https:' && !u.port && !u.username && !u.password && /^(?:[a-z0-9-]+\.)+[a-z]{2,24}$/i.test(u.hostname) && !/\.(?:local|internal|localhost|test|lan|home|corp)$/i.test(u.hostname);
+async function readCapped(res, max) { // stop reading at max bytes
+  const parts = []; let n = 0;
+  const reader = res.body.getReader();
+  while (n < max) { const { done, value } = await reader.read(); if (done) break; parts.push(value); n += value.length; }
+  reader.cancel().catch(() => {});
+  return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+}
+async function product(req) {
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+  if (!hasJson(req)) return json({ error: 'Send JSON.' }, 415);
+  let u; try { u = new URL(String((await req.json())?.url).slice(0, 2000)); } catch { return json({ error: 'bad link' }, 400); }
+  let html = '';
+  try {
+    for (let hop = 0; hop < 5; hop++) {
+      if (!publicHost(u)) return json({ error: 'bad link' }, 400);
+      const r = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(9000), headers: { accept: 'text/html', 'accept-language': 'en-US,en', 'user-agent': 'Mozilla/5.0 (compatible; LinkPreview/1.0)' } });
+      const to = r.status >= 300 && r.status < 400 && r.headers.get('location');
+      if (to) { u = new URL(to, u); continue; }
+      if (r.ok && r.body && /html/i.test(r.headers.get('content-type') || '')) html = await readCapped(r, 1_500_000);
+      break;
+    }
+  } catch { /* blocked or slow: no size */ }
+  const plain = (s) => s.replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&(?:quot|#34);/g, '"').replace(/&(?:#39|#x27|apos);/g, "'").replace(/\s+/g, ' ').trim();
+  const og = /<meta[^>]+(?:property|name)=["']og:title["'][^>]*content=(?:"([^"]{1,300})"|'([^']{1,300})')/i.exec(html), title = /<title[^>]*>([^<]{1,300})/i.exec(html);
+  let name = plain(og?.[1] || og?.[2] || title?.[1] || '').split(/\s+[|\u2013\u2014-]\s+/)[0].slice(0, 60);
+  if (/^(?:access denied|just a moment|robot|attention required|page not found|sorry)/i.test(name)) { name = ''; html = ''; }
+  const text = plain(html.replace(/<(script|style|svg)\b(?![^>]*json)[\s\S]*?<\/\1>/gi, ' '));
+  const data = [...html.matchAll(/<script[^>]+json[^>]*>([\s\S]{1,400000}?)<\/script>/gi)].map((m) => m[1]).join(' ').slice(0, 600000);
+  const type = guessShape(name);
+  return json({ name, size: html ? parseSize(name, type) || parseSize(text, type) || parseSize(data, type) : null });
+}
+async function models(req, env, url) {
+  const id = url.pathname.slice('/api/model/'.length);
+  if (req.method === 'GET' && /^[a-f0-9]{24}$/.test(id)) {
+    const f = await env.STATE.get('model:' + id, 'arrayBuffer');
+    return f ? new Response(f, { headers: { 'content-type': 'model/gltf-binary', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } }) : json({ error: 'not found' }, 404);
+  }
+  if (url.pathname !== '/api/model') return json({ error: 'not found' }, 404);
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+  if ((req.headers.get('content-type') || '').split(';')[0] !== 'model/gltf-binary') return json({ error: 'Send a .glb file.' }, 415);
+  if (+(req.headers.get('content-length') || 0) > MODEL_MAX) return json({ error: 'That file is over 8 MB.' }, 413);
+  const buf = await req.arrayBuffer(), dv = new DataView(buf);
+  if (buf.byteLength > MODEL_MAX) return json({ error: 'That file is over 8 MB.' }, 413);
+  if (buf.byteLength < 20 || dv.getUint32(0, true) !== 0x46546c67 || dv.getUint32(4, true) !== 2 || dv.getUint32(8, true) !== buf.byteLength) return json({ error: "That isn't a working .glb file." }, 400);
+  const key = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].slice(0, 12).map((x) => x.toString(16).padStart(2, '0')).join('');
+  if (await env.STATE.get('model:' + key, 'stream')) return json({ id: key });
+  const rate = 'model-rate:' + new Date().toISOString().slice(0, 10), n = +(await env.STATE.get(rate)) || 0;
+  if (n >= MODELS_PER_DAY) return json({ error: 'Too many 3D files today. Try again tomorrow.' }, 429);
+  await env.STATE.put(rate, String(n + 1), { expirationTtl: 2 * 86400 });
+  await env.STATE.put('model:' + key, buf);
+  return json({ id: key }, 201);
+}
 async function lookups(req, env, url) {
   const queue = async () => ((await env.STATE.get('lk.queue', 'json')) || []).filter((q) => Date.now() - q.t < 120000); // a request nobody took in 2 minutes is dropped
   if (url.pathname === '/api/lookup-queue') {
@@ -172,6 +230,10 @@ export default {
     }
     if (url.pathname === '/api/lookup' || url.pathname === '/api/lookup-queue' || url.pathname.startsWith('/api/lookup/')) {
       try { return await lookups(req, env, url); } catch { return json({ error: 'storage' }, 503); }
+    }
+    if (url.pathname === '/api/product') return product(req);
+    if (url.pathname === '/api/model' || url.pathname.startsWith('/api/model/')) {
+      try { return await models(req, env, url); } catch { return json({ error: 'Cloudflare could not save the file. Try again.' }, 503); }
     }
     if (url.pathname === '/api/feedback' || url.pathname.startsWith('/api/feedback/')) {
       try { return await feedback(req, env, url); } catch { return json({ error: 'Cloudflare could not save the note. Try again.' }, 503); }

@@ -1640,18 +1640,36 @@ new ResizeObserver(() => { if (phoneMQ.matches && !sheetDrag && sheetLayout()) {
 
 /* ---------- View switching ---------- */
 let shownView = null;
+/* 14 Harrison 3D: its code (and three.js) loads the first time the tab opens. Objects are saved in edits.h3d, one JSON string each, so they sync and undo like listing edits. */
+let h3d = null, h3dP = null;
+function openH3d() {
+  if (h3d) { h3d.show(); return; }
+  const el = $('#view-h3d');
+  el.innerHTML ||= '<p class="empty">Loading 3D…</p>';
+  h3dP ||= import('./harrison3d.js').then((m) => {
+    h3d = m.mount(el, {
+      store, undo: () => undo(), toast: (msg, un) => toast(msg, un),
+      get: () => edits.h3d || {},
+      save: (patch) => { edits.h3d = { ...edits.h3d, ...patch }; store.set('edits', edits); },
+    });
+    window.__h3d = h3d.debug;
+    if (prefs.view !== 'h3d') h3d.hide();
+  }).catch((e) => { console.error(e); h3dP = null; el.innerHTML = '<p class="empty">The 3D view couldn\u2019t load. Check your connection, then open this tab again.</p>'; });
+}
 function showView(v, first = false) {
+  if (v !== 'h3d') h3d?.hide();
   if (v !== 'inq') inqPeek = null;
   prefs.view = v; store.set('view', v);
   setSeg($('#tabs'), 'v', v);
   const next = $('#view-' + v), prev = shownView && shownView !== v ? $('#view-' + shownView) : null;
   const enter = () => {
-    document.body.classList.toggle('mapmode', v === 'map'); document.body.classList.toggle('inqmode', v === 'inq');
+    document.body.classList.toggle('mapmode', v === 'map'); document.body.classList.toggle('inqmode', v === 'inq'); document.body.classList.toggle('h3dmode', v === 'h3d');
     next.hidden = false;
     // Map work first, then the fade, so the fade never starts on a busy frame. Pins are rebuilt only if something changed while the map was hidden
     // (rebuilding all of them on every switch made them pop in again and re-zoomed the map).
     if (v === 'board') renderBoard();
     if (v === 'inq') renderInq();
+    if (v === 'h3d') openH3d();
     if (v === 'map') { const fresh = !map; ensureMap(); sheetInit(); if (fresh || mapStale) renderMap(); else { renderMini(); syncMarkers(); } layoutPills(); setTimeout(() => map.invalidateSize(), 0); }
     if (!first) next.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
   };
@@ -2726,7 +2744,7 @@ function reapply() {
     if (was.get(l.id) !== isMine(l)) { markerLayer.removeLayer(m); markers.delete(l.id); } // a find became yours (or back): new pin shape
     else updateMarker(l);
   }
-  renderAll(); renderPlaces(); syncMarkers();
+  renderAll(); renderPlaces(); syncMarkers(); h3d?.refresh();
 }
 // Going back to an older copy must un-set, not delete, what the step added: sync never deletes, so a missing field would come
 // back from the other device. Edits fields go to null, a place to { gone: true }, a board grouping to null.
@@ -2746,7 +2764,7 @@ function histGo(from, to, msg) {
   to.push(back);
   reapply(); histBtns(); toast(msg);
 }
-const undo = () => histGo(undoStack, redoStack, 'Undone');
+const undo = () => { h3d?.flush(); histGo(undoStack, redoStack, 'Undone'); };
 const redo = () => histGo(redoStack, undoStack, 'Redone');
 document.addEventListener('keydown', (e) => {
   if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
