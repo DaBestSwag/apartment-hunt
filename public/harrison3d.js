@@ -458,6 +458,7 @@ export function mount(root, api) {
   const field = (k, label, v, extra = '') => `<label><span>${label}</span><input data-f="${k}" inputmode="text" autocomplete="off" value="${esc(v)}" ${extra}></label>`;
   const inch = (v) => `${rnd(v, 4)}″`, posX = (o) => inch(Math.round(((o.x - X0) / INCH) * 4) / 4), posZ = (o) => inch(Math.round(((o.z - Z0) / INCH) * 4) / 4);
   function showEdit(dir = 1) {
+    $('.h3-hint').classList.remove('on');
     const o = items[sel]; panel.dataset.view = 'edit'; adding = null;
     swap(`<div class="h3-head"><button type="button" class="btn icon" data-act="done" aria-label="Back to all objects">${I('<path d="m15 18-6-6 6-6"/>')}</button><input class="h3-name" data-f="n" value="${esc(o.n)}" maxlength="60" aria-label="Name"></div>
       <div class="h3-fit" role="status"></div>
@@ -517,8 +518,9 @@ export function mount(root, api) {
     btn.disabled = true; say('Reading the page…');
     try {
       const r = await fetch('/api/product', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: u.replace(/^http:/i, 'https:') }) }), j = await r.json();
-      if (!f.isConnected) return; fill(j.size, j.name);
-      if (j.size) say(j.size.sure && j.size.h != null && j.size.d != null ? 'Found the size. Check it, then add.' : 'Found a size, but check which number is which.'); else say('This store hides its sizes. Copy the size from the page and paste it above.', true);
+      if (!f.isConnected) return; if (!r.ok) { say(j.error === 'bad link' ? "That link won't open. Paste the size instead." : j.error, true); return; } fill(j.size, j.name);
+      const miss = j.size && [['w', 'width'], ['d', 'depth'], ['h', 'height']].filter(([k]) => j.size[k] == null).map(([, t]) => t);
+      if (j.size) say(miss.length ? `Found part of the size. Add the ${miss.join(' and ')}.` : j.size.sure ? 'Found the size. Check it, then add.' : 'Found a size, but check which number is which.', miss.length); else say('This store hides its sizes. Copy the size from the page and paste it above.', true);
     } catch { say("Couldn't reach that page. Paste the size instead.", true); } finally { btn.disabled = false; }
   }
   async function upload(f) {

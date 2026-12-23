@@ -69,7 +69,7 @@ export const SHAPES = {
   },
   sectional(p, w, h, d, c, flip) { // a sofa along the back plus a chaise down one side
     const sd = Math.min(d, 0.95), arm = 0.15, seat = Math.min(0.44, h * 0.55), back = 0.22, cw = Math.min(0.95, w * 0.4), s = flip ? -1 : 1;
-    p.legs(w, d, 0.08, 0.05, WOOD);
+    for (const [x, z] of [[-1, -d / 2 + 0.08], [1, -d / 2 + 0.08], [-s, -d / 2 + sd - 0.08], [s, d / 2 - 0.08]]) p.box(x * (w / 2 - 0.08), 0, z, 0.05, 0.09, 0.05, WOOD); // no foot in the open corner
     const zb = -d / 2;
     p.soft(0, 0.08, zb + sd / 2, w, seat * 0.55, sd, shade(c, 0.9), 0.04); p.soft(s * (w / 2 - cw / 2), 0.08, 0, cw, seat * 0.55, d, shade(c, 0.9), 0.04);
     p.soft(0, 0.08, zb + back / 2, w, h - 0.12, back, shade(c, 0.93), 0.05); p.soft(-s * (w / 2 - arm / 2), 0.08, zb + sd / 2, arm, seat + 0.12, sd, shade(c, 0.95), 0.05);

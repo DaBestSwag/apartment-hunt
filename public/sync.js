@@ -76,7 +76,7 @@
       else if (sentRevision !== revision) schedulePush();
     }
   }
-  const schedulePush = () => { clearTimeout(pushT); pushT = setTimeout(push, 800); };
+  const schedulePush = () => { clearTimeout(pushT); pushT = setTimeout(push, document.body?.classList.contains('h3dmode') ? 4000 : 800); /* 3D tab: moving furniture makes many small saves; send them together */ };
 
   // Any app write to a synced key -> mark it newer and push it.
   Storage.prototype.setItem = function (k, v) {

@@ -24,6 +24,17 @@ export function parseSize(text, type = '') {
   }
   return null;
 }
+/* A whole web page: only believe a size that starts right after a "Dimensions" / "Measurements" heading. Pages are full of other products' numbers. */
+export function parsePage(text, type = '') {
+  const all = clean(text);
+  for (const m of all.matchAll(/\b(?:measurements?|dimensions?(?: \([a-z. ]+\))?|overall)\b/gi)) {
+    const near = all.slice(m.index + m[0].length, m.index + 320).split(/\b(?:packaging|packages?|reviews?|weight|shipping)\b/i)[0];
+    if (!/\d/.test(near.slice(0, 45))) continue;
+    const r = read(near, type);
+    if (r) return r;
+  }
+  return null;
+}
 function read(t, type) {
   const one = `${NUM}\\s*\\(?${LAB}\\b\\)?`, two = `\\b${LAB}\\s*[:=]?\\s*${NUM}`;
   const chain = (src, n, l, u) => {
@@ -31,17 +42,18 @@ function read(t, type) {
     if (!m) return null;
     const got = [];
     for (let i = 1; i + 2 < m.length + 1; i += 3) if (m[i + n]) got.push([key(m[i + l]), +m[i + n], unit(m[i + u])]);
-    return new Set(got.map((g) => g[0])).size === got.length ? got : null;
+    if (new Set(got.map((g) => g[0])).size !== got.length) return null;
+    got.at = m.index;
+    return got;
   };
-  let got = chain(one, 0, 2, 1) || chain(two, 1, 0, 2), sure = true;
-  if (!got) { // "Width: 89 3/4" ... Depth: 37" ... Height: 32"" anywhere in the text
-    got = [];
-    for (const [k, words] of [['w', 'width'], ['d', 'depth'], ['h', 'height'], ['l', 'length'], ['o', 'diameter']]) {
-      const m = new RegExp(`(?<!(?:seat|arm|leg|package|box|back|bed|drawer|clearance|cushion|shipping|min\\.?|under furniture)\\s)\\b${words}\\b["\\s:=>,a-z{}/<-]{0,40}?${NUM}`, 'i').exec(t);
-      if (m) got.push([k, +m[1], unit(m[2])]);
-    }
-    if (got.length < 2) got = null;
-  }
+  const labelled = () => [['w', 'width'], ['d', 'depth'], ['h', 'height'], ['l', 'length'], ['o', 'diameter']].flatMap(([k, words]) => { // "Width: 89 3/4" ... Depth: 37"" anywhere in the text, but not "Seat width"
+    const m = new RegExp(`(?<!(?:seat|arm|leg|package|box|back|bed|drawer|clearance|cushion|shipping|min\\.?|under furniture)\\s)\\b${words}\\b["\\s:=>,a-z{}/<-]{0,40}?${NUM}`, 'i').exec(t);
+    return m ? [[k, +m[1], unit(m[2])]] : [];
+  });
+  const a = chain(one, 0, 2, 1), b = chain(two, 1, 0, 2); // 84" W ... or W 84" ...: whichever starts first is how this text is written
+  let got = a && b ? (b.at < a.at ? b : a) : a || b, sure = true;
+  if (got && got === b && got.length < 3) got = [...got, ...labelled().filter(([k]) => !got.some((g) => g[0] === k))];
+  if (!got) { got = labelled(); if (got.length < 2) got = null; }
   if (!got) { // plain "84 x 38 x 33 in"
     const m = new RegExp(`${NUM}\\s*x\\s*${NUM}(?:\\s*x\\s*${NUM})?`, 'i').exec(t);
     if (!m) return null;

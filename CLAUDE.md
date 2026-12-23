@@ -20,3 +20,9 @@ Full version (spec: `~/.claude/rules/feedback.md`). The site's feedback button i
 - Runs: git worktree from origin/main, check = `node --check public/app.js` + screenshots (`feedbackShots.mjs` against `npx wrangler dev --port 8799 --ip 127.0.0.1`), push `HEAD:main`, `npx wrangler deploy`, confirm 200. Never commit `scratch-aerial/`.
 - Home chat: summaries land in `.feedback-cache/home-inbox.md`; `scripts/feedbackInboxHook.mjs` (registered in `.claude/settings.local.json`) shows unseen ones in the chat whose session id is in `.feedback-cache/home-session`. To build a held/answered note there: pull, change, `node --check`, commit explicit files, push, `npx wrangler deploy`, then `node scripts/feedbackMark.mjs <id> done --note "..."`.
 - Retry a note: remove its id from `.feedback-cache/handled.json`. Live view: `bash scripts/feedbackTail.sh`.
+
+## 14 Harrison 3D tab
+
+- `public/harrison3d.js` (scene, editing), `h3d-furniture.js` (templates), `h3d-size.js` (reads sizes, shared with the Worker). three.js loads from jsDelivr when the tab first opens.
+- Room shapes come from the Polycam scan corrected against the walkthrough video. The listing photos are AI: never use them as truth.
+- Objects are saved in the shared state as `edits.h3d` (object id -> JSON text, `"x"` = deleted). Uploaded models: KV `model:<id>`; daily limits: `model-rate:<date>`, `product-rate:<date>`.

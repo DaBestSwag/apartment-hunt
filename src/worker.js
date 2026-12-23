@@ -1,5 +1,5 @@
 import { addedListing, listingSource } from '../public/listing-source.js';
-import { parseSize, guessShape } from '../public/h3d-size.js';
+import { parseSize, parsePage, guessShape } from '../public/h3d-size.js';
 
 // Apt.ai worker: serves the static site, adds sync.js to the page, and stores listings and edits.
 // GET /api/state  -> { data, ts } (anyone with the link can read; the site is public anyway); ?ts=N -> { same, ts } when unchanged
@@ -125,7 +125,7 @@ async function feedback(req, env, url) {
 /* 14 Harrison 3D tab.
    POST /api/product { url } -> { name, size } read from a product page (sizes only; never the page itself). Many stores block this: the form then asks for the size text.
    POST /api/model (a .glb, up to 8 MB, 20 a day) -> { id }; GET /api/model/<id> -> the file (KV "model:<id>", id = fingerprint of the file, so a repeat upload costs nothing) */
-const MODEL_MAX = 8_000_000, MODELS_PER_DAY = 20;
+const MODEL_MAX = 8_000_000, MODELS_PER_DAY = 20, LINKS_PER_DAY = 60;
 const publicHost = (u) => u.protocol === 'https:' && !u.port && !u.username && !u.password && /^(?:[a-z0-9-]+\.)+[a-z]{2,24}$/i.test(u.hostname) && !/\.(?:local|internal|localhost|test|lan|home|corp)$/i.test(u.hostname);
 async function readCapped(res, max) { // stop reading at max bytes
   const parts = []; let n = 0;
@@ -134,10 +134,14 @@ async function readCapped(res, max) { // stop reading at max bytes
   reader.cancel().catch(() => {});
   return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
 }
-async function product(req) {
+async function product(req, env) {
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
   if (!hasJson(req)) return json({ error: 'Send JSON.' }, 415);
   let u; try { u = new URL(String((await req.json())?.url).slice(0, 2000)); } catch { return json({ error: 'bad link' }, 400); }
+  if (!publicHost(u)) return json({ error: 'bad link' }, 400);
+  const rate = 'product-rate:' + new Date().toISOString().slice(0, 10), n = +(await env.STATE.get(rate)) || 0;
+  if (n >= LINKS_PER_DAY) return json({ error: 'Too many links today. Paste the size instead.' }, 429);
+  await env.STATE.put(rate, String(n + 1), { expirationTtl: 2 * 86400 });
   let html = '';
   try {
     for (let hop = 0; hop < 5; hop++) {
@@ -156,7 +160,7 @@ async function product(req) {
   const text = plain(html.replace(/<(script|style|svg)\b(?![^>]*json)[\s\S]*?<\/\1>/gi, ' '));
   const data = [...html.matchAll(/<script[^>]+json[^>]*>([\s\S]{1,400000}?)<\/script>/gi)].map((m) => m[1]).join(' ').slice(0, 600000);
   const type = guessShape(name);
-  return json({ name, size: html ? parseSize(name, type) || parseSize(text, type) || parseSize(data, type) : null });
+  return json({ name, size: html ? parseSize(name, type) || parsePage(text, type) || parsePage(data, type) : null });
 }
 async function models(req, env, url) {
   const id = url.pathname.slice('/api/model/'.length);
@@ -231,7 +235,7 @@ export default {
     if (url.pathname === '/api/lookup' || url.pathname === '/api/lookup-queue' || url.pathname.startsWith('/api/lookup/')) {
       try { return await lookups(req, env, url); } catch { return json({ error: 'storage' }, 503); }
     }
-    if (url.pathname === '/api/product') return product(req);
+    if (url.pathname === '/api/product') return product(req, env);
     if (url.pathname === '/api/model' || url.pathname.startsWith('/api/model/')) {
       try { return await models(req, env, url); } catch { return json({ error: 'Cloudflare could not save the file. Try again.' }, 503); }
     }
