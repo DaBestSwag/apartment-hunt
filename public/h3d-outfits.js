@@ -1,6 +1,6 @@
 // What Freddy can wear. The body itself is `person` in h3d-furniture.js; this adds what goes on top of it.
 // Everything is saved by number, so only add new ones at the end of a list. `a`: the outfit; `tp` and `bt`: a top or bottoms picked instead of the outfit's own;
-// `c` and `bc`: the color of the top and of the bottoms; `ha`: the hat; `ve`: the hi-vis vest.
+// `c` and `bc`: the color of the top and of the bottoms; `ha`: the hat; `ve`: the hi-vis vest; `hc`: the hair color.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { shade, tint } from './h3d-objects.js';
@@ -21,6 +21,7 @@ export const OUTFITS = [
   { n: 'Pajamas', top: 8, bottom: 7 }, { n: 'Work', top: 0, bottom: 2, c: '#39404d', shoes: '#b98a4a', hat: 1, vest: 1 }, { n: 'Corduroys', top: 1, bottom: 8 },
 ];
 export const HATS = ['None', 'Hard hat', 'Cap', 'Flipped cap', 'Beanie', 'Bucket hat', 'Cowboy hat'];
+export const HAIR = '#503524', HAIRS = ['#1d1916', HAIR, '#6b4630', '#8f6440', '#7a3220', '#b8562a', '#c79a56', '#e6d3a3', '#8d8f93', '#e08bb0'];
 const has = (l, v) => Number.isInteger(v) && v >= 0 && v < l.length;
 /* What he has on right now. */
 export function wearing(o) {

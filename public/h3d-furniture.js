@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { OUTFITS, TOPS, BOTTOMS, HATS, wearing, putOn, wear } from './h3d-outfits.js';
-export { OUTFITS, TOPS, BOTTOMS, HATS, wearing, putOn };
+import { OUTFITS, TOPS, BOTTOMS, HATS, HAIR, HAIRS, wearing, putOn, wear } from './h3d-outfits.js';
+export { OUTFITS, TOPS, BOTTOMS, HATS, HAIR, HAIRS, wearing, putOn };
 import * as MORE from './h3d-objects.js'; // bathroom, cleaning, tech, fitness, pets and other small things
 
 export const INCH = 0.0254;
@@ -122,8 +122,8 @@ export function mirrorGlass(s, wIn, hIn, dIn) {
   return (round ? new THREE.CircleGeometry(0.5, 56).scale(W, H, 1) : new THREE.PlaneGeometry(W, H)).translate(0, h / 2, d * (s === 'mirror' ? 0.4 : 0.3) + 0.008);
 }
 /* Freddy's head: a simple face, and a mop of dark curls that is short at the sides. */
-function curls(part, S, tilt, head, skin, hat) {
-  const at = (g, x, y, z, c) => part(g.translate(x * S, y * S, z * S), tilt, head, c), egg = (r, sx, sy, sz, n = 1) => new THREE.IcosahedronGeometry(r * S, n).scale(sx, sy, sz), hair = ['#503524', '#5f412a', '#472f23'], brow = '#4a3325', red = shade(skin, 0.8);
+function curls(part, S, tilt, head, skin, hat, color) {
+  const at = (g, x, y, z, c) => part(g.translate(x * S, y * S, z * S), tilt, head, c), egg = (r, sx, sy, sz, n = 1) => new THREE.IcosahedronGeometry(r * S, n).scale(sx, sy, sz), hair = [color, shade(color, 1.42), shade(color, 0.78)], brow = shade(color, 0.86), red = shade(skin, 0.8);
   const face = egg(0.06, 0.88, 1.18, 1, 4), v = face.attributes.position; for (let i = 0; i < v.count; i++) { const u = Math.max(0, -v.getY(i) / (0.0708 * S)), k = 1 + 0.32 * u * u; v.setX(i, v.getX(i) * k); v.setZ(i, v.getZ(i) * k); } at(face, 0, 0, 0, skin); // an egg, fuller towards the jaw
   at(new THREE.ConeGeometry(0.0085 * S, 0.026 * S, 8).rotateX(-0.28), 0, -0.004, 0.061, shade(skin, 0.95)); at(egg(0.008, 1.05, 0.75, 0.9), 0, -0.014, 0.062, shade(skin, 0.95));
   at(new RoundedBoxGeometry(0.018 * S, 0.0042 * S, 0.006 * S, 1, 0.002 * S), 0, -0.0355, 0.0533, red);
@@ -585,7 +585,7 @@ export const SHAPES = {
       const m = go(hip, back, 0.262 * S); m.x = s * (w / 2 - 0.052 * q); const n = go(m, arm, 0.165 * S), i = go(n, fore, 0.135 * S); limb(m, n, (fit?.bare ? 0.04 : 0.044) * q * puff, fit?.bare ? skin : c); limb(n, i, (fit?.long ? 0.038 : 0.034) * q * puff, fit?.long ? c : skin); part(new THREE.IcosahedronGeometry(0.045 * q, 1), 0, go(i, fore, 0.025 * S), skin);
     }
     part(new RoundedBoxGeometry(w * 0.68, 0.32 * S, 0.12 * S, 3, 0.055 * S).translate(0, 0.14 * S, 0), back, hip, c); limb(neck, go(neck, tilt, 0.03 * S), 0.045 * q, skin);
-    if (fit) { wear(fit, S, w, c, (g, col) => part(g, back, hip, col), (g, col) => part(g, tilt, head, col), how?.[2]?.ha, how?.[2]?.ve); curls(part, S, tilt, head, skin, how?.[2]?.ha); return; } part(new THREE.IcosahedronGeometry(0.06 * S, 2).scale(0.88, 1.18, 1), tilt, head, skin); part(new THREE.IcosahedronGeometry(0.063 * S, 2).scale(0.9, 1.06, 0.98).translate(0, 0.014 * S, -0.012 * S), tilt, head, '#3b2a20');
+    if (fit) { wear(fit, S, w, c, (g, col) => part(g, back, hip, col), (g, col) => part(g, tilt, head, col), how?.[2]?.ha, how?.[2]?.ve); curls(part, S, tilt, head, skin, how?.[2]?.ha, how?.[2]?.hc || HAIR); return; } part(new THREE.IcosahedronGeometry(0.06 * S, 2).scale(0.88, 1.18, 1), tilt, head, skin); part(new THREE.IcosahedronGeometry(0.063 * S, 2).scale(0.9, 1.06, 0.98).translate(0, 0.014 * S, -0.012 * S), tilt, head, '#3b2a20');
   },
   box(p, w, h, d, c) { p.soft(0, 0, 0, w, h, d, c, 0.01); },
   cylinder(p, w, h, d, c) { p.raw(new THREE.CylinderGeometry(0.5, 0.5, h, 32).scale(w, 1, d).translate(0, h / 2, 0), c); },
