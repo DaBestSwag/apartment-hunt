@@ -31,13 +31,15 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
   };
   const PLAY = { foosball: 'foos', multigame: 'foos', grill: 'cook', griddle: 'cook', pingpong: 'pong', beerpong: 'toss', piano: 'type', arcade: 'arcade' };
 
+  /* Sitting by the fire: half the time warming hands, half the time a beer, and not everyone at once */
+  let clock = 0; const TURN = 15, beerTurn = (id) => Math.floor(clock / TURN + ([...id].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) * 377 % 997) / 498.5) % 2 === 1;
   /* ---------- What is there to do here? The nearest thing wins ---------- */
   function find(id) {
     const l = items(), o = l[id], P = at(id), y = floor(id), sit = o.f === 1 || o.f === 3; if (o.f && !sit) return null; let best = null; const take = (d, a) => { if (!best || d < best.d) best = { d, ...a }; }, others = [...all.values()].filter((D) => D.id !== id && !D.ending);
     for (const k in l) {
       const q = l[k]; if (q.m || k === id || !things.has(k) || !seen(k) || still(k)) continue; const C = at(k), far = flat(P, C);
       if (q.s === 'firepit' && far < FIRE + (q.w * INCH) / 2 && lit(k) && !blocked(P.x, P.z, C.x, C.z) && Math.abs(floor(k) - y) < 0.3) {
-        if (sit) { if (Math.abs(turnTo(Math.atan2(C.x - P.x, C.z - P.z) - facing(id))) < 1.2) take(1.5 + far * 0.2, { k: 'warm', item: k }); }
+        if (sit) { if (Math.abs(turnTo(Math.atan2(C.x - P.x, C.z - P.z) - facing(id))) < 1.2) take(1.5 + far * 0.2, beerTurn(id) ? { k: 'sip', item: k, beer: true } : { k: 'warm', item: k, turns: true }); }
         else if (far < 1.9) { const min = (q.w * INCH) / 2 + 0.42, p = P.clone(); if (far < min) { const v = P.clone().sub(C).setY(0); if (v.length() < 0.05) v.set(0, 0, 1); p.copy(C).addScaledVector(v.normalize(), min).setY(P.y); } if (p.distanceTo(P) < STEP) take(1.2 + far * 0.2, { k: 'warm', item: k, spot: { p, look: C } }); }
       }
       if (!sit && (o.y || 0) < 2 && SPOTS[q.s] && far < 2.6 && Math.abs(floor(k) - y) < 0.3) for (const s of SPOTS[q.s](k, q)) { if (!s.p) continue; const d = flat(P, s.p); if (d > STEP || blocked(P.x, P.z, s.p.x, s.p.z) || others.some((D) => (s.solo && D.item === k) || (D.spot && flat(D.spot.p, s.p) < 0.42))) continue; take(d, { k: PLAY[q.s], item: k, spot: s, c: q.s === 'piano' && world(k, V(0, q.h * INCH, q.d * INCH * 0.25)), keys: q.s === 'piano' }); }
@@ -174,7 +176,7 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
       const { F } = D, S = F.S, n = D.beat = (D.beat ?? rnd(0, 5)) + dt, hot = ease(Math.sin(n * 0.6) * 1.5), tilt = Math.sin(n * 1.9) * 0.25 * hot, q = V(0.03 * Math.sin(n * 1.1) * hot, F.hip.y + (0.155 + 0.03 * hot) * S, F.hip.z + (0.225 + 0.02 * hot) * S), h = [-1, 1].map((s, i) => D.rig.localToWorld(q.clone().add(V(s * 0.07, s * 0.07 * Math.sin(tilt) + 0.002 * Math.sin(n * (17 + i * 4)), -0.02)))); return { h, lean: 0.06 + 0.16 * hot, fast: 11, after: () => { const m = hold(D, 'pad', () => mesh(buildShape('gamepad', 6.3, 4.2, 2.4, items()[D.item]?.c || '#f1f1ee').translate(0, -0.03, 0))); m.position.copy(D.rig.localToWorld(q.clone().add(V(0, 0.01, 0.015)))); m.quaternion.copy(D.rig.getWorldQuaternion(new THREE.Quaternion())).multiply(Q(0.5, 0, tilt)); } };
     },
     sip(D, dt) {
-      const { F } = D, S = F.S, me = F.main, s = F.side[me], n = D.beat = (D.beat ?? rnd(1, 4)) + dt, c = n % 7.5, up = ease((c - 4) / 0.8) * (1 - ease((c - 6.1) / 0.8)), low = V(s * 0.1 * S, F.hip.y + 0.14 * S, F.hip.z + (D.sit ? 0.2 : 0.15) * S), top = via(F.mouth, D).add(V(0, -0.065, 0.075)), p = low.lerp(top, up), h = [null, null]; h[me] = D.rig.localToWorld(p.clone()); const kind = items()[D.item].s, cup = kind === 'keg' || kind === 'partycups', tilt = ease((c - 4.6) / 0.5) * (1 - ease((c - 5.8) / 0.5));
+      const { F } = D, S = F.S, me = F.main, s = F.side[me], n = D.beat = (D.beat ?? rnd(1, 4)) + dt, c = n % 7.5, up = ease((c - 4) / 0.8) * (1 - ease((c - 6.1) / 0.8)), low = V(s * 0.1 * S, F.hip.y + 0.14 * S, F.hip.z + (D.sit ? 0.2 : 0.15) * S), top = via(F.mouth, D).add(V(0, -0.065, 0.075)), p = low.lerp(top, up), h = [null, null]; h[me] = D.rig.localToWorld(p.clone()); const kind = D.beer ? 'beers' : items()[D.item].s, cup = kind === 'keg' || kind === 'partycups', tilt = ease((c - 4.6) / 0.5) * (1 - ease((c - 5.8) / 0.5));
       return { h, lean: -0.05 * tilt, fast: 9, after: (ends) => { const m = hold(D, 'drink', () => { const g = new THREE.Group(), col = paint(DRINK[kind]); if (cup) g.add(mesh(new THREE.CylinderGeometry(0.045, 0.03, 0.115, 18, 1, true), Object.assign(col, { side: THREE.DoubleSide }))); else g.add(mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.105, 18), col), mesh(new THREE.CylinderGeometry(0.026, 0.033, 0.01, 18).translate(0, 0.057, 0), paint('#c9ced2')), mesh(new THREE.CylinderGeometry(0.033, 0.026, 0.008, 18).translate(0, -0.056, 0), paint('#c9ced2'))); return g; }); m.position.copy(D.rig.localToWorld(ends[me].clone().add(V(0, 0.015, 0.045)))); m.quaternion.copy(D.rig.getWorldQuaternion(new THREE.Quaternion())).multiply(Q(-1.0 * tilt)); } };
     },
     eat(D, dt) {
@@ -215,8 +217,8 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
 
   /* Once a frame, after the smokers. True while somebody in view is busy. */
   function step(dt, cam) {
-    const l = items(); let live = false; if (calm.matches) return false; eye.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    for (const D of [...all.values()]) { const t = things.get(D.id), o = l[D.id], q = l[D.item]; if (!t || !o || !seen(D.id) || busy(D.id) || t.key !== D.key || D.base.parent !== t.obj || !q || !things.has(D.item)) { drop(D); continue; } if (!D.ending && (still(D.id) || still(D.item) || !seen(D.item) || o.jo || place(D.id, D.item) !== D.was || (D.k === 'warm' && !lit(D.item)))) stop(D); }
+    const l = items(); let live = false; clock += dt; if (calm.matches) return false; eye.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    for (const D of [...all.values()]) { const t = things.get(D.id), o = l[D.id], q = l[D.item]; if (!t || !o || !seen(D.id) || busy(D.id) || t.key !== D.key || D.base.parent !== t.obj || !q || !things.has(D.item)) { drop(D); continue; } if (!D.ending && (still(D.id) || still(D.item) || !seen(D.item) || o.jo || place(D.id, D.item) !== D.was || ((D.k === 'warm' || D.beer) && !lit(D.item)) || ((D.turns || D.beer) && beerTurn(D.id) !== !!D.beer))) stop(D); }
     for (const st of [...stages.values()]) { const t = things.get(st.id); if (!t || !l[st.id] || t.key !== st.key || st.base.parent !== t.obj) { for (const D of [...st.users]) drop(D); shut(st); } }
     for (const id in l) if (person(l[id]) && !l[id].jo && !all.has(id) && things.has(id) && seen(id) && !busy(id) && !still(id) && things.get(id).obj.scale.x > 0.99) { const a = find(id); if (a) start(id, a); }
     for (const D of [...all.values()]) { ball.center.copy(at(D.id)); ball.center.y += 0.8; if (!eye.intersectsSphere(ball) && !D.ending) continue; live = true; act(D, dt); }
