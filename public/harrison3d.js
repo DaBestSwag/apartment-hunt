@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildShape, levels, CATALOG, LOOKS, SHAPES, INCH } from './h3d-furniture.js';
+import { makeSun, moment, now as clock, dayEnds, plain } from './h3d-sun.js';
 import { parseSize, parseLen, guessShape, readSold, soldDims, soldAs } from './h3d-size.js';
 
 const YARD = -0.99, BACK = -3.93, TOP = 3.04, LOW = 1.1, EYE = 1.6, X0 = 1.14, Z0 = -3.88; // X0, Z0: where the X and Z numbers start (living room's plain wall, back wall)
@@ -64,7 +65,7 @@ export function mount(root, api) {
   const phone = matchMedia('(pointer: coarse)').matches || innerWidth < 700, dark = matchMedia('(prefers-color-scheme: dark)');
   const small = matchMedia('(max-width: 860px)');
   { const save = api.save; api = { ...api, save: (p) => { save(p); queueMicrotask(() => { if (panel.dataset.view === 'list') results(false); }); } }; } // the list follows every change
-  const pref = { mode: 'over', full: true, dims: true, tall: false, doors: {}, hand: false, cat: 'All', sheet: false, sort: 'room', shut: {}, ...api.store.get('h3dview', {}) };
+  const pref = { mode: 'over', full: true, dims: true, tall: false, doors: {}, hand: false, cat: 'All', sheet: false, sort: 'room', shut: {}, sun: { on: false, day: 'today', min: 720 }, ...api.store.get('h3dview', {}) };
   if (!pref.v) Object.assign(pref, { v: 1, full: true }); // Furnished used to start off, which hid part of the layout from anyone new
   const savePref = () => api.store.set('h3dview', pref);
   root.innerHTML = `<div class="h3">
@@ -75,8 +76,9 @@ export function mount(root, api) {
         <nav class="seg h3-modes" role="tablist" aria-label="3D view" style="--n:3"><span class="ind"></span><button type="button" role="tab" data-m="over">Overview</button><button type="button" role="tab" data-m="top">Top</button><button type="button" role="tab" data-m="walk">Walk</button></nav>
         <div class="h3-sws"><button type="button" class="h3-sw h3-tall" role="switch" aria-checked="${!!pref.tall}" aria-label="Full walls" title="Show the walls at their real height">${I('<path d="M4 21V3h16v18"/><path d="M4 21h16"/><path d="M12 17V7"/><path d="m9 10 3-3 3 3"/><path d="m9 14 3 3 3-3"/>')}<span>Full walls</span><i></i></button><button type="button" class="h3-sw h3-full" role="switch" aria-checked="false" title="Show or hide all the furniture"><span>Furnished</span><i></i></button></div>
       </div>
-      <div class="h3-tools" role="group" aria-label="Tools">${[['select', 'Select', 'V', 'Click an object to edit it, drag it to move it', '<path d="m5 3 14 8-6.5 1.5L9 19z"/>'], ['hand', 'Hand', 'H', 'Drag to slide the view (or hold Shift)', '<path d="M12 3v18"/><path d="M3 12h18"/><path d="m9 6 3-3 3 3"/><path d="m9 18 3 3 3-3"/><path d="m6 9-3 3 3 3"/><path d="m18 9 3 3-3 3"/>'], ['ruler', 'Ruler', 'M', 'Drag between two points to measure', '<path d="M2.5 15.5 15.5 2.5l6 6-13 13z"/><path d="m7 11 2 2"/><path d="m10 8 3 3"/><path d="m13 5 2 2"/>'], ['dims', 'Sizes', '', 'Show room, door and object sizes', '<path d="M3 5v14"/><path d="M21 5v14"/><path d="M3 12h18"/><path d="m7 8-4 4 4 4"/><path d="m17 8 4 4-4 4"/>'], ['clear', 'Clear', '', 'Clear the measurements', '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>']].map(([k, n, key, tip, d]) => `<button type="button" class="h3-tool h3-${k}" data-tool="${k}" aria-label="${n}: ${tip}" title="${tip}">${I(d)}<span>${n}</span>${key ? `<kbd>${key}</kbd>` : ''}</button>`).join('')}</div>
+      <div class="h3-tools" role="group" aria-label="Tools">${[['select', 'Select', 'V', 'Click an object to edit it, drag it to move it', '<path d="m5 3 14 8-6.5 1.5L9 19z"/>'], ['hand', 'Hand', 'H', 'Drag to slide the view (or hold Shift)', '<path d="M12 3v18"/><path d="M3 12h18"/><path d="m9 6 3-3 3 3"/><path d="m9 18 3 3 3-3"/><path d="m6 9-3 3 3 3"/><path d="m18 9 3 3-3 3"/>'], ['ruler', 'Ruler', 'M', 'Drag between two points to measure', '<path d="M2.5 15.5 15.5 2.5l6 6-13 13z"/><path d="m7 11 2 2"/><path d="m10 8 3 3"/><path d="m13 5 2 2"/>'], ['dims', 'Sizes', '', 'Show room, door and object sizes', '<path d="M3 5v14"/><path d="M21 5v14"/><path d="M3 12h18"/><path d="m7 8-4 4 4 4"/><path d="m17 8 4 4-4 4"/>'], ['sun', 'Sun', '', 'See where sunlight falls through the day', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/>'], ['clear', 'Clear', '', 'Clear the measurements', '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>']].map(([k, n, key, tip, d]) => `<button type="button" class="h3-tool h3-${k}" data-tool="${k}" aria-label="${n}: ${tip}" title="${tip}">${I(d)}<span>${n}</span>${key ? `<kbd>${key}</kbd>` : ''}</button>`).join('')}</div>
       <div class="h3-into"><span>Inside <b></b></span><button type="button" class="btn primary" data-act="out">Done</button></div>
+      <div class="h3-sunbox" role="group" aria-label="Sunlight" inert><div class="h3-sunrow"><button type="button" class="btn icon" data-sun="play" aria-label="Play the day" title="Play the day from sunrise to sunset"></button><b class="h3-suntime"></b><div class="h3-days" role="group" aria-label="Time of year">${[['today', 'Today'], ['spring', 'Mar 20'], ['summer', 'Jun 21'], ['fall', 'Sep 22'], ['winter', 'Dec 21']].map(([k, n]) => `<button type="button" data-day="${k}">${n}</button>`).join('')}</div></div><div class="h3-suntrack"><input type="range" class="h3-sunbar" min="270" max="1290" step="5" aria-label="Time of day"></div><div class="h3-sunrow"><span class="h3-sunsay" aria-live="polite"></span><span class="h3-sunup"></span></div><div class="h3-sunhrs"></div></div>
       <div class="h3-rooms" role="group" aria-label="Go to a room">${[...ROOMS].reverse().map((r) => `<button type="button" data-room="${r.id}">${r.n === 'Living room + kitchen' ? 'Living room' : r.n}</button>`).join('')}<button type="button" data-room="all" class="on">All</button></div>
       <div class="h3-hint" aria-hidden="true"></div>
       <div class="h3-load">Loading 3D…</div>
@@ -97,7 +99,8 @@ export function mount(root, api) {
   sun.shadow.mapSize.setScalar(phone ? 1024 : 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
   Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 13, bottom: -13, near: 1, far: 45 });
   scene.add(hemi, sun, sun.target);
-  const paintBg = () => { scene.background = new THREE.Color(pref.mode === 'walk' ? (dark.matches ? '#7f9db6' : '#bfd9ea') : dark.matches ? '#22252a' : '#e6e9ed'); };
+  let light = null; // sunlight by time of day, once the building exists
+  const paintBg = () => { scene.background = pref.mode === 'walk' && light?.on ? new THREE.Color('#141a2c').lerp(new THREE.Color(light.alt > 12 ? '#bfd9ea' : '#e0b392'), clamp((light.alt + 8) / 12, 0, 1)) : new THREE.Color(pref.mode === 'walk' ? (dark.matches ? '#7f9db6' : '#bfd9ea') : dark.matches ? '#22252a' : '#e6e9ed'); };
 
   /* ---------- The building ---------- */
   const tex = (size, sx, sy, draw) => {
@@ -731,10 +734,44 @@ export function mount(root, api) {
   }
   const held = () => root.classList.toggle('editing', !!carry || !!into || !!sel || group.size > 0 || ruler || rules.length > 0); // .editing tells sync.js not to reload while something is selected or measured
   function tools() {
-    for (const [k, on] of [['select', !ruler && !pref.hand], ['hand', !ruler && pref.hand], ['ruler', ruler], ['dims', pref.dims]]) root.querySelector(`[data-tool="${k}"]`).setAttribute('aria-pressed', !!on);
+    for (const [k, on] of [['select', !ruler && !pref.hand], ['hand', !ruler && pref.hand], ['ruler', ruler], ['dims', pref.dims], ['sun', pref.sun.on]]) root.querySelector(`[data-tool="${k}"]`).setAttribute('aria-pressed', !!on);
     const c = $('.h3-clear'), on = rules.length > 0, hand = !ruler && pref.hand; c.classList.toggle('on', on); c.tabIndex = on ? 0 : -1; stage.classList.toggle('ruling', ruler); stage.classList.toggle('hand', hand); stage.classList.remove('over');
     ctl.mouseButtons.LEFT = hand ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; ctl.touches.ONE = hand ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; held(); invalidate();
   }
+  /* ---------- Sunlight ---------- */
+  const DAYS = { spring: [3, 20], summer: [6, 21], fall: [9, 22], winter: [12, 21] }, sunBox = $('.h3-sunbox'), sunBar = $('.h3-sunbar'), ALLDAY = ROOMS.filter((r) => r.id !== 'kitchen').reverse().map((r) => [r.id === 'living' ? 'Living room' : r.n, r.r, r.id === 'yard' ? YARD : 0]);
+  let playing = 0, said = 0, sayT = 0, hrsKey = '';
+  const oclock = (m) => `${((Math.floor(m / 60) + 11) % 12) + 1}:${String(Math.floor(m) % 60).padStart(2, '0')} ${m < 720 ? 'AM' : 'PM'}`, sunDay = () => { const t = clock().day; return pref.sun.day === 'today' ? t : [t[0], ...DAYS[pref.sun.day]]; };
+  function shine() { // put the sun where it is at the chosen time
+    light ||= makeSun({ scene, sun, hemi, solids, walls: groups.full.children, ceil: groups.ceil.children, swing, rooms: [...ROOMS.filter((r) => r.id !== 'yard').map((r) => r.r), ...HALLS] });
+    light.set(moment(sunDay(), pref.sun.min)); sunBar.value = pref.sun.min; const t = oclock(pref.sun.min); $('.h3-suntime').textContent = t; sunBar.setAttribute('aria-valuetext', t);
+    clearTimeout(sayT); if (performance.now() - said > 160) sunSay(); else sayT = setTimeout(sunSay, 170);
+    paintBg(); redrawShadow();
+  }
+  function sunSay() {
+    said = performance.now(); if (!light?.on) return; const l = light.alt < -0.8 ? [] : ALLDAY.filter(([, r, y]) => light.share(r, y + 0.03) + light.share(r, y + 0.8) > (y ? 0.04 : 0)).map((q) => q[0]);
+    $('.h3-sunsay').textContent = light.alt < -6 ? 'Dark out' : light.alt < -0.8 ? 'Sun is below the horizon' : l.length ? `Direct sun: ${l.join(', ')}` : 'Sun is up, but nothing here gets it directly';
+    $('.h3-sunhrs').querySelectorAll('button').forEach((x) => x.classList.toggle('on', l.includes(x.dataset.n)));
+  }
+  function sunHours() { // when each room gets sun that day
+    const day = sunDay(), key = day.join() + (Math.abs(swing[0].to - swing[0].dir) > 1), [a, b] = dayEnds(day), at = (m) => ((m - 270) / 1020) * 100; sunBox.style.setProperty('--rise', at(a) + '%'); sunBox.style.setProperty('--set', at(b) + '%');
+    sunBox.querySelectorAll('[data-day]').forEach((x) => { const on = x.dataset.day === pref.sun.day; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); if (key === hrsKey) return; hrsKey = key;
+    $('.h3-sunup').textContent = `Sun up ${oclock(a)} – ${oclock(b)}`; const el = $('.h3-sunhrs'), none = [], l = [], todo = [...ALLDAY]; let q = null, run = null; el.classList.add('wait');
+    const next = () => { // one room at a time, so the page never stalls
+      if (key !== hrsKey) return; if (!run) { q = todo.shift(); run = q && light.hours(day, q[1], q[2]); }
+      if (q) { const t0 = performance.now(); let g; do g = run.next(); while (!g.done && performance.now() - t0 < 10); if (!g.done) { setTimeout(next); return; } const h = g.value; run = null; if (!h.length) none.push(q[0].toLowerCase()); l.push(...h.map(([f, t]) => `<button type="button" data-sunat="${Math.round((f + t) / 10) * 5}" data-n="${q[0]}" title="Show the middle of it">${q[0]} <b>${oclock(f)} – ${oclock(t)}</b></button>`)); setTimeout(next); return; }
+      el.innerHTML = l.join('') + `<span>${l.length ? `${none.length ? `No direct sun in the ${none.join(', ').replace(/, ([^,]*)$/, ' or $1')}` : ''}` : 'No direct sun anywhere this day'}</span>`; el.classList.remove('wait'); sunSay();
+    };
+    setTimeout(next);
+  }
+  const PLAY = I('<path d="m7 4 12 8-12 8z"/>', 16), PAUSE = I('<path d="M8 5v14"/><path d="M16 5v14"/>', 16);
+  function play(on) {
+    cancelAnimationFrame(playing); playing = 0; const b = $('[data-sun="play"]'); b.innerHTML = on ? PAUSE : PLAY; b.setAttribute('aria-label', on ? 'Pause' : 'Play the day'); if (!on) { savePref(); return; }
+    const [a, z] = dayEnds(sunDay()), from = Math.max(270, a - 20), to = Math.min(1290, z + 20); let at = pref.sun.min >= to - 5 || pref.sun.min < from ? from : pref.sun.min, last = performance.now();
+    const go = (t) => { if (!active || !pref.sun.on) { play(false); return; } at += ((to - from) * Math.min(100, t - last)) / 16000; last = t; pref.sun.min = Math.min(to, at); shine(); if (at >= to) play(false); else playing = requestAnimationFrame(go); }; playing = requestAnimationFrame(go);
+  }
+  function setSun(on) { pref.sun.on = on; savePref(); sunBox.classList.toggle('on', on); stage.classList.toggle('sunny', on); sunBox.inert = !on; if (on) { play(false); shine(); sunHours(); } else { play(false); light?.off(); paintBg(); redrawShadow(); } tools(); }
+  sunBar.addEventListener('input', () => { if (playing) play(false); pref.sun.min = +sunBar.value; shine(); }); sunBar.addEventListener('change', savePref);
   function setTool(k) { ruler = k === 'ruler'; rule = null; if (!ruler) { pref.hand = k === 'hand'; savePref(); } tools(); hint(); }
   addEventListener('keydown', (e) => { if (active && e.key === 'Shift' && !typing(e)) stage.classList.add('hand'); });
   addEventListener('keyup', (e) => { if (e.key === 'Shift') stage.classList.toggle('hand', !ruler && pref.hand); });
@@ -923,7 +960,7 @@ export function mount(root, api) {
   const tweens = new Map(); let lastW = 0, lastH = 0, raf = 0, active = true, ready = false, sharpT = 0;
   function tween(key, ms, fn, done) { tweens.set(key, { t: performance.now(), ms, fn, done }); invalidate(); }
   function invalidate() { if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); }
-  function redrawShadow() { renderer.shadowMap.needsUpdate = true; invalidate(); }
+  function redrawShadow() { if (light?.on) light.follow(); renderer.shadowMap.needsUpdate = true; invalidate(); }
   function setRes(v) { if (Math.abs(renderer.getPixelRatio() - v) > 0.01) renderer.setPixelRatio(v); }
   function frame(now) {
     raf = 0; let busy = false; const dt = Math.min(0.05, (now - Q.now) / 1000 || 0.016);
@@ -1113,7 +1150,7 @@ export function mount(root, api) {
       const el = left.shift(); if (!el) { snapT = setTimeout(() => { snapR?.r.dispose(); snapR?.r.forceContextLoss(); snapR = null; }, 4000); return; }
       const t = ALL[+el.dataset.t];
       if (!snapR) { const q = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); q.setSize(168, 120, false); const s = new THREE.Scene(), l = new THREE.DirectionalLight('#fff', 2.2); l.position.set(-2, 4, 3); s.add(new THREE.HemisphereLight('#fff', '#998', 2), l); snapR = { r: q, s, c: new THREE.PerspectiveCamera(28, 1.4, 0.05, 50) }; }
-      const g = buildShape(t.s, t.w, t.h, t.d, t.c), m = new THREE.Mesh(g, itemMat); g.computeBoundingSphere(); const b = g.boundingSphere, { r: q, s, c } = snapR; s.add(m); c.position.set(b.center.x - b.radius * 1.9, b.center.y + b.radius * 1.7, b.center.z + b.radius * 3); c.lookAt(b.center); q.render(s, c); const src = q.domElement.toDataURL(); thumbs.set(+el.dataset.t, src); s.remove(m); g.dispose();
+      const g = buildShape(t.s, t.w, t.h, t.d, t.c), m = new THREE.Mesh(g, itemMat); g.computeBoundingSphere(); const b = g.boundingSphere, { r: q, s, c } = snapR; s.add(m); c.position.set(b.center.x - b.radius * 1.9, b.center.y + b.radius * 1.7, b.center.z + b.radius * 3); c.lookAt(b.center); plain(() => q.render(s, c)); const src = q.domElement.toDataURL(); thumbs.set(+el.dataset.t, src); s.remove(m); g.dispose();
       show(el, src); setTimeout(next, drag || pd.id !== null ? 120 : 0);
     };
     setTimeout(next, ready ? 0 : 400);
@@ -1197,7 +1234,8 @@ export function mount(root, api) {
   file.addEventListener('change', () => { upload(file.files[0]); file.value = ''; });
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || performance.now() - dropped < 60) return; const d = b.dataset;
-    if (d.tool === 'dims') { pref.dims = !pref.dims; savePref(); tools(); } else if (d.tool === 'clear') { rules = []; tools(); } else if (d.tool) setTool(d.tool);
+    if (d.tool === 'dims') { pref.dims = !pref.dims; savePref(); tools(); } else if (d.tool === 'clear') { rules = []; tools(); } else if (d.tool === 'sun') setSun(!pref.sun.on); else if (d.tool) setTool(d.tool);
+    else if (d.sun) play(!playing); else if (d.day) { pref.sun.day = d.day; savePref(); shine(); sunHours(); } else if (d.sunat) { play(false); pref.sun.min = +d.sunat; savePref(); shine(); }
     else if (d.m) setMode(d.m); else if (d.room) goRoom(d.room);
     else if (b.classList.contains('h3-tall')) { pref.tall = !pref.tall; b.setAttribute('aria-checked', pref.tall); savePref(); walls(); }
     else if (b.classList.contains('h3-full')) { flush(); setFull(!pref.full); }
@@ -1275,7 +1313,7 @@ export function mount(root, api) {
 
   /* ---------- Start ---------- */
   items = readItems(); $('.h3-full').setAttribute('aria-checked', pref.full); if (![...CATS, 'Here now', 'To add'].includes(pref.cat)) pref.cat = 'All'; tools(); panel.classList.toggle('open', pref.sheet); showList(0);
-  resize(); setMode(['over', 'top', 'walk'].includes(pref.mode) ? pref.mode : 'over', true); sync(); ready = true;
+  resize(); setMode(['over', 'top', 'walk'].includes(pref.mode) ? pref.mode : 'over', true); sync(); ready = true; if (pref.sun.on) setSun(true);
   new ResizeObserver(resize).observe(stage); dark.addEventListener('change', () => { paintBg(); invalidate(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { flush(); keys.clear(); } else invalidate(); }); addEventListener('pagehide', flush);
   $('.h3-load').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: EASE }).onfinish = () => { $('.h3-load').hidden = true; };
@@ -1284,6 +1322,6 @@ export function mount(root, api) {
     hide() { flush(); active = false; keys.clear(); cancelAnimationFrame(raf); raf = 0; },
     flush,
     refresh() { endSpin(); if (drag || carry || grip || scrub) return; items = readItems(); if (sel && !items[sel]) { sel = null; held(); showList(); } sync(); if (group.size) outline(); if (panel.dataset.view === 'edit') { fields(); const n = body.querySelector('.h3-name'); if (n && n !== document.activeElement) n.value = items[sel].n; } else if (panel.dataset.view === 'list') results(false); }, // undo, redo
-    debug: { lookInto, fits: (id) => fits(items[id]), into: () => into, sides, ridersOf: (id) => [...ridersOf([id]).keys()], tight: () => tight.map((t) => [t.s.n, items[t.id]?.n, t.deg].join(' | ')), facing: (id) => facing(items[id]), groups, swing, rules: () => rules.map((m) => [m.a.toArray(), m.b.toArray(), ftHalf(m.a.distanceTo(m.b))]), project(x, y, z) { const p = V(x, y, z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; }, clash, select, stats, Q, cam, renderer, items: () => items, pose(x, y, z, yaw, pitch, fov) { tweens.delete('cam'); goal = null; cam.position.set(x, y, z); look.yaw = yaw; look.pitch = pitch; cam.fov = fov; cam.updateProjectionMatrix(); cam.rotation.set(pitch, yaw, 0); invalidate(); }, screen(id) { const o = items[id], p = new THREE.Vector3(o.x, baseOf(o) + (o.y + o.h * 0.6) * INCH, o.z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; } },
+    debug: { sun: () => light, shine: (day, min) => { pref.sun.day = day; pref.sun.min = min; shine(); sunHours(); }, lookInto, fits: (id) => fits(items[id]), into: () => into, sides, ridersOf: (id) => [...ridersOf([id]).keys()], tight: () => tight.map((t) => [t.s.n, items[t.id]?.n, t.deg].join(' | ')), facing: (id) => facing(items[id]), groups, swing, rules: () => rules.map((m) => [m.a.toArray(), m.b.toArray(), ftHalf(m.a.distanceTo(m.b))]), project(x, y, z) { const p = V(x, y, z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; }, clash, select, stats, Q, cam, renderer, items: () => items, pose(x, y, z, yaw, pitch, fov) { tweens.delete('cam'); goal = null; cam.position.set(x, y, z); look.yaw = yaw; look.pitch = pitch; cam.fov = fov; cam.updateProjectionMatrix(); cam.rotation.set(pitch, yaw, 0); invalidate(); }, screen(id) { const o = items[id], p = new THREE.Vector3(o.x, baseOf(o) + (o.y + o.h * 0.6) * INCH, o.z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; } },
   };
 }
