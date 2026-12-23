@@ -26,6 +26,12 @@ const RULES = {
   partyspeaker: ['partyspeaker', /stand|bookshelf|car |headphone|soundbar/i, /party|speaker/i], induction: ['induction', /pan\b|pans|gas range|cookware|pot /i], floorlamp: ['floorlamp', /table lamp|desk lamp|night|heat|ceiling|salt|shade|mushroom/i, /lamp|light/i], sconce: ['sconce', /candle|table|floor/i],
   hamper: ['hamper', /detergent|bag only|machine|washer|gift|laundry cent/i, /hamper|laundry|basket|sorter/i], dishrack: ['dishrack', /shoe|washer|wine|dishes|coat|garment|cloth|food warm/i, /dish|drain|dry|sink/i], trashcan: ['trashcan', /storage bin|bag|recycl.*truck|litter/i, /trash|garbage|waste|simplehuman/i], spicerack: ['spicerack', /girls/i, /rack|organi|shel|cabinet|carousel|spinning|rotat/i], panrack: ['panrack', /plant|flower|instant|shoe|coat|spice|dish|garment|cloth|equipment|amp|pants?\b|towel|wine|bike|ceramic pot/i, /\bpots?\b|\bpans?\b|cookware|utensil/i],
 };
+/* When Facebook runs out of real results it fills the page with unrelated things. Groups without a "must match" above need one of these words in the title. */
+const MUST = {
+  sectional: /sectional|couch|sofa|l[- ]?shape|love ?seat|chaise|seater|modular/i, coffee: /coffee|table/i, outcoffee: /table|storage/i, console: /table|console|entry/i, kitchencart: /island|cart|table|counter|butcher|station|trolley/i, foldtable: /table/i, dintable: /table|dining/i,
+  dinchair: /chair|stool|seat/i, desk: /desk|table|workstation/i, foldchair: /chair/i, queenbed: /bed|queen|frame|headboard/i, dresser: /dresser|drawer|chest|bureau|armoire/i, wallshelf: /shel|ledge/i, tv65: /tv|tele|samsung|\blg\b|sony|tcl|hisense|vizio|roku|[oq]led/i, grill: /grill|bbq|barbe|weber|broil/i,
+  cooler: /cooler|yeti|ice ?chest|igloo|coleman|rtic/i, minifridge: /fridge|refrig|freezer|mini ?bar/i, microwave: /microwave/i, airfryer: /fry/i, projector: /project|short throw/i, induction: /induction|cook ?top|burner|stove|hot ?plate/i, floorlamp: /lamp|light/i, sconce: /sconce|wall[- ](light|lamp)|light fixture/i,
+};
 const SKIP = /\b(iso|wanted|looking for|sold|for rent|rental)\b/i;
 /* Sizes sellers put in the title: "48 x 24", 84", 8 ft. Only where a number like that is the size of the thing. */
 const NO_SIZE = new Set(['dinchair', 'foldchair', 'minifridge', 'microwave', 'airfryer', 'cooler', 'dishwasher', 'projector', 'partyspeaker', 'induction', 'floorlamp', 'sconce', 'hamper', 'trashcan', 'spicerack', 'queenbed', 'hoop']);
@@ -41,8 +47,9 @@ export function sizeOf(title, group) {
   return {};
 }
 export function place(cat, title) { // the group a found title belongs in, or '' to leave it out
-  const r = RULES[cat]; if (!r || SKIP.test(title) || (r[1] && r[1].test(title)) || (r[2] && !r[2].test(title))) return '';
+  const r = RULES[cat]; if (!r || SKIP.test(title) || (r[1] && r[1].test(title)) || (r[2] ? !r[2].test(title) : MUST[r[0]] && !MUST[r[0]].test(title))) return '';
   if (r[0] !== 'outdoor') return r[0];
+  if (!/outdoor|outside|patio|garden|yard|deck|balcony|porch|rooftop|terrace|wicker|rattan|teak|resin|lawn|bamboo|alumin/i.test(title)) return place('sectional', title); // an indoor couch in the outdoor results
   if (/umbrella|rug|heater|swing|chaise|loung|dining|bar set|bistro|rocking|one seater|chairs? -|chairs?\)|cushion covers/i.test(title)) return '';
   return /sectional|l[- ]?shape|modul|corner|\bset\b|furniture/i.test(title) ? 'outsectional' : /couch|sofa|love ?seat|bench/i.test(title) ? 'outsofa' : '';
 }

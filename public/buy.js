@@ -28,7 +28,7 @@ const KINDS = [ // in this order; the first whose shapes hold the object
   ['Bathroom and cleaning', 'tproll tpstand plunger toiletbrush towelbar towels brushcup toiletries soappump medcabinet scale showercurtain stickvac robovac broom mopbucket detergent spray ironing stepladder extinguisher toolbox movingbox bin minibin hamper basket airer'],
 ];
 /* What counts as the same kind of thing when looking for listings: one group in Inquiry each. The first test that fits wins; anything else is its own group. */
-const CATS = [
+export const CATS = [
   ['sectional', 'Couches', (t) => /^(sofa|sectional)$/.test(t.s)], ['outsectional', 'Outdoor sectionals', (t) => t.s === 'patiosectional'], ['outsofa', 'Outdoor sofas', (t) => t.s === 'patiosofa'],
   ['console', 'Narrow tables', (t) => /^(table|island)$/.test(t.s) && t.d <= 12], ['kitchencart', 'Kitchen carts and counters', (t) => t.s === 'island'],
   ['coffee', 'Coffee tables', (t) => t.s === 'table' && /coffee/i.test(t.n)], ['outcoffee', 'Outdoor coffee and side tables', (t) => t.s === 'plastic' && /coffee|side/i.test(t.n)], ['foldtable', 'Plastic and folding tables', (t) => t.s === 'plastic'],
