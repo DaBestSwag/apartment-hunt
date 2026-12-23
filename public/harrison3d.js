@@ -77,6 +77,7 @@ export function mount(root, api) {
   /* ---------- Renderer: sharp when still, lighter while moving if this device can't keep up ---------- */
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: phone ? 'default' : 'high-performance' });
   const maxDpr = Math.min(devicePixelRatio || 1, phone ? 2 : 2), Q = { level: 1, tries: 0, slow: 0, n: 0, last: 0, now: 0, floor: phone ? 0.75 : 1 };
+  renderer.setPixelRatio(maxDpr);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.05, 120);
   cam.rotation.order = 'YXZ';
@@ -421,7 +422,7 @@ export function mount(root, api) {
     Q.now = now; Q.run = busy; if (!busy) Q.slow = Q.n = 0;
     clearTimeout(sharpT); setRes(busy ? maxDpr * Q.level : renderer.getPixelRatio());
     renderer.render(scene, cam); stats.frames++;
-    if (busy) invalidate(); else if (Q.level < 1) sharpT = setTimeout(() => { if (!raf && active) { setRes(maxDpr); renderer.render(scene, cam); } }, 160);
+    if (busy) invalidate(); else if (renderer.getPixelRatio() < maxDpr) sharpT = setTimeout(() => { if (!raf && active) { setRes(maxDpr); renderer.render(scene, cam); } }, 160);
   }
   const stats = { frames: 0 };
   function resize() {
