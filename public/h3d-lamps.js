@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 const WARM = '#ffc27a', S = 0.2, NX = 42, NZ = 134, X0 = -4.2, Z0 = -13.4, N = NX * NZ;
 /* shape: [colour (0 = the object's own), strength, reach in metres] */
-const KINDS = { lights: [0, 0.55, 2.3], sconce: [WARM, 0.8, 2.6], globe: ['#ffd694', 0.8, 2.6], lamp: [WARM, 1, 3.2], tablelamp: [WARM, 0.85, 2.6], desklamp: ['#ffe0a8', 0.75, 1.8], candles: ['#ff9f4a', 0.45, 1.2], neon: [0, 0.6, 1.9], partylight: ['party', 0.9, 3], softbox: ['#fff0d8', 1.1, 3.4], torch: ['#ff9a3c', 0.7, 2.3] };
+const KINDS = { lights: [0, 0.55, 2.3], sconce: [WARM, 0.8, 2.6], globe: ['#ffd694', 0.8, 2.6], lamp: [WARM, 1, 3.2], tablelamp: [WARM, 0.85, 2.6], desklamp: ['#ffe0a8', 0.75, 1.8], candles: ['#ff9f4a', 0.45, 1.2], neon: [0, 0.6, 1.9], partylight: ['party', 0.9, 3], softbox: ['#fff0d8', 1.1, 3.4], torch: ['#ff9a3c', 0.7, 2.3], firepit: ['fire', 1, 4.6] };
 const PARTY = ['#ff3d6a', '#ffd23d', '#4dff7a', '#35c4ff', '#b45dff'].map((c) => new THREE.Color(c));
 export const isLamp = (o) => !o.m && Object.hasOwn(KINDS, o.s);
 
@@ -14,7 +14,8 @@ export function unlit(g) {
   return out;
 }
 
-export const L = { uLamp: { value: null }, uLampOn: { value: 0 } };
+/* A fire is brighter and has a direction: the map only says what it can reach (its alpha), the drawing does the rest from uFire: the two nearest fires, x y z and strength. */
+export const L = { uLamp: { value: null }, uLampOn: { value: 0 }, uFire: { value: [new THREE.Vector4(), new THREE.Vector4()] } };
 
 export function makeLamps(solids) {
   const thin = solids.filter((s) => s.y0 < 1 && s.y1 > 1), data = new Uint8Array(N * 4), tex = new THREE.DataTexture(data, NX, NZ), all = new Map(), col = new THREE.Color(); tex.magFilter = tex.minFilter = THREE.LinearFilter; L.uLamp.value = tex;
@@ -24,7 +25,7 @@ export function makeLamps(solids) {
     return false;
   }
   function cast(o) { // [cell, red, green, blue, ...] for one lamp
-    const [tint, k, R] = KINDS[o.s], a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), W = o.w * 0.0254, fz = o.d * 0.0254 * 0.3, n = o.s === 'lights' ? Math.max(1, Math.min(10, Math.round(W / 1.3))) : 1, sum = new Map(); col.set(tint && tint !== 'party' ? tint : o.c);
+    const [tint, k, R] = KINDS[o.s], a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), W = o.w * 0.0254, fz = o.d * 0.0254 * 0.3, n = o.s === 'lights' ? Math.max(1, Math.min(10, Math.round(W / 1.3))) : 1, sum = new Map(); col.set(tint && tint !== 'party' && tint !== 'fire' ? tint : o.c);
     for (let i = 0; i < n; i++) {
       const u = n > 1 ? -W / 2 + (W * (i + 0.5)) / n : 0, x = o.x + u * c + fz * s, z = o.z - u * s + fz * c;
       for (let j = Math.max(0, Math.floor((z - R - Z0) / S)); j < Math.min(NZ, (z + R - Z0) / S); j++) for (let h = Math.max(0, Math.floor((x - R - X0) / S)); h < Math.min(NX, (x + R - X0) / S); h++) {
@@ -41,12 +42,12 @@ export function makeLamps(solids) {
     const ease = (l, to) => { if (l.v === to) return; const d = jump ? 1 : dt * 4; l.v = to > l.v ? Math.min(to, l.v + d) : Math.max(to, l.v - d); dirty = true; if (l.v !== to) busy = true; };
     for (const [id, o, on] of list) {
       seen.add(id); let l = all.get(id); if (!l) { if (!on) continue; all.set(id, (l = { v: 0, key: '' })); }
-      const key = [o.s, o.x.toFixed(2), o.z.toFixed(2), Math.round(o.r), o.w, o.d, o.c].join(); if (on && l.key !== key) { l.key = key; l.f = cast(o); dirty = true; } ease(l, on ? 1 : 0);
+      const key = [o.s, o.x.toFixed(2), o.z.toFixed(2), Math.round(o.r), o.w, o.d, o.c].join(); if (on && l.key !== key) { l.key = key; l.f = cast(o); l.fire = KINDS[o.s][0] === 'fire'; dirty = true; } ease(l, on ? 1 : 0);
     }
     for (const [id, l] of all) { if (!seen.has(id)) ease(l, 0); if (!l.v) all.delete(id); }
     if (dirty) {
-      const sum = new Float32Array(N * 3); for (const { v, f } of all.values()) for (let i = 0; i < f.length; i += 4) { const k = f[i] * 3; sum[k] += f[i + 1] * v; sum[k + 1] += f[i + 2] * v; sum[k + 2] += f[i + 3] * v; }
-      for (let k = 0; k < N; k++) for (let i = 0; i < 3; i++) data[k * 4 + i] = 255 * (1 - Math.exp(-sum[k * 3 + i])); tex.needsUpdate = true;
+      const sum = new Float32Array(N * 3), reach = new Float32Array(N); for (const { v, f, fire } of all.values()) if (fire) for (let i = 0; i < f.length; i += 4) reach[f[i]] = Math.max(reach[f[i]], v); else for (let i = 0; i < f.length; i += 4) { const k = f[i] * 3; sum[k] += f[i + 1] * v; sum[k + 1] += f[i + 2] * v; sum[k + 2] += f[i + 3] * v; }
+      for (let k = 0; k < N; k++) { for (let i = 0; i < 3; i++) data[k * 4 + i] = 255 * (1 - Math.exp(-sum[k * 3 + i])); data[k * 4 + 3] = 255 * reach[k]; } tex.needsUpdate = true;
     }
     return busy;
   }

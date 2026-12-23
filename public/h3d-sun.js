@@ -41,9 +41,10 @@ const U = { uDay: { value: null }, uDayBox: { value: new THREE.Vector4(-4.2, -13
 THREE.Material.prototype.onBeforeCompile = function (s) {
   if (!s.fragmentShader.includes('#include <lights_fragment_end>')) return;
   Object.assign(s.uniforms, U, L);
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDay; uniform vec4 uDayBox; uniform float uDayOn; uniform sampler2D uLamp; uniform float uLampOn;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDay; uniform vec4 uDayBox; uniform float uDayOn; uniform sampler2D uLamp; uniform float uLampOn; uniform vec4 uFire[2];').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   if (uDayOn > 0.0 || uLampOn > 0.0) { vec3 dn = inverseTransformDirection(normal, viewMatrix), dp = inverseTransformDirection(-vViewPosition, viewMatrix) * length(vViewPosition) + cameraPosition;
-    vec2 duv = (dp.xz + dn.xz * 0.2 - uDayBox.xy) / uDayBox.zw; reflectedLight.indirectDiffuse *= mix(1.0, texture2D(uDay, duv).r, uDayOn); reflectedLight.indirectDiffuse += diffuseColor.rgb * texture2D(uLamp, duv).rgb * uLampOn; }`);
+    vec2 duv = (dp.xz + dn.xz * 0.2 - uDayBox.xy) / uDayBox.zw; reflectedLight.indirectDiffuse *= mix(1.0, texture2D(uDay, duv).r, uDayOn); vec4 lamp = texture2D(uLamp, duv); reflectedLight.indirectDiffuse += diffuseColor.rgb * lamp.rgb * uLampOn;
+    if (uLampOn > 0.0 && lamp.a > 0.0) for (int i = 0; i < 2; i++) if (uFire[i].w > 0.0) { vec3 fd = uFire[i].xyz - dp; float fr = length(fd), fa = max(0.0, 1.0 - fr * fr / 20.0); reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 0.43, 0.13) * (lamp.a * uFire[i].w * fa * fa * (0.22 + 0.78 * max(0.0, dot(dn, fd / fr))) * min(1.6, 1.5 / (0.6 + fr))); } }`);
 };
 export const plain = (fn) => { const v = U.uDayOn.value, w = L.uLampOn.value; U.uDayOn.value = L.uLampOn.value = 0; try { return fn(); } finally { U.uDayOn.value = v; L.uLampOn.value = w; } }; // for the small object pictures
 

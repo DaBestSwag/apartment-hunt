@@ -6,9 +6,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildShape, drawersIn, mirrorGlass, footprint, tops, bedding, levels, seats, bodySize, stature, CATALOG, LOOKS, SHAPES, KIND, OUTFITS, TOPS, BOTTOMS, HATS, HAIR, HAIRS, JOINTS, wearing, putOn, INCH } from './h3d-furniture.js';
+import { buildShape, drawersIn, drawersOf, mirrorGlass, footprint, tops, bedding, levels, seats, bodySize, stature, CATALOG, LOOKS, SHAPES, KIND, OUTFITS, TOPS, BOTTOMS, HATS, HAIR, HAIRS, JOINTS, wearing, putOn, INCH } from './h3d-furniture.js';
 import { START, LOCKED } from './h3d-items.js';
 import { makeLamps, isLamp, unlit, L as LAMP } from './h3d-lamps.js';
+import { makeFire } from './h3d-fire.js';
 import { makeSmokers, OWN, holds } from './h3d-smoke.js';
 import { makeSun, moment, now as clock, dayEnds, plain } from './h3d-sun.js';
 import { parseSize, parseLen, guessShape, readSold, soldDims, soldAs } from './h3d-size.js';
@@ -38,7 +39,7 @@ function unpack(s) {
   if (o.s === 'chairstack' && o.d === 38 && o.h === 14) [o.d, o.h] = [14, 38]; // saved while the stack still lay flat
   const num = (v, a, b, d) => (Number.isFinite(v) ? clamp(v, a, b) : d), str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   return { n: str(o.n, 60) || 'Object', s: Object.hasOwn(SHAPES, o.s) ? o.s : 'box', x: num(o.x, -30, 30, 2), z: num(o.z, -30, 30, 2), y: num(o.y, 0, 200, 0), r: num(o.r, 0, 360, 0) % 360,
-    w: num(o.w, 0.5, 400, 24), d: num(o.d, 0.5, 400, 24), h: num(o.h, 0.5, 400, 24), c: /^#[0-9a-f]{6}$/i.test(o.c) ? o.c : '#b9a078', b: o.b ? 1 : 0, k: o.p ? 1 : 0, f: o.s === 'person' || o.s === 'freddy' ? Math.round(num(o.f, 0, 4, 0)) : o.f ? 1 : 0, t: num(o.t, 0, 95, 0), a: o.s === 'freddy' ? Math.round(num(o.a, 0, OUTFITS.length - 1, 0)) : '', ha: o.s === 'freddy' ? Math.round(num(o.ha, 0, HATS.length - 1, 0)) : '', ve: o.s === 'freddy' && o.ve ? 1 : '', tp: o.s === 'freddy' && TOPS[o.tp] ? +o.tp : '', bt: o.s === 'freddy' && BOTTOMS[o.bt] ? +o.bt : '', bc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.bc) ? o.bc : '', lo: o.lo ? 1 : '', dw: drawersIn(o) && Number.isInteger(o.dw) && o.dw > 0 && o.dw < 2 ** 20 ? o.dw : '', jo: holds(o) && OWN[o.jo] ? +o.jo : '', jc: holds(o) && OWN[o.jo] && /^#[0-9a-f]{6}$/i.test(o.jc) ? o.jc : '', hc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.hc) ? o.hc : '', i: photosOf(o.i).join(' '),
+    w: num(o.w, 0.5, 400, 24), d: num(o.d, 0.5, 400, 24), h: num(o.h, 0.5, 400, 24), c: /^#[0-9a-f]{6}$/i.test(o.c) ? o.c : '#b9a078', b: o.b ? 1 : 0, k: o.p ? 1 : 0, f: o.s === 'person' || o.s === 'freddy' ? Math.round(num(o.f, 0, 4, 0)) : o.f ? 1 : 0, t: num(o.t, 0, 95, 0), a: o.s === 'freddy' ? Math.round(num(o.a, 0, OUTFITS.length - 1, 0)) : '', ha: o.s === 'freddy' ? Math.round(num(o.ha, 0, HATS.length - 1, 0)) : '', ve: o.s === 'freddy' && o.ve ? 1 : '', tp: o.s === 'freddy' && TOPS[o.tp] ? +o.tp : '', bt: o.s === 'freddy' && BOTTOMS[o.bt] ? +o.bt : '', bc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.bc) ? o.bc : '', lo: o.lo ? 1 : '', dw: drawersIn(o) && Number.isInteger(o.dw) && o.dw > 0 && o.dw < 2 ** 30 ? o.dw : '', jo: holds(o) && OWN[o.jo] ? +o.jo : '', jc: holds(o) && OWN[o.jo] && /^#[0-9a-f]{6}$/i.test(o.jc) ? o.jc : '', hc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.hc) ? o.hc : '', i: photosOf(o.i).join(' '),
     dr: HOOKED.has(o.s) && Number.isInteger(o.dr) && o.dr && Math.abs(o.dr) <= 5 ? o.dr : '', du: HOOKED.has(o.s) && o.dr ? num(o.du, 0, 1, 0.4) : '',
     u: /^https:\/\//.test(o.u) ? str(o.u, 600) : '', m: /^[a-f0-9]{24}$/.test(o.m) ? o.m : '' };
 }
@@ -924,7 +925,7 @@ export function mount(root, api) {
     ctl.mouseButtons.LEFT = hand ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; ctl.touches.ONE = hand ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; held(); invalidate();
   }
   /* ---------- Lights: on unless switched off, each on its own or all at once ---------- */
-  let glowing = null; const lampIds = () => Object.keys(items).filter((id) => isLamp(items[id])), lampOn = (id) => !items[id].lo;
+  let glowing = null; const lampIds = () => Object.keys(items).filter((id) => isLamp(items[id]) && items[id].s !== 'firepit') /* a fire has its own switch */, lampOn = (id) => !items[id].lo;
   function lampButton() { const b = root.querySelector('[data-tool="lamps"]'); if (!b) return; const l = lampIds(), on = l.some(lampOn); b.classList.toggle('none', !l.length); b.disabled = !l.length; b.setAttribute('aria-pressed', on); }
   function fadeBulb(id, was) { // the bulb eases between its two looks, along with its glow
     const m = things.get(id)?.obj.children[0]; if (!m?.isMesh || !was || was.attributes.color.count !== m.geometry.attributes.color.count) return; const end = m.geometry, a = was.attributes.color.array.slice(), b = end.attributes.color.array, g = end.clone(), v = g.attributes.color; m.geometry = g;
@@ -938,6 +939,8 @@ export function mount(root, api) {
     glowing ||= makeLamps(solids); const dark = light?.on ? 1 - clamp((light.alt + 6) / 18, 0, 1) : 0; LAMP.uLampOn.value = light?.on ? 0.2 + 0.6 * dark : 0.16; // strongest after sunset, just a hint by day
     const l = []; for (const id in items) if (isLamp(items[id])) l.push([id, items[id], shown(items[id]) && !veil.has(id) && lampOn(id)]); return glowing.step(l, dt, !ready);
   }
+  let fire = null;
+  function fireStep(dt) { fire ||= makeFire({ scene, items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id) }); return fire.step(dt, cam, renderer.domElement.height, lampOn, light?.on ? 0.75 + 1.1 * (1 - clamp((light.alt + 6) / 18, 0, 1)) : 0.8); }
   /* ---------- Smoking: people next to a bong, pipe or joint ---------- */
   let smokers = null, liveT = 0, liveN = 0;
   function smokeStep(dt) {
@@ -1194,7 +1197,7 @@ export function mount(root, api) {
     if (Q.run) { const ms = now - Q.now; if (ms < 200) { Q.slow += ms; Q.n++; } if (Q.n >= 18) { const avg = Q.slow / Q.n; if (avg > 24 && maxDpr * Q.level > Q.floor) Q.level = Math.max(Q.floor / maxDpr, Q.level * 0.8); else if (avg < 18.5 && Q.level < 1 && Q.tries < 4) { Q.level = Math.min(1, Q.level * 1.25); Q.tries++; } Q.slow = Q.n = 0; } }
     Q.now = now; Q.run = busy; if (!busy) Q.slow = Q.n = 0;
     clearTimeout(sharpT); setRes(busy ? maxDpr * Q.level : liveT ? maxDpr : renderer.getPixelRatio()); clearTimeout(liveT); liveT = 0;
-    if (lampStep(dt)) busy = true; seeThrough(); fadeNames(); cam.updateMatrixWorld(); const live = ready && smokeStep(dt); if (live && !busy && ++liveN % (phone ? 10 : 4) === 0) changes++; /* mirrors keep up at an easier pace */ const wait = reflect(); renderer.render(scene, cam); drawMarks(); drawGrips(); stats.frames++;
+    if (lampStep(dt)) busy = true; seeThrough(); fadeNames(); cam.updateMatrixWorld(); const burning = ready && fireStep(dt), live = (ready && smokeStep(dt)) || burning; if (live && !busy && ++liveN % (phone ? 10 : 4) === 0) changes++; /* mirrors keep up at an easier pace */ const wait = reflect(); renderer.render(scene, cam); drawMarks(); drawGrips(); stats.frames++;
     if (!busy && !viewT) viewT = setTimeout(keepView, 300);
     if (busy) invalidate(); else if (live) liveT = setTimeout(() => { if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); }, phone ? 26 : 22); // about 30 pictures a second, never more than it needs
     else if (wait) { if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); } else if (renderer.getPixelRatio() < maxDpr) sharpT = setTimeout(() => { if (!raf && active) { setRes(maxDpr); renderer.render(scene, cam); } }, 160);
@@ -1308,14 +1311,14 @@ export function mount(root, api) {
     if (sel === id) body.querySelector('[data-act="flag"]')?.setAttribute('aria-checked', !!items[id].f);
   }
   function drawerAt(o, at) { // which drawer a click landed on, or -1
-    const n = drawersIn(o); if (!n || !at) return -1; const a = (o.r * Math.PI) / 180, u = at.x - o.x, v = at.z - o.z, x = u * Math.cos(a) - v * Math.sin(a), z = u * Math.sin(a) + v * Math.cos(a), y = at.y - baseOf(o) - o.y * INCH, H = o.h * INCH, D = (o.d * INCH) / 2; return z > D - 0.06 && y > H - 0.21 && y < H - 0.05 ? clamp(Math.floor((x / (o.w * INCH) + 0.5) * n), 0, n - 1) : -1;
+    const n = drawersIn(o); if (!n || !at) return -1; const a = (o.r * Math.PI) / 180, u = at.x - o.x, v = at.z - o.z, x = u * Math.cos(a) - v * Math.sin(a), z = u * Math.sin(a) + v * Math.cos(a), y = at.y - baseOf(o) - o.y * INCH; return drawersOf(o).findIndex((q) => z > q.z - 0.012 && z < q.z + q.d * 0.7 && Math.abs(x - q.x) < q.w / 2 + 0.006 && y > q.y - 0.004 && y < q.y + q.h + 0.004);
   }
   function slide(id, to) { // drawers glide out and back in
     const t = things.get(id), from = pulled(items[id]); change(id, { dw: to || '' }, true); const goal = pulled(items[id]);
     tween('draw' + id, 380, (k) => { const m = t.obj.children[0], o = items[id]; if (!m || !o || k >= 1) return; const g = buildShape(o.s, o.w, o.h, o.d, o.c, [o.f, from.map((v, i) => v + (goal[i] - v) * k)]); if (m.userData.own) m.geometry.dispose(); m.geometry = g; m.userData.own = true; if (!phone) renderer.shadowMap.needsUpdate = true; }, () => { const m = t.obj.children[0]; if (m?.userData.own) m.geometry.dispose(); t.key = ''; if (items[id]) sync(); });
     if (sel === id) body.querySelector('[data-act="drawers"]')?.setAttribute('aria-checked', !!to);
   }
-  function pull(h) { // a click on a drawer of the counter you have open or picked
+  function pull(h) { // a click on a drawer of the thing you have open or picked
     const o = h && items[h.id], i = o && (h.id === sel || h.id === into) ? drawerAt(o, h.at) : -1; if (i < 0) return false; slide(h.id, (o.dw || 0) ^ (1 << i)); return true;
   }
   function showEdit(dir = 1) {
@@ -1332,7 +1335,7 @@ export function mount(root, api) {
       ${o.s === 'shed' ? `<h3>Transparency</h3><label class="h3-range"><input type="range" min="0" max="95" step="5" value="${o.t || 0}" aria-label="Transparency"><output>${o.t || 0}%</output></label>` : ''}
       ${o.m || o.s === 'freddy' ? '' : `<h3>Color</h3>${colorRow('c', o.c, 'Color', o.s === 'joint' || o.s === 'joints' ? JOINTS : COLORS)}`}
       ${holds(o) ? `<h3>Holding</h3><div class="h3-turn h3-pose h3-hold">${OWN.map((q, i) => `<button type="button" class="btn" data-hold="${i}" aria-pressed="${i === +(o.jo || 0)}">${q ? q.n : 'Nothing'}</button>`).join('')}</div><div class="h3-paint${o.jo ? ' on' : ''}" data-kind="${o.jo || 0}"><div>${holdColors(o)}</div></div>` : ''}
-      ${isLamp(o) ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!o.lo}" data-act="lamp"><span>Light on</span><i></i></button>` : ''}
+      ${isLamp(o) ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!o.lo}" data-act="lamp"><span>${o.s === 'firepit' ? 'Fire lit' : 'Light on'}</span><i></i></button>` : ''}
       ${SWITCH(o) ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!!o.f}" data-act="flag"><span>${SWITCH(o)}</span><i></i></button>` : ''}
       ${drawersIn(o) ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!!o.dw}" data-act="drawers"><span>Drawers open</span><i></i></button>` : ''}
       ${roomy(o) ? `<div class="h3-turn"><button type="button" class="btn" data-act="into">${I('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>')} Look inside</button></div>` : ''}

@@ -56,12 +56,29 @@ function folded(p, w, h, d, c, at) { // one folding chair, shut, standing up
   const k = shade(c, 0.7), put = (g, col) => p.raw(at(g), col), t = d * 0.3; for (const s of [-1, 1]) { put(new THREE.BoxGeometry(0.02, h, t).translate(s * (w / 2 - 0.012), h / 2, -d / 2 + t / 2), k); put(new THREE.BoxGeometry(0.018, h * 0.8, t).translate(s * (w / 2 - 0.04), h * 0.4, d / 2 - t / 2), k); }
   put(new THREE.BoxGeometry(w - 0.09, h * 0.44, d * 0.4).translate(0, h * 0.42, 0), c); put(new THREE.BoxGeometry(w - 0.03, h * 0.19, d * 0.4).translate(0, h * 0.89, -d * 0.1), c); put(new THREE.BoxGeometry(w - 0.05, 0.018, t).translate(0, h * 0.08, 0), k);
 }
-const fronts = (p, w, h, d, y0, cols, rows, c, knob = METAL) => { // drawer / door fronts on the front face
-  const g = 0.012, cw = (w - g * (cols + 1)) / cols, rh = (h - g * (rows + 1)) / rows;
-  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-    const x = -w / 2 + g + cw / 2 + i * (cw + g), y = y0 + g + j * (rh + g);
-    p.box(x, y, d / 2 + 0.006, cw, rh, 0.012, c); p.box(x, y + rh * 0.72, d / 2 + 0.02, Math.min(0.12, cw * 0.3), 0.012, 0.018, knob);
-  }
+/* Where the drawers of a piece sit: [width, height, depth, bottom, columns, rows, centre x, centre z] of its block of drawer fronts, in metres. */
+const near1 = (v) => Math.max(1, Math.round(v));
+const BLOCK = {
+  dresser: (w, h, d) => [w - 0.02, h - 0.1, d - 0.03, 0.07, near1(w / 0.75), near1(h / 0.24), 0, 0],
+  nightstand: (w, h, d) => [w, h * 0.68, d - 0.03, h * 0.3, 1, 2, 0, 0],
+  console: (w, h, d) => { const y = h * 0.56, lo = y * 0.3; return [w, y - lo - 0.01, d - 0.03, lo, Math.max(2, Math.round(w / 0.5)), 1, 0, 0]; },
+  desk: (w, h, d) => { const dw = Math.min(0.42, w * 0.32); return [dw, h - 0.09, d * 0.88, 0.05, 1, 3, w / 2 - dw / 2 - 0.02, 0]; },
+  deskset: (w, h, d) => { const dd = Math.min(0.75, d * 0.6), b = BLOCK.desk(w, Math.min(h, 0.74), dd); b[7] = -d / 2 + dd / 2; return b; },
+  counter: (w, h, d) => [w, 0.154, d - 0.044, h - 0.212, near1(w / 0.42), 1, 0, 0],
+};
+BLOCK.sinkcounter = BLOCK.counter;
+const slots = ([w, h, d, y0, cols, rows, cx, cz]) => { const g = 0.012, cw = (w - g * (cols + 1)) / cols, rh = (h - g * (rows + 1)) / rows; return Array.from({ length: cols * rows }, (_, n) => { const i = Math.floor(n / rows), j = n % rows; return { x: cx - w / 2 + g + cw / 2 + i * (cw + g), y: y0 + g + j * (rh + g), z: cz + d / 2, w: cw, h: rh, d, j }; }); };
+export const drawersOf = (o) => (Object.hasOwn(BLOCK, o.s) && !o.m ? slots(BLOCK[o.s](o.w * INCH, o.h * INCH, o.d * INCH)).slice(0, 30) : []); // up to 30 can open
+export const drawersIn = (o) => drawersOf(o).length;
+const outOf = (how) => (Array.isArray(how) ? how[1] : []);
+/* An open drawer, pulled out by L: the gap it leaves, its floor, sides and back. */
+function tray(p, x, y, z, w, h, L, c) { const k = tint(c, 0.18), m = z + L / 2; p.box(x, y + 0.004, z, w - 0.014, h - 0.01, 0.003, '#1f1a16'); p.box(x, y + 0.008, m, w - 0.024, 0.01, L, k); for (const s of [-1, 1]) p.box(x + s * (w / 2 - 0.018), y + 0.008, m, 0.012, h * 0.77, L, k); p.box(x, y + 0.008, z + L - 0.005, w - 0.024, h * 0.77, 0.01, k); }
+/* Drawer fronts on the front face; D: how far each one is out, 0 to 1. With drawers open below it, one comes out less, so you can see into them all. */
+const fronts = (p, block, c, D = [], knob = METAL) => {
+  const l = slots(block), rows = block[5]; l.forEach(({ x, y, z, w, h, d, j }, n) => {
+    let under = 0; for (let i = 1; i <= j; i++) under += D[n - i] || 0; const L = (D[n] || 0) * d * 0.62 * (1 - (0.7 * under) / Math.max(1, rows - 1));
+    if (L > 0.004) tray(p, x, y, z, w, h, L, c); p.box(x, y, z + 0.006 + L, w, h, 0.012, c); p.box(x, y + h * 0.72, z + 0.02 + L, Math.min(0.12, w * 0.3), 0.012, 0.018, knob);
+  });
 };
 
 /* Where things can stand in or on a piece: [height, room above it, inside?] in inches, lowest first. The drawings below use the same numbers. */
@@ -109,7 +126,6 @@ function opened(p, s, w, h, d, c, y0, y1, cols, a) {
 }
 
 /* Under the sink, an estimate: the drain with its trap going into the wall, and a shut-off valve with a braided hose for hot and for cold. x: under the drain, top: underside of the drawers, back: the cabinet's back. */
-export const drawersIn = (o) => (o.s === 'counter' || o.s === 'sinkcounter') && !o.m ? Math.max(1, Math.round((o.w * INCH) / 0.42)) : 0; // the row of drawers under a counter
 function pipes(p, x, top, back) {
   const pvc = '#eceae4', nut = '#d3d0c8', z = 0.02, R = 0.045, y = top - 0.15, tube = (l, r, k) => p.raw(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(l.map((q) => new THREE.Vector3(...q)), false, 'catmullrom', 0.5), 28, r, 10), k);
   const bend = Array.from({ length: 7 }, (_, i) => { const a = (i * Math.PI) / 6; return [x, y - Math.sin(a) * R, z - R + Math.cos(a) * R]; }); // the U that holds water
@@ -223,19 +239,19 @@ export const SHAPES = {
     for (const s of [-1, 1]) { const x = s * (w / 2 - Math.min(0.2, w * 0.12)), z = d / 2 - 0.09; for (const q of [-1, 1]) { rod([x + s * 0.05, 0.012, q * z], [x, top, q * z]); p.cyl(x + s * 0.05, 0, q * z, 0.017, 0.022, '#26272a', 0.017, 12); rod([x + s * 0.012, top * 0.72, q * z], [x - s * Math.min(0.24, w * 0.18), top, q * z * 0.5], 0.008); } rod([x + s * 0.043, top * 0.16, -z], [x + s * 0.043, top * 0.16, z]); rod([x + s * 0.012, top * 0.76, -z], [x + s * 0.012, top * 0.76, z]); }
   },
   island(p, w, h, d, c) { p.legs(w, d, h - 0.05, 0.07, shade(c, 0.85), 0.02); p.box(0, h - 0.05, 0, w, 0.05, d, c); for (const y of [0.18, h * 0.5]) p.box(0, y, 0, w * 0.92, 0.025, d * 0.88, shade(c, 0.9)); },
-  desk(p, w, h, d, c) { const dw = Math.min(0.42, w * 0.32); p.box(0, h - 0.035, 0, w, 0.035, d, c); p.box(-w / 2 + 0.03, 0, 0, 0.03, h - 0.03, d * 0.9, shade(c, 0.8)); p.box(w / 2 - dw / 2 - 0.02, 0.05, 0, dw, h - 0.09, d * 0.88, shade(c, 0.88)); fronts({ box: (x, y, z, ...r) => p.box(x + w / 2 - dw / 2 - 0.02, y, z, ...r) }, dw, h - 0.09, d * 0.88, 0.05, 1, 3, c); },
+  desk(p, w, h, d, c, how) { const dw = Math.min(0.42, w * 0.32); p.box(0, h - 0.035, 0, w, 0.035, d, c); p.box(-w / 2 + 0.03, 0, 0, 0.03, h - 0.03, d * 0.9, shade(c, 0.8)); p.box(w / 2 - dw / 2 - 0.02, 0.05, 0, dw, h - 0.09, d * 0.88, shade(c, 0.88)); fronts(p, BLOCK.desk(w, h, d), c, outOf(how)); },
   ldesk(p, w, h, d, c, flip) { // main top along the back, a wing down one side
     const s = flip ? -1 : 1, t = Math.min(0.6, d * 0.5, w * 0.45), top = shade(c, 0.8);
     p.box(0, h - 0.035, -d / 2 + t / 2, w, 0.035, t, c); p.box(-s * (w / 2 - t / 2), h - 0.035, t / 2, t, 0.035, d - t, c);
     p.box(s * (w / 2 - 0.03), 0, -d / 2 + t / 2, 0.03, h - 0.035, t * 0.9, top); p.box(-s * (w / 2 - 0.03), 0, -d / 2 + t / 2, 0.03, h - 0.035, t * 0.9, top); p.box(-s * (w / 2 - t / 2), 0, d / 2 - 0.03, t * 0.9, h - 0.035, 0.03, top);
   },
-  deskset(p, w, h, d, c) { // a desk with a chair facing it
+  deskset(p, w, h, d, c, how) { // a desk with a chair facing it
     const off = (x0, z0, k) => { const q = {}; for (const f of ['box', 'soft', 'cyl', 'ball']) q[f] = (x, y, z, ...a) => p[f](x0 + x * k, y, z0 + z * k, ...a); return q; };
-    const dd = Math.min(0.75, d * 0.6), cd = Math.min(0.62, d * 0.55); SHAPES.desk(off(0, -d / 2 + dd / 2, 1), w, Math.min(h, 0.74), dd, c); SHAPES.office(off(-w * 0.1, d / 2 - cd / 2, -1), Math.min(0.62, w * 0.5), h, cd, '#33363c');
+    const dd = Math.min(0.75, d * 0.6), cd = Math.min(0.62, d * 0.55); SHAPES.desk(off(0, -d / 2 + dd / 2, 1), w, Math.min(h, 0.74), dd, c, how); SHAPES.office(off(-w * 0.1, d / 2 - cd / 2, -1), Math.min(0.62, w * 0.5), h, cd, '#33363c');
   },
   standing(p, w, h, d, c) { for (const s of [-1, 1]) { p.box(s * w * 0.36, 0, 0, 0.07, 0.03, d * 0.9, DARK); p.box(s * w * 0.36, 0.03, 0, 0.07, h - 0.06, 0.08, DARK); } p.box(0, h - 0.09, 0, w * 0.72, 0.04, 0.05, DARK); p.soft(0, h - 0.035, 0, w, 0.035, d, c, 0.01); },
-  dresser(p, w, h, d, c) { p.legs(w, d, 0.07, 0.05, shade(c, 0.6)); p.box(0, 0.06, 0, w, h - 0.06, d - 0.03, shade(c, 0.88)); p.box(0, h - 0.02, 0, w + 0.01, 0.022, d, c); fronts(p, w - 0.02, h - 0.1, d - 0.03, 0.07, Math.max(1, Math.round(w / 0.75)), Math.max(1, Math.round(h / 0.24)), c); },
-  nightstand(p, w, h, d, c) { p.legs(w, d, h * 0.3, 0.035, shade(c, 0.7)); p.box(0, h * 0.28, 0, w, h * 0.72, d - 0.03, shade(c, 0.88)); fronts(p, w, h * 0.68, d - 0.03, h * 0.3, 1, 2, c); },
+  dresser(p, w, h, d, c, how) { p.legs(w, d, 0.07, 0.05, shade(c, 0.6)); p.box(0, 0.06, 0, w, h - 0.06, d - 0.03, shade(c, 0.88)); p.box(0, h - 0.02, 0, w + 0.01, 0.022, d, c); fronts(p, BLOCK.dresser(w, h, d), c, outOf(how)); },
+  nightstand(p, w, h, d, c, how) { p.legs(w, d, h * 0.3, 0.035, shade(c, 0.7)); p.box(0, h * 0.28, 0, w, h * 0.72, d - 0.03, shade(c, 0.88)); fronts(p, BLOCK.nightstand(w, h, d), c, outOf(how)); },
   wardrobe(p, w, h, d, c, a = 0) { if (a) { p.box(0, 0, -0.02, w * 0.96, 0.03, d - 0.08, shade(c, 0.6)); opened(p, 'wardrobe', w, h, d, c, 0.03, h, Math.max(1, Math.round(w / 0.5)), a); return; } p.box(0, 0, 0, w, h, d - 0.03, shade(c, 0.88)); const n = Math.max(1, Math.round(w / 0.5)); for (let i = 0; i < n; i++) { const cw = w / n, x = -w / 2 + cw * (i + 0.5); p.box(x, 0.05, d / 2 - 0.012, cw - 0.012, h - 0.07, 0.02, c); p.box(x + (i % 2 ? -1 : 1) * cw * 0.38, h * 0.42, d / 2 + 0.004, 0.014, Math.min(0.2, h * 0.2), 0.016, METAL); } },
   shelf(p, w, h, d, c) {
     const n = nShelf(h), t = SHELF_T;
@@ -287,7 +303,7 @@ export const SHAPES = {
     if (a) { p.box(0, 0.04, -0.01, w, lo - 0.04, d - 0.05, c); p.box(0, hi, -0.01, w, t - 0.01 - hi, d - 0.05, c); for (const s of [-1, 1]) p.box(s * (w / 2 - 0.025), lo, -0.01, 0.05, hi - lo, d - 0.05, c); p.box(0, lo, -d / 2 + 0.03, w - 0.1, hi - lo, 0.03, '#3b3b40'); for (const [y] of RACKS) { for (let i = 0; i < 11; i++) p.box(0, y - 0.006, -d / 2 + 0.07 + (i * (d - 0.15)) / 10, w - 0.1, 0.006, 0.005, '#b9bec4'); for (const s of [-1, 1]) p.box(s * (w / 2 - 0.06), y - 0.008, -0.01, 0.006, 0.006, d - 0.12, '#b9bec4'); } }
     else p.box(0, 0.04, -0.01, w, t - 0.05, d - 0.05, c); p.box(0, t - 0.015, 0, w, 0.02, d, '#151517'); part(0, 0, 0, w * 0.94, t * 0.5, 0.03, shade(c, 1.4)); part(0, t * 0.08, 0.017, w * 0.66, t * 0.27, 0.004, '#08080a'); part(0, t * 0.46, 0.035, w * 0.82, 0.02, 0.025, METAL); for (const x of [-0.24, 0.24]) for (const z of [-0.2, 0.22]) p.cyl(x * w, t, z * d, 0.085, 0.02, '#2d2d31'); for (let i = 0; i < 5; i++) p.box((i - 2) * w * 0.17, t * 0.89, d / 2, 0.035, 0.035, 0.03, METAL); if (b) p.box(0, t, -d / 2 + 0.03, w, b, 0.05, c); },
   counter(p, w, h, d, c, how = 0) { // how: how far the doors are open, or [doors, [each drawer]]
-    const [a, D] = Array.isArray(how) ? how : [how, []]; p.box(0, 0, -0.03, w, 0.1, d - 0.1, shade(c, 0.5)); if (a) { opened(p, 'counter', w, h, d - 0.04, c, 0.1, h - 0.21, Math.max(1, Math.round(w / 0.42)), a); p.box(0, h - 0.21, -0.01, w, 0.17, d - 0.04, shade(c, 0.9)); } else p.box(0, 0.1, -0.01, w, h - 0.14, d - 0.04, shade(c, 0.9)); const n = Math.max(1, Math.round(w / 0.42)), cw = w / n; for (let i = 0; i < n; i++) { const x = -w / 2 + cw * (i + 0.5); const L = (D[i] || 0) * d * 0.6; p.box(x, h - 0.2, d / 2 - 0.028 + L, cw - 0.016, 0.13, 0.016, c); if (L > 0.004) { const z = d / 2 - 0.036 + L / 2, k = tint(c, 0.18); p.box(x, h - 0.196, d / 2 - 0.029, cw - 0.03, 0.12, 0.003, '#1f1a16'); p.box(x, h - 0.192, z, cw - 0.04, 0.01, L, k); for (const s of [-1, 1]) p.box(x + s * (cw / 2 - 0.026), h - 0.192, z, 0.012, 0.1, L, k); p.box(x, h - 0.192, d / 2 - 0.04 + L, cw - 0.04, 0.1, 0.01, k); } if (a) continue; p.box(x, 0.13, d / 2 - 0.028, cw - 0.016, h - 0.36, 0.016, c); p.box(x, 0.19, d / 2 - 0.018, cw - 0.12, h - 0.48, 0.008, tint(c, 0.12)); } p.box(0, h - 0.04, 0, w, 0.04, d, '#33343a'); },
+    const [a, D] = Array.isArray(how) ? how : [how, []]; p.box(0, 0, -0.03, w, 0.1, d - 0.1, shade(c, 0.5)); if (a) { opened(p, 'counter', w, h, d - 0.04, c, 0.1, h - 0.21, Math.max(1, Math.round(w / 0.42)), a); p.box(0, h - 0.21, -0.01, w, 0.17, d - 0.04, shade(c, 0.9)); } else p.box(0, 0.1, -0.01, w, h - 0.14, d - 0.04, shade(c, 0.9)); const n = Math.max(1, Math.round(w / 0.42)), cw = w / n; for (let i = 0; i < n; i++) { const x = -w / 2 + cw * (i + 0.5); const L = (D[i] || 0) * d * 0.6; p.box(x, h - 0.2, d / 2 - 0.028 + L, cw - 0.016, 0.13, 0.016, c); if (L > 0.004) tray(p, x, h - 0.2, d / 2 - 0.03, cw - 0.016, 0.13, L, c); if (a) continue; p.box(x, 0.13, d / 2 - 0.028, cw - 0.016, h - 0.36, 0.016, c); p.box(x, 0.19, d / 2 - 0.018, cw - 0.12, h - 0.48, 0.008, tint(c, 0.12)); } p.box(0, h - 0.04, 0, w, 0.04, d, '#33343a'); },
   sinkcounter(p, w, h, d, c, a = 0) { SHAPES.counter(p, w, h, d, c, a); if (Array.isArray(a) ? a[0] : a) pipes(p, w * 0.12, h - 0.21, -d / 2 + 0.014); p.box(w * 0.12, h, 0.02, 0.54, 0.006, 0.4, '#b9bec4'); p.box(w * 0.12, h + 0.006, 0.02, 0.46, 0.003, 0.32, '#777c83'); p.cyl(w * 0.12, h, -0.2, 0.014, 0.2, '#c4c8cd', 0.014, 8); p.box(w * 0.12, h + 0.19, -0.13, 0.024, 0.02, 0.16, '#c4c8cd'); },
   upper(p, w, h, d, c, a = 0) { if (a) { opened(p, 'upper', w, h, d, c, 0, h, Math.max(1, Math.round(w / 0.45)), a); return; } p.box(0, 0, -0.01, w, h, d - 0.02, shade(c, 0.88)); const n = Math.max(1, Math.round(w / 0.45)), cw = w / n; for (let i = 0; i < n; i++) { const x = -w / 2 + cw * (i + 0.5); p.box(x, 0.01, d / 2 - 0.01, cw - 0.014, h - 0.02, 0.018, c); p.box(x, 0.07, d / 2, cw - 0.13, h - 0.14, 0.008, tint(c, 0.12)); } },
   /* kitchen */
@@ -325,8 +341,8 @@ export const SHAPES = {
     const at = (x0, z0) => { const q = {}; for (const f of ['box', 'cyl']) q[f] = (x, y, z, ...a) => p[f](x0 + x, y, z0 + z, ...a); return q; };
     SHAPES.pot(at(-w * 0.27, -d * 0.06), w * 0.46, h, d * 0.88, c); SHAPES.pot(at(w * 0.27, -d * 0.24), w * 0.42, h * 0.66, d * 0.52, tint(c, 0.15)); SHAPES.pan(at(w * 0.25, d * 0.27), w * 0.5, h * 0.24, d * 0.46, '#2c2d30');
   },
-  console(p, w, h, d, c) { // TV console: an open shelf for boxes and speakers over a row of drawers, on short legs
-    const [y0, y1] = consoleShelf(h), n = Math.max(2, Math.round(w / 0.5)), t = 0.022; p.legs(w - 0.06, d - 0.06, y0 * 0.32, 0.035, shade(c, 0.6)); const lo = y0 * 0.3; p.box(0, lo, 0, w, y0 - lo, d - 0.03, shade(c, 0.88)); fronts(p, w, y0 - lo - 0.01, d - 0.03, lo, n, 1, c);
+  console(p, w, h, d, c, how) { // TV console: an open shelf for boxes and speakers over a row of drawers, on short legs
+    const [y0, y1] = consoleShelf(h), t = 0.022; p.legs(w - 0.06, d - 0.06, y0 * 0.32, 0.035, shade(c, 0.6)); const lo = y0 * 0.3; p.box(0, lo, 0, w, y0 - lo, d - 0.03, shade(c, 0.88)); fronts(p, BLOCK.console(w, h, d), c, outOf(how));
     p.box(0, y0 - 0.004, 0, w, 0.006, d - 0.01, tint(c, 0.08)); for (const s of [-1, 1]) p.box(s * (w / 2 - t / 2), y0, 0, t, y1 - y0, d - 0.01, c); p.box(0, y0, -d / 2 + 0.01, w - 2 * t, y1 - y0, 0.012, shade(c, 0.7)); p.box(0, y1, 0, w + 0.004, h - y1, d, c);
   },
   utensils(p, w, h, d, c) { // a rail on the wall with spatulas, a ladle, a whisk and spoons hanging off it
@@ -518,7 +534,13 @@ export const SHAPES = {
     p.soft(0, shelf, -d * 0.03, bw, h - shelf, d * 0.8, c, 0.1); p.box(0, shelf + (h - shelf) * 0.42, d * 0.41, bw * 0.8, 0.022, 0.035, METAL);
     for (const x of [-1, 1]) p.box(x * (bw / 2 + (w - bw) / 4), shelf - 0.04, 0, (w - bw) / 2, 0.03, d * 0.8, METAL);
   },
-  firepit(p, w, h, d, c) { const r = Math.min(w, d) / 2; p.cyl(0, 0, 0, r * 0.8, h * 0.8, c, r, 20); p.cyl(0, h * 0.78, 0, r * 0.86, 0.02, '#1a1512', r * 0.86, 20); for (let i = 0; i < 3; i++) p.box(0.05 * (i - 1), h * 0.8, 0.04 * (i - 1), r * 1.1 - i * 0.1, 0.06, 0.07, '#5c4028'); p.ball(0, h * 0.98, 0, r * 0.25, '#ff8a2a', 1.3); },
+  firepit(p, w, h, d, c) { // a cast bowl with a rolled rim, a bed of ash and embers, logs leaned together; the flames are drawn by h3d-fire.js
+    const r = Math.min(w, d) / 2, q = (a, b) => new THREE.Vector2(a * r, b * h), hot = (k, m) => new THREE.Color(k).multiplyScalar(m); let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    p.raw(new THREE.LatheGeometry([q(0, 0.05), q(0.6, 0.05), q(0.68, 0.09), q(0.84, 0.42), q(0.94, 0.8), q(1, 0.86), q(1, 0.96), q(0.97, 1), q(0.88, 1), q(0.85, 0.96), q(0.83, 0.72)], 48), c); p.cyl(0, 0, 0, r * 0.52, h * 0.06, shade(c, 0.6), r * 0.52, 32); p.cyl(0, h * 0.7, 0, r * 0.83, h * 0.05, '#2b2623', r * 0.83, 40);
+    for (let i = 0; i < 54; i++) { const a = rnd() * 6.283, u = Math.sqrt(rnd()) * 0.74 * r, z = r * (0.05 + rnd() * 0.06), near = u < r * 0.5, k = near && i % 3 ? hot(['#ff4a14', '#ff6a1e', '#e03a10'][i % 3], 1.5) : ['#4a443f', '#6b645d', '#1d1917'][i % 3]; p.raw(new THREE.DodecahedronGeometry(z, 0).scale(1, 0.6, 1).rotateY(a * 3).translate(Math.cos(a) * u, h * 0.755, Math.sin(a) * u), k); }
+    const log = (a, u0, y0, u1, y1, t, b = a) => { const A = new THREE.Vector3(Math.cos(a) * u0, y0, Math.sin(a) * u0), B = new THREE.Vector3(Math.cos(b) * u1, y1, Math.sin(b) * u1), D = B.clone().sub(A), l = D.length(), Q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), D.normalize()), put = (g, y, k) => p.raw(g.translate(0, y, 0).applyQuaternion(Q).translate(A.x, A.y, A.z), k); put(new THREE.CylinderGeometry(t * 0.93, t, l, 9), l / 2, '#5b402c'); put(new THREE.CylinderGeometry(t * 0.96, t * 1.03, l * 0.4, 9), l * 0.8, '#231b17'); put(new THREE.CylinderGeometry(t * 0.86, t * 0.86, 0.004, 9), -0.001, '#c79c66'); put(new THREE.CylinderGeometry(t * 0.99, t * 0.99, l * 0.05, 9), l * 0.56, hot('#ff5a1c', 1.4)); };
+    const y = h * 0.76, t = r * 0.085; for (const m of [-1, 1]) log(Math.PI * 0.08, r * 0.62 * m, y + t, -r * 0.5 * m, y + t * 1.1, t, Math.PI * (m > 0 ? 0.24 : -0.1)); for (let i = 0; i < 5; i++) { const a = (i * 6.283) / 5 + 0.5; log(a, r * 0.6, y + t * 0.6, r * 0.05, y + r * 0.62, t * (0.8 + 0.12 * (i % 3)), a + 0.6); }
+  },
   lounge(p, w, h, d, c) { p.legs(w, d, h * 0.35, 0.05, WOOD); p.box(0, h * 0.32, 0, w, 0.04, d, WOOD); p.soft(0, h * 0.36, d * 0.12, w * 0.92, 0.09, d * 0.74, c, 0.04); p.soft(0, h * 0.4, -d * 0.4, w * 0.92, h * 0.6, 0.12, c, 0.05); for (const s of [-1, 1]) p.box(s * (w / 2 - 0.03), h * 0.36, 0, 0.05, h * 0.3, d * 0.8, WOOD); },
   hammock(p, w, h, d, c) { // just the fabric, tied to the walls with cords at both ends
     const low = Math.min(0.42, h * 0.4), top = h - 0.03, at = (u) => low + (top - low) * u * u, E = 0.74, n = 30, half = w / 2, wide = (u) => d * (0.96 - 0.62 * (u / E) ** 2), cord = (a, b) => { const v = new THREE.Vector3().subVectors(b, a), g = new THREE.CylinderGeometry(0.005, 0.005, v.length(), 5); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.clone().normalize())); p.raw(g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), '#e9e0cc'); };
