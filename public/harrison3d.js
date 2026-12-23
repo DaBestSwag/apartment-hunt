@@ -472,7 +472,8 @@ export function mount(root, api) {
   function outline() {
     checkDoors(); swingDoors();
     [...group].forEach((id, i) => { const o = items[id], b = (boxes[i] ||= scene.add(new THREE.LineSegments(box.geometry, box.material.clone())) && scene.children.at(-1)); b.renderOrder = 10; b.visible = true; b.position.set(o.x, baseOf(o) + o.y * INCH, o.z); b.rotation.y = (o.r * Math.PI) / 180; b.scale.set(o.w * INCH + 0.02, o.h * INCH + 0.02, o.d * INCH + 0.02); b.material.color.set('#0a84ff'); }); boxes.slice(group.size).forEach((b) => { b.visible = false; });
-    const o = sel && items[sel]; box.visible = !!o; if (!o) { invalidate(); return; }
+    const all = group.size > 1 && (grip?.whole || bigBox()); if (all) { box.visible = true; box.material.opacity = 0.45; box.position.set(all.x, baseOf(all) + all.y * INCH, all.z); box.rotation.y = (all.r * Math.PI) / 180; box.scale.set(all.w * INCH + 0.05, all.h * INCH + 0.05, all.d * INCH + 0.05); box.material.color.set('#0a84ff'); invalidate(); return; }
+    box.material.opacity = 1; const o = sel && items[sel]; box.visible = !!o; if (!o) { invalidate(); return; }
     const hit = clash(sel), door = hit ? '' : doorNote(sel);
     box.position.set(o.x, baseOf(o) + yOf(o) * INCH, o.z); box.rotation.y = (o.r * Math.PI) / 180; box.scale.set(o.w * INCH + 0.02, hOf(o) * INCH + 0.02, o.d * INCH + 0.02); box.material.color.set(hit || door ? '#ff9f0a' : '#0a84ff');
     const s = body.querySelector('.h3-fit'); if (s) { s.textContent = hit ? `Overlaps ${hit}` : door || 'Fits here'; s.classList.toggle('bad', !!(hit || door)); }
@@ -677,8 +678,16 @@ export function mount(root, api) {
   const lasso = $('.h3-lasso'), grips = $('.h3-grips'), gripEls = [...grips.children], [tallEl, liftEl, spinEl] = gripEls.slice(4), spun = (o, x, z) => { const a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return [o.x + x * c + z * s, o.z - x * s + z * c]; };
   const onScreen = (x, y, z) => { va.set(x, y, z).applyMatrix4(cam.matrixWorldInverse); if (va.z > -0.08) return null; return px(va.applyMatrix4(cam.projectionMatrix)); };
   const gripY = (o) => { const y = baseOf(o) + yOf(o) * INCH; return clamp(y + hOf(o) * INCH, y, Math.max(y, cam.position.y - 0.3)); }; // on the top of the box, where the outline is easiest to see
+  /* Several selected objects turn as one: a box around them all, with one turn handle. */
+  function bigBox() {
+    const l = [...group].map((id) => items[id]).filter(Boolean); if (l.length < 2) return null; const r = l[0].r, a = (r * Math.PI) / 180, c = Math.cos(a), n = Math.sin(a), b = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity], add = (i, v) => { b[i] = Math.min(b[i], v); b[i + 1] = Math.max(b[i + 1], v); };
+    for (const o of l) { for (const [x, z] of corners(o, 0)) { add(0, x * c - z * n); add(2, x * n + z * c); } const y = baseOf(o) + yOf(o) * INCH; add(4, y); add(4, y + hOf(o) * INCH); }
+    const u = (b[0] + b[1]) / 2, v = (b[2] + b[3]) / 2, g = { s: 'box', x: u * c + v * n, z: v * c - u * n, r, w: (b[1] - b[0]) / INCH, d: (b[3] - b[2]) / INCH, h: (b[5] - b[4]) / INCH }; g.y = (b[4] - baseOf(g)) / INCH; return g;
+  }
+  const wholeSet = () => new Map([...group, ...ridersOf([...group]).keys()].filter((id) => items[id]).map((id) => [id, { ...items[id] }]));
+  function turnSet(set, g, deg) { const a = (deg * Math.PI) / 180, c = Math.cos(a), n = Math.sin(a); for (const [id, q] of set) { const x = q.x - g.x, z = q.z - g.z; if (items[id]) { Object.assign(items[id], { x: g.x + x * c + z * n, z: g.z - x * n + z * c, r: (((q.r + deg) % 360) + 360) % 360 }); place(id); } } }
   function drawGrips() {
-    const o = sel && items[sel], on = !!o && !LOCKED.has(sel) && !ruler && !pref.hand && !drag && !carry; grips.classList.toggle('on', on); if (!on) return;
+    const all = group.size > 1 && (grip?.whole || bigBox()); grips.classList.toggle('all', !!all); const o = all || (sel && items[sel]), on = !!o && !LOCKED.has(sel) && !ruler && !pref.hand && !drag && !carry; grips.classList.toggle('on', on); if (!on) return;
     const y = grip ? grip.y : gripY(o), w = (o.w * INCH) / 2, d = (o.d * INCH) / 2, m = onScreen(o.x, y, o.z), at = gripEls.slice(0, 4).map((g) => { const [x, z] = spun(o, g.dataset.x * w, g.dataset.z * d); return onScreen(x, y, z); });
     const big = m && at.every(Boolean) ? Math.max(...at.map((p) => Math.hypot(p[0] - m[0], p[1] - m[1]))) : 99, out = clamp(46 - big, 7, 30); // sit just outside the box, further out on a small object so its middle stays free to drag
     gripEls.slice(0, 4).forEach((g, i) => {
@@ -696,6 +705,10 @@ export function mount(root, api) {
   let spinEnd = null; // the last bit of a turn, easing onto its angle
   function endSpin() { if (!spinEnd) return; const f = spinEnd; spinEnd = null; tweens.delete('spin'); f(); }
   grips.addEventListener('pointerdown', (e) => {
+    if (group.size > 1) {
+      const el = e.target.closest('.h3-spin'), g = el && !grip && !e.button && bigBox(); if (!g) return; e.preventDefault(); e.stopPropagation(); endSpin(); aim(e); const y = gripY(g), p = onPlane(y); if (!p) return; tweens.delete('cam'); goal = null; group.forEach((id) => { tweens.delete('face' + id); place(id); });
+      grip = { whole: g, r0: g.r, set: wholeSet(), pid: e.pointerId, el, y, on: false, px: e.clientX, py: e.clientY, turn: g.r - (Math.atan2(p.x - g.x, p.z - g.z) * 180) / Math.PI }; el.setPointerCapture(e.pointerId); el.classList.add('go'); spinEl.firstElementChild.textContent = ''; invalidate(); return;
+    }
     const el = e.target.closest('.h3-grip'), o = sel && items[sel]; if (!el || !o || grip || e.button) return; e.preventDefault(); e.stopPropagation(); endSpin(); tweens.delete('face' + sel); place(sel);
     aim(e); if (el === liftEl || el === tallEl) { // up and down: follow the pointer on an upright sheet through the object, facing the camera
       const n = new THREE.Vector3(cam.position.x - o.x, 0, cam.position.z - o.z).normalize(), sheet = new THREE.Plane().setFromNormalAndCoplanarPoint(n, new THREE.Vector3(o.x, 0, o.z)), at = ray.ray.intersectPlane(sheet, new THREE.Vector3()); if (!at) return; tweens.delete('cam'); goal = null;
@@ -707,6 +720,10 @@ export function mount(root, api) {
   });
   grips.addEventListener('pointermove', (e) => {
     if (!grip || e.pointerId !== grip.pid) return; if (!grip.on && Math.hypot(e.clientX - grip.px, e.clientY - grip.py) < (e.pointerType === 'mouse' ? 2 : 6)) return; grip.on = true;
+    if (grip.whole) {
+      const g = grip.whole; aim(e); const p = onPlane(grip.y); if (!p || p.distanceTo(cam.position) > 60) return; const raw = (Math.atan2(p.x - g.x, p.z - g.z) * 180) / Math.PI + grip.turn, n = near45(raw), off = raw - n; grip.free = e.shiftKey;
+      g.r = e.shiftKey ? Math.round(raw) : n + Math.sign(off) * Math.max(0, (Math.abs(off) - 7) * (22.5 / 15.5)); spinEl.firstElementChild.textContent = wrap(e.shiftKey ? raw : n) + '°'; turnSet(grip.set, g, g.r - grip.r0); if (!phone) renderer.shadowMap.needsUpdate = true; outline(); return;
+    }
     if (grip.sheet) {
       const o = items[grip.id], t = things.get(grip.id); aim(e); const at = ray.ray.intersectPlane(grip.sheet, new THREE.Vector3()); if (!o || !t || !at) return; const was = grip.was, by = (at.y - grip.y0) / INCH;
       if (grip.el === tallEl) { o.h = clamp(Math.round((was.h + by) * 2) / 2, 0.5, 400); t.obj.scale.set(1, o.h / was.h, 1); const d = o.h - was.h; for (const [k, q] of grip.load) if (q.y >= was.y + was.h - 0.6) { items[k].y = q.y + d; place(k); } }
@@ -728,7 +745,12 @@ export function mount(root, api) {
     if (!phone) renderer.shadowMap.needsUpdate = true; mirror(grip.id, grip.mates); outline(); fields();
   });
   const letGo = (e) => {
-    if (!grip || e.pointerId !== grip.pid) return; const g = grip, o = items[g.id], t = things.get(g.id); grip = null; g.el.classList.remove('go'); if (!o || !t) return;
+    if (!grip || e.pointerId !== grip.pid) return;
+    if (grip.whole) {
+      const g = grip, w = g.whole; grip = null; g.el.classList.remove('go'); if (!g.on || e.type === 'pointercancel') { turnSet(g.set, w, 0); outline(); return; }
+      const a = w.r, b = g.free ? Math.round(a) : near45(a); spinEnd = () => { turnSet(g.set, w, b - g.r0); sync(); outline(); redrawShadow(); for (const id of g.set.keys()) if (items[id]) later(id); flush(); };
+      tween('spin', 160, (k) => { turnSet(g.set, w, a + (b - a) * k - g.r0); outline(); }, endSpin); return;
+    } const g = grip, o = items[g.id], t = things.get(g.id); grip = null; g.el.classList.remove('go'); if (!o || !t) return;
     if (!g.on) { if (e.type === 'pointerup') { const h = hitItem(e); if (h && e.shiftKey) more(e); else if (h) select(h.id); } invalidate(); return; } // a plain click goes to whatever is under the handle
     const save = () => { mirror(g.id, g.mates); g.mates?.list.forEach((q) => later(q.k)); sync(); outline(); fields(); redrawShadow(); later(g.id); g.load?.forEach((_, k) => later(k)); flush(); };
     t.obj.scale.setScalar(1); if (e.type === 'pointercancel') { Object.assign(o, g.was); mirror(g.id, g.mates); g.load?.forEach((q, k) => { items[k] = { ...q }; place(k); }); sync(); outline(); fields(); return; }
@@ -881,10 +903,10 @@ export function mount(root, api) {
   const cards = () => (pref.cat === 'Here now' ? [] : ALL.map((t, i) => ((soldI >= 0 ? i === soldI : !t.made && wanted(t.cat, t.n, t.cat, LOOKS[t.s] || '')) ? `<button type="button" class="h3-card" data-t="${i}" title="Click to add, or drag into the room"><span class="h3-pic"></span><b>${esc(t.n)}</b><small>${t.w}″ × ${t.d}″</small></button>` : '')).map((h, i) => [h, rank(ALL[i].n)]).filter(([h]) => h).sort((a, b) => a[1] - b[1]).map(([h]) => h));
   const rank = (n) => { const q = query.toLowerCase(), t = n.toLowerCase(); return !q ? 0 : t === q ? 0 : t.startsWith(q + ' ') ? 1 : t.startsWith(q) ? 2 : (' ' + t).includes(' ' + q) ? 3 : t.includes(q) ? 4 : 5; };
   function section(key, title, n, html) { const shut = !!pref.shut[key] && !query; return `<section class="h3-sec${shut ? ' shut' : ''}"><button type="button" class="h3-sh" data-shut="${key}" aria-expanded="${!shut}">${I('<path d="m6 9 6 6 6-6"/>', 16)}<span>${title} · ${n}</span></button><div class="h3-fold"><div>${html}</div></div></section>`; }
-  function results(fade = true) { // what's in the apartment, then what can be added, both narrowed by the same search and filter
+  function results(fade = true) { // what can be added, then what's in the apartment, both narrowed by the same search and filter
     const el = body.querySelector('.h3-results'); if (!el) return; const q = readSold(query); soldI = q ? soldAt(q) : -1; const a = pref.cat === 'To add' || q ? [] : rows(), b = cards();
-    el.innerHTML = (a.length ? section('here', 'In the apartment', a.length, `<div class="h3-sort" role="group" aria-label="Sort">${[['room', 'Room'], ['name', 'Name'], ['size', 'Size']].map(([k, t]) => `<button type="button" data-sort="${k}" class="${pref.sort === k ? 'on' : ''}">${t}</button>`).join('')}</div>${a.join('')}`) : '')
-      + (b.length ? section('add', 'Add', b.length, `<div class="h3-cards">${b.join('')}</div>`) : '') || '<p class="h3-none">Nothing matches. Use “My size or link” to add your own.</p>';
+    el.innerHTML = (b.length ? section('add', 'Add', b.length, `<div class="h3-cards">${b.join('')}</div>`) : '')
+      + (a.length ? section('here', 'In the apartment', a.length, `<div class="h3-sort" role="group" aria-label="Sort">${[['room', 'Room'], ['name', 'Name'], ['size', 'Size']].map(([k, t]) => `<button type="button" data-sort="${k}" class="${pref.sort === k ? 'on' : ''}">${t}</button>`).join('')}</div>${a.join('')}`) : '') || '<p class="h3-none">Nothing matches. Use “My size or link” to add your own.</p>';
     body.querySelectorAll('.h3-cats button').forEach((c) => { const on = c.dataset.cat === pref.cat; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
     if (fade) el.animate([{ opacity: 0.2, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE }); pics();
   }
@@ -941,13 +963,12 @@ export function mount(root, api) {
   function showMany(dir) {
     $('.h3-hint').classList.remove('on'); panel.dataset.view = 'many';
     swap(`<div class="h3-head"><button type="button" class="btn icon" data-act="done" aria-label="Back to all objects">${I('<path d="m15 18-6-6 6-6"/>')}</button><h2>${group.size} objects</h2></div>
-      <p class="h3-tip">Drag any of them to move them all. Shift-click or Ctrl-click adds or removes one.</p><h3>Turn together</h3><div class="h3-turn"><button type="button" class="btn" data-all="-15" aria-label="Turn left 15 degrees">${I('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/>')}</button><button type="button" class="btn" data-all="90">90°</button><button type="button" class="btn" data-all="15" aria-label="Turn right 15 degrees">${I('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>')}</button></div>
+      <p class="h3-tip">Drag any of them to move them all, or the round handle to turn them as one. Shift-click or Ctrl-click adds or removes one.</p><h3>Turn together</h3><div class="h3-turn"><button type="button" class="btn" data-all="-15" aria-label="Turn left 15 degrees">${I('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/>')}</button><button type="button" class="btn" data-all="90">90°</button><button type="button" class="btn" data-all="15" aria-label="Turn right 15 degrees">${I('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>')}</button></div>
       <div class="h3-acts"><button type="button" class="btn" data-act="copyMany">Duplicate</button><button type="button" class="btn danger" data-act="delMany">Delete</button></div>
       <div class="h3-picked">${[...group].map((id) => `<div class="h3-row"><button type="button" class="h3-pick" data-id="${esc(id)}"><i style="background:${esc(items[id].c)}"></i><span><b>${esc(items[id].n)}</b><small>${esc(roomOf(items[id]))}</small></span></button></div>`).join('')}</div>`, dir);
   }
   function turnMany(deg) { // around the middle of the group
-    const l = [...group].map((id) => items[id]), cx = l.reduce((a, o) => a + o.x, 0) / l.length, cz = l.reduce((a, o) => a + o.z, 0) / l.length, a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
-    for (const id of group) { const o = items[id], x = o.x - cx, z = o.z - cz; change(id, { x: cx + x * c + z * s, z: cz - x * s + z * c, r: (o.r + deg + 360) % 360 }); } outline();
+    endSpin(); const g = bigBox(), set = wholeSet(); if (!g) return; turnSet(set, g, deg); sync(); for (const id of set.keys()) later(id); redrawShadow(); outline();
   }
   function pasteMany(list) {
     showAll();
