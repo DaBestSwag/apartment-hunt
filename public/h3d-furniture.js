@@ -70,7 +70,9 @@ const PLATE = 0.7; // how far up a griddle its hot plate sits; the splash guard 
 const RACKS = [[0.25, 0.2], [0.47, 0.2]]; // the oven's two racks
 const consoleShelf = (h) => [h * 0.56, h - 0.028];
 /* Where things can stand on a piece, seen from above: all of it, except a grill, which has a shelf on each side of the hood. */
-export function tops(o) { if (o.s !== 'grill') return footprint(o); const w = (o.w * INCH) / 2, d = o.d * INCH * 0.4, b = w * 0.52; return [[-w, -d, -b, d], [b, -d, w, d]]; }
+/* The part of a mattress to put things on, front to back in metres: past the pillows. */
+export const bedding = (o) => { const d = o.d * INCH; return o.s === 'bunk' ? [-d * 0.4 + 0.17, d * 0.47] : [Math.max(-d * 0.2, -d / 2 + Math.min(0.08, d * 0.05) + 0.45), d * 0.48]; };
+export function tops(o) { if (o.s === 'bed') { const a = (o.w * INCH) / 2, d = o.d * INCH; return [[-a, -d / 2 + Math.min(0.08, d * 0.05), a, d / 2]]; } if (o.s !== 'grill') return footprint(o); const w = (o.w * INCH) / 2, d = o.d * INCH * 0.4, b = w * 0.52; return [[-w, -d, -b, d], [b, -d, w, d]]; }
 export function levels(o) {
   if (Object.hasOwn(MORE.LEVELS, o.s)) return MORE.LEVELS[o.s](o.h * INCH).map(([y, gap, inside]) => [y / INCH, gap / INCH, inside]);
   const h = o.h * INCH, up = (l) => l.map(([y, gap]) => [y / INCH, gap / INCH, true]), top = [[o.h, 1e3, false]];
@@ -84,6 +86,8 @@ export function levels(o) {
     case 'island': return [...up([[0.205, h * 0.5 - 0.205], [h * 0.5 + 0.025, h * 0.5 - 0.075]]), ...top];
     case 'wardrobe': case 'counter': case 'sinkcounter': return [...up(cupboard(o.s, h)), ...top];
     case 'upper': return up(cupboard('upper', h));
+    case 'bed': return [[(Math.min(0.56, h * 0.62) + 0.05) / INCH, 1e3, false]]; // on the blanket
+    case 'bunk': return [[(h * 0.2 + 0.25) / INCH, (h * 0.46 - 0.25) / INCH, false], [(h * 0.66 + 0.25) / INCH, 1e3, false]];
     case 'dishrack': return [[o.h * 0.55, 1e3, false]];
     case 'grill': return [[(h * 0.74 - 0.01) / INCH, 1e3, false]]; // its side shelves
     case 'griddle': return [[o.h * PLATE, 1e3, false]];

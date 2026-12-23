@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildShape, mirrorGlass, footprint, tops, levels, seats, bodySize, stature, CATALOG, LOOKS, SHAPES, KIND, OUTFITS, HATS, outfitFor, INCH } from './h3d-furniture.js';
+import { buildShape, mirrorGlass, footprint, tops, bedding, levels, seats, bodySize, stature, CATALOG, LOOKS, SHAPES, KIND, OUTFITS, HATS, outfitFor, INCH } from './h3d-furniture.js';
 import { START, LOCKED } from './h3d-items.js';
 import { makeSun, moment, now as clock, dayEnds, plain } from './h3d-sun.js';
 import { parseSize, parseLen, guessShape, readSold, soldDims, soldAs } from './h3d-size.js';
@@ -379,7 +379,7 @@ export function mount(root, api) {
   }
   const theDoor = (s) => (s.n.includes('’s ') ? s.n : 'the ' + s.n.toLowerCase());
   const swingDoors = () => doorsNear(cam.position), doorNote = (id) => { const t = tight.find((q) => q.id === id); return t ? `Blocks ${theDoor(t.s)}: ${t.deg < 15 ? 'it can’t open' : `it opens only ${t.deg}°`}` : ''; };
-  const SMALL = new Set(['papertowel', 'tissue', 'foodbox', 'shoes', 'pocket', 'colander', 'sauce', 'dishsoap', 'sponges', 'airfryer', 'crock', 'cups', 'bowl', 'bowls', 'chips', 'cereal', 'cookies', 'popcorn', 'snackjar', 'griddle', 'induction', 'dishrack', 'spice', 'spinrack', 'pots', 'pot', 'pan', 'microwave', 'toaster', 'coffee', 'kettle', 'knives', 'tvstandup', 'laptop', 'keyboard', 'projector', 'books', 'plates', 'mugs', 'folded', 'crate', 'beers', 'soundbar', 'satellite', 'ampbox', ...KIND.small]), LIGHT = new Set([...KIND.light, 'minibin', 'box', 'cylinder', 'plant', 'basket', 'hamper', 'cooler', 'bin', 'lamp', 'subwoofer']), HOLDS = new Set([...KIND.holds, 'plastic', 'shoerack', 'grill', 'utensildrawer', 'airfryer', 'dishrack', 'spice', 'spinrack', 'toaster', 'subwoofer', 'partyspeaker', 'radiator', 'multigame', 'foosball', 'pool', 'pingpong', 'airhockey', 'beerpong', 'poker', 'induction', 'griddle', 'shelf', 'console', 'wire', 'upper', 'ledge', 'projstand', 'fridge', 'minifridge', 'crate', 'cooler', 'basket', 'hamper', 'books', 'folded', 'microwave', 'ottoman', 'ac', 'picnic', 'vanity', 'cylinder', 'stool', 'counter', 'sinkcounter', 'stove', 'table', 'round', 'desk', 'ldesk', 'standing', 'island', 'dresser', 'nightstand', 'wardrobe', 'cart', 'cubes', 'washer', 'dishwasher', 'box', 'bench']);
+  const SMALL = new Set(['papertowel', 'tissue', 'foodbox', 'shoes', 'pocket', 'colander', 'sauce', 'dishsoap', 'sponges', 'airfryer', 'crock', 'cups', 'bowl', 'bowls', 'chips', 'cereal', 'cookies', 'popcorn', 'snackjar', 'griddle', 'induction', 'dishrack', 'spice', 'spinrack', 'pots', 'pot', 'pan', 'microwave', 'toaster', 'coffee', 'kettle', 'knives', 'tvstandup', 'laptop', 'keyboard', 'projector', 'books', 'plates', 'mugs', 'folded', 'crate', 'beers', 'soundbar', 'satellite', 'ampbox', ...KIND.small]), LIGHT = new Set([...KIND.light, 'minibin', 'box', 'cylinder', 'plant', 'basket', 'hamper', 'cooler', 'bin', 'lamp', 'subwoofer']), HOLDS = new Set([...KIND.holds, 'plastic', 'shoerack', 'grill', 'utensildrawer', 'airfryer', 'dishrack', 'spice', 'spinrack', 'toaster', 'subwoofer', 'partyspeaker', 'radiator', 'multigame', 'foosball', 'pool', 'pingpong', 'airhockey', 'beerpong', 'poker', 'induction', 'griddle', 'shelf', 'console', 'wire', 'upper', 'ledge', 'projstand', 'fridge', 'minifridge', 'crate', 'cooler', 'basket', 'hamper', 'books', 'folded', 'microwave', 'ottoman', 'ac', 'picnic', 'vanity', 'cylinder', 'stool', 'counter', 'sinkcounter', 'stove', 'table', 'round', 'desk', 'ldesk', 'standing', 'island', 'dresser', 'nightstand', 'wardrobe', 'cart', 'cubes', 'washer', 'dishwasher', 'box', 'bench', 'bed', 'bunk']), BEDS = new Set(['bed', 'bunk']);
   const WALLED = new Set(['darts', 'ledge', 'lights', 'jacket', 'hoodie', 'utensils', 'panrack', 'sconce', 'globe', 'wallmirror', 'roundmirror', ...KIND.wall]), HANGS = new Set(['projector', ...WALLED]), STACKS = new Set(['washer', 'dishwasher', 'cubes', 'box', 'dresser', 'nightstand', 'cooler', 'crate', 'bench', 'movingbox', 'trunk', 'keg']); // bigger things that go on top of each other
   const isSmall = (o) => !o.m && (SMALL.has(o.s) || ((o.s === 'dishwasher' || o.s === 'utensildrawer') && o.h < 24)), stows = (o) => isSmall(o) || (LIGHT.has(o.s) && o.h <= 30 && Math.max(o.w, o.d) <= 40);
   let riding = new Set(); // what is standing on the thing being dragged: not somewhere to land
@@ -433,7 +433,7 @@ export function mount(root, api) {
     const o = items[id]; if (!o || WALLED.has(o.s)) return; if (PERSON(o)) { rise(o); keepIn(o); return; } if (stows(o)) rest(o); else o.y = Math.max(0, ...holders(o).filter((p) => over(p, o.x, o.z) && p.y + p.h < o.y + 0.6).map((p) => p.y + p.h));
   }
   function rest(o, whole) { // whole: only counts when all of it fits on top
-    if (!stows(o)) return true; const pts = whole ? corners(o, 0) : [[o.x, o.z]], l = holders(o).filter((p) => pts.every(([x, z]) => over(p, x, z))).flatMap((p) => places(p)).filter((q) => o.h <= q.gap);
+    if (!stows(o)) return true; const pts = whole ? corners(o, 0) : [[o.x, o.z]], l = holders(o).filter((p) => (!BEDS.has(p.s) || (!whole && o.y > 0.4)) /* new things look for a desk first, and what is kept under a bed stays there */ && pts.every(([x, z]) => over(p, x, z))).flatMap((p) => places(p)).filter((q) => o.h <= q.gap);
     const same = !whole && l.find((q) => Math.abs(q.y - o.y) < 0.6); o.y = same ? same.y : Math.max(0, ...l.filter((q) => !q.inside && (!whole || q.y < 52)).map((q) => q.y)); return o.y > 0;
   }
   let loose = false; // a hoodie or jacket held over open floor: nothing there to hang it on
@@ -550,6 +550,7 @@ export function mount(root, api) {
     const a = ((o.r - p.r) * Math.PI) / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), hw = ((o.w * c + o.d * s) * INCH) / 2, hd = ((o.w * s + o.d * c) * INCH) / 2, b = (p.r * Math.PI) / 180, C = Math.cos(b), S = Math.sin(b), mx = Math.max(0, (p.w * INCH) / 2 - hw - 0.03), mz = Math.max(0, (p.d * INCH) / 2 - hd - 0.015);
     const x = at.x - p.x, z = at.z - p.z; let u = clamp(x * C - z * S, -mx, mx), v = clamp(x * S + z * C, -mz, mz);
     if (p.s === 'grill') { const [b, , e, f] = tops(p)[1], lo = b + hw + 0.005, hi = e - hw, m = Math.max(0, f - hd); u = (u < 0 ? -1 : 1) * (lo > hi ? Math.min(lo, e) : clamp(Math.abs(u), lo, hi)); v = clamp(v, -m, m); } // beside the hood, never in it
+    if (BEDS.has(p.s)) { const [f, b] = bedding(p); v = hd * 2 > b - f ? (f + b) / 2 : clamp(v, f + hd, b - hd); } // on the blanket, not in the pillows
     return { x: p.x + u * C + v * S, z: p.z - u * S + v * C };
   }
   const WALL_Y = { projector: 80 }; // where the On the wall switch puts it
