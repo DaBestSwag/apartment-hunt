@@ -56,6 +56,8 @@ body.h3-carry, body.h3-carry * { cursor: grabbing !important; user-select: none;
 .h3-body label > span:first-child { display: block; margin-bottom: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .h3-turn, .h3-acts, .h3-own { display: flex; gap: 8px; }
 .h3-turn .btn, .h3-acts .btn, .h3-own .btn { flex: 1; }
+.h3-pose .btn { transition: background .2s, color .2s; }
+.h3-pose .btn[aria-pressed="true"] { background: var(--accent); color: #fff; }
 .h3-acts { margin-top: 16px; } .h3-own { margin-bottom: 12px; }
 .h3-colors { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 5px; }
 .h3-colors button, .h3-any { position: relative; aspect-ratio: 1; padding: 0; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; overflow: hidden; transition: transform .12s var(--ease); }

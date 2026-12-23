@@ -353,10 +353,69 @@ export const SHAPES = {
     const n = Math.max(1, Math.round(d / 0.045)), s = d / n; for (let i = 0; i < n; i++) folded(p, w - 0.012, h, s * 0.92, i % 2 ? shade(c, 0.9) : c, (g) => g.translate(i % 2 ? 0.006 : -0.006, 0, s * (i + 0.5) - d / 2));
   },
   ladder(p, w, h, d, c) { for (const y of [0, h - 0.06]) p.box(0, y, 0, w, 0.06, d, c); const n = Math.round(w / 0.3); for (let i = 0; i < n; i++) p.box(-w / 2 + (w / n) * (i + 0.5), 0.03, 0, 0.03, h - 0.06, d * 0.6, c); },
-  person(p, w, h, d, c) { for (const s of [-1, 1]) { p.soft(s * w * 0.17, 0, 0, w * 0.26, h * 0.48, d * 0.6, '#2c3444', 0.05); p.soft(s * w * 0.42, h * 0.45, 0, w * 0.15, h * 0.36, d * 0.45, c, 0.04); } p.soft(0, h * 0.46, 0, w * 0.68, h * 0.37, d * 0.8, c, 0.08); p.ball(0, h * 0.925, 0, h * 0.066, '#d9a98a', 1.15); },
+  person(p, w, h, d, c, how) { // one jointed figure; how = [pose, height of what it sits on in inches]
+    const [k, up] = Array.isArray(how) ? how : [0, 0], S = stature({ f: k, h: h / INCH, d: d / INCH }) * INCH, q = S / 1.778, u = w / 0.508, skin = '#d9a98a', pants = '#2c3444', turn = (a) => (a * Math.PI) / 180;
+    const go = (from, a, l) => new THREE.Vector3(from.x, from.y + Math.cos(turn(a)) * l, from.z + Math.sin(turn(a)) * l); // angles: 0 up, 90 to the front, 180 down, -90 to the back
+    const limb = (A, B, r, col) => { const v = new THREE.Vector3().subVectors(B, A); p.raw(new THREE.CapsuleGeometry(r, v.length(), 4, 10).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize())).translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2), col); };
+    const part = (g, a, at, col) => p.raw(g.rotateX(turn(a)).translate(at.x, at.y, at.z), col), T = 0.245 * S, tr = 0.072 * q;
+    let y = tr, z = 0, back = 0, thigh = 180, shin = 180, arm = 178, fore = 170;
+    if (k === 0) y = 0.53 * S;
+    else if (k === 1) { // knees over the edge; a low seat lifts the knees, then the feet slide forward
+      const rise = clampTo(Math.max(0, 0.285 * S - up * INCH - tr), T * 0.6), v = up * INCH + tr + rise - 0.04 * S; z = -d / 2 + 0.085 * S; back = -6; thigh = 90 - Math.asin(rise / T) * (180 / Math.PI); shin = v < T ? 180 - Math.acos(Math.max(0, v / T)) * (180 / Math.PI) : 180; arm = 163; fore = 106;
+    } else if (k === 2) { y = 0.062 * S; z = -0.03 * S; back = -90; thigh = shin = arm = fore = 90; }
+    else if (k === 3) { z = -d / 2 + 0.23 * S; back = -22; thigh = 72; shin = 108; arm = 160; fore = 100; }
+    else { y = tr * 0.8; z = -d / 2 + 0.44 * S; back = -62; thigh = 80; shin = 80; arm = 112; fore = 66; }
+    const hip = new THREE.Vector3(0, y, z), neck = go(hip, back, 0.3 * S), tilt = k === 2 ? back : back * 0.7, head = go(neck, tilt, 0.082 * S);
+    for (const s of [-1, 1]) {
+      const a = new THREE.Vector3(s * w * 0.17, y, z), b = go(a, thigh, T), e = go(b, shin, T); limb(a, b, tr * Math.min(1.15, u), pants); limb(b, e, 0.053 * q * Math.min(1.15, u), pants);
+      const flat = k === 1 ? 180 : shin; part(new RoundedBoxGeometry(0.095 * q, 0.07 * q, 0.145 * S, 2, 0.03 * q).translate(0, -0.005 * q, 0.035 * S), flat - 180, e, '#23252b');
+      const m = go(hip, back, 0.262 * S); m.x = s * (w / 2 - 0.052 * q); const n = go(m, arm, 0.165 * S), i = go(n, fore, 0.135 * S); limb(m, n, 0.044 * q, c); limb(n, i, 0.034 * q, skin); part(new THREE.IcosahedronGeometry(0.045 * q, 1), 0, go(i, fore, 0.025 * S), skin);
+    }
+    part(new RoundedBoxGeometry(w * 0.68, 0.32 * S, 0.12 * S, 3, 0.055 * S).translate(0, 0.14 * S, 0), back, hip, c); limb(neck, go(neck, tilt, 0.03 * S), 0.045 * q, skin);
+    part(new THREE.IcosahedronGeometry(0.06 * S, 2).scale(0.88, 1.18, 1), tilt, head, skin); part(new THREE.IcosahedronGeometry(0.063 * S, 2).scale(0.9, 1.06, 0.98).translate(0, 0.014 * S, -0.012 * S), tilt, head, '#3b2a20');
+  },
   box(p, w, h, d, c) { p.soft(0, 0, 0, w, h, d, c, 0.01); },
   cylinder(p, w, h, d, c) { p.raw(new THREE.CylinderGeometry(0.5, 0.5, h, 32).scale(w, 1, d).translate(0, h / 2, 0), c); },
 };
+/* People. Poses: 0 standing, 1 sitting, 2 lying, 3 sitting with the legs out, 4 lying in a hammock.
+   bodySize: height and depth in inches for a person that tall; stature: how tall they are, back from their size in a pose. */
+const POSED = [[1, 12 / 70], [0.53, 0.35], [0.17, 1], [0.5, 0.78], [0.34, 0.95]];
+export const bodySize = (f, tall) => POSED[f].map((k) => k * tall);
+export const stature = (o) => { const f = o.f || 0, by = f > 1 ? 1 : 0; return Math.round(((by ? o.d : o.h) / POSED[f][by]) * 2) / 2; };
+/* Where a person fits on a piece: where their back (or the top of their head) goes, in metres around its middle; y in inches; r the way they face; f the pose.
+   alt: only when asked for (lying on a couch, sitting on the edge of a bed). tall in inches. */
+export function seats(o, tall = 70) {
+  if (o.m) return []; const w = o.w * INCH, h = o.h * INCH, d = o.d * INCH, S = tall * INCH, l = [], edge = (back, front) => Math.max(back, front - 0.3 * S), put = (x, z, y, r = 0, f = 1, more) => l.push({ x, z, y: Math.round((y / INCH) * 4) / 4, r, f, ...more }), row = (n, wide, fn) => { for (let i = 0; i < n; i++) fn((wide / n) * (i + 0.5) - wide / 2); }, long = (len) => (len >= S * 0.95 ? 2 : len >= S * 0.72 ? 3 : 0);
+  switch (o.s) {
+    case 'chair': put(0, -d / 2 + 0.035, Math.min(0.46, h * 0.53) + 0.025); break;
+    case 'foldchair': put(0, -d / 2 + 0.07, h * 0.56 + 0.01); break;
+    case 'office': put(0, -d * 0.36 + 0.04, Math.min(0.48, h * 0.48) + 0.04); break;
+    case 'deskset': { const cd = Math.min(0.62, d * 0.55); put(-w * 0.1, d / 2 - cd / 2 + cd * 0.36 - 0.04, Math.min(0.48, h * 0.48) + 0.04, 180); break; }
+    case 'stool': put(0, -0.13, h); break;
+    case 'bench': row(Math.max(1, Math.round(w / 0.6)), w, (x) => put(x, -0.14, h)); break;
+    case 'ottoman': row(Math.max(1, Math.round(w / 0.7)), w, (x) => put(x, -0.15, h)); break;
+    case 'lounge': put(0, edge(-d * 0.4 + 0.07, d * 0.49), h * 0.36 + 0.09); break;
+    case 'toilet': put(0, -d / 2 + 0.2, h * 0.48 + 0.03); break;
+    case 'picnic': for (const s of [1, -1]) row(Math.max(1, Math.round(w / 0.65)), w, (x) => put(x, s * (d * 0.41 + 0.14), h * 0.56 + 0.04, s > 0 ? 180 : 0)); break;
+    case 'sofa': case 'armchair': {
+      const arm = Math.min(0.17, w * 0.13), seat = Math.min(0.44, h * 0.55) * 1.04, back = d * 0.24, iw = w - arm * 2; row(Math.max(1, Math.round(iw / 0.72)), iw, (x) => put(x, edge(-d / 2 + back * 1.3, d / 2), seat));
+      const f = long(iw); if (f) put(-iw / 2, back * 0.4, seat, 90, f, { alt: true }); break;
+    }
+    case 'sectional': {
+      const sd = Math.min(d, 0.95), arm = 0.15, seat = Math.min(0.44, h * 0.55) * 1.04, cw = Math.min(0.95, w * 0.4), s = o.f ? -1 : 1, iw = w - cw - arm, zb = -d / 2 + 0.36, n = Math.max(1, Math.round(iw / 0.75));
+      for (let i = 0; i < n; i++) put(-s * (w / 2 - arm - (iw / n) * (i + 0.5)), edge(zb, -d / 2 + sd), seat); put(s * (w / 2 - cw / 2), zb, seat, 0, d - 0.36 > S * 0.62 ? 3 : 1);
+      const f = long(iw + cw); if (f) put(-s * (w / 2 - arm), -d / 2 + 0.36 + (sd - 0.36) / 2, seat, s > 0 ? 90 : 270, f, { alt: true }); break;
+    }
+    case 'bed': {
+      const head = Math.min(0.08, d * 0.05), y = Math.min(0.56, h * 0.62) + 0.05, n = w > 1.2 ? 2 : 1, pw = Math.min(0.68, (w - 0.1) / n) + 0.03; for (let i = 0; i < n; i++) put((i - (n - 1) / 2) * pw, -d / 2 + head + 0.05, y, 0, 2);
+      put(w / 2 - 0.42, d * 0.08, y, 90, 1, { alt: true }); put(-w / 2 + 0.42, d * 0.08, y, 270, 1, { alt: true }); put(0, d / 2 - 0.42, y, 0, 1, { alt: true }); break;
+    }
+    case 'bunk': for (const y of [h * 0.2, h * 0.66]) put(0, -d / 2 + 0.05, y + 0.25, 0, 2); break;
+    case 'tub': if (w > d) put(-w / 2 + 0.12, 0, h * 0.3, 90, 3); else put(0, -d / 2 + 0.12, h * 0.3, 0, 3); break;
+    case 'hammock': put(0, 0, Math.min(0.42, h * 0.4) + 0.015, 90, 4, { mid: true }); break;
+  }
+  return l;
+}
 /* The floor a piece really covers, as rectangles around its middle [x0, z0, x1, z1] in metres. The open corner of an L is free. */
 export function footprint(o) {
   const w = o.w * INCH, d = o.d * INCH, a = w / 2, b = d / 2, s = o.f ? -1 : 1, L = (t, side, cw) => [[-a, -b, a, -b + t], side > 0 ? [a - cw, -b, a, b] : [-a, -b, -a + cw, b]];
