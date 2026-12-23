@@ -28,7 +28,7 @@ const START = {
   tub: D('Bathtub', 'tub', 2.93, 9.17, 61, 27, 16, '#f6f6f4', 180, { b: 1 }), medcab: D('Mirror cabinet', 'mirror', 3.66, 8.5, 16, 4, 24, '#f3f1ec', 270, { b: 1, y: 50 }),
   radfront: D('Radiator', 'radiator', 2.36, 12.83, 27, 8, 26, '#55585c', 180, { b: 1 }), radback: D('Radiator', 'radiator', 3.58, -3.42, 24, 8, 26, '#55585c', 270, { b: 1 }),
   shed: D('Shed', 'shed', 0.52, -11.85, 103, 74, 75, '#eceade', 0, { b: 1 }), ladder: D('Ladder', 'ladder', 3.52, -7.9, 150, 3, 17, '#b9bcbd', 270, { b: 1, y: 40 }),
-  lightsr: D('String lights', 'lights', 3.565, -8.48, 352, 4, 18, '#ffc36a', 270, { y: 62 }), lightsb: D('String lights', 'lights', -0.115, -12.905, 292, 4, 18, '#ffc36a', 0, { y: 62 }), lightsl: D('String lights', 'lights', -3.795, -8.48, 352, 4, 18, '#ffc36a', 90, { y: 62 }),
+  lightsr: D('String lights', 'lights', 3.565, -8.48, 352, 4, 18, '#ffc36a', 270, { y: 62 }), lightsl: D('String lights', 'lights', -3.795, -8.48, 352, 4, 18, '#ffc36a', 90, { y: 62 }),
   bedback: D('Queen bed', 'bed', 2.23, -2.1, 60, 80, 36, '#c9a86a', 270), drawers: D('White drawers', 'dresser', 3.49, -2.35, 44.5, 17, 56.5, '#efede7', 270),
   coats: D('Coat rack', 'rack', 2.95, -0.55, 44, 18, 60, '#2f3136', 180), lowshelf: D('Low shelf + AC', 'cubes', 1.24, -0.92, 32, 14, 24, '#f1f0ec', 90),
   cart: D('Rolling cart', 'cart', 1.98, -3.6, 20, 16, 34, '#f1f0ec'), desk: D('Desk', 'table', 2.56, 0.24, 50, 27, 30, '#5a4030'), monitor: D('Monitor', 'tvstandup', 2.4, 0.06, 27, 8, 20, '#111111', 0, { y: 30 }),
@@ -178,7 +178,7 @@ export function mount(root, api) {
   const F = { t: 0.08, mat: 'fence', bottom: YARD, low: 1.35 };
   wall('z', 3.66, -13.05, BACK - 0.07, [], { ...F, top: YARD + 2.3 }); wall('x', -13.0, -3.94, 3.7, [], { ...F, top: YARD + 2.2 }); wall('z', -3.89, -13.05, BACK - 0.07, [], { ...F, top: YARD + 2.1 });
   for (const g of ['low', 'full']) put(g, 'pale', -3.85, YARD, -13, -3.78, YARD + 0.85, BACK - 0.07);
-  for (const [x, z, k, n, L] of [[3.6, -8.48, 0, 6, 8.94], [-3.83, -8.48, 0, 6, 8.94], [-0.115, -12.94, 1, 5, 7.42]]) for (let i = 0; i <= n; i++) { const t = clamp(-L / 2 + (i * L) / n, 0.03 - L / 2, L / 2 - 0.03), a = x + (k ? t : 0), b = z + (k ? 0 : t); put('low', 'fence', a - 0.02, YARD + 1, b - 0.02, a + 0.02, YARD + 2.05, b + 0.02); } // with the fences drawn low, posts still hold up the string lights
+  for (const [x, z, k, n, L] of [[3.6, -8.48, 0, 6, 8.94], [-3.83, -8.48, 0, 6, 8.94]]) for (let i = 0; i <= n; i++) { const t = clamp(-L / 2 + (i * L) / n, 0.03 - L / 2, L / 2 - 0.03), a = x + (k ? t : 0), b = z + (k ? 0 : t); put('low', 'fence', a - 0.02, YARD + 1, b - 0.02, a + 0.02, YARD + 2.05, b + 0.02); } // with the fences drawn low, posts still hold up the string lights
   put('base', 'conc', 2.35, YARD, -4.42, 3.3, -0.04, BACK - 0.05);
   for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) put('base', 'dark', 2.35, -0.23 - i * 0.2, -4.5 - i * 0.26 - k * 0.085, 3.3, -0.2 - i * 0.2, -4.43 - i * 0.26 - k * 0.085);
   for (const x of [2.32, 3.3]) { put('base', 'dark', x, YARD, -5.42, x + 0.04, YARD + 0.95, -5.38); put('base', 'dark', x, YARD, -4.44, x + 0.04, 0.85, -4.4); }
@@ -312,7 +312,7 @@ export function mount(root, api) {
   function clash(id) {
     const o = items[id]; if (!o || o.h <= 1 || o.s === 'lights') return ''; // lights are only a cable: nothing bumps into them
     const y0 = baseOf(o) + yOf(o) * INCH + 0.03, y1 = y0 + hOf(o) * INCH - 0.06, A = corners(o);
-    for (const s of solids) if (s.y1 > y0 && s.y0 < y1 && !apart(A, [[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]])) return 'a wall';
+    if (o.s !== 'hammock') for (const s of solids) if (s.y1 > y0 && s.y0 < y1 && !apart(A, [[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]])) return 'a wall';
     for (const [k, p] of Object.entries(items)) {
       if (k === id || !shown(p) || p.h <= 1 || p.s === 'lights' || (p.s === 'shed' && o.h + o.y < p.h * 0.84 && A.every(([x, z]) => over(p, x, z))) || (TUCK.has(o.s) && TBL.has(p.s)) || (TUCK.has(p.s) && TBL.has(o.s)) || on(o, p) || on(p, o)) continue;
       const q = baseOf(p) + yOf(p) * INCH; if (q + hOf(p) * INCH > y0 && q < y1 && !apart(A, corners(p))) return p.n;
@@ -333,7 +333,7 @@ export function mount(root, api) {
     return tight;
   }
   const swingDoors = () => doorsNear(cam.position), doorNote = (id) => { const t = tight.find((q) => q.id === id); return t ? `Blocks the ${t.s.n.toLowerCase()}: ${t.deg < 15 ? 'it can’t open' : `it opens only ${t.deg}°`}` : ''; };
-  const SMALL = new Set(['airfryer', 'dishrack', 'spice', 'spinrack', 'pots', 'pot', 'pan', 'microwave', 'toaster', 'coffee', 'kettle', 'knives', 'tvstandup', 'laptop', 'keyboard', 'projector', 'books', 'plates', 'mugs', 'folded', 'crate', 'beers']), LIGHT = new Set(['minibin', 'box', 'cylinder', 'plant', 'basket', 'hamper', 'cooler', 'bin', 'lamp']), HOLDS = new Set(['shelf', 'wire', 'upper', 'ledge', 'projstand', 'fridge', 'crate', 'cooler', 'basket', 'hamper', 'books', 'folded', 'microwave', 'ottoman', 'ac', 'picnic', 'vanity', 'cylinder', 'stool', 'counter', 'sinkcounter', 'stove', 'table', 'round', 'desk', 'ldesk', 'standing', 'island', 'dresser', 'nightstand', 'wardrobe', 'cart', 'cubes', 'washer', 'dishwasher', 'box', 'bench']);
+  const SMALL = new Set(['airfryer', 'dishrack', 'spice', 'spinrack', 'pots', 'pot', 'pan', 'microwave', 'toaster', 'coffee', 'kettle', 'knives', 'tvstandup', 'laptop', 'keyboard', 'projector', 'books', 'plates', 'mugs', 'folded', 'crate', 'beers']), LIGHT = new Set(['minibin', 'box', 'cylinder', 'plant', 'basket', 'hamper', 'cooler', 'bin', 'lamp']), HOLDS = new Set(['shelf', 'console', 'wire', 'upper', 'ledge', 'projstand', 'fridge', 'crate', 'cooler', 'basket', 'hamper', 'books', 'folded', 'microwave', 'ottoman', 'ac', 'picnic', 'vanity', 'cylinder', 'stool', 'counter', 'sinkcounter', 'stove', 'table', 'round', 'desk', 'ldesk', 'standing', 'island', 'dresser', 'nightstand', 'wardrobe', 'cart', 'cubes', 'washer', 'dishwasher', 'box', 'bench']);
   const WALLED = new Set(['ledge', 'lights', 'jacket', 'hoodie', 'utensils', 'panrack', 'sconce', 'globe']), HANGS = new Set(['projector', ...WALLED]), STACKS = new Set(['washer', 'dishwasher', 'cubes', 'box', 'dresser', 'nightstand', 'cooler', 'crate', 'bench']); // bigger things that go on top of each other
   const isSmall = (o) => !o.m && (SMALL.has(o.s) || (o.s === 'dishwasher' && o.h < 24)), stows = (o) => isSmall(o) || (LIGHT.has(o.s) && o.h <= 30 && Math.max(o.w, o.d) <= 40);
   let riding = new Set(); // what is standing on the thing being dragged: not somewhere to land
@@ -383,10 +383,10 @@ export function mount(root, api) {
     const eye = (back) => { const v = front(o, back).multiplyScalar(0.97).add(new THREE.Vector3(0, 0.24, 0)).normalize(); ray.set(t, v); const w = ray.intersectObjects(wallsNow(), false)[0]; return t.clone().addScaledVector(v, w ? Math.min(far, Math.max(0.7, w.distance - 0.12)) : far); }, // on this side of the wall across the room
        blocks = (p) => { const s = new Set(); for (const u of [-0.45, 0, 0.45]) for (const y of [lo, (lo + hi) / 2, hi]) { const [x, z] = spun(o, u * o.w * INCH, 0), v = new THREE.Vector3(x, baseOf(o) + o.y * INCH + y, z).sub(p), len = v.length(); ray.set(p, v.normalize()); for (const h of ray.intersectObjects(objects.children, true)) { if (h.distance > len) break; let q = h.object; while (q && !q.userData.id) q = q.parent; if (q && !kin.has(q.userData.id)) s.add(q.userData.id); } } return s; };
     let p = eye(false), b = blocks(p); if (['island', 'cart', 'wire'].includes(o.s)) { const p2 = eye(true), b2 = blocks(p2); if (b2.size < b.size || (b2.size === b.size && p2.distanceTo(cam.position) < p.distanceTo(cam.position))) { p = p2; b = b2; } }
-    veil = b; sync(); ctl.minDistance = 0.4; ctl.maxPolarAngle = 1.75; fly({ p, t }); const bar = $('.h3-into'); bar.querySelector('b').textContent = o.n; bar.classList.add('on'); invalidate();
+    veil = b; sync(); ctl.minDistance = 0.4; ctl.maxPolarAngle = 1.75; fly({ p, t }); const bar = $('.h3-into'); bar.querySelector('b').textContent = o.n; bar.classList.add('on'); held(); invalidate();
   }
   let before = null;
-  function lookOut(stay) { if (!into) return; into = null; veil = new Set(); sync(); $('.h3-into').classList.remove('on'); ctl.minDistance = 1.5; ctl.maxPolarAngle = 1.45; if (!stay) fly(before || overview('over', room)); before = null; }
+  function lookOut(stay) { if (!into) return; into = null; held(); veil = new Set(); sync(); $('.h3-into').classList.remove('on'); ctl.minDistance = 1.5; ctl.maxPolarAngle = 1.45; if (!stay) fly(before || overview('over', room)); before = null; }
   function shelfAt(p) { // the shelf the pointer is on, seen straight from the front
     const q = ray.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(front(p), new THREE.Vector3(p.x, 0, p.z)), new THREE.Vector3()); if (!q) return null; const a = (p.r * Math.PI) / 180, u = (q.x - p.x) * Math.cos(a) - (q.z - p.z) * Math.sin(a), y = (q.y - baseOf(p)) / INCH;
     if (Math.abs(u) > (p.w * INCH) / 2 + 0.12 || y < p.y - 4 || y > p.y + p.h + 10) return null; const l = places(p); return l.length ? { u, l: l.filter((s) => s.y <= y + 0.5).at(-1) || l[0] } : null;
@@ -405,11 +405,22 @@ export function mount(root, api) {
   const onSite = (x, z) => (z < BACK ? { x: clamp(x, -3.84, 3.61), z: Math.max(z, -12.95) } : { x: clamp(x, 0.85, 3.7), z: Math.min(z, 13) }); // dragged past a wall: stays inside the apartment or yard
   const HALLS = [[0.83, 8.39, 2.05, 9.52], [1.14, 7.61, 2.05, 9.52], [0.31, -3.88, 0.86, -1.9]]; // hallway, back closet
   const nearest = (l, x, z) => { let b = null, q = Infinity; for (const t of l) { const g = Math.hypot(Math.max(t[0] - x, 0, x - t[2]), Math.max(t[1] - z, 0, z - t[3])); if (g < q) { q = g; b = t; } } return b; };
-  function keepIn(o) { // all of it stays in the room it is in, never half through a wall
-    if (HANGS.has(o.s) && o.y > 0.4) return; const up = holders(o).some((p) => on(o, p)), yard = o.z < BACK, t = nearest([...ROOMS.filter((q) => (q.id === 'yard') === yard).map((q) => q.r), ...(yard ? [] : HALLS)], o.x, o.z);
-    const c = corners(o, 0), hx = o.h <= 1 ? 0 : (Math.max(...c.map((q) => q[0])) - Math.min(...c.map((q) => q[0]))) / 2 + 0.004, hz = o.h <= 1 ? 0 : (Math.max(...c.map((q) => q[1])) - Math.min(...c.map((q) => q[1]))) / 2 + 0.004;
-    const fit = (v, a, b, h) => (b - a > 2 * h ? clamp(v, a + h, b - h) : clamp(v, a, b)); o.x = fit(o.x, t[0], t[2], hx); o.z = fit(o.z, t[1], t[3], hz);
-    if (up) return; if (isSmall(o)) { if (o.y < 0.4) rest(o); return; } // under a counter: up on top of it
+  const halves = (o) => { const c = corners(o, 0), f = (i) => (Math.max(...c.map((q) => q[i])) - Math.min(...c.map((q) => q[i]))) / 2; return o.h <= 1 || o.s === 'lights' || o.s === 'hammock' ? [0, 0] : [f(0), f(1)]; };
+  function stayIn(o, roam) { // walls are solid: slide it clear of them, and say whether all of it fits there. roam (a drop): too big for this room, so the nearest one it fits in
+    const yard = o.z < BACK, [hx, hz] = halves(o), G = 0.004, l = [...ROOMS.filter((q) => q.id !== 'kitchen' && (q.id === 'yard') === yard).map((q) => q.r), ...(yard ? [] : HALLS)], big = roam && l.filter((q) => q[2] - q[0] > 2 * (hx + G) && q[3] - q[1] > 2 * (hz + G)), t = nearest(big?.length ? big : l, o.x, o.z);
+    const fit = (v, a, b, h) => (b - a > 2 * h + 2 * G ? clamp(v, a + h + G, b - h - G) : clamp(v, a, b)), inRect = () => o.x - hx > t[0] - 0.02 && o.x + hx < t[2] + 0.02 && o.z - hz > t[1] - 0.02 && o.z + hz < t[3] + 0.02; o.x = fit(o.x, t[0], t[2], hx); o.z = fit(o.z, t[1], t[3], hz); if (!hx) return true;
+    const y0 = baseOf(o) + yOf(o) * INCH + 0.03, y1 = y0 + hOf(o) * INCH - 0.06, near = solids.filter((s) => s.y1 > y0 && s.y0 < y1), hit = () => { const A = corners(o); return near.find((s) => !apart(A, [[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]])); };
+    for (let i = 0; i < 4; i++) { const s = hit(); if (!s) break; const l = [[s.x0 - hx - G, o.z], [s.x1 + hx + G, o.z], [o.x, s.z0 - hz - G], [o.x, s.z1 + hz + G]].filter(([x, z]) => x > t[0] && x < t[2] && z > t[1] && z < t[3]).sort((a, b) => Math.hypot(a[0] - o.x, a[1] - o.z) - Math.hypot(b[0] - o.x, b[1] - o.z))[0]; if (!l) break; [o.x, o.z] = l; }
+    return inRect() && !hit();
+  }
+  const fits = (o) => { const q = { ...o }; return stayIn(q) && Math.hypot(q.x - o.x, q.z - o.z) < 0.03; };
+  function stayAll(ids) { // the same for several at once, keeping their arrangement; returns how many still don't fit
+    for (let i = 0; i < 6; i++) { let best = 0, dx = 0, dz = 0; for (const id of ids) { const q = { ...items[id] }; stayIn(q); const a = q.x - items[id].x, b = q.z - items[id].z, l = Math.hypot(a, b); if (l > best) { best = l; dx = a; dz = b; } } if (best < 0.006) break; for (const id of ids) { items[id].x += dx; items[id].z += dz; } }
+    return ids.filter((id) => !fits(items[id])).length;
+  }
+  function lastFit(o, st) { if (fits(o)) st.good = { x: o.x, y: o.y, z: o.z, r: o.r }; else if (st.good) Object.assign(o, st.good); }
+  function keepIn(o) { // for a drop: inside the walls, and not hidden inside a cabinet
+    stayIn(o, true); if ((HANGS.has(o.s) && o.y > 0.4) || holders(o).some((p) => on(o, p))) return; const [hx, hz] = halves(o); if (isSmall(o)) { if (o.y < 0.4) rest(o); return; } // under a counter: up on top of it
     if (TUCK.has(o.s) || o.h <= 1) return; const p = Object.values(items).find((q) => q !== o && shown(q) && !riding.has(q) && !q.m && q.h > 12 && backed(q) && q.s !== 'shed' && !TBL.has(q.s) && baseOf(q) === baseOf(o) && q.y < o.y + o.h && q.y + q.h > o.y && over(q, o.x, o.z));
     if (p) { const a = (p.r * Math.PI) / 180, X = Math.sin(a), Z = Math.cos(a), half = Math.abs(X) * hx + Math.abs(Z) * hz, v = (o.x - p.x) * X + (o.z - p.z) * Z, by = (p.d * INCH) / 2 + half + 0.01 - v; o.x += X * by; o.z += Z * by; } // inside a cabinet or the fridge: out in front of it
   }
@@ -434,7 +445,7 @@ export function mount(root, api) {
     const Y = WALL_Y[o.s] ?? o.y; let best = null; for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = new THREE.Raycaster(new THREE.Vector3(o.x, baseOf(o) + 0.7, o.z), new THREE.Vector3(x, 0, z)), w = wallAt(q, baseOf(o) + (Y + o.h / 2) * INCH); if (w && (!best || w.far < best.far)) best = w; }
     if (best) { hang(o, best); o.y = Y; } return !!best;
   }
-  const BACKED = new Set(['bed', 'bunk', 'sofa', 'sectional', 'armchair', 'desk', 'ldesk', 'deskset', 'standing', 'dresser', 'wardrobe', 'shelf', 'cubes', 'tv', 'screen', 'nightstand', 'mirror', 'rack', 'wire', 'fridge', 'stove', 'counter', 'washer', 'dishwasher', 'cart', 'bin', 'hamper', 'basket', ...WALLED, 'table', 'island', 'shed', 'hoop', 'grill']), SEAT = new Set(['chair', 'office']), backed = (o) => BACKED.has(o.s) && !(o.s === 'table' && o.h < 24); // a coffee table belongs out in the room
+  const BACKED = new Set(['bed', 'console', 'bunk', 'sofa', 'sectional', 'armchair', 'desk', 'ldesk', 'deskset', 'standing', 'dresser', 'wardrobe', 'shelf', 'cubes', 'tv', 'screen', 'nightstand', 'mirror', 'rack', 'wire', 'fridge', 'stove', 'counter', 'washer', 'dishwasher', 'cart', 'bin', 'hamper', 'basket', ...WALLED, 'table', 'island', 'shed', 'hoop', 'grill']), SEAT = new Set(['chair', 'office']), backed = (o) => BACKED.has(o.s) && !(o.s === 'table' && o.h < 24); // a coffee table belongs out in the room
   function facing(o) { // which way it should face where it stands: chairs look at the table, small things sit like their desk, the rest put their back to the wall
     if (o.m) return null;
     if (stows(o)) { const p = holders(o).find((q) => on(o, q)); if (p) return { key: 'on' + p.x + p.z, r: p.r }; if (isSmall(o)) return null; }
@@ -477,7 +488,7 @@ export function mount(root, api) {
         q.x = p.x + x * c + z * n; q.z = p.z - x * n + z * c; q.r = (((was.r + (now.r - m.me.r) * (same ? way * at.g * m.me.g : 1)) % 360) + 360) % 360;
         for (const f of ['w', 'd', 'h', 'c', 'y']) if (o[f] !== m.src[f]) q[f] = o[f];
       }
-      place(k); }
+      stayIn(q); place(k); }
   }
   function settle(id, st) { // while dragging: turn once on reaching a new wall or table, so turning it back by hand sticks
     const o = items[id], f = facing(o), key = f?.key || ''; if (key === st.key) return; st.key = key; if (!f || f.r === o.r) return;
@@ -533,7 +544,7 @@ export function mount(root, api) {
   let pend = {}, pendT = 0;
   const flush = () => { clearTimeout(pendT); pendT = 0; const p = pend; pend = {}; if (Object.keys(p).length) api.save(p); };
   const later = (id) => { pend[id] = pack(items[id]); clearTimeout(pendT); pendT = setTimeout(flush, 500); };
-  function change(id, patch, now) { if (LOCKED.has(id) && ['x', 'y', 'z', 'r', 'w', 'd', 'h'].some((k) => k in patch)) return; const o = items[id], was = { ...o }, l = ['x', 'y', 'z', 'r'].some((k) => k in patch) ? ridersOf([id, ...group]) : new Map(); const m = matesOf(id); Object.assign(o, patch); mirror(id, m); m?.list.forEach((q) => later(q.k)); follow(was, o, l); l.forEach((_, k) => later(k)); sync(); if (now) { later(id); flush(); } else later(id); }
+  function change(id, patch, now) { if (LOCKED.has(id) && ['x', 'y', 'z', 'r', 'w', 'd', 'h'].some((k) => k in patch)) return; const o = items[id], was = { ...o }, l = ['x', 'y', 'z', 'r'].some((k) => k in patch) ? ridersOf([id, ...group]) : new Map(); const m = matesOf(id); const solid = ['x', 'y', 'z', 'r', 'w', 'd', 'h', 's'].some((k) => k in patch), ok = !solid || o.m ? true : fits(o); Object.assign(o, patch); if (solid && !stayIn(o) && ok) { Object.assign(o, was); api.toast(`No room for that: ${o.n} would go through a wall`); if (sel === id) fields(); return; } mirror(id, m); m?.list.forEach((q) => later(q.k)); follow(was, o, l); l.forEach((_, k) => later(k)); sync(); if (now) { later(id); flush(); } else later(id); }
   const newId = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   function setFull(v) { pref.full = v; savePref(); $('.h3-full').setAttribute('aria-checked', v); sync(); if (panel.dataset.view === 'list') marks(); }
   const showAll = () => { if (!pref.full) setFull(true); }; // adding or dragging in something new: don't let it vanish
@@ -549,7 +560,7 @@ export function mount(root, api) {
       const p = items[into], q = items[id]; if (!stows(q)) lookOut(true); else if (fillIn(id)) { sync(); later(id); flush(); placed(id); if (q.h > tallest(p)) api.toast(`${tooTall(q, tallest(p)).replace('that shelf has', 'the shelves have')}, so it went on top`); return id; }
       else { delete items[id]; api.toast(q.h > tallest(p) ? tooTall(q, tallest(p)).replace('that shelf has', `the shelves in ${p.n} have`) : `No free spot for ${q.n} in ${p.n}`); return null; }
     }
-    const n = !('r' in o) && !o.m && SEATS[o.n]; if (!(n && free(id, r, false, n === 1 ? [0, 0] : n === 2 ? [0, 32] : [n > 4 || o.s === 'round' ? 34 : 0, 34]))) { free(id, r, 'r' in o); if (WALLED.has(items[id].s) && !('r' in o)) toWall(items[id]); }
+    const n = !('r' in o) && !o.m && SEATS[o.n]; if (!(n && free(id, r, false, n === 1 ? [0, 0] : n === 2 ? [0, 32] : [n > 4 || o.s === 'round' ? 34 : 0, 34]))) { free(id, r, 'r' in o); if (WALLED.has(items[id].s) && !('r' in o)) toWall(items[id]); stayIn(items[id], true); }
     if (n) { withSeats(id, n); return id; } sync(); later(id); flush(); placed(id); return id;
   }
   const OUT = new Set(['grill', 'firepit', 'hammock', 'picnic', 'lounge', 'shed', 'hoop']);
@@ -720,7 +731,7 @@ export function mount(root, api) {
     stick(p); const d = ['x', 'y', 'z'].map((k) => Math.abs(p[k] - a[k])), big = Math.max(...d); ['x', 'y', 'z'].forEach((k, i) => { if (d[i] < big * 0.1) p[k] = a[k]; });
     rule.b = p;
   }
-  const held = () => root.classList.toggle('editing', !!sel || group.size > 0 || ruler || rules.length > 0); // .editing tells sync.js not to reload while something is selected or measured
+  const held = () => root.classList.toggle('editing', !!carry || !!into || !!sel || group.size > 0 || ruler || rules.length > 0); // .editing tells sync.js not to reload while something is selected or measured
   function tools() {
     for (const [k, on] of [['select', !ruler && !pref.hand], ['hand', !ruler && pref.hand], ['ruler', ruler], ['dims', pref.dims]]) root.querySelector(`[data-tool="${k}"]`).setAttribute('aria-pressed', !!on);
     const c = $('.h3-clear'), on = rules.length > 0, hand = !ruler && pref.hand; c.classList.toggle('on', on); c.tabIndex = on ? 0 : -1; stage.classList.toggle('ruling', ruler); stage.classList.toggle('hand', hand); stage.classList.remove('over');
@@ -741,7 +752,7 @@ export function mount(root, api) {
     const u = (b[0] + b[1]) / 2, v = (b[2] + b[3]) / 2, g = { s: 'box', x: u * c + v * n, z: v * c - u * n, r, w: (b[1] - b[0]) / INCH, d: (b[3] - b[2]) / INCH, h: (b[5] - b[4]) / INCH }; g.y = (b[4] - baseOf(g)) / INCH; return g;
   }
   const wholeSet = () => new Map([...group, ...ridersOf([...group]).keys()].filter((id) => items[id]).map((id) => [id, { ...items[id] }]));
-  function turnSet(set, g, deg) { const a = (deg * Math.PI) / 180, c = Math.cos(a), n = Math.sin(a); for (const [id, q] of set) { const x = q.x - g.x, z = q.z - g.z; if (items[id]) { Object.assign(items[id], { x: g.x + x * c + z * n, z: g.z - x * n + z * c, r: (((q.r + deg) % 360) + 360) % 360 }); place(id); } } }
+  function turnSet(set, g, deg) { g.ox ??= g.x; g.oz ??= g.z; g.x = g.ox; g.z = g.oz; const ids = [...set.keys()].filter((id) => items[id]), a = (deg * Math.PI) / 180, c = Math.cos(a), n = Math.sin(a); for (const [id, q] of set) { const x = q.x - g.x, z = q.z - g.z; if (items[id]) { Object.assign(items[id], { x: g.x + x * c + z * n, z: g.z - x * n + z * c, r: (((q.r + deg) % 360) + 360) % 360 }); } } const x0 = items[ids[0]].x, z0 = items[ids[0]].z, bad = deg ? stayAll(ids) : 0; g.x += items[ids[0]].x - x0; g.z += items[ids[0]].z - z0; ids.forEach((id) => place(id)); return bad; }
   function drawGrips() {
     const all = group.size > 1 && (grip?.whole || bigBox()); grips.classList.toggle('all', !!all); const o = all || (sel && items[sel]), on = !!o && !LOCKED.has(sel) && !ruler && !pref.hand && !drag && !carry; grips.classList.toggle('on', on); if (!on) return;
     const y = grip ? grip.y : gripY(o), w = (o.w * INCH) / 2, d = (o.d * INCH) / 2, m = onScreen(o.x, y, o.z), at = gripEls.slice(0, 4).map((g) => { const [x, z] = spun(o, g.dataset.x * w, g.dataset.z * d); return onScreen(x, y, z); });
@@ -763,7 +774,7 @@ export function mount(root, api) {
   grips.addEventListener('pointerdown', (e) => {
     if (group.size > 1) {
       const el = e.target.closest('.h3-spin'), g = el && !grip && !e.button && bigBox(); if (!g) return; e.preventDefault(); e.stopPropagation(); endSpin(); aim(e); const y = gripY(g), p = onPlane(y); if (!p) return; tweens.delete('cam'); goal = null; group.forEach((id) => { tweens.delete('face' + id); place(id); });
-      grip = { whole: g, r0: g.r, set: wholeSet(), pid: e.pointerId, el, y, on: false, px: e.clientX, py: e.clientY, turn: g.r - (Math.atan2(p.x - g.x, p.z - g.z) * 180) / Math.PI }; el.setPointerCapture(e.pointerId); el.classList.add('go'); spinEl.firstElementChild.textContent = ''; invalidate(); return;
+      grip = { whole: g, r0: g.r, okR: g.r, bad: [...group].filter((id) => !fits(items[id])).length, set: wholeSet(), pid: e.pointerId, el, y, on: false, px: e.clientX, py: e.clientY, turn: g.r - (Math.atan2(p.x - g.x, p.z - g.z) * 180) / Math.PI }; el.setPointerCapture(e.pointerId); el.classList.add('go'); spinEl.firstElementChild.textContent = ''; invalidate(); return;
     }
     const el = e.target.closest('.h3-grip'), o = sel && items[sel]; if (!el || !o || grip || e.button) return; e.preventDefault(); e.stopPropagation(); endSpin(); tweens.delete('face' + sel); place(sel);
     aim(e); if (el === liftEl || el === tallEl) { // up and down: follow the pointer on an upright sheet through the object, facing the camera
@@ -772,13 +783,13 @@ export function mount(root, api) {
     }
     const y = gripY(o), p = onPlane(y); if (!p) return; tweens.delete('cam'); goal = null;
     const sx = +el.dataset.x || 0, sz = +el.dataset.z || 0, [cx, cz] = spun(o, (sx * o.w * INCH) / 2, (sz * o.d * INCH) / 2), [fx, fz] = spun(o, (-sx * o.w * INCH) / 2, (-sz * o.d * INCH) / 2);
-    grip = { id: sel, pid: e.pointerId, el, y, sx, sz, fx, fz, on: false, px: e.clientX, py: e.clientY, ox: cx - p.x, oz: cz - p.z, was: { ...o }, load: el === spinEl ? ridersOf([sel]) : new Map(), mates: matesOf(sel), turn: el === spinEl ? o.r - (Math.atan2(p.x - o.x, p.z - o.z) * 180) / Math.PI : 0 }; el.setPointerCapture(e.pointerId); el.classList.add('go'); spinEl.firstElementChild.textContent = ''; invalidate();
+    grip = { id: sel, pid: e.pointerId, el, y, sx, sz, fx, fz, on: false, px: e.clientX, py: e.clientY, ox: cx - p.x, oz: cz - p.z, was: { ...o }, ok: { ...o }, fit0: fits(o), load: el === spinEl ? ridersOf([sel]) : new Map(), mates: matesOf(sel), turn: el === spinEl ? o.r - (Math.atan2(p.x - o.x, p.z - o.z) * 180) / Math.PI : 0 }; el.setPointerCapture(e.pointerId); el.classList.add('go'); spinEl.firstElementChild.textContent = ''; invalidate();
   });
   grips.addEventListener('pointermove', (e) => {
     if (!grip || e.pointerId !== grip.pid) return; if (!grip.on && Math.hypot(e.clientX - grip.px, e.clientY - grip.py) < (e.pointerType === 'mouse' ? 2 : 6)) return; grip.on = true;
     if (grip.whole) {
-      const g = grip.whole; aim(e); const p = onPlane(grip.y); if (!p || p.distanceTo(cam.position) > 60) return; const raw = (Math.atan2(p.x - g.x, p.z - g.z) * 180) / Math.PI + grip.turn, n = near45(raw), off = raw - n; grip.free = e.shiftKey;
-      g.r = e.shiftKey ? Math.round(raw) : n + Math.sign(off) * Math.max(0, (Math.abs(off) - 7) * (22.5 / 15.5)); spinEl.firstElementChild.textContent = wrap(e.shiftKey ? raw : n) + '°'; turnSet(grip.set, g, g.r - grip.r0); if (!phone) renderer.shadowMap.needsUpdate = true; outline(); return;
+      const g = grip.whole; aim(e); const p = onPlane(grip.y); if (!p || p.distanceTo(cam.position) > 60) return; const raw = (Math.atan2(p.x - (g.ox ?? g.x), p.z - (g.oz ?? g.z)) * 180) / Math.PI + grip.turn, n = near45(raw), off = raw - n; grip.free = e.shiftKey;
+      g.r = e.shiftKey ? Math.round(raw) : n + Math.sign(off) * Math.max(0, (Math.abs(off) - 7) * (22.5 / 15.5)); spinEl.firstElementChild.textContent = wrap(e.shiftKey ? raw : n) + '°'; if (turnSet(grip.set, g, g.r - grip.r0) > grip.bad) { g.r = grip.okR; turnSet(grip.set, g, g.r - grip.r0); } else grip.okR = g.r; if (!phone) renderer.shadowMap.needsUpdate = true; outline(); return;
     }
     if (grip.sheet) {
       const o = items[grip.id], t = things.get(grip.id); aim(e); const at = ray.ray.intersectPlane(grip.sheet, new THREE.Vector3()); if (!o || !t || !at) return; const was = grip.was, by = (at.y - grip.y0) / INCH;
@@ -792,11 +803,12 @@ export function mount(root, api) {
     const o = items[grip.id], t = things.get(grip.id); aim(e); const p = onPlane(grip.y); if (!o || !t || !p || p.distanceTo(cam.position) > 60) return; const was = grip.was;
     if (grip.el === spinEl) { // turns with the pointer, with a pull towards every 45 degrees; Shift: no pull
       const raw = (Math.atan2(p.x - o.x, p.z - o.z) * 180) / Math.PI + grip.turn, n = near45(raw), off = raw - n; grip.free = e.shiftKey;
-      o.r = e.shiftKey ? Math.round(raw) : n + Math.sign(off) * Math.max(0, (Math.abs(off) - 7) * (22.5 / 15.5)); spinEl.firstElementChild.textContent = wrap(e.shiftKey ? raw : n) + '°'; place(grip.id); follow(was, o, grip.load);
+      o.r = e.shiftKey ? Math.round(raw) : n + Math.sign(off) * Math.max(0, (Math.abs(off) - 7) * (22.5 / 15.5)); spinEl.firstElementChild.textContent = wrap(e.shiftKey ? raw : n) + '°'; o.x = was.x; o.z = was.z; if (!stayIn(o) && grip.fit0) Object.assign(o, { x: grip.ok.x, z: grip.ok.z, r: grip.ok.r }); else grip.ok = { ...o }; place(grip.id); follow(was, o, grip.load);
     } else {
       const a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), x = p.x + grip.ox - grip.fx, z = p.z + grip.oz - grip.fz, half = (v) => clamp(Math.round((v / INCH) * 2) / 2, 1, 400);
       let w = half((x * c - z * s) * grip.sx), d = half((x * s + z * c) * grip.sz); if (e.shiftKey) { const k = Math.max(w / was.w, d / was.d); w = half(was.w * k * INCH); d = half(was.d * k * INCH); }
-      const lx = (grip.sx * w * INCH) / 2, lz = (grip.sz * d * INCH) / 2; Object.assign(o, { w, d, x: grip.fx + lx * c + lz * s, z: grip.fz - lx * s + lz * c }); place(grip.id); t.obj.scale.set(w / was.w, 1, d / was.d);
+      const size = (w, d) => { const lx = (grip.sx * w * INCH) / 2, lz = (grip.sz * d * INCH) / 2; Object.assign(o, { w, d, x: grip.fx + lx * c + lz * s, z: grip.fz - lx * s + lz * c }); return fits(o) || !grip.fit0; };
+      if (size(w, d) || (!e.shiftKey && (size(w, grip.ok.d) || size(grip.ok.w, d)))) grip.ok = { ...o }; else size(grip.ok.w, grip.ok.d); w = o.w; d = o.d; place(grip.id); // stops at the wall t.obj.scale.set(w / was.w, 1, d / was.d);
     }
     if (!phone) renderer.shadowMap.needsUpdate = true; mirror(grip.id, grip.mates); outline(); fields();
   });
@@ -804,15 +816,15 @@ export function mount(root, api) {
     if (!grip || e.pointerId !== grip.pid) return;
     if (grip.whole) {
       const g = grip, w = g.whole; grip = null; g.el.classList.remove('go'); if (!g.on || e.type === 'pointercancel') { turnSet(g.set, w, 0); outline(); return; }
-      const a = w.r, b = g.free ? Math.round(a) : near45(a); spinEnd = () => { turnSet(g.set, w, b - g.r0); sync(); outline(); redrawShadow(); for (const id of g.set.keys()) if (items[id]) later(id); flush(); };
+      const a = w.r; let b = g.free ? Math.round(a) : near45(a); if (turnSet(g.set, w, b - g.r0) > g.bad) b = g.okR; spinEnd = () => { turnSet(g.set, w, b - g.r0); sync(); outline(); redrawShadow(); for (const id of g.set.keys()) if (items[id]) later(id); flush(); };
       tween('spin', 160, (k) => { turnSet(g.set, w, a + (b - a) * k - g.r0); outline(); }, endSpin); return;
     } const g = grip, o = items[g.id], t = things.get(g.id); grip = null; g.el.classList.remove('go'); if (!o || !t) return;
     if (!g.on) { if (e.type === 'pointerup') { const h = hitItem(e); if (h && e.shiftKey) more(e); else if (h) select(h.id); } invalidate(); return; } // a plain click goes to whatever is under the handle
     const save = () => { mirror(g.id, g.mates); g.mates?.list.forEach((q) => later(q.k)); sync(); outline(); fields(); redrawShadow(); later(g.id); g.load?.forEach((_, k) => later(k)); flush(); };
     t.obj.scale.setScalar(1); if (e.type === 'pointercancel') { Object.assign(o, g.was); mirror(g.id, g.mates); g.load?.forEach((q, k) => { items[k] = { ...q }; place(k); }); sync(); outline(); fields(); return; }
     if (g.el !== spinEl) { save(); return; }
-    const a = o.r, b = g.free ? Math.round(a) : near45(a); spinEnd = () => { o.r = b; follow(g.was, o, g.load); o.r = wrap(b); if (items[g.id] === o) save(); };
-    tween('spin', 160, (k) => { if (items[g.id] !== o) return; o.r = a + (b - a) * k; mirror(g.id, g.mates); place(g.id); follow(g.was, o, g.load); outline(); }, endSpin);
+    const a = o.r, x0 = o.x, z0 = o.z, q = { ...o, x: g.was.x, z: g.was.z, r: g.free ? Math.round(a) : near45(a) }; if (!stayIn(q) && g.fit0) Object.assign(q, { x: g.ok.x, z: g.ok.z, r: g.ok.r }); const b = q.r; spinEnd = () => { Object.assign(o, { x: q.x, z: q.z, r: b }); follow(g.was, o, g.load); o.r = wrap(b); if (items[g.id] === o) save(); };
+    tween('spin', 160, (k) => { if (items[g.id] !== o) return; o.r = a + (b - a) * k; o.x = x0 + (q.x - x0) * k; o.z = z0 + (q.z - z0) * k; mirror(g.id, g.mates); place(g.id); follow(g.was, o, g.load); outline(); }, endSpin);
   };
   grips.addEventListener('pointerup', letGo); grips.addEventListener('pointercancel', letGo);
 
@@ -858,7 +870,7 @@ export function mount(root, api) {
       showAll(); const twin = (id) => { const n = newId(); items[n] = { ...items[id], b: 0, k: 0 }; return n; };
       if (drag.all) { const to = new Map([...drag.all].map(([id, at]) => [id, [twin(id), at]])); drag.id = to.get(drag.id)[0]; drag.all = new Map(to.values()); sync(); selectMany(drag.all.keys()); } else { drag.id = twin(drag.id); drag.load = new Map(); drag.mates = null; sync(); } drag.alt = false;
     }
-    if (drag) { if (!drag.all && drag.id !== sel) select(drag.id, true); aim(e); const o = items[drag.id], p = onPlane(drag.y) || (into && o ? new THREE.Vector3(o.x, 0, o.z) : null); if (!p || !o || p.distanceTo(cam.position) > 45) return; if (drag.drops) { if (!land(o, baseOf(o), drag.grab, drag.dx, drag.dz)) return; } else { Object.assign(o, onSite(p.x + drag.dx, p.z + drag.dz)); } if (!drag.all) { settle(drag.id, drag); if (holders(o).some((p) => on(o, p))) lineUp(o, null); else if (HANGS.has(o.s) && o.y > 0.4) lineUp(o, null, o.r % 180 !== 0, o.r % 180 === 0); else snap(o, drag); keepIn(o); if (!tweens.has('face' + drag.id)) things.get(drag.id).obj.rotation.y = (o.r * Math.PI) / 180; } place(drag.id); if (drag.mates) mirror(drag.id, drag.mates); if (drag.load.size) follow(drag.from, o, drag.load); if (drag.all) { const at = drag.all.get(drag.id), dx = o.x - at.x, dz = o.z - at.z; for (const [id, a] of drag.all) { Object.assign(items[id], { x: a.x + dx, z: a.z + dz }); place(id); } } if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); }
+    if (drag) { if (!drag.all && drag.id !== sel) select(drag.id, true); aim(e); const o = items[drag.id], p = onPlane(drag.y) || (into && o ? new THREE.Vector3(o.x, 0, o.z) : null); if (!p || !o || p.distanceTo(cam.position) > 45) return; if (drag.drops) { if (!land(o, baseOf(o), drag.grab, drag.dx, drag.dz)) return; } else { Object.assign(o, onSite(p.x + drag.dx, p.z + drag.dz)); } if (!drag.all) { settle(drag.id, drag); if (holders(o).some((p) => on(o, p))) lineUp(o, null); else if (HANGS.has(o.s) && o.y > 0.4) lineUp(o, null, o.r % 180 !== 0, o.r % 180 === 0); else snap(o, drag); keepIn(o); lastFit(o, drag); if (!tweens.has('face' + drag.id)) things.get(drag.id).obj.rotation.y = (o.r * Math.PI) / 180; } place(drag.id); if (drag.mates) mirror(drag.id, drag.mates); if (drag.load.size) follow(drag.from, o, drag.load); if (drag.all) { const at = drag.all.get(drag.id), dx = o.x - at.x, dz = o.z - at.z; for (const [id, a] of drag.all) Object.assign(items[id], { x: a.x + dx, z: a.z + dz }); const ids = [...drag.all.keys()]; drag.bad ??= ids.filter((id) => !fits({ ...items[id], ...drag.all.get(id) })).length; if (stayAll(ids) > drag.bad) for (const id of ids) Object.assign(items[id], drag.good?.get(id) || drag.all.get(id)); else drag.good = new Map(ids.map((id) => [id, { x: items[id].x, z: items[id].z }])); ids.forEach((id) => place(id)); } if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); }
     else if (pref.mode === 'walk') { const k = 0.0042 * (cam.fov / 68); look.vy = (e.clientX - pd.lx) * k; look.vp = (e.clientY - pd.ly) * k; look.yaw += look.vy; look.pitch = clamp(look.pitch + look.vp, -1.3, 1.3); invalidate(); }
     pd.lx = e.clientX; pd.ly = e.clientY; pd.t = performance.now();
   });
@@ -904,7 +916,7 @@ export function mount(root, api) {
     else if (many && k === 'r') turnMany(e.shiftKey ? 90 : 15);
     else if (o && (k === 'delete' || k === 'backspace')) { e.preventDefault(); remove(sel); }
     else if (o && k === 'r') change(sel, { r: (o.r + (e.shiftKey ? 90 : 15)) % 360 });
-    else if ((o || many) && k.startsWith('arrow')) { e.preventDefault(); const [a, b] = MOVE[k], n = (e.shiftKey ? 12 : 1) * INCH, yaw = pref.mode === 'walk' ? look.yaw : ctl.getAzimuthalAngle(), q = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2), c = Math.round(Math.cos(q)), s = Math.round(Math.sin(q)); for (const id of many ? group : [sel]) change(id, { x: items[id].x + (a * c - b * s) * n, z: items[id].z + (-a * s - b * c) * n }); fields(); outline(); }
+    else if ((o || many) && k.startsWith('arrow')) { e.preventDefault(); const [a, b] = MOVE[k], n = (e.shiftKey ? 12 : 1) * INCH, yaw = pref.mode === 'walk' ? look.yaw : ctl.getAzimuthalAngle(), q = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2), c = Math.round(Math.cos(q)), s = Math.round(Math.sin(q)); if (many) { const set = wholeSet(), ids = [...set.keys()]; for (const i of ids) { items[i].x += (a * c - b * s) * n; items[i].z += (-a * s - b * c) * n; } stayAll(ids); ids.forEach((i) => { place(i); later(i); }); redrawShadow(); } else change(sel, { x: o.x + (a * c - b * s) * n, z: o.z + (-a * s - b * c) * n }); fields(); outline(); }
     else if (pref.mode === 'walk' && MOVE[k]) { e.preventDefault(); goal = null; tweens.delete('cam'); keys.add(k); invalidate(); }
   });
   addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
@@ -963,7 +975,7 @@ export function mount(root, api) {
   const ALL = Object.entries(CATALOG).flatMap(([cat, list]) => list.map((t) => ({ ...t, cat }))), CATS = Object.keys(CATALOG);
   const catOf = (o) => (ALL.find((t) => t.n === o.n) || ALL.find((t) => t.s === o.s))?.cat || ({ sinkcounter: 'Appliances', upper: 'Storage', toilet: 'Other', tub: 'Other', vanity: 'Other', tvstandup: 'Decor' })[o.s] || 'Other';
   let query = '', listTop = 0;
-  const wanted = (cat, ...words) => (pref.cat === 'All' || pref.cat === 'Here now' || pref.cat === 'To add' || pref.cat === cat) && query.toLowerCase().split(/\s+/).every((w) => words.join(' ').toLowerCase().includes(w));
+  const wanted = (cat, ...words) => (pref.cat === 'All' || pref.cat === 'Here now' || pref.cat === 'To add' || pref.cat === cat) && query.toLowerCase().replace(/\bscones?\b/g, 'sconce').split(/\s+/).every((w) => words.join(' ').toLowerCase().includes(w));
   function rows() {
     const by = { name: ([, a], [, b]) => a.n.localeCompare(b.n), size: ([, a], [, b]) => b.w * b.d - a.w * a.d, room: ([, a], [, b]) => roomOf(a).localeCompare(roomOf(b)) || a.n.localeCompare(b.n) };
     return Object.entries(items).filter(([, o]) => wanted(catOf(o), o.n, roomOf(o), catOf(o))).sort(by[pref.sort] || by.room).map(([id, o]) => `<div class="h3-row${shown(o) ? '' : ' off'}"><button type="button" class="h3-pick" data-id="${esc(id)}"><i style="background:${esc(o.c)}"></i><span><b>${esc(o.n)}</b><small>${esc(roomOf(o))} · ${o.w}″ × ${o.d}″</small></span></button>`
@@ -975,18 +987,56 @@ export function mount(root, api) {
   const rank = (n) => { const q = query.toLowerCase(), t = n.toLowerCase(); return !q ? 0 : t === q ? 0 : t.startsWith(q + ' ') ? 1 : t.startsWith(q) ? 2 : (' ' + t).includes(' ' + q) ? 3 : t.includes(q) ? 4 : 5; };
   function section(key, title, n, html) { const shut = !!pref.shut[key] && !query; return `<section class="h3-sec${shut ? ' shut' : ''}"><button type="button" class="h3-sh" data-shut="${key}" aria-expanded="${!shut}">${I('<path d="m6 9 6 6 6-6"/>', 16)}<span>${title} · ${n}</span></button><div class="h3-fold"><div>${html}</div></div></section>`; }
   function results(fade = true) { // what can be added, then what's in the apartment, both narrowed by the same search and filter
-    const el = body.querySelector('.h3-results'); if (!el) return; const q = readSold(query); soldI = q ? soldAt(q) : -1; const a = pref.cat === 'To add' || q ? [] : rows(), b = cards();
+    const el = body.querySelector('.h3-results'); if (!el) return; planRows(); const q = readSold(query); soldI = q ? soldAt(q) : -1; const a = pref.cat === 'To add' || q ? [] : rows(), b = cards();
     el.innerHTML = (b.length ? section('add', 'Add', b.length, `<div class="h3-cards">${b.join('')}</div>`) : '')
       + (a.length ? section('here', 'In the apartment', a.length, `<div class="h3-sort" role="group" aria-label="Sort">${[['room', 'Room'], ['name', 'Name'], ['size', 'Size']].map(([k, t]) => `<button type="button" data-sort="${k}" class="${pref.sort === k ? 'on' : ''}">${t}</button>`).join('')}</div>${a.join('')}`) : '') || '<p class="h3-none">Nothing matches. Use “My size or link” to add your own.</p>';
     body.querySelectorAll('.h3-cats button').forEach((c) => { const on = c.dataset.cat === pref.cat; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
     if (fade) el.animate([{ opacity: 0.2, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE }); pics();
   }
+  /* Saved plans: a layout of the whole apartment or of one room, kept under a name to come back to. */
+  let planAt = null, saving = null; // planAt: the plan whose buttons are showing
+  const readPlan = (v) => { let p; try { p = JSON.parse(v); } catch { return null; } return p && typeof p === 'object' && p.items && typeof p.items === 'object' ? { n: String(p.n || 'Plan').slice(0, 60), room: ROOMS.some((r) => r.id === p.room) ? p.room : '', at: +p.at || 0, items: p.items } : null; };
+  const plans = () => Object.entries(api.plans()).filter(([, v]) => typeof v === 'string').map(([id, v]) => [id, readPlan(v)]).filter(([, p]) => p);
+  const roomName = (id) => ({ living: 'Living room + kitchen' })[id] || ROOMS.find((r) => r.id === id)?.n || 'Whole apartment';
+  const partOf = (id, o) => { if (!id) return true; const [a, b, c, d] = ROOMS.find((r) => r.id === id).r; return o.x > (id === 'back' ? 0.2 : a - 0.06) && o.x < c + 0.06 && o.z > b - 0.06 && o.z < d + 0.06; };
+  function planPic(p) { // seen from above, front of the building on the right
+    const [a, b, c, d] = p.room ? ROOMS.find((r) => r.id === p.room).r : [-3.94, -13.05, 3.95, 13.05], m = 0.12, l = Object.values(p.items).map(unpack).filter((o) => o && o.s !== 'lights').sort((u, v) => u.y + u.h - v.y - v.h);
+    return `<svg viewBox="${b - m} ${a - m} ${d - b + 2 * m} ${c - a + 2 * m}" aria-hidden="true">${(p.room ? [ROOMS.find((r) => r.id === p.room)] : ROOMS.filter((r) => r.id !== 'kitchen')).map(({ r }) => `<rect class="rm" x="${r[1]}" y="${r[0]}" width="${r[3] - r[1]}" height="${r[2] - r[0]}"/>`).join('')}${l.map((o) => `<rect x="${rnd((-o.d * INCH) / 2)}" y="${rnd((-o.w * INCH) / 2)}" width="${rnd(o.d * INCH)}" height="${rnd(o.w * INCH)}" rx=".05" fill="${esc(o.c)}" transform="translate(${rnd(o.z)} ${rnd(o.x)}) rotate(${-o.r})"/>`).join('')}</svg>`;
+  }
+  function planRows() {
+    const el = body.querySelector('.h3-plans'); if (!el) return; if (query) { el.innerHTML = ''; return; } const l = plans().sort(pref.planSort === 'name' ? ([, a], [, b]) => a.n.localeCompare(b.n) : ([, a], [, b]) => b.at - a.at), shut = !!pref.shut.plans;
+    el.innerHTML = `<section class="h3-sec${shut ? ' shut' : ''}"><div class="h3-planhead"><button type="button" class="h3-sh" data-shut="plans" aria-expanded="${!shut}">${I('<path d="m6 9 6 6 6-6"/>', 16)}<span>Saved plans · ${l.length}</span></button><button type="button" class="btn" data-act="savePlan">+ Save plan</button></div><div class="h3-fold"><div>${l.length > 1 ? `<div class="h3-sort" role="group" aria-label="Sort plans">${[['new', 'Newest'], ['name', 'Name']].map(([k, t]) => `<button type="button" data-plansort="${k}" class="${(pref.planSort || 'new') === k ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}${l.map(([id, p]) => `<div class="h3-plan${planAt === id ? ' open' : ''}" data-pid="${esc(id)}"><button type="button" class="h3-pick" data-plan="${esc(id)}" aria-expanded="${planAt === id}"><i class="h3-planpic${p.room ? ' one' : ''}">${planPic(p)}</i><span><b>${esc(p.n)}</b><small>${esc(roomName(p.room))} · ${((n) => `${n} object${n === 1 ? '' : 's'}`)(Object.keys(p.items).length)}</small></span></button><div class="h3-planacts"><div><button type="button" class="btn primary" data-do="use">Use</button><button type="button" class="btn" data-do="update">Update</button><button type="button" class="btn" data-do="rename">Rename</button><button type="button" class="btn danger" data-do="drop">Delete</button></div></div></div>`).join('') || '<p class="h3-tip">Save the layout you have now, for the whole apartment or one room, and switch back to it any time.</p>'}</div></div></section>`;
+  }
+  const inPlan = (where) => Object.fromEntries(Object.entries(items).filter(([id, o]) => !LOCKED.has(id) && partOf(where, o)).map(([id, o]) => [id, pack(o)]));
+  function keepPlan(id, p) { const v = JSON.stringify(p), all = Object.entries(api.plans()).reduce((n, [k, q]) => n + (k !== id && typeof q === 'string' ? q.length : 0), v.length); if (all > 300000) { api.toast('Saved plans are full. Delete one first'); return false; } flush(); api.savePlan(id, v); return true; }
+  function usePlan(id) {
+    const p = readPlan(api.plans()[id]); if (!p) return; flush(); lookOut(true); const patch = {}, there = Object.entries(items).filter(([k, o]) => !LOCKED.has(k) && partOf(p.room, o)).map(([k]) => k); for (const k of there) patch[k] = 'x';
+    for (const [k, v] of Object.entries(p.items)) { const o = typeof v === 'string' && unpack(v); if (!o || LOCKED.has(k)) continue; patch[items[k] && !there.includes(k) ? newId() : k] = pack(o); } // it lives in another room now: this one gets a copy
+    if (Object.keys(items).length - there.length + Object.values(patch).filter((v) => v !== 'x').length > 250) { api.toast('That would be more than 250 objects'); return; }
+    for (const k of Object.keys(patch)) if (patch[k] !== 'x' && items[k] && pack(items[k]) === patch[k]) delete patch[k]; if (!Object.keys(patch).length) { api.toast(`${p.n} is already in place`); return; }
+    api.save(patch); items = readItems(); if (!pref.full) setFull(true); sync(); outline(); results(false); redrawShadow(); if (p.room && room?.id !== p.room && pref.mode !== 'walk') goRoom(p.room); api.toast(`Now showing ${p.n}`, api.undo);
+  }
+  function planDo(id, what) {
+    const p = readPlan(api.plans()[id]); if (!p) return; if (what === 'use') usePlan(id); else if (what === 'rename') showPlan(id);
+    else if (what === 'update') { flush(); if (keepPlan(id, { ...p, at: Date.now(), items: inPlan(p.room) })) { planRows(); api.toast(`${p.n} updated to what's here now`, api.undo); } }
+    else if (what === 'drop') { const row = body.querySelector(`.h3-plan[data-pid="${CSS.escape(id)}"]`), go = () => { api.savePlan(id, null); planAt = null; planRows(); api.toast(`${p.n} deleted`, api.undo); }; if (!row) { go(); return; } const h = row.offsetHeight; row.style.overflow = 'hidden'; row.animate([{ height: h + 'px', opacity: 1 }, { height: 0, opacity: 0 }], { duration: 220, easing: EASE }).onfinish = go; }
+  }
+  function showPlan(id) { // name a new plan, or rename one
+    const p = id && readPlan(api.plans()[id]); saving = { id: id || '', room: p ? p.room : '' }; panel.dataset.view = 'plan'; if (small.matches) sheet(true);
+    swap(`<div class="h3-head"><button type="button" class="btn icon" data-act="back" aria-label="Back to all objects">${I('<path d="m15 18-6-6 6-6"/>')}</button><h2>${p ? 'Rename plan' : 'Save plan'}</h2></div><form class="h3-form h3-planform" novalidate><label><span>Name</span><input name="n" maxlength="60" autocomplete="off" value="${esc(p ? p.n : `Plan ${plans().length + 1}`)}"></label>${p ? '' : `<div><span class="h3-lab">What to save</span><div class="h3-cats" role="group" aria-label="What to save">${[['', 'Whole apartment'], ...ROOMS.map((r) => [r.id, roomName(r.id)])].map(([k, t]) => `<button type="button" data-part="${k}" class="${k ? '' : 'on'}" aria-pressed="${!k}">${t}</button>`).join('')}</div></div><p class="h3-tip h3-count"></p>`}<button class="btn primary">${p ? 'Save name' : 'Save plan'}</button></form>`, 1);
+    if (!p) counted(); if (!small.matches) { const n = body.querySelector('.h3-planform input'); n.focus({ preventScroll: true }); n.select(); }
+  }
+  function counted() { const n = Object.keys(inPlan(saving.room)).length, c = body.querySelector('.h3-count'); if (c) c.textContent = `${n} object${n === 1 ? '' : 's'}. ${saving.room ? 'Using it later replaces only this room.' : 'Using it later replaces everything here.'}`; }
+  body.addEventListener('submit', (e) => {
+    const f = e.target.closest('.h3-planform'); if (!f) return; e.preventDefault(); e.stopImmediatePropagation(); const n = f.n.value.trim().slice(0, 60); if (!n) { f.n.focus(); return; } const old = saving.id && readPlan(api.plans()[saving.id]), id = saving.id || 'p' + newId().slice(1);
+    flush(); if (!keepPlan(id, old ? { ...old, n } : { n, room: saving.room, at: Date.now(), items: inPlan(saving.room) })) return; if (!old) { planAt = null; delete pref.shut.plans; savePref(); listTop = 0; query = ''; } showList(); api.toast(old ? 'Renamed' : `${n} saved`, api.undo);
+  }, true);
   function showList(dir = -1) {
     panel.dataset.view = 'list'; const top = listTop;
     swap(`<div class="h3-head"><h2>Objects</h2></div><input type="search" class="h3-find" placeholder="Search objects" aria-label="Search objects" autocomplete="off" value="${esc(query)}">
       <div class="h3-cats" role="group" aria-label="Filter">${['All', 'Here now', 'To add', ...CATS].map((c) => `<button type="button" data-cat="${c}">${c}</button>`).join('')}</div>
       <div class="h3-own"><button type="button" class="btn" data-act="own">+ My size or link</button><button type="button" class="btn" data-act="file">+ 3D file</button></div>
-      <div class="h3-results"></div><p class="h3-tip">${PIN} keeps an object showing when Furnished is off.</p>
+      <div class="h3-plans"></div><div class="h3-results"></div><p class="h3-tip">${PIN} keeps an object showing when Furnished is off.</p>
       <button type="button" class="btn h3-reset" data-act="reset">Reset everything to how it was</button>`, dir);
     results(false); body.scrollTop = top;
   }
@@ -1041,12 +1091,12 @@ export function mount(root, api) {
       <div class="h3-picked">${[...group].map((id) => `<div class="h3-row"><button type="button" class="h3-pick" data-id="${esc(id)}"><i style="background:${esc(items[id].c)}"></i><span><b>${esc(items[id].n)}</b><small>${esc(roomOf(items[id]))}</small></span></button></div>`).join('')}</div>`, dir);
   }
   function turnMany(deg) { // around the middle of the group
-    endSpin(); const g = bigBox(), set = wholeSet(); if (!g) return; turnSet(set, g, deg); sync(); for (const id of set.keys()) later(id); redrawShadow(); outline();
+    endSpin(); const g = bigBox(), set = wholeSet(); if (!g) return; const was = [...set.keys()].filter((id) => !fits(items[id])).length; if (turnSet(set, g, deg) > was) { turnSet(set, g, 0); outline(); api.toast('No room to turn them here: they would go through a wall'); return; } sync(); for (const id of set.keys()) later(id); redrawShadow(); outline();
   }
   function pasteMany(list) {
     showAll();
     if (Object.keys(items).length + list.length > 250) { api.toast('That is the most objects this can hold (250)'); return; }
-    const ids = list.map((q) => { const id = newId(); items[id] = { ...q, b: 0, k: 0, x: clamp(q.x + 0.3, -5, 5), z: clamp(q.z + 0.3, -14, 14) }; return id; }); sync(); ids.forEach(later); flush(); selectMany(ids);
+    const ids = list.map((q) => { const id = newId(); items[id] = { ...q, b: 0, k: 0, x: clamp(q.x + 0.3, -5, 5), z: clamp(q.z + 0.3, -14, 14) }; return id; }); stayAll(ids); sync(); ids.forEach(later); flush(); selectMany(ids);
   }
   function removeMany() { const ids = [...group]; flush(); for (const id of ids) { delete items[id]; delete pend[id]; } group.clear(); api.save(Object.fromEntries(ids.map((id) => [id, START[id] ? 'x' : null]))); sync(); held(); showList(); if (small.matches) sheet(false); outline(); api.toast(`${ids.length} objects deleted`, api.undo); }
   let clip = null; // Ctrl/Cmd+C, then V as many times as you like
@@ -1079,7 +1129,7 @@ export function mount(root, api) {
       if (Math.hypot(e.clientX - hold.x, e.clientY - hold.y) < 7) return;
       const { t, id } = hold.el.dataset; if (LOCKED.has(id)) { hold = null; return; } if (t && Object.keys(items).length >= 250) { hold = null; return; }
       showAll();
-      const ghost = document.createElement('div'); ghost.className = 'h3-ghost'; ghost.textContent = t ? ALL[+t].n : items[id].n; document.body.append(ghost); document.body.classList.add('h3-carry');
+      root.classList.add('editing'); const ghost = document.createElement('div'); ghost.className = 'h3-ghost'; ghost.textContent = t ? ALL[+t].n : items[id].n; document.body.append(ghost); document.body.classList.add('h3-carry');
       carry = { key: id ? facing(items[id])?.key || '' : '-', id: id || newId(), t: t && ALL[+t], was: id && { r: items[id].r, x: items[id].x, y: items[id].y, z: items[id].z }, ghost };
     }
     carry.ghost.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 10}px)`;
@@ -1087,10 +1137,10 @@ export function mount(root, api) {
     if (!over) { putBack(); return; }
     aim(e); let p = onPlane(0); if (p && p.z < BACK - 0.06) p = onPlane(YARD); if (!p && into) p = new THREE.Vector3(items[into].x, 0, items[into].z); if (!p || p.distanceTo(cam.position) > 60) return;
     if (!items[carry.id]) { items[carry.id] = { b: 0, f: 0, u: '', m: '', r: 0, ...tpl(carry.t), k: 0, x: p.x, z: p.z }; sync(); }
-    carry.over = true; const o = items[carry.id]; riding = new Set(); if (!(stows(o) || HANGS.has(o.s) || STACKS.has(o.s)) || !land(o, p.y)) { Object.assign(o, onSite(p.x, p.z)); } settle(carry.id, carry); if (holders(o).some((q) => on(o, q))) lineUp(o, null); else if (HANGS.has(o.s) && o.y > 0.4) lineUp(o, null, o.r % 180 !== 0, o.r % 180 === 0); else snap(o, carry); keepIn(o); if (shapeKey(o) !== things.get(carry.id)?.key) sync(); place(carry.id); redrawShadow();
+    carry.over = true; const o = items[carry.id]; riding = new Set(); if (!(stows(o) || HANGS.has(o.s) || STACKS.has(o.s)) || !land(o, p.y)) { Object.assign(o, onSite(p.x, p.z)); } settle(carry.id, carry); if (holders(o).some((q) => on(o, q))) lineUp(o, null); else if (HANGS.has(o.s) && o.y > 0.4) lineUp(o, null, o.r % 180 !== 0, o.r % 180 === 0); else snap(o, carry); keepIn(o); lastFit(o, carry); if (shapeKey(o) !== things.get(carry.id)?.key) sync(); place(carry.id); redrawShadow();
   });
   function putBack() { const o = items[carry.id]; if (!o) return; if (carry.was) { Object.assign(o, carry.was); place(carry.id); redrawShadow(); } else { delete items[carry.id]; sync(); } }
-  const drop = (ok) => { hold = null; if (!carry) return; const c = carry; if (!ok || !c.over) putBack(); carry = null; dropped = performance.now(); c.ghost.remove(); document.body.classList.remove('h3-carry'); if (ok && c.over) { const n = c.t && SEATS[c.t.n]; if (n) withSeats(c.id, n); else { later(c.id); flush(); placed(c.id); } } };
+  const drop = (ok) => { hold = null; if (!carry) return; const c = carry; if (!ok || !c.over) putBack(); carry = null; held(); dropped = performance.now(); c.ghost.remove(); document.body.classList.remove('h3-carry'); if (ok && c.over) { const n = c.t && SEATS[c.t.n]; if (n) withSeats(c.id, n); else { later(c.id); flush(); placed(c.id); } } };
   addEventListener('pointerup', () => drop(true)); addEventListener('pointercancel', () => drop(false));
   const GUESS_H = { bed: 40, sofa: 33, sectional: 33, armchair: 33, chair: 34, table: 30, round: 30, desk: 29, rug: 0.5, dresser: 32, tv: 28 };
   function showOwn(pre = {}) {
@@ -1160,10 +1210,14 @@ export function mount(root, api) {
     else if (d.keep) { const o = items[d.keep]; change(d.keep, { k: o.k ? 0 : 1 }, true); marks(); }
     else if (d.sort) { pref.sort = d.sort; savePref(); results(); }
     else if (d.shut) { const s = b.closest('.h3-sec'), on = s.classList.toggle('shut'); pref.shut[d.shut] = on; b.setAttribute('aria-expanded', !on); savePref(); }
+    else if (d.plan) { planAt = planAt === d.plan ? null : d.plan; body.querySelectorAll('.h3-plan').forEach((r) => { const on = r.dataset.pid === planAt; r.classList.toggle('open', on); r.querySelector('.h3-pick').setAttribute('aria-expanded', on); }); }
+    else if (d.do) planDo(b.closest('.h3-plan').dataset.pid, d.do);
+    else if (d.plansort) { pref.planSort = d.plansort; savePref(); planRows(); }
+    else if (d.part != null) { saving.room = d.part; body.querySelectorAll('[data-part]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); counted(); }
     else if (d.all) turnMany(+d.all);
     else if (d.turn) change(sel, { r: (items[sel].r + +d.turn + 360) % 360 }); else if (d.c) { change(sel, { c: d.c }); }
     else if (d.cat) { pref.cat = d.cat; savePref(); results(); } else if (d.t) add(tpl(ALL[+d.t]));
-    else if (d.act) ({ done: () => (sel || group.size ? select(null) : showList()), back: () => showList(), own: () => showOwn(), file: () => file.click(), photo: () => photoFile.click(), lookup: () => lookup(b), flip: () => change(sel, { f: items[sel].f ? 0 : 1 }), flag: () => flag(b), copy, copyMany: () => pasteMany([...group].map((id) => items[id])), delMany: removeMany, del: () => remove(sel), reset,
+    else if (d.act) ({ savePlan: () => showPlan(), done: () => (sel || group.size ? select(null) : showList()), back: () => showList(), own: () => showOwn(), file: () => file.click(), photo: () => photoFile.click(), lookup: () => lookup(b), flip: () => change(sel, { f: items[sel].f ? 0 : 1 }), flag: () => flag(b), copy, copyMany: () => pasteMany([...group].map((id) => items[id])), delMany: removeMany, del: () => remove(sel), reset,
       into: () => lookInto(sel), out: () => lookOut(), solo: () => { pref.solo = !pref.solo; savePref(); b.setAttribute('aria-checked', !pref.solo); }, keep: () => { const v = items[sel].k ? 0 : 1; b.setAttribute('aria-checked', !!v); if (!v && !pref.full) { pref.full = true; savePref(); $('.h3-full').setAttribute('aria-checked', true); } change(sel, { k: v }, true); } })[d.act]?.();
   });
   const tpl = ({ n, s, w, d, h, c, y }) => ({ n, s, w, d, h, c, y });
@@ -1184,7 +1238,7 @@ export function mount(root, api) {
   body.addEventListener('pointermove', (e) => {
     const q = scrub; if (!q || e.pointerId !== q.pid) return; const dx = e.clientX - q.x, o = items[q.id], t = things.get(q.id); if (!o || !t || (!q.on && Math.abs(dx) < 4)) return;
     if (!q.on) { q.on = true; q.i.classList.add('go'); root.classList.add('scrubbing'); }
-    q.mates ??= matesOf(q.id); q.load ||= 'xyz'.includes(q.k) ? ridersOf([q.id]) : new Map(); Object.assign(o, setTo(q.was, q.k, Math.round((q.from + dx * (e.shiftKey ? 1 : 0.25)) * 2) / 2)); place(q.id); mirror(q.id, q.mates); follow(q.was, o, q.load); t.obj.scale.set(o.w / q.was.w, o.h / q.was.h, o.d / q.was.d); if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); nameNow();
+    q.mates ??= matesOf(q.id); q.load ||= 'xyz'.includes(q.k) ? ridersOf([q.id]) : new Map(); Object.assign(o, setTo(q.was, q.k, Math.round((q.from + dx * (e.shiftKey ? 1 : 0.25)) * 2) / 2)); q.fit0 ??= fits(q.was); if (!stayIn(o) && q.fit0) Object.assign(o, q.ok || q.was); else q.ok = { ...o }; place(q.id); mirror(q.id, q.mates); follow(q.was, o, q.load); t.obj.scale.set(o.w / q.was.w, o.h / q.was.h, o.d / q.was.d); if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); nameNow();
   });
   const scrubEnd = (e) => {
     const q = scrub; if (!q || e.pointerId !== q.pid) return; scrub = null; q.i.classList.remove('go'); root.classList.remove('scrubbing'); const o = items[q.id], t = things.get(q.id);
@@ -1232,6 +1286,6 @@ export function mount(root, api) {
     hide() { flush(); active = false; keys.clear(); cancelAnimationFrame(raf); raf = 0; },
     flush,
     refresh() { endSpin(); if (drag || carry || grip || scrub) return; items = readItems(); if (sel && !items[sel]) { sel = null; held(); showList(); } sync(); if (group.size) outline(); if (panel.dataset.view === 'edit') { fields(); const n = body.querySelector('.h3-name'); if (n && n !== document.activeElement) n.value = items[sel].n; } else if (panel.dataset.view === 'list') results(false); }, // undo, redo
-    debug: { lookInto, into: () => into, sides, ridersOf: (id) => [...ridersOf([id]).keys()], tight: () => tight.map((t) => [t.s.n, items[t.id]?.n, t.deg].join(' | ')), facing: (id) => facing(items[id]), groups, swing, rules: () => rules.map((m) => [m.a.toArray(), m.b.toArray(), ftHalf(m.a.distanceTo(m.b))]), project(x, y, z) { const p = V(x, y, z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; }, clash, select, stats, Q, cam, renderer, items: () => items, pose(x, y, z, yaw, pitch, fov) { tweens.delete('cam'); goal = null; cam.position.set(x, y, z); look.yaw = yaw; look.pitch = pitch; cam.fov = fov; cam.updateProjectionMatrix(); cam.rotation.set(pitch, yaw, 0); invalidate(); }, screen(id) { const o = items[id], p = new THREE.Vector3(o.x, baseOf(o) + (o.y + o.h * 0.6) * INCH, o.z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; } },
+    debug: { lookInto, fits: (id) => fits(items[id]), into: () => into, sides, ridersOf: (id) => [...ridersOf([id]).keys()], tight: () => tight.map((t) => [t.s.n, items[t.id]?.n, t.deg].join(' | ')), facing: (id) => facing(items[id]), groups, swing, rules: () => rules.map((m) => [m.a.toArray(), m.b.toArray(), ftHalf(m.a.distanceTo(m.b))]), project(x, y, z) { const p = V(x, y, z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; }, clash, select, stats, Q, cam, renderer, items: () => items, pose(x, y, z, yaw, pitch, fov) { tweens.delete('cam'); goal = null; cam.position.set(x, y, z); look.yaw = yaw; look.pitch = pitch; cam.fov = fov; cam.updateProjectionMatrix(); cam.rotation.set(pitch, yaw, 0); invalidate(); }, screen(id) { const o = items[id], p = new THREE.Vector3(o.x, baseOf(o) + (o.y + o.h * 0.6) * INCH, o.z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; } },
   };
 }

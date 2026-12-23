@@ -1651,6 +1651,8 @@ function openH3d() {
       store, undo: () => undo(), toast: (msg, un) => toast(msg, un),
       get: () => edits.h3d || {},
       save: (patch) => { edits.h3d = { ...edits.h3d, ...patch }; store.set('edits', edits); },
+      plans: () => edits.h3dplans || {},
+      savePlan: (id, v) => { edits.h3dplans = { ...edits.h3dplans, [id]: v }; store.set('edits', edits); },
     });
     window.__h3d = h3d.debug;
     if (prefs.view !== 'h3d') h3d.hide();
