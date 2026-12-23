@@ -1796,7 +1796,7 @@ function inqRow({ id, l, k, q, reps, tour, offer, clash }) {
   const site = q.site || (l?.manny ? 'Manny' : /streeteasy/i.test(l?.link) ? 'StreetEasy' : /zillow/i.test(l?.link) ? 'Zillow' : '');
   const sent = q.manual ? 'Marked by you' : q.date ? 'Sent ' + inqWhen(q.date) : '';
   const fu = typeof q.fu === 'string' && !isNaN(Date.parse(q.fu)) ? 'Followed up ' + inqWhen(q.fu) : ''; // set by the follow-up sender (KV "inquired")
-  const meta = [l && `<span class="inq-pr">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc"></span>'}${esc(l.priceRaw || '—')}</span>`, l && friendHtml(l), l && laundryHtml(l), site && esc(site), sent && esc(sent), fu && esc(fu)].filter(Boolean).map((m, i) => `<span class="inq-mi">${i ? '<span class="dot">·</span> ' : ''}${m}</span>`).join(' ');
+  const meta = [l && `<span class="inq-pr">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc"></span>'}${esc(l.priceRaw || '—')}</span>`, l && [l.mi != null ? `${Math.round(l.mi * 10) / 10} mi to MH` : '', friendHtml(l)].filter(Boolean).join(' · '), l && laundryHtml(l), site && esc(site), sent && esc(sent), fu && esc(fu)].filter(Boolean).map((m, i) => `<span class="inq-mi">${i ? '<span class="dot">·</span> ' : ''}${m}</span>`).join(' ');
   const full = l?.address || q.address || reps[0]?.address || '(no address)', cut = full.indexOf(',');
   const addr = cut > 0 ? `${esc(full.slice(0, cut))}<span class="inq-city">${esc(full.slice(cut))}</span>` : esc(full), f = isFolded(id), p = l ? photosOf(l) : [];
   const ph = p.length ? `<button type="button" class="inq-ph" data-lb="${esc(id)}" aria-label="Open photos of ${esc(full)}"><img src="${thumb(p[0])}" alt="" loading="lazy" decoding="async"></button>` : '<span class="inq-ph none" aria-hidden="true"></span>';
@@ -1903,7 +1903,16 @@ function renderInq(animate = false) {
 }
 addEventListener('resize', () => { if (prefs.view === 'inq') inqFit(); });
 $('#inq-list').addEventListener('change', (e) => { const i = e.target.closest('[data-tour]'); if (i) { i.blur(); setTour(i.dataset.tour, i.value); }
-  const o = e.target.closest('[data-offer]'); if (o && TOUR_RE.test(o.value)) { o.blur(); offerEd[o.dataset.offer] = o.value; renderInq(true); } });
+  const o = e.target.closest('[data-offer]'); if (o && TOUR_RE.test(o.value)) { offerEd[o.dataset.offer] = o.value; if (!TOUCH_PICK) { o.blur(); renderInq(true); } } });
+// Phone: the picker's check mark sets the tour, even with the suggested time left as it is (then only the closing is reported, no change).
+// The page can't tell the check from a tap outside the picker, so the message carries Undo. On a computer you still press Set.
+const TOUCH_PICK = matchMedia('(pointer: coarse)').matches;
+$('#inq-list').addEventListener('focusout', (e) => { const o = TOUCH_PICK && e.target.closest('[data-offer]'); if (!o) return;
+  setTimeout(() => { // a moment later: the picked value can arrive just after the closing
+    const id = o.dataset.offer, v = o.value;
+    if (!TOUR_RE.test(v) || v <= nowLocal() || tourOf(id)) return;
+    setTour(id, v); toast(`Tour set: ${inqWhen(v, true)}`, () => setTour(id, ''));
+  }, 60); });
 // Visit notes save as you type (synced with your other edits); the card isn't rebuilt, so the cursor stays put.
 let vnoteT = 0;
 const vnoteFlush = () => { if (vnoteT) { clearTimeout(vnoteT); vnoteT = 0; store.set('edits', edits); } };

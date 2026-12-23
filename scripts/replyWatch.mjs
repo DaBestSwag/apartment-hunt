@@ -23,6 +23,7 @@ import { createRequire } from 'node:module'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { addInquired } from "./inquiredListings.mjs"
 import { deriveTours } from './tourTalk.mjs'
 
 const dry = process.argv.includes('--dry')
@@ -216,6 +217,9 @@ const textKey = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '').s
 const digits = (s) => String(s || '').replace(/\D/g, '').slice(-10)
 // Texts match on number + minute + start of text (some were entered by hand with times rounded to the minute); emails on address + time + side.
 const dedupeKey = (e) => (e.via === 'text' ? `t|${digits(e.contact)}|${e.date.slice(0, 16)}|${textKey(e.text)}` : `${addrKey(e.address)}|${e.date}|${e.via}|${e.me ? 'me' : ''}`)
+
+// Places he messaged about that are not listings yet get added. A failure here never blocks the replies.
+await addInquired({ dry }).catch((e) => console.error(`${iso(Date.now())} adding inquired listings failed: ${e.message}`))
 
 try {
   const current = readReplies()
