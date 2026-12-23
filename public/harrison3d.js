@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildShape, footprint, tops, levels, seats, bodySize, stature, CATALOG, LOOKS, SHAPES, INCH } from './h3d-furniture.js';
+import { buildShape, mirrorGlass, footprint, tops, levels, seats, bodySize, stature, CATALOG, LOOKS, SHAPES, INCH } from './h3d-furniture.js';
 import { START, LOCKED } from './h3d-items.js';
 import { makeSun, moment, now as clock, dayEnds, plain } from './h3d-sun.js';
 import { parseSize, parseLen, guessShape, readSold, soldDims, soldAs } from './h3d-size.js';
@@ -263,7 +263,7 @@ export function mount(root, api) {
   const shapeKey = (o) => [o.m || o.s, o.w, o.h, o.d, o.c, o.f, PERSON(o) && o.f === 1 ? o.y : '', o.dr ? 'd' + Math.abs(o.dr) + '/' + o.y : ''].join();
   function place(id) { const o = items[id], t = things.get(id); if (o.dr) { hinge(o); tweens.delete('face' + id); } t.obj.position.set(o.x, baseOf(o) + o.y * INCH, o.z); if (!tweens.has('face' + id)) t.obj.rotation.y = (o.r * Math.PI) / 180; }
   function sync() { // make the scene match `items`
-    for (const [id, t] of things) if (!items[id]) { things.delete(id); pop(t, 0, () => { objects.remove(t.obj); }); }
+    for (const [id, t] of things) if (!items[id]) { things.delete(id); t.glass?.free(); pop(t, 0, () => { objects.remove(t.obj); }); }
     for (const [id, o] of Object.entries(items)) {
       let t = things.get(id); const key = shapeKey(o);
       if (!t) { const obj = new THREE.Group(); obj.userData.id = id; objects.add(obj); t = { obj, key: '', on: null }; things.set(id, t); }
@@ -279,12 +279,45 @@ export function mount(root, api) {
     redrawShadow(); outline();
   }
   function clear(t, o) { // see-through objects draw with a material of their own
-    const m = t.obj.children[0]; if (!m?.isMesh) return; if (!o.t) { m.material = itemMat; return; } t.mat ||= Object.assign(itemMat.clone(), { transparent: true, depthWrite: false }); t.mat.opacity = 1 - o.t / 100; m.material = t.mat;
+    const m = t.obj.children[0]; if (t.glass) t.glass.visible = !o.t; if (!m?.isMesh) return; if (!o.t) { m.material = itemMat; return; } t.mat ||= Object.assign(itemMat.clone(), { transparent: true, depthWrite: false }); t.mat.opacity = 1 - o.t / 100; m.material = t.mat;
+  }
+  /* Mirrors show the room. Kept light: each has a small picture of just what it can see, one mirror redraws per frame, and none while the view is still. */
+  const MSIZE = phone ? 384 : 768, eye2 = new THREE.PerspectiveCamera(), mPlane = new THREE.Plane(), mv = () => new THREE.Vector3(), mP = mv(), mN = mv(), mC = mv(), mT = mv(), mQ = new THREE.Vector4(), mClip = new THREE.Vector4(), mCrop = new THREE.Matrix4(), mSeen = new THREE.Frustum(), mAll = new THREE.Matrix4(); let changes = 1;
+  function mirrorOf(o) {
+    const g = new THREE.Mesh(mirrorGlass(o.s, o.w, o.h, o.d), new THREE.ShaderMaterial({ uniforms: { map: { value: null }, at: { value: new THREE.Matrix4() } }, vertexShader: 'uniform mat4 at; varying vec4 v; void main() { v = at * vec4(position, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D map; varying vec4 v; void main() { gl_FragColor = vec4(texture2DProj(map, v).rgb * vec3(0.93, 0.95, 0.95) + 0.012, 1.0);\n#include <colorspace_fragment>\n}' }));
+    g.geometry.computeBoundingSphere(); g.material.visible = false; g.seen = 0; g.free = () => { g.visible = false; g.shot?.dispose(); g.geometry.dispose(); g.material.dispose(); }; return g;
+  }
+  function reflect() { // draws the one mirror in view that is most out of date; true when others are still waiting
+    let next = null, left = 0; mSeen.setFromProjectionMatrix(mAll.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()));
+    for (const t of things.values()) {
+      const g = t.glass; if (!g || !g.visible || !t.obj.visible || g.seen === changes) continue; g.updateWorldMatrix(true, false);
+      if (!mSeen.intersectsObject(g)) continue; mP.setFromMatrixPosition(g.matrixWorld); mP.copy(g.geometry.boundingSphere.center).applyMatrix4(g.matrixWorld); mN.set(0, 0, 1).transformDirection(g.matrixWorld); if (mC.setFromMatrixPosition(cam.matrixWorld).sub(mP).dot(mN) < 0.01) continue;
+      left++; if (!next || g.seen < next.seen) next = g;
+    }
+    if (!next) return false; const g = next; g.seen = changes;
+    mP.copy(g.geometry.boundingSphere.center).applyMatrix4(g.matrixWorld); mN.set(0, 0, 1).transformDirection(g.matrixWorld); mC.setFromMatrixPosition(cam.matrixWorld);
+    // the eye, mirrored to the other side of the glass
+    const flip = (v) => v.addScaledVector(mN, -2 * mT.copy(v).sub(mP).dot(mN)), ahead = mv().set(0, 0, -1).applyMatrix4(cam.matrixWorld);
+    eye2.position.copy(flip(mC)); eye2.up.set(0, 1, 0).transformDirection(cam.matrixWorld).reflect(mN); eye2.lookAt(flip(ahead)); eye2.near = cam.near; eye2.far = cam.far; eye2.updateMatrixWorld(); eye2.matrixWorldInverse.copy(eye2.matrixWorld).invert(); eye2.projectionMatrix.copy(cam.projectionMatrix);
+    // only the part of the view the glass covers, so a small picture is sharp and most of the building is skipped
+    const pos = g.geometry.attributes.position; let x0 = 1, x1 = -1, y0 = 1, y1 = -1; mAll.multiplyMatrices(eye2.projectionMatrix, eye2.matrixWorldInverse).multiply(g.matrixWorld);
+    for (let i = 0; i < pos.count; i++) { mQ.set(pos.getX(i), pos.getY(i), pos.getZ(i), 1).applyMatrix4(mAll); if (mQ.w < 0.02) { x0 = y0 = -1; x1 = y1 = 1; break; } const x = mQ.x / mQ.w, y = mQ.y / mQ.w; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    x0 = clamp(x0 - 0.01, -1, 1); x1 = clamp(x1 + 0.01, -1, 1); y0 = clamp(y0 - 0.01, -1, 1); y1 = clamp(y1 + 0.01, -1, 1); if (x1 - x0 < 1e-3 || y1 - y0 < 1e-3) return left > 1;
+    eye2.projectionMatrix.premultiply(mCrop.set(2 / (x1 - x0), 0, 0, -(x1 + x0) / (x1 - x0), 0, 2 / (y1 - y0), 0, -(y1 + y0) / (y1 - y0), 0, 0, 1, 0, 0, 0, 0, 1));
+    g.material.uniforms.at.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(eye2.projectionMatrix).multiply(eye2.matrixWorldInverse).multiply(g.matrixWorld);
+    // nothing behind the glass (the wall it hangs on) may get in the way: the near plane becomes the mirror itself
+    mPlane.setFromNormalAndCoplanarPoint(mN, mP).applyMatrix4(eye2.matrixWorldInverse); const e = eye2.projectionMatrix.elements; mClip.set(mPlane.normal.x, mPlane.normal.y, mPlane.normal.z, mPlane.constant);
+    mQ.set((Math.sign(mClip.x) + e[8]) / e[0], (Math.sign(mClip.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); mClip.multiplyScalar(2 / mClip.dot(mQ)); e[2] = mClip.x; e[6] = mClip.y; e[10] = mClip.z + 1; e[14] = mClip.w; eye2.projectionMatrixInverse.copy(eye2.projectionMatrix).invert();
+    g.shot ||= new THREE.WebGLRenderTarget(MSIZE, MSIZE, { type: THREE.HalfFloatType, samples: phone ? 0 : 4 });
+    const off = []; for (const t of things.values()) if (t.glass?.visible) { t.glass.visible = false; off.push(t.glass); } for (const q of [labels, box, ...boxes]) if (q.visible) { q.visible = false; off.push(q); } // another mirror in this one shows plain glass; room names and outlines stay out
+    const was = renderer.getRenderTarget(); renderer.setRenderTarget(g.shot); renderer.clear(); renderer.render(scene, eye2); renderer.setRenderTarget(was); for (const q of off) q.visible = true;
+    g.material.uniforms.map.value = g.shot.texture; g.material.visible = true; return left > 1;
   }
   function dress(t, o, key) {
     let g = geoCache.get(key);
     if (!g || o.m) { g = buildShape(o.m ? 'box' : o.s, o.w, o.h, o.d, o.c, PERSON(o) ? [o.f, o.y] : o.f); if (!o.m) { geoCache.set(key, g); if (geoCache.size > 300) { const k = geoCache.keys().next().value; geoCache.delete(k); } } }
-    const mesh = new THREE.Mesh(g, itemMat); mesh.castShadow = o.h > 1; mesh.receiveShadow = true; t.obj.clear(); t.obj.add(mesh);
+    const mesh = new THREE.Mesh(g, itemMat); mesh.castShadow = o.h > 1; mesh.receiveShadow = true; t.obj.clear(); t.obj.add(mesh); t.glass?.free(); t.glass = null; if (!o.m && /mirror$/.test(o.s)) t.obj.add((t.glass = mirrorOf(o)));
     t.hook = null; if (o.dr) { // a flat steel hook over the top of the door
       const s = swing[Math.abs(o.dr) - 1], y0 = (o.y + o.h * 0.96) * INCH, up = Math.max(0.01, s.h - y0 + 0.012), z = (-o.d * INCH) / 2, g = new THREE.Group(), bar = (w, h, d, y, q) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(0, y, q), mats.pale); g.add(m); };
       bar(0.03, up, 0.004, up / 2, z + 0.002); bar(0.03, 0.004, 0.056, up, z - 0.024); bar(0.03, 0.05, 0.004, up - 0.025, z - 0.05); bar(0.03, 0.004, 0.05, 0.004, z + 0.025); g.position.y = o.h * 0.96 * INCH; g.visible = swing[0].o.scale.y > 0.95; t.obj.add(g); t.hook = g;
@@ -345,7 +378,7 @@ export function mount(root, api) {
   }
   const swingDoors = () => doorsNear(cam.position), doorNote = (id) => { const t = tight.find((q) => q.id === id); return t ? `Blocks the ${t.s.n.toLowerCase()}: ${t.deg < 15 ? 'it can’t open' : `it opens only ${t.deg}°`}` : ''; };
   const SMALL = new Set(['papertowel', 'tissue', 'foodbox', 'shoes', 'pocket', 'colander', 'sauce', 'dishsoap', 'sponges', 'airfryer', 'crock', 'cups', 'bowl', 'bowls', 'chips', 'cereal', 'cookies', 'popcorn', 'snackjar', 'griddle', 'induction', 'dishrack', 'spice', 'spinrack', 'pots', 'pot', 'pan', 'microwave', 'toaster', 'coffee', 'kettle', 'knives', 'tvstandup', 'laptop', 'keyboard', 'projector', 'books', 'plates', 'mugs', 'folded', 'crate', 'beers', 'soundbar', 'satellite', 'ampbox']), LIGHT = new Set(['minibin', 'box', 'cylinder', 'plant', 'basket', 'hamper', 'cooler', 'bin', 'lamp', 'subwoofer']), HOLDS = new Set(['plastic', 'shoerack', 'grill', 'utensildrawer', 'airfryer', 'dishrack', 'spice', 'spinrack', 'toaster', 'subwoofer', 'partyspeaker', 'radiator', 'multigame', 'foosball', 'pool', 'pingpong', 'airhockey', 'beerpong', 'poker', 'induction', 'griddle', 'shelf', 'console', 'wire', 'upper', 'ledge', 'projstand', 'fridge', 'minifridge', 'crate', 'cooler', 'basket', 'hamper', 'books', 'folded', 'microwave', 'ottoman', 'ac', 'picnic', 'vanity', 'cylinder', 'stool', 'counter', 'sinkcounter', 'stove', 'table', 'round', 'desk', 'ldesk', 'standing', 'island', 'dresser', 'nightstand', 'wardrobe', 'cart', 'cubes', 'washer', 'dishwasher', 'box', 'bench']);
-  const WALLED = new Set(['darts', 'ledge', 'lights', 'jacket', 'hoodie', 'utensils', 'panrack', 'sconce', 'globe']), HANGS = new Set(['projector', ...WALLED]), STACKS = new Set(['washer', 'dishwasher', 'cubes', 'box', 'dresser', 'nightstand', 'cooler', 'crate', 'bench']); // bigger things that go on top of each other
+  const WALLED = new Set(['darts', 'ledge', 'lights', 'jacket', 'hoodie', 'utensils', 'panrack', 'sconce', 'globe', 'wallmirror', 'roundmirror']), HANGS = new Set(['projector', ...WALLED]), STACKS = new Set(['washer', 'dishwasher', 'cubes', 'box', 'dresser', 'nightstand', 'cooler', 'crate', 'bench']); // bigger things that go on top of each other
   const isSmall = (o) => !o.m && (SMALL.has(o.s) || ((o.s === 'dishwasher' || o.s === 'utensildrawer') && o.h < 24)), stows = (o) => isSmall(o) || (LIGHT.has(o.s) && o.h <= 30 && Math.max(o.w, o.d) <= 40);
   let riding = new Set(); // what is standing on the thing being dragged: not somewhere to land
   const holders = (o) => Object.values(items).filter((p) => p !== o && shown(p) && !p.m && !riding.has(p) && (stows(o) ? HOLDS.has(p.s) : STACKS.has(o.s) && STACKS.has(p.s) && p.h > 3 && o.w * o.d <= p.w * p.d * 1.15));
@@ -1092,7 +1125,7 @@ export function mount(root, api) {
   /* ---------- Drawing ---------- */
   const tweens = new Map(); let lastW = 0, lastH = 0, raf = 0, active = true, ready = false, sharpT = 0;
   function tween(key, ms, fn, done) { tweens.set(key, { t: performance.now(), ms, fn, done }); invalidate(); }
-  function invalidate() { if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); }
+  function invalidate() { changes++; if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); }
   function redrawShadow() { if (light?.on) light.follow(); renderer.shadowMap.needsUpdate = true; invalidate(); }
   function setRes(v) { if (Math.abs(renderer.getPixelRatio() - v) > 0.01) renderer.setPixelRatio(v); }
   function frame(now) {
@@ -1112,8 +1145,8 @@ export function mount(root, api) {
     if (Q.run) { const ms = now - Q.now; if (ms < 200) { Q.slow += ms; Q.n++; } if (Q.n >= 18) { const avg = Q.slow / Q.n; if (avg > 24 && maxDpr * Q.level > Q.floor) Q.level = Math.max(Q.floor / maxDpr, Q.level * 0.8); else if (avg < 18.5 && Q.level < 1 && Q.tries < 4) { Q.level = Math.min(1, Q.level * 1.25); Q.tries++; } Q.slow = Q.n = 0; } }
     Q.now = now; Q.run = busy; if (!busy) Q.slow = Q.n = 0;
     clearTimeout(sharpT); setRes(busy ? maxDpr * Q.level : renderer.getPixelRatio());
-    seeThrough(); fadeNames(); renderer.render(scene, cam); drawMarks(); drawGrips(); stats.frames++;
-    if (busy) invalidate(); else if (renderer.getPixelRatio() < maxDpr) sharpT = setTimeout(() => { if (!raf && active) { setRes(maxDpr); renderer.render(scene, cam); } }, 160);
+    seeThrough(); fadeNames(); cam.updateMatrixWorld(); const wait = reflect(); renderer.render(scene, cam); drawMarks(); drawGrips(); stats.frames++;
+    if (busy) invalidate(); else if (wait) { if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); } else if (renderer.getPixelRatio() < maxDpr) sharpT = setTimeout(() => { if (!raf && active) { setRes(maxDpr); renderer.render(scene, cam); } }, 160);
   }
   const stats = { frames: 0 };
   function resize() {
@@ -1146,12 +1179,12 @@ export function mount(root, api) {
   const wanted = (cat, ...words) => (pref.cat === 'All' || pref.cat === 'Here now' || pref.cat === 'To add' || pref.cat === cat) && query.toLowerCase().replace(/\bscones?\b/g, 'sconce').replace(/minifridge/g, 'mini fridge').replace(/foose?ball/g, 'foosball').replace(/table tennis/g, 'ping pong').replace(/billiards?/g, 'pool').split(/\s+/).every((w) => words.join(' ').toLowerCase().includes(w));
   function rows() {
     const by = { name: ([, a], [, b]) => a.n.localeCompare(b.n), size: ([, a], [, b]) => b.w * b.d - a.w * a.d, room: ([, a], [, b]) => roomOf(a).localeCompare(roomOf(b)) || a.n.localeCompare(b.n) };
-    return Object.entries(items).filter(([, o]) => wanted(catOf(o), o.n, roomOf(o), catOf(o))).sort(by[pref.sort] || by.room).map(([id, o]) => `<div class="h3-row${shown(o) ? '' : ' off'}"><button type="button" class="h3-pick" data-id="${esc(id)}"><i style="background:${esc(o.c)}"></i><span><b>${esc(o.n)}</b><small>${esc(roomOf(o))} · ${o.w}″ × ${o.d}″</small></span></button>`
+    return Object.entries(items).filter(([, o]) => wanted(catOf(o), o.n, roomOf(o), catOf(o))).sort(by[pref.sort] || by.room).map(([id, o]) => `<div class="h3-row${shown(o) ? '' : ' off'}"><button type="button" class="h3-pick" data-id="${esc(id)}"><i style="background:${esc(o.c)}"></i><span><b>${esc(o.n)}</b><small>${esc(roomOf(o))} · ${o.w}″ × ${/mirror$/.test(o.s) ? o.h : o.d}″</small></span></button>`
       + (o.b ? '' : `<button type="button" class="h3-keep${o.k ? ' on' : ''}" data-keep="${esc(id)}" aria-pressed="${!!o.k}" aria-label="Keep ${esc(o.n)} when empty" title="Keep when empty">${PIN}</button>`) + '</div>');
   }
   let soldI = -1; // a TV or projector screen typed by its advertised size, like "65 in tv"
   const soldAt = (q) => { const n = ({ tv: 'TV ', screen: 'Projector screen ', tvstandup: 'Monitor ' })[q.s] + q.n + '"'; let i = ALL.findIndex((t) => t.n === n); if (i < 0) i = ALL.push({ n, s: q.s, w: q.w, d: q.d, h: q.h, c: q.s === 'screen' ? '#f4f4f1' : '#111111', y: q.s === 'tvstandup' ? 0 : Math.max(0, Math.round(58 - q.h / 2)), cat: 'Decor', made: 1 }) - 1; return i; };
-  const cards = () => (pref.cat === 'Here now' ? [] : ALL.map((t, i) => ((soldI >= 0 ? i === soldI : !t.made && wanted(t.cat, t.n, t.cat, LOOKS[t.s] || '')) ? `<button type="button" class="h3-card" data-t="${i}" title="Click to add, or drag into the room"><span class="h3-pic"></span><b>${esc(t.n)}</b><small>${t.w}″ × ${t.d}″</small></button>` : '')).map((h, i) => [h, rank(ALL[i].n)]).filter(([h]) => h).sort((a, b) => a[1] - b[1]).map(([h]) => h));
+  const cards = () => (pref.cat === 'Here now' ? [] : ALL.map((t, i) => ((soldI >= 0 ? i === soldI : !t.made && wanted(t.cat, t.n, t.cat, LOOKS[t.s] || '')) ? `<button type="button" class="h3-card" data-t="${i}" title="Click to add, or drag into the room"><span class="h3-pic"></span><b>${esc(t.n)}</b><small>${t.w}″ × ${/mirror$/.test(t.s) ? t.h : t.d}″</small></button>` : '')).map((h, i) => [h, rank(ALL[i].n)]).filter(([h]) => h).sort((a, b) => a[1] - b[1]).map(([h]) => h));
   const rank = (n) => { const q = query.toLowerCase(), t = n.toLowerCase(); return !q ? 0 : t === q ? 0 : t.startsWith(q + ' ') ? 1 : t.startsWith(q) ? 2 : (' ' + t).includes(' ' + q) ? 3 : t.includes(q) ? 4 : 5; };
   function section(key, title, n, html) { const shut = !!pref.shut[key] && !query; return `<section class="h3-sec${shut ? ' shut' : ''}"><button type="button" class="h3-sh" data-shut="${key}" aria-expanded="${!shut}">${I('<path d="m6 9 6 6 6-6"/>', 16)}<span>${title} · ${n}</span></button><div class="h3-fold"><div>${html}</div></div></section>`; }
   function results(fade = true) { // what can be added, then what's in the apartment, both narrowed by the same search and filter
@@ -1313,7 +1346,7 @@ export function mount(root, api) {
   function putBack() { const o = items[carry.id]; if (!o) return; if (carry.was) { Object.assign(o, carry.was); sync(); place(carry.id); redrawShadow(); } else { delete items[carry.id]; sync(); } }
   const drop = (ok) => { hold = null; if (!carry) return; const c = carry; if (!ok || !c.over) putBack(); carry = null; held(); dropped = performance.now(); c.ghost.remove(); document.body.classList.remove('h3-carry'); if (ok && c.over) { const n = c.t && SEATS[c.t.n]; if (n) withSeats(c.id, n); else { makeRoom(c.id); later(c.id); flush(); placed(c.id); } } };
   addEventListener('pointerup', () => drop(true)); addEventListener('pointercancel', () => drop(false));
-  const GUESS_H = { bed: 40, sofa: 33, sectional: 33, armchair: 33, patiosofa: 32, patiosectional: 33, patiochair: 32, chair: 34, table: 30, round: 30, desk: 29, rug: 0.5, dresser: 32, tv: 28 };
+  const GUESS_H = { bed: 40, sofa: 33, sectional: 33, armchair: 33, patiosofa: 32, patiosectional: 33, patiochair: 32, chair: 34, table: 30, round: 30, desk: 29, rug: 0.5, dresser: 32, tv: 28, wallmirror: 36, roundmirror: 28 };
   function showOwn(pre = {}) {
     panel.dataset.view = 'own'; if (small.matches) sheet(true);
     swap(`<div class="h3-head"><button type="button" class="btn icon" data-act="back" aria-label="Back to all objects">${I('<path d="m15 18-6-6 6-6"/>')}</button><h2>Your own object</h2></div><form class="h3-form" novalidate>
@@ -1438,7 +1471,7 @@ export function mount(root, api) {
     e.preventDefault(); const f = e.target, w = parseLen(f.w.value), d = parseLen(f.d.value), h = parseLen(f.h.value) ?? (f.s.value === 'ledge' ? 1.5 : GUESS_H[f.s.value]);
     if (!w || !d || !h) { say(`Fill in the ${[!w && 'width', !d && 'depth', !h && 'height'].filter(Boolean).join(' and ')} first`, true); return; }
     const u = f.u.value.trim().replace(/^http:/i, 'https:');
-    add({ n: f.n.value.trim() || LOOKS[f.s.value].replace(/ \(.*/, ''), s: f.s.value, w: clamp(w, 0.5, 400), d: clamp(d, 0.5, 400), h: clamp(h, 0.5, 400), c: f.c.value, u: /^https:\/\/\S+$/.test(u) ? u : '', i: got.join(' '), y: { tv: 42, ledge: 54, jacket: 38, hoodie: 38, lights: 62 }[f.s.value] || 0 });
+    add({ n: f.n.value.trim() || LOOKS[f.s.value].replace(/ \(.*/, ''), s: f.s.value, w: clamp(w, 0.5, 400), d: clamp(d, 0.5, 400), h: clamp(h, 0.5, 400), c: f.c.value, u: /^https:\/\/\S+$/.test(u) ? u : '', i: got.join(' '), y: { tv: 42, ledge: 54, jacket: 38, hoodie: 38, lights: 62, wallmirror: 42, roundmirror: 46 }[f.s.value] || 0 });
   });
   // phone: the panel is a bottom sheet you can flick up or down
   let grabbed = false;

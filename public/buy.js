@@ -23,7 +23,7 @@ const KINDS = [ // in this order; the first whose shapes hold the object
   ['TV and games', 'tv foosball pool pingpong beerpong poker airhockey multigame arcade darts hoop'],
   ['Outdoor', 'grill firepit hammock cooler'],
   ['Electronics and appliances', 'tvstandup screen laptop keyboard soundbar subwoofer satellite partyspeaker projector projstand microwave airfryer minifridge fridge dishwasher induction griddle washer ac'],
-  ['Lights and decor', 'lamp sconce globe rug roundrug plant mirror'],
+  ['Lights and decor', 'lamp sconce globe rug roundrug plant mirror wallmirror roundmirror'],
 ];
 /* What counts as the same kind of thing when looking for listings: one group in Inquiry each. The first test that fits wins; anything else is its own group. */
 const CATS = [
