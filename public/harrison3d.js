@@ -48,6 +48,7 @@ const I = (d, s = 18) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fi
 const PIN = I('<path d="M12 17v5"/><path d="M8 3h8l-1 7 3 4H6l3-4z"/>', 16);
 
 /* Saved form of an object: a JSON string in the site's shared edits (one per object, so two devices editing different things never clash). 'x' = deleted. */
+const HOOKED = new Set(['jacket', 'hoodie']); // clothes that can also hang on a door
 function unpack(s) {
   let o; try { o = JSON.parse(s); } catch { return null; }
   if (!o || typeof o !== 'object') return null;
@@ -55,11 +56,12 @@ function unpack(s) {
   const num = (v, a, b, d) => (Number.isFinite(v) ? clamp(v, a, b) : d), str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   return { n: str(o.n, 60) || 'Object', s: Object.hasOwn(SHAPES, o.s) ? o.s : 'box', x: num(o.x, -30, 30, 2), z: num(o.z, -30, 30, 2), y: num(o.y, 0, 200, 0), r: num(o.r, 0, 360, 0) % 360,
     w: num(o.w, 0.5, 400, 24), d: num(o.d, 0.5, 400, 24), h: num(o.h, 0.5, 400, 24), c: /^#[0-9a-f]{6}$/i.test(o.c) ? o.c : '#b9a078', b: o.b ? 1 : 0, k: o.p ? 1 : 0, f: o.s === 'person' ? Math.round(num(o.f, 0, 4, 0)) : o.f ? 1 : 0, t: num(o.t, 0, 95, 0), i: photosOf(o.i).join(' '),
+    dr: HOOKED.has(o.s) && Number.isInteger(o.dr) && o.dr && Math.abs(o.dr) <= 5 ? o.dr : '', du: HOOKED.has(o.s) && o.dr ? num(o.du, 0, 1, 0.4) : '',
     u: /^https:\/\//.test(o.u) ? str(o.u, 600) : '', m: /^[a-f0-9]{24}$/.test(o.m) ? o.m : '' };
 }
 const photosOf = (v) => (typeof v === 'string' ? v.split(' ').filter((p) => p.length <= 400 && /^(?:https:\/\/[^\s"'<>]+|\/api\/photo\/[a-f0-9]{24})$/.test(p)).slice(0, 4) : []);
 const LOCKED = new Set(['shed']); // part of the property: stays exactly where and how big the scan has it
-const pack = (o) => JSON.stringify(Object.fromEntries(Object.entries({ ...o, p: o.k, k: 0, x: rnd(o.x), z: rnd(o.z), y: rnd(o.y, 4), r: Math.round(o.r) }).filter(([k, v]) => v !== '' && v !== undefined && !(v === 0 && 'bkfyrpt'.includes(k)))));
+const pack = (o) => JSON.stringify(Object.fromEntries(Object.entries({ ...o, p: o.k, k: 0, x: rnd(o.x), z: rnd(o.z), y: rnd(o.y, 4), r: Math.round(o.r) % 360, ...(o.dr ? { du: rnd(o.du) } : {}) }).filter(([k, v]) => v !== '' && v !== undefined && !(v === 0 && 'bkfyrpt'.includes(k)))));
 
 /* root: the tab's section. api: { get() -> saved objects, save(patch) , toast(msg, undo), store } */
 export function mount(root, api) {
@@ -204,13 +206,13 @@ export function mount(root, api) {
     const rest = wallDir + Math.sign(turn) * AJAR; o.rotation.y = rest; scene.add(o);
     return { o, x: x + (Math.cos(wallDir) * side * w) / 2, z: z - (Math.sin(wallDir) * side * w) / 2, rest, open: wallDir + turn, h, w, side, dir: wallDir, full: wallDir + (Math.abs(turn) > AJAR ? turn : 1.55), sign: Math.sign(turn), to: rest, n: ['Yard door', 'Back bedroom door', 'Front bedroom door', 'Bathroom door', 'Front door'][i] };
   });
-  function doorCut(k) { for (const s of swing) { s.o.scale.y = k; s.o.children.forEach((c, i) => { if (i) c.visible = k > 0.95; }); } } // the overview cuts walls and doors at the same height
+  function doorCut(k) { for (const t of things.values()) if (t.hook) t.hook.visible = k > 0.95; for (const s of swing) { s.o.scale.y = k; s.o.children.forEach((c, i) => { if (i) c.visible = k > 0.95; }); } } // the overview cuts walls and doors at the same height
   let tight = []; // doors that furniture keeps from opening: { s, id, deg }
   function doorsNear(p) {
     for (const s of swing) {
       const near = pref.mode === 'walk' && Math.hypot(p.x - s.x, p.z - s.z) < 1.35, q = tight.find((t) => t.s === s), room = q ? (Math.max(0, q.deg - 5) * Math.PI) / 180 : 9;
       const set = pref.doors[s.n], want = set === 'shut' ? s.dir : set === 'open' ? s.full : near ? s.open : s.rest, to = s.dir + s.sign * Math.min(Math.abs(want - s.dir), room); if (Math.abs(to - s.to) < 0.001) continue;
-      s.to = to; const a = s.o.rotation.y; tween(s, 480, (k) => { s.o.rotation.y = a + (to - a) * k; }, redrawShadow);
+      s.to = to; const a = s.o.rotation.y; tween(s, 480, (k) => { s.o.rotation.y = a + (to - a) * k; wear(s); }, redrawShadow);
     }
   }
   const groups = {};
@@ -253,16 +255,31 @@ export function mount(root, api) {
   const itemMat = new THREE.MeshLambertMaterial({ vertexColors: true }), things = new Map(), objects = new THREE.Group(), geoCache = new Map(), models = new Map();
   scene.add(objects);
   let items = {}, sel = null, drag = null, carry = null, grip = null, group = new Set(); // group: two or more selected with Ctrl
-  const baseOf = (o) => (o.z < BACK - 0.06 ? YARD : 0), shown = (o) => !!(o.b || o.k || pref.full);
+  const baseOf = (o) => (!o.dr && o.z < BACK - 0.06 ? YARD : 0), shown = (o) => !!(o.b || o.k || pref.full);
   function readItems() {
     const saved = api.get(), out = {};
     for (const [id, o] of Object.entries(START)) out[id] = { b: 0, k: 0, f: 0, u: '', m: '', ...o };
     for (const [id, v] of Object.entries(saved)) { if (v === 'x') { if (!LOCKED.has(id)) delete out[id]; } else if (typeof v === 'string') { const o = unpack(v); if (o) out[id] = LOCKED.has(id) ? { ...out[id], c: o.c, t: o.t } : o; } }
     return out;
   }
+  /* Clothes on a door: their place always follows from the door, so they swing with it. */
+  function hinge(o) {
+    const s = swing[Math.abs(o.dr) - 1], face = Math.sign(o.dr), a = s.o.rotation.y, c = Math.cos(a), n = Math.sin(a), half = (o.w * INCH) / 2 + 0.01, u = s.side * (s.w > 2 * half ? clamp(o.du, half, s.w - half) : s.w / 2), v = face * (0.024 + (o.d * INCH) / 2);
+    o.x = s.o.position.x + u * c + v * n; o.z = s.o.position.z - u * n + v * c; o.r = ((((a * 180) / Math.PI + (face > 0 ? 0 : 180)) % 360) + 360) % 360;
+  }
+  function wear(s) { const i = swing.indexOf(s) + 1; let mine = false; for (const [id, o] of Object.entries(items)) if (Math.abs(o.dr) === i && things.has(id)) { place(id); mine ||= id === sel || group.has(id); } if (mine) outline(); }
+  function doorAt(o) { // the door under the pointer, and which side of it; once something hangs there the whole height of the door counts, also where the overview cuts it off
+    let best = null; swing.forEach((s, i) => {
+      const m = new THREE.Matrix4().makeRotationY(s.o.rotation.y).setPosition(s.o.position).invert(), r = ray.ray.clone().applyMatrix4(m), at = r.intersectBox(new THREE.Box3(new THREE.Vector3(Math.min(0, s.side * s.w), 0, -0.023), new THREE.Vector3(Math.max(0, s.side * s.w), s.h * (Math.abs(o.dr) === i + 1 ? 1 : s.o.scale.y), 0.023)), new THREE.Vector3());
+      if (at) { const far = at.distanceTo(r.origin); if (!best || far < best.far) best = { far, dr: (r.origin.z > 0 ? 1 : -1) * (i + 1), du: Math.abs(at.x), s }; }
+    });
+    const leaf = new Set(swing.map((s) => s.o.children[0])), w = best && ray.intersectObjects(wallsNow().filter((m) => !leaf.has(m)), false)[0]; return w && w.distance < best.far - 0.03 ? null : best;
+  }
+  const hookY = (o, s) => Math.max(0, rnd(s.h / INCH - o.h - 4, 4)), hookOn = (o, q) => { if (o.dr !== q.dr) o.y = hookY(o, q.s); o.dr = q.dr; o.du = q.du; hinge(o); };
+  function unhook(o) { if (o.dr) { o.r = (Math.round(o.r / 90) * 90) % 360; o.dr = o.du = ''; } }
   const PERSON = (o) => o.s === 'person' && !o.m, tallOf = (o) => (PERSON(o) ? stature(o) : o.h);
-  const shapeKey = (o) => [o.m || o.s, o.w, o.h, o.d, o.c, o.f, PERSON(o) && o.f === 1 ? o.y : ''].join();
-  function place(id) { const o = items[id], t = things.get(id); t.obj.position.set(o.x, baseOf(o) + o.y * INCH, o.z); if (!tweens.has('face' + id)) t.obj.rotation.y = (o.r * Math.PI) / 180; }
+  const shapeKey = (o) => [o.m || o.s, o.w, o.h, o.d, o.c, o.f, PERSON(o) && o.f === 1 ? o.y : '', o.dr ? 'd' + Math.abs(o.dr) + '/' + o.y : ''].join();
+  function place(id) { const o = items[id], t = things.get(id); if (o.dr) { hinge(o); tweens.delete('face' + id); } t.obj.position.set(o.x, baseOf(o) + o.y * INCH, o.z); if (!tweens.has('face' + id)) t.obj.rotation.y = (o.r * Math.PI) / 180; }
   function sync() { // make the scene match `items`
     for (const [id, t] of things) if (!items[id]) { things.delete(id); pop(t, 0, () => { objects.remove(t.obj); }); }
     for (const [id, o] of Object.entries(items)) {
@@ -286,6 +303,10 @@ export function mount(root, api) {
     let g = geoCache.get(key);
     if (!g || o.m) { g = buildShape(o.m ? 'box' : o.s, o.w, o.h, o.d, o.c, PERSON(o) ? [o.f, o.y] : o.f); if (!o.m) { geoCache.set(key, g); if (geoCache.size > 300) { const k = geoCache.keys().next().value; geoCache.delete(k); } } }
     const mesh = new THREE.Mesh(g, itemMat); mesh.castShadow = o.h > 1; mesh.receiveShadow = true; t.obj.clear(); t.obj.add(mesh);
+    t.hook = null; if (o.dr) { // a flat steel hook over the top of the door
+      const s = swing[Math.abs(o.dr) - 1], y0 = (o.y + o.h * 0.96) * INCH, up = Math.max(0.01, s.h - y0 + 0.012), z = (-o.d * INCH) / 2, g = new THREE.Group(), bar = (w, h, d, y, q) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(0, y, q), mats.pale); g.add(m); };
+      bar(0.03, up, 0.004, up / 2, z + 0.002); bar(0.03, 0.004, 0.056, up, z - 0.024); bar(0.03, 0.05, 0.004, up - 0.025, z - 0.05); bar(0.03, 0.004, 0.05, 0.004, z + 0.025); g.position.y = o.h * 0.96 * INCH; g.visible = swing[0].o.scale.y > 0.95; t.obj.add(g); t.hook = g;
+    }
     if (o.m) model(o.m).then((src) => { if (t.key !== key) return; const m = src.scene.clone(); m.scale.set((o.w * INCH) / src.size.x, (o.h * INCH) / src.size.y, (o.d * INCH) / src.size.z); t.obj.clear(); t.obj.add(m); redrawShadow(); }).catch(() => { /* the plain box of the right size stays */ });
   }
   function pop(t, to, done) {
@@ -320,7 +341,7 @@ export function mount(root, api) {
   function clash(id) {
     const o = items[id]; if (!o || o.h <= 1 || o.s === 'lights') return ''; // lights are only a cable: nothing bumps into them
     const y0 = baseOf(o) + yOf(o) * INCH + 0.03, y1 = y0 + hOf(o) * INCH - 0.06, A = corners(o), L = areas(o);
-    if (o.s !== 'hammock') for (const s of solids) if (s.y1 > y0 && s.y0 < y1 && touch(L, [[[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]]])) return 'a wall';
+    if (o.s !== 'hammock' && !o.dr) for (const s of solids) if (s.y1 > y0 && s.y0 < y1 && touch(L, [[[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]]])) return 'a wall';
     for (const [k, p] of Object.entries(items)) {
       if (k === id || !shown(p) || p.h <= 1 || p.s === 'lights' || (p.s === 'shed' && o.h + o.y < p.h * 0.84 && A.every(([x, z]) => over(p, x, z))) || (TUCK.has(o.s) && TBL.has(p.s)) || (TUCK.has(p.s) && TBL.has(o.s)) || (PERSON(o) && o.f && TBL.has(p.s)) || (PERSON(p) && p.f && TBL.has(o.s)) || on(o, p) || on(p, o)) continue;
       const q = baseOf(p) + yOf(p) * INCH; if (q + hOf(p) * INCH > y0 && q < y1 && touch(L, areas(p))) return p.n;
@@ -333,7 +354,7 @@ export function mount(root, api) {
     for (const s of swing) {
       let hit = null;
       for (const [id, o] of Object.entries(items)) {
-        const y = baseOf(o) + yOf(o) * INCH; if (o.b || !shown(o) || o.h <= 1 || y > s.h || y + hOf(o) * INCH < 0.03 || Math.hypot(o.x - s.o.position.x, o.z - s.o.position.z) > s.w + (Math.hypot(o.w, o.d) * INCH) / 2) continue;
+        const y = baseOf(o) + yOf(o) * INCH; if (o.b || o.dr || !shown(o) || o.h <= 1 || y > s.h || y + hOf(o) * INCH < 0.03 || Math.hypot(o.x - s.o.position.x, o.z - s.o.position.z) > s.w + (Math.hypot(o.w, o.d) * INCH) / 2) continue;
         const A = areas(o, 0.01); for (let deg = 0; deg <= 85 && deg < (hit?.deg ?? 99); deg += 5) if (touch(A, [[leafAt(s, deg, 0.05, -0.02), leafAt(s, deg, s.w, -0.02), leafAt(s, deg, s.w, 0.02), leafAt(s, deg, 0.05, 0.02)]])) { hit = { s, id, deg }; break; }
       }
       if (hit) tight.push(hit);
@@ -341,14 +362,14 @@ export function mount(root, api) {
     return tight;
   }
   const swingDoors = () => doorsNear(cam.position), doorNote = (id) => { const t = tight.find((q) => q.id === id); return t ? `Blocks the ${t.s.n.toLowerCase()}: ${t.deg < 15 ? 'it can’t open' : `it opens only ${t.deg}°`}` : ''; };
-  const SMALL = new Set(['airfryer', 'cups', 'bowl', 'bowls', 'chips', 'cereal', 'cookies', 'popcorn', 'snackjar', 'griddle', 'induction', 'dishrack', 'spice', 'spinrack', 'pots', 'pot', 'pan', 'microwave', 'toaster', 'coffee', 'kettle', 'knives', 'tvstandup', 'laptop', 'keyboard', 'projector', 'books', 'plates', 'mugs', 'folded', 'crate', 'beers', 'soundbar', 'satellite', 'ampbox']), LIGHT = new Set(['minibin', 'box', 'cylinder', 'plant', 'basket', 'hamper', 'cooler', 'bin', 'lamp', 'subwoofer']), HOLDS = new Set(['induction', 'griddle', 'shelf', 'console', 'wire', 'upper', 'ledge', 'projstand', 'fridge', 'minifridge', 'crate', 'cooler', 'basket', 'hamper', 'books', 'folded', 'microwave', 'ottoman', 'ac', 'picnic', 'vanity', 'cylinder', 'stool', 'counter', 'sinkcounter', 'stove', 'table', 'round', 'desk', 'ldesk', 'standing', 'island', 'dresser', 'nightstand', 'wardrobe', 'cart', 'cubes', 'washer', 'dishwasher', 'box', 'bench']);
+  const SMALL = new Set(['airfryer', 'crock', 'cups', 'bowl', 'bowls', 'chips', 'cereal', 'cookies', 'popcorn', 'snackjar', 'griddle', 'induction', 'dishrack', 'spice', 'spinrack', 'pots', 'pot', 'pan', 'microwave', 'toaster', 'coffee', 'kettle', 'knives', 'tvstandup', 'laptop', 'keyboard', 'projector', 'books', 'plates', 'mugs', 'folded', 'crate', 'beers', 'soundbar', 'satellite', 'ampbox']), LIGHT = new Set(['minibin', 'box', 'cylinder', 'plant', 'basket', 'hamper', 'cooler', 'bin', 'lamp', 'subwoofer']), HOLDS = new Set(['induction', 'griddle', 'shelf', 'console', 'wire', 'upper', 'ledge', 'projstand', 'fridge', 'minifridge', 'crate', 'cooler', 'basket', 'hamper', 'books', 'folded', 'microwave', 'ottoman', 'ac', 'picnic', 'vanity', 'cylinder', 'stool', 'counter', 'sinkcounter', 'stove', 'table', 'round', 'desk', 'ldesk', 'standing', 'island', 'dresser', 'nightstand', 'wardrobe', 'cart', 'cubes', 'washer', 'dishwasher', 'box', 'bench']);
   const WALLED = new Set(['darts', 'ledge', 'lights', 'jacket', 'hoodie', 'utensils', 'panrack', 'sconce', 'globe']), HANGS = new Set(['projector', ...WALLED]), STACKS = new Set(['washer', 'dishwasher', 'cubes', 'box', 'dresser', 'nightstand', 'cooler', 'crate', 'bench']); // bigger things that go on top of each other
   const isSmall = (o) => !o.m && (SMALL.has(o.s) || (o.s === 'dishwasher' && o.h < 24)), stows = (o) => isSmall(o) || (LIGHT.has(o.s) && o.h <= 30 && Math.max(o.w, o.d) <= 40);
   let riding = new Set(); // what is standing on the thing being dragged: not somewhere to land
   const holders = (o) => Object.values(items).filter((p) => p !== o && shown(p) && !p.m && !riding.has(p) && (stows(o) ? HOLDS.has(p.s) : STACKS.has(o.s) && STACKS.has(p.s) && p.h > 3 && o.w * o.d <= p.w * p.d * 1.15));
   const places = (p, all) => levels(p).filter((l) => all || !l[2] || !DOORED.has(p.s) || p.f).map(([y, gap, inside]) => ({ y: p.y + y, gap, inside })); // behind shut doors there is nowhere to put anything
   const DOORED = new Set(['wardrobe', 'counter', 'sinkcounter', 'upper', 'stove']);
-  const on = (o, p) => PERSON(o) ? !!o.f && o.y > 0.4 && hosts(p, o) : o.y > 0.4 && o !== p && !p.m && p.s !== 'rug' && baseOf(o) === baseOf(p) && over(p, o.x, o.z) && places(p, true).some((l) => Math.abs(l.y - o.y) < 0.6 && o.h <= l.gap + 0.6);
+  const on = (o, p) => o.dr ? false : PERSON(o) ? !!o.f && o.y > 0.4 && hosts(p, o) : o.y > 0.4 && o !== p && !p.m && p.s !== 'rug' && baseOf(o) === baseOf(p) && over(p, o.x, o.z) && places(p, true).some((l) => Math.abs(l.y - o.y) < 0.6 && o.h <= l.gap + 0.6);
   /* People sit, lie down or stand by themselves, depending on what they are put on. */
   const near = (p, x, z, g = 0) => { const a = (p.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), u = x - p.x, v = z - p.z, lx = u * c - v * s, lz = u * s + v * c; return footprint(p).some(([x0, z0, x1, z1]) => lx >= x0 - g && lx <= x1 + g && lz >= z0 - g && lz <= z1 + g); };
   const hosts = (p, o) => p !== o && baseOf(p) === baseOf(o) && near(p, o.x, o.z, 0.12) && seats(p, stature(o)).some((q) => Math.abs(p.y + q.y - o.y) < 1);
@@ -414,6 +435,7 @@ export function mount(root, api) {
       best = { far, x: q.x + dx, y: l.y, z: q.z + dz }; if (l.inside) Object.assign(best, within(p, o, best)); // the first shelf the pointer reaches
     }
     const g = onPlane(floor + grab), gFar = g ? g.distanceTo(cam.position) : Infinity; if (tight && tight.far < Math.min(gFar, best ? best.far : Infinity)) snug = tight;
+    if (HOOKED.has(o.s)) { const q = doorAt(o); if (q && q.far < Math.min(gFar + 0.05, best ? best.far : Infinity)) { hookOn(o, q); return true; } unhook(o); }
     if (HANGS.has(o.s)) { const w = wallAt(); if (w && w.far < Math.min(gFar, best ? best.far : Infinity)) { hang(o, w); return true; } if (o.s === 'projector') o.f = 0; }
     if (!best && isSmall(o)) for (const p of holders(o)) { // pointing at the front of a counter, stove or shelf means on it, not on the floor behind it
       const h = bodyHit(p, dx, dz, grab); if (!h || h.far >= Math.min(gFar, best ? best.far : Infinity)) continue; const l = places(p).filter((q) => o.h <= q.gap).sort((a, b) => a.y - b.y), pick = l.filter((q) => q.inside && q.y <= p.y + h.y).at(-1) || (h.y > p.h * 0.3 ? l.find((q) => !q.inside) : null); if (pick) best = { far: h.far, y: pick.y, ...within(p, o, h) };
@@ -459,7 +481,7 @@ export function mount(root, api) {
   const HALLS = [[0.83, 8.39, 2.05, 9.52], [1.14, 7.61, 2.05, 9.52], [0.31, -3.88, 0.86, -1.9]]; // hallway, back closet
   const nearest = (l, x, z) => { let b = null, q = Infinity; for (const t of l) { const g = Math.hypot(Math.max(t[0] - x, 0, x - t[2]), Math.max(t[1] - z, 0, z - t[3])); if (g < q) { q = g; b = t; } } return b; };
   const halves = (o) => { const c = corners(o, 0), f = (i) => (Math.max(...c.map((q) => q[i])) - Math.min(...c.map((q) => q[i]))) / 2; return o.h <= 1 || o.s === 'lights' || o.s === 'hammock' ? [0, 0] : [f(0), f(1)]; };
-  function stayIn(o, roam) { // walls are solid: slide it clear of them, and say whether all of it fits there. roam (a drop): too big for this room, so the nearest one it fits in
+  function stayIn(o, roam) { if (o.dr) return true; // walls are solid: slide it clear of them, and say whether all of it fits there. roam (a drop): too big for this room, so the nearest one it fits in
     const yard = o.z < BACK, [hx, hz] = halves(o), G = 0.004, l = [...ROOMS.filter((q) => q.id !== 'kitchen' && (q.id === 'yard') === yard).map((q) => q.r), ...(yard ? [] : HALLS)], big = roam && l.filter((q) => q[2] - q[0] > 2 * (hx + G) && q[3] - q[1] > 2 * (hz + G)), t = nearest(big?.length ? big : l, o.x, o.z);
     const fit = (v, a, b, h) => (b - a > 2 * h + 2 * G ? clamp(v, a + h + G, b - h - G) : clamp(v, a, b)), inRect = () => o.x - hx > t[0] - 0.02 && o.x + hx < t[2] + 0.02 && o.z - hz > t[1] - 0.02 && o.z + hz < t[3] + 0.02; o.x = fit(o.x, t[0], t[2], hx); o.z = fit(o.z, t[1], t[3], hz); if (!hx) return true;
     const y0 = baseOf(o) + yOf(o) * INCH + 0.03, y1 = y0 + hOf(o) * INCH - 0.06, near = solids.filter((s) => s.y1 > y0 && s.y0 < y1), hit = () => { const A = areas(o); return near.find((s) => touch(A, [[[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]]])); };
@@ -500,7 +522,7 @@ export function mount(root, api) {
   }
   const BACKED = new Set(['foldedchair', 'arcade', 'partyspeaker', 'subwoofer', 'bed', 'console', 'bunk', 'sofa', 'sectional', 'armchair', 'desk', 'ldesk', 'deskset', 'standing', 'dresser', 'wardrobe', 'shelf', 'cubes', 'tv', 'screen', 'nightstand', 'mirror', 'rack', 'wire', 'fridge', 'minifridge', 'stove', 'counter', 'washer', 'dishwasher', 'cart', 'bin', 'hamper', 'basket', ...WALLED, 'table', 'island', 'shed', 'hoop', 'grill']), SEAT = new Set(['chair', 'foldchair', 'office']), backed = (o) => BACKED.has(o.s) && !(o.s === 'table' && o.h < 24); // a coffee table belongs out in the room
   function facing(o) { // which way it should face where it stands: chairs look at the table, small things sit like their desk, the rest put their back to the wall
-    if (o.m) return null;
+    if (o.m || o.dr) return null;
     if (stows(o)) { const p = holders(o).find((q) => on(o, q)); if (p) return { key: 'on' + p.x + p.z, r: p.r }; if (isSmall(o)) return null; }
     if (SEAT.has(o.s)) {
       let best = null;
@@ -609,14 +631,17 @@ export function mount(root, api) {
     box.material.opacity = 1; const o = sel && items[sel]; box.visible = !!o; if (!o) { invalidate(); return; }
     const hit = clash(sel), door = hit ? '' : doorNote(sel);
     box.position.set(o.x, baseOf(o) + yOf(o) * INCH, o.z); box.rotation.y = (o.r * Math.PI) / 180; box.scale.set(o.w * INCH + 0.02, hOf(o) * INCH + 0.02, o.d * INCH + 0.02); box.material.color.set(hit || door ? '#ff9f0a' : '#0a84ff');
-    const s = body.querySelector('.h3-fit'); if (s) { s.textContent = hit ? `Overlaps ${hit}` : door || 'Fits here'; s.classList.toggle('bad', !!(hit || door)); }
+    const s = body.querySelector('.h3-fit'); if (s) { s.textContent = hit ? `Overlaps ${hit}` : door || (o.dr ? `Hanging on the ${swing[Math.abs(o.dr) - 1].n.toLowerCase()}` : 'Fits here'); s.classList.toggle('bad', !!(hit || door)); }
     invalidate();
   }
   /* Saving: the screen changes at once; repeated nudges are saved as one step half a second later. */
   let pend = {}, pendT = 0;
   const flush = () => { clearTimeout(pendT); pendT = 0; const p = pend; pend = {}; if (Object.keys(p).length) api.save(p); };
   const later = (id) => { pend[id] = pack(items[id]); clearTimeout(pendT); pendT = setTimeout(flush, 500); };
-  function change(id, patch, now) { if (LOCKED.has(id) && ['x', 'y', 'z', 'r', 'w', 'd', 'h'].some((k) => k in patch)) return; const o = items[id], was = { ...o }, l = ['x', 'y', 'z', 'r', 'h'].some((k) => k in patch) ? ridersOf([id, ...group]) : new Map(); const m = matesOf(id); const solid = ['x', 'y', 'z', 'r', 'w', 'd', 'h', 's'].some((k) => k in patch) || ('f' in patch && ['sectional', 'ldesk'].includes(o.s)), ok = !solid || o.m ? true : fits(o); Object.assign(o, patch); if (PERSON(o) && ('x' in patch || 'z' in patch)) { const on0 = hostOf(was); if (!on0 || !near(on0, o.x, o.z, 0.02)) { const q = (!o.f || on0) && perch(o, o.x, o.z); if (q) takeSeat(o, q); else if (on0) rise(o); } } if (solid && !stayIn(o) && ok) { Object.assign(o, was); api.toast(`No room for that: ${o.n} would go through a wall`); if (sel === id) fields(); return; } mirror(id, m); keepMates(m); follow(was, o, l); relevel(was, o, l); l.forEach((_, k) => later(k)); sync(); if (now) { later(id); flush(); } else later(id); }
+  function onDoor(o, { x = o.x, z = o.z, r, ...rest }) { // nudging slides it along the door, turning puts it on the other side
+    const s = swing[Math.abs(o.dr) - 1], a = s.o.rotation.y, half = (o.w * INCH) / 2, by = ((x - o.x) * Math.cos(a) - (z - o.z) * Math.sin(a)) * s.side; if (by) rest.du = clamp(o.du + by, Math.min(half, s.w / 2), Math.max(s.w - half, s.w / 2)); if (r != null && r !== o.r) rest.dr = -o.dr; return rest;
+  }
+  function change(id, patch, now) { if (LOCKED.has(id) && ['x', 'y', 'z', 'r', 'w', 'd', 'h'].some((k) => k in patch)) return; const o = items[id], was = { ...o }; if (o.dr) patch = onDoor(o, patch); const l = ['x', 'y', 'z', 'r', 'h'].some((k) => k in patch) ? ridersOf([id, ...group]) : new Map(); const m = matesOf(id); const solid = ['x', 'y', 'z', 'r', 'w', 'd', 'h', 's'].some((k) => k in patch) || ('f' in patch && ['sectional', 'ldesk'].includes(o.s)), ok = !solid || o.m ? true : fits(o); Object.assign(o, patch); if (PERSON(o) && ('x' in patch || 'z' in patch)) { const on0 = hostOf(was); if (!on0 || !near(on0, o.x, o.z, 0.02)) { const q = (!o.f || on0) && perch(o, o.x, o.z); if (q) takeSeat(o, q); else if (on0) rise(o); } } if (solid && !stayIn(o) && ok) { Object.assign(o, was); api.toast(`No room for that: ${o.n} would go through a wall`); if (sel === id) fields(); return; } mirror(id, m); keepMates(m); follow(was, o, l); relevel(was, o, l); l.forEach((_, k) => later(k)); sync(); if (now) { later(id); flush(); } else later(id); }
   const newId = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   function setFull(v) { pref.full = v; savePref(); $('.h3-full').setAttribute('aria-checked', v); sync(); if (panel.dataset.view === 'list') marks(); }
   const showAll = () => { if (!pref.full) setFull(true); }; // adding or dragging in something new: don't let it vanish
@@ -631,6 +656,9 @@ export function mount(root, api) {
     if (into && items[into]) {
       const p = items[into], q = items[id]; if (!stows(q)) lookOut(true); else if (fillIn(id)) { sync(); later(id); flush(); placed(id); if (q.h > tallest(p)) api.toast(`${tooTall(q, tallest(p)).replace('that shelf has', 'the shelves have')}, so it went on top`); return id; }
       else { delete items[id]; api.toast(q.h > tallest(p) ? tooTall(q, tallest(p)).replace('that shelf has', `the shelves in ${p.n} have`) : `No free spot for ${q.n} in ${p.n}`); return null; }
+    }
+    if (o.dr) { // a copy goes on the other side of the same door, or on a wall if something hangs there already
+      const q = items[id]; if (!Object.entries(items).some(([k, p]) => k !== id && p.dr === -o.dr)) { q.dr = -o.dr; hinge(q); sync(); later(id); flush(); placed(id); return id; } hinge(q); unhook(q); o = { ...o, dr: '', du: '' }; delete o.r; q.r = 0; q.y = 38;
     }
     if (PERSON(o) && o.f) { const q = hostOf(o) && best(items[id], seatSpots(hostOf(o), stature(o)).filter((s) => s.f === o.f), o.x, o.z); if (q) { takeSeat(items[id], q); sync(); later(id); flush(); placed(id); return id; } rise(items[id]); } // a copy of someone sitting: next to them, or standing if it is full
     const n = !('r' in o) && !o.m && SEATS[o.n]; if (!(n && free(id, r, false, n === 1 ? [0, 0] : n === 2 ? [0, 32] : [n > 4 || o.s === 'round' ? 34 : 0, 34]))) { free(id, r, 'r' in o); if (WALLED.has(items[id].s) && !('r' in o)) toWall(items[id]); stayIn(items[id], true); }
@@ -869,14 +897,14 @@ export function mount(root, api) {
     const y = grip ? grip.y : gripY(o), w = (o.w * INCH) / 2, d = (o.d * INCH) / 2, m = onScreen(o.x, y, o.z), at = gripEls.slice(0, 4).map((g) => { const [x, z] = spun(o, g.dataset.x * w, g.dataset.z * d); return onScreen(x, y, z); });
     const big = m && at.every(Boolean) ? Math.max(...at.map((p) => Math.hypot(p[0] - m[0], p[1] - m[1]))) : 99, out = clamp(46 - big, 7, 30); // sit just outside the box, further out on a small object so its middle stays free to drag
     gripEls.slice(0, 4).forEach((g, i) => {
-      const p = at[i]; g.classList.toggle('off', !p || !m); if (!p || !m) return; const x = p[0] - m[0], z = p[1] - m[1], l = Math.hypot(x, z) || 1; g.style.transform = `translate(${(p[0] + (x / l) * out).toFixed(1)}px, ${(p[1] + (z / l) * out).toFixed(1)}px)`;
+      const p = at[i]; g.classList.toggle('off', !p || !m || !!o.dr); if (!p || !m) return; const x = p[0] - m[0], z = p[1] - m[1], l = Math.hypot(x, z) || 1; g.style.transform = `translate(${(p[0] + (x / l) * out).toFixed(1)}px, ${(p[1] + (z / l) * out).toFixed(1)}px)`;
       if (!grip) g.style.cursor = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][((Math.round(Math.atan2(z, x) / (Math.PI / 4)) % 4) + 4) % 4];
     });
     { // straight up from the top: a square for the height, an arrow to lift the whole thing. Looking straight down there is no up to drag along, so they go away.
       const top = baseOf(o) + (yOf(o) + hOf(o)) * INCH, a = onScreen(o.x, top, o.z), b = onScreen(o.x, top + 0.3, o.z), ok = a && b && a[1] - b[1] > 14, y0 = ok ? Math.max(phone ? 152 : 66, Math.min(a[1], ...at.filter(Boolean).map((p) => p[1]))) : 0;
       liftEl.classList.toggle('off', !ok); tallEl.classList.toggle('off', !ok || rolled(o)); if (ok) { tallEl.style.transform = `translate(${a[0].toFixed(1)}px, ${(y0 - 26).toFixed(1)}px)`; liftEl.style.transform = `translate(${a[0].toFixed(1)}px, ${(y0 - (phone ? 70 : 60)).toFixed(1)}px)`; }
     }
-    const [ex, ez] = spun(o, 0, d), [fx, fz] = spun(o, 0, d + 0.3), e = onScreen(ex, y, ez), n = onScreen(fx, y, fz); spinEl.classList.toggle('off', !e || !n); if (!e || !n) return;
+    const [ex, ez] = spun(o, 0, d), [fx, fz] = spun(o, 0, d + 0.3), e = onScreen(ex, y, ez), n = onScreen(fx, y, fz); spinEl.classList.toggle('off', !e || !n || !!o.dr); if (!e || !n) return;
     const l = Math.hypot(n[0] - e[0], n[1] - e[1]), [ux, uy] = l > 0.5 ? [(n[0] - e[0]) / l, (n[1] - e[1]) / l] : [0, 1]; spinEl.style.transform = `translate(${(e[0] + ux * 42).toFixed(1)}px, ${(e[1] + uy * 42).toFixed(1)}px)`;
   }
   const near45 = (a) => Math.round(a / 45) * 45, wrap = (a) => ((Math.round(a) % 360) + 360) % 360;
@@ -981,7 +1009,7 @@ export function mount(root, api) {
       showAll(); const twin = (id) => { const n = newId(); items[n] = { ...items[id], b: 0, k: 0 }; return n; };
       if (drag.all) { const to = new Map([...drag.all].map(([id, at]) => [id, [twin(id), at]])); drag.id = to.get(drag.id)[0]; drag.all = new Map(to.values()); sync(); selectMany(drag.all.keys()); } else { drag.id = twin(drag.id); drag.load = new Map(); drag.mates = null; sync(); } drag.alt = false;
     }
-    if (drag) { if (!drag.all && drag.id !== sel) select(drag.id, true); aim(e); const o = items[drag.id], p = onPlane(drag.y) || (into && o ? new THREE.Vector3(o.x, 0, o.z) : null); if (!p || !o || p.distanceTo(cam.position) > 45) return; if (drag.drops) { if (!land(o, baseOf(o), drag.grab, drag.dx, drag.dz)) return; } else { Object.assign(o, onSite(p.x + drag.dx, p.z + drag.dz)); } if (shapeKey(o) !== things.get(drag.id)?.key) sync(); if (!drag.all && !(PERSON(o) && o.f)) { settle(drag.id, drag); if (holders(o).some((p) => on(o, p))) lineUp(o, null); else if (HANGS.has(o.s) && o.y > 0.4) lineUp(o, null, o.r % 180 !== 0, o.r % 180 === 0); else snap(o, drag); keepIn(o); lastFit(o, drag); if (!tweens.has('face' + drag.id)) things.get(drag.id).obj.rotation.y = (o.r * Math.PI) / 180; } place(drag.id); if (drag.mates) mirror(drag.id, drag.mates); if (drag.load.size) follow(drag.from, o, drag.load); if (drag.all) { const at = drag.all.get(drag.id), dx = o.x - at.x, dz = o.z - at.z; for (const [id, a] of drag.all) Object.assign(items[id], { x: a.x + dx, z: a.z + dz }); const ids = [...drag.all.keys()]; drag.bad ??= ids.filter((id) => !fits({ ...items[id], ...drag.all.get(id) })).length; if (stayAll(ids) > drag.bad) for (const id of ids) Object.assign(items[id], drag.good?.get(id) || drag.all.get(id)); else drag.good = new Map(ids.map((id) => [id, { x: items[id].x, z: items[id].z }])); ids.forEach((id) => place(id)); } if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); }
+    if (drag) { if (!drag.all && drag.id !== sel) select(drag.id, true); aim(e); const o = items[drag.id], p = onPlane(drag.y) || (into && o ? new THREE.Vector3(o.x, 0, o.z) : null); if (!p || !o || p.distanceTo(cam.position) > 45) return; if (drag.drops) { if (!land(o, baseOf(o), drag.grab, drag.dx, drag.dz)) return; } else { Object.assign(o, onSite(p.x + drag.dx, p.z + drag.dz)); } if (shapeKey(o) !== things.get(drag.id)?.key) sync(); if (!drag.all && !o.dr && !(PERSON(o) && o.f)) { settle(drag.id, drag); if (holders(o).some((p) => on(o, p))) lineUp(o, null); else if (HANGS.has(o.s) && o.y > 0.4) lineUp(o, null, o.r % 180 !== 0, o.r % 180 === 0); else snap(o, drag); keepIn(o); lastFit(o, drag); if (!tweens.has('face' + drag.id)) things.get(drag.id).obj.rotation.y = (o.r * Math.PI) / 180; } place(drag.id); if (drag.mates) mirror(drag.id, drag.mates); if (drag.load.size) follow(drag.from, o, drag.load); if (drag.all) { const at = drag.all.get(drag.id), dx = o.x - at.x, dz = o.z - at.z; for (const [id, a] of drag.all) Object.assign(items[id], { x: a.x + dx, z: a.z + dz }); const ids = [...drag.all.keys()]; drag.bad ??= ids.filter((id) => !fits({ ...items[id], ...drag.all.get(id) })).length; if (stayAll(ids) > drag.bad) for (const id of ids) Object.assign(items[id], drag.good?.get(id) || drag.all.get(id)); else drag.good = new Map(ids.map((id) => [id, { x: items[id].x, z: items[id].z }])); ids.forEach((id) => place(id)); } if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); }
     else if (pref.mode === 'walk') { const k = 0.0042 * (cam.fov / 68); look.vy = (e.clientX - pd.lx) * k; look.vp = (e.clientY - pd.ly) * k; look.yaw += look.vy; look.pitch = clamp(look.pitch + look.vp, -1.3, 1.3); invalidate(); }
     pd.lx = e.clientX; pd.ly = e.clientY; pd.t = performance.now();
   });
@@ -1210,7 +1238,7 @@ export function mount(root, api) {
   function pasteMany(list) {
     showAll();
     if (Object.keys(items).length + list.length > 250) { api.toast('That is the most objects this can hold (250)'); return; }
-    const ids = list.map((q) => { const id = newId(); items[id] = { ...q, b: 0, k: 0, x: clamp(q.x + 0.3, -5, 5), z: clamp(q.z + 0.3, -14, 14) }; return id; }); stayAll(ids); for (const id of ids) { const q = items[id]; if (PERSON(q) && q.f && q.y > 0.4 && !hostOf(q)) rise(q); } sync(); ids.forEach(later); flush(); selectMany(ids);
+    const ids = list.map((q) => { const id = newId(); items[id] = { ...q, b: 0, k: 0, x: clamp(q.x + 0.3, -5, 5), z: clamp(q.z + 0.3, -14, 14) }; if (q.dr) { unhook(items[id]); toWall(items[id]); } return id; }); stayAll(ids); for (const id of ids) { const q = items[id]; if (PERSON(q) && q.f && q.y > 0.4 && !hostOf(q)) rise(q); } sync(); ids.forEach(later); flush(); selectMany(ids);
   }
   function removeMany() { const ids = [...group]; if (ids.includes(into)) lookOut(); flush(); const l = ridersOf(ids); for (const id of ids) { delete items[id]; delete pend[id]; } for (const k of l.keys()) sink(k); group.clear(); api.save(Object.fromEntries([...ids.map((id) => [id, START[id] ? 'x' : null]), ...[...l.keys()].map((k) => [k, pack(items[k])])])); sync(); held(); showList(); if (small.matches) sheet(false); outline(); api.toast(`${ids.length} objects deleted`, api.undo); }
   let clip = null; // Ctrl/Cmd+C, then V as many times as you like
@@ -1251,7 +1279,7 @@ export function mount(root, api) {
     if (!over) { putBack(); return; }
     aim(e); let p = onPlane(0); if (p && p.z < BACK - 0.06) p = onPlane(YARD); if (!p && into) p = new THREE.Vector3(items[into].x, 0, items[into].z); if (!p || p.distanceTo(cam.position) > 60) return;
     if (!items[carry.id]) { items[carry.id] = { b: 0, f: 0, u: '', m: '', r: 0, ...tpl(carry.t), k: 0, x: p.x, z: p.z }; sync(); }
-    carry.over = true; const o = items[carry.id]; riding = new Set(); if (!(stows(o) || PERSON(o) || HANGS.has(o.s) || STACKS.has(o.s)) || !land(o, p.y)) { Object.assign(o, onSite(p.x, p.z)); } if (!(PERSON(o) && o.f)) { settle(carry.id, carry); if (holders(o).some((q) => on(o, q))) lineUp(o, null); else if (HANGS.has(o.s) && o.y > 0.4) lineUp(o, null, o.r % 180 !== 0, o.r % 180 === 0); else snap(o, carry); keepIn(o); lastFit(o, carry); } if (shapeKey(o) !== things.get(carry.id)?.key) sync(); place(carry.id); redrawShadow();
+    carry.over = true; const o = items[carry.id]; riding = new Set(); if (!(stows(o) || PERSON(o) || HANGS.has(o.s) || STACKS.has(o.s)) || !land(o, p.y)) { Object.assign(o, onSite(p.x, p.z)); } if (!o.dr && !(PERSON(o) && o.f)) { settle(carry.id, carry); if (holders(o).some((q) => on(o, q))) lineUp(o, null); else if (HANGS.has(o.s) && o.y > 0.4) lineUp(o, null, o.r % 180 !== 0, o.r % 180 === 0); else snap(o, carry); keepIn(o); lastFit(o, carry); } if (shapeKey(o) !== things.get(carry.id)?.key) sync(); place(carry.id); redrawShadow();
   });
   function putBack() { const o = items[carry.id]; if (!o) return; if (carry.was) { Object.assign(o, carry.was); sync(); place(carry.id); redrawShadow(); } else { delete items[carry.id]; sync(); } }
   const drop = (ok) => { hold = null; if (!carry) return; const c = carry; if (!ok || !c.over) putBack(); carry = null; held(); dropped = performance.now(); c.ghost.remove(); document.body.classList.remove('h3-carry'); if (ok && c.over) { const n = c.t && SEATS[c.t.n]; if (n) withSeats(c.id, n); else { later(c.id); flush(); placed(c.id); } } };
