@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildShape, mirrorGlass, footprint, tops, bedding, levels, seats, bodySize, stature, CATALOG, LOOKS, SHAPES, KIND, OUTFITS, TOPS, BOTTOMS, HATS, HAIR, HAIRS, JOINTS, wearing, putOn, INCH } from './h3d-furniture.js';
+import { buildShape, drawersIn, mirrorGlass, footprint, tops, bedding, levels, seats, bodySize, stature, CATALOG, LOOKS, SHAPES, KIND, OUTFITS, TOPS, BOTTOMS, HATS, HAIR, HAIRS, JOINTS, wearing, putOn, INCH } from './h3d-furniture.js';
 import { START, LOCKED } from './h3d-items.js';
 import { makeLamps, isLamp, unlit, L as LAMP } from './h3d-lamps.js';
 import { makeSmokers, OWN, holds } from './h3d-smoke.js';
@@ -38,7 +38,7 @@ function unpack(s) {
   if (o.s === 'chairstack' && o.d === 38 && o.h === 14) [o.d, o.h] = [14, 38]; // saved while the stack still lay flat
   const num = (v, a, b, d) => (Number.isFinite(v) ? clamp(v, a, b) : d), str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   return { n: str(o.n, 60) || 'Object', s: Object.hasOwn(SHAPES, o.s) ? o.s : 'box', x: num(o.x, -30, 30, 2), z: num(o.z, -30, 30, 2), y: num(o.y, 0, 200, 0), r: num(o.r, 0, 360, 0) % 360,
-    w: num(o.w, 0.5, 400, 24), d: num(o.d, 0.5, 400, 24), h: num(o.h, 0.5, 400, 24), c: /^#[0-9a-f]{6}$/i.test(o.c) ? o.c : '#b9a078', b: o.b ? 1 : 0, k: o.p ? 1 : 0, f: o.s === 'person' || o.s === 'freddy' ? Math.round(num(o.f, 0, 4, 0)) : o.f ? 1 : 0, t: num(o.t, 0, 95, 0), a: o.s === 'freddy' ? Math.round(num(o.a, 0, OUTFITS.length - 1, 0)) : '', ha: o.s === 'freddy' ? Math.round(num(o.ha, 0, HATS.length - 1, 0)) : '', ve: o.s === 'freddy' && o.ve ? 1 : '', tp: o.s === 'freddy' && TOPS[o.tp] ? +o.tp : '', bt: o.s === 'freddy' && BOTTOMS[o.bt] ? +o.bt : '', bc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.bc) ? o.bc : '', lo: o.lo ? 1 : '', jo: holds(o) && OWN[o.jo] ? +o.jo : '', jc: holds(o) && OWN[o.jo] && /^#[0-9a-f]{6}$/i.test(o.jc) ? o.jc : '', hc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.hc) ? o.hc : '', i: photosOf(o.i).join(' '),
+    w: num(o.w, 0.5, 400, 24), d: num(o.d, 0.5, 400, 24), h: num(o.h, 0.5, 400, 24), c: /^#[0-9a-f]{6}$/i.test(o.c) ? o.c : '#b9a078', b: o.b ? 1 : 0, k: o.p ? 1 : 0, f: o.s === 'person' || o.s === 'freddy' ? Math.round(num(o.f, 0, 4, 0)) : o.f ? 1 : 0, t: num(o.t, 0, 95, 0), a: o.s === 'freddy' ? Math.round(num(o.a, 0, OUTFITS.length - 1, 0)) : '', ha: o.s === 'freddy' ? Math.round(num(o.ha, 0, HATS.length - 1, 0)) : '', ve: o.s === 'freddy' && o.ve ? 1 : '', tp: o.s === 'freddy' && TOPS[o.tp] ? +o.tp : '', bt: o.s === 'freddy' && BOTTOMS[o.bt] ? +o.bt : '', bc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.bc) ? o.bc : '', lo: o.lo ? 1 : '', dw: drawersIn(o) && Number.isInteger(o.dw) && o.dw > 0 && o.dw < 2 ** 20 ? o.dw : '', jo: holds(o) && OWN[o.jo] ? +o.jo : '', jc: holds(o) && OWN[o.jo] && /^#[0-9a-f]{6}$/i.test(o.jc) ? o.jc : '', hc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.hc) ? o.hc : '', i: photosOf(o.i).join(' '),
     dr: HOOKED.has(o.s) && Number.isInteger(o.dr) && o.dr && Math.abs(o.dr) <= 5 ? o.dr : '', du: HOOKED.has(o.s) && o.dr ? num(o.du, 0, 1, 0.4) : '',
     u: /^https:\/\//.test(o.u) ? str(o.u, 600) : '', m: /^[a-f0-9]{24}$/.test(o.m) ? o.m : '' };
 }
@@ -262,7 +262,8 @@ export function mount(root, api) {
   const hookY = (o, s) => Math.max(0, rnd(s.h / INCH - o.h - 4, 4)), hookOn = (o, q) => { if (o.dr !== q.dr) o.y = hookY(o, q.s); o.dr = q.dr; o.du = q.du; hinge(o); };
   function unhook(o) { if (o.dr) { o.r = (Math.round(o.r / 90) * 90) % 360; o.dr = o.du = ''; } }
   const PERSON = (o) => (o.s === 'person' || o.s === 'freddy') && !o.m, tallOf = (o) => (PERSON(o) ? stature(o) : o.h);
-  const shapeKey = (o) => [o.m || o.s, o.w, o.h, o.d, o.c, o.f, o.lo ? 'off' : '', PERSON(o) && o.f === 1 ? o.y : '', o.s === 'freddy' ? 'a' + [o.a || 0, o.ha || 0, o.ve || 0, o.tp ?? '', o.bt ?? '', o.bc || '', o.hc || ''].join('.') : '', o.dr ? 'd' + Math.abs(o.dr) + '/' + o.y : ''].join();
+  const pulled = (o) => Array.from({ length: drawersIn(o) }, (_, i) => ((o.dw || 0) >> i) & 1), howOf = (o, f = o.f) => (o.dw ? [f, pulled(o)] : f); // which drawers are out
+  const shapeKey = (o) => [o.m || o.s, o.w, o.h, o.d, o.c, o.dw ? o.f + 'w' + o.dw : o.f, o.lo ? 'off' : '', PERSON(o) && o.f === 1 ? o.y : '', o.s === 'freddy' ? 'a' + [o.a || 0, o.ha || 0, o.ve || 0, o.tp ?? '', o.bt ?? '', o.bc || '', o.hc || ''].join('.') : '', o.dr ? 'd' + Math.abs(o.dr) + '/' + o.y : ''].join();
   function place(id) { const o = items[id], t = things.get(id); if (o.dr) { hinge(o); tweens.delete('face' + id); } t.obj.position.set(o.x, baseOf(o) + o.y * INCH, o.z); if (!tweens.has('face' + id)) t.obj.rotation.y = (o.r * Math.PI) / 180; }
   function sync() { // make the scene match `items`
     for (const [id, t] of things) if (!items[id]) { things.delete(id); t.glass?.free(); pop(t, 0, () => { objects.remove(t.obj); }); }
@@ -318,7 +319,7 @@ export function mount(root, api) {
   }
   function dress(t, o, key) {
     let g = geoCache.get(key);
-    if (!g || o.m) { g = buildShape(o.m ? 'box' : o.s, o.w, o.h, o.d, o.c, PERSON(o) ? [o.f, o.y, o] : o.f); if (o.lo && isLamp(o)) { const q = unlit(g); g.dispose(); g = q; } if (!o.m) { geoCache.set(key, g); if (geoCache.size > 300) { const k = geoCache.keys().next().value; geoCache.delete(k); } } }
+    if (!g || o.m) { g = buildShape(o.m ? 'box' : o.s, o.w, o.h, o.d, o.c, PERSON(o) ? [o.f, o.y, o] : howOf(o)); if (o.lo && isLamp(o)) { const q = unlit(g); g.dispose(); g = q; } if (!o.m) { geoCache.set(key, g); if (geoCache.size > 300) { const k = geoCache.keys().next().value; geoCache.delete(k); } } }
     const mesh = new THREE.Mesh(g, itemMat); mesh.castShadow = o.h > 1; mesh.receiveShadow = true; t.obj.clear(); t.obj.add(mesh); t.glass?.free(); t.glass = null; if (!o.m && /mirror$/.test(o.s)) t.obj.add((t.glass = mirrorOf(o)));
     t.hook = null; if (o.dr) { // a flat steel hook over the top of the door
       const s = swing[Math.abs(o.dr) - 1], y0 = (o.y + o.h * 0.96) * INCH, up = Math.max(0.01, s.h - y0 + 0.012), z = (-o.d * INCH) / 2, g = new THREE.Group(), bar = (w, h, d, y, q) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(0, y, q), mats.pale); g.add(m); };
@@ -387,7 +388,7 @@ export function mount(root, api) {
   let riding = new Set(); // what is standing on the thing being dragged: not somewhere to land
   const holders = (o) => Object.values(items).filter((p) => p !== o && shown(p) && !p.m && !riding.has(p) && (stows(o) ? HOLDS.has(p.s) : STACKS.has(o.s) && STACKS.has(p.s) && p.h > 3 && o.w * o.d <= p.w * p.d * 1.15));
   const places = (p, all) => levels(p).filter((l) => all || !l[2] || !DOORED.has(p.s) || p.f).map(([y, gap, inside]) => ({ y: p.y + y, gap, inside })); // behind shut doors there is nowhere to put anything
-  const DOORED = new Set(['utensildrawer', 'wardrobe', 'counter', 'sinkcounter', 'upper', 'stove']);
+  const DOORED = new Set(['utensildrawer', 'wardrobe', 'counter', 'sinkcounter', 'vanity', 'upper', 'stove']);
   const on = (o, p) => o.dr ? false : PERSON(o) ? !!o.f && o.y > 0.4 && hosts(p, o) : o.y > 0.4 && o !== p && !p.m && p.s !== 'rug' && baseOf(o) === baseOf(p) && over(p, o.x, o.z) && places(p, true).some((l) => Math.abs(l.y - o.y) < 0.6 && o.h <= l.gap + 0.6);
   /* People sit, lie down or stand by themselves, depending on what they are put on. */
   const near = (p, x, z, g = 0) => { const a = (p.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), u = x - p.x, v = z - p.z, lx = u * c - v * s, lz = u * s + v * c; return tops(p).some(([x0, z0, x1, z1]) => lx >= x0 - g && lx <= x1 + g && lz >= z0 - g && lz <= z1 + g); };
@@ -567,7 +568,7 @@ export function mount(root, api) {
     const Y = WALL_Y[o.s] ?? o.y; let best = null; for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = new THREE.Raycaster(new THREE.Vector3(o.x, baseOf(o) + 0.7, o.z), new THREE.Vector3(x, 0, z)), w = wallAt(q, baseOf(o) + (Y + o.h / 2) * INCH); if (w && (!best || w.far < best.far)) best = w; }
     if (best) { hang(o, best); o.y = Y; } return !!best;
   }
-  const BACKED = new Set(['shoerack', 'foldedchair', 'arcade', 'partyspeaker', 'subwoofer', 'bed', 'console', 'bunk', 'sofa', 'sectional', 'armchair', 'patiosofa', 'patiosectional', 'patiochair', 'desk', 'ldesk', 'deskset', 'standing', 'dresser', 'utensildrawer', 'wardrobe', 'shelf', 'cubes', 'tv', 'screen', 'nightstand', 'mirror', 'rack', 'wire', 'fridge', 'minifridge', 'stove', 'counter', 'washer', 'dishwasher', 'cart', 'bin', 'hamper', 'basket', ...WALLED, ...KIND.back, 'table', 'island', 'shed', 'hoop', 'grill']), SEAT = new Set(['chair', 'foldchair', 'office', 'barchair']), backed = (o) => BACKED.has(o.s) && !(o.s === 'table' && o.h < 24); // a coffee table belongs out in the room
+  const BACKED = new Set(['shoerack', 'foldedchair', 'foldedtable', 'tablestack', 'arcade', 'partyspeaker', 'subwoofer', 'bed', 'console', 'bunk', 'sofa', 'sectional', 'armchair', 'patiosofa', 'patiosectional', 'patiochair', 'desk', 'ldesk', 'deskset', 'standing', 'dresser', 'utensildrawer', 'wardrobe', 'shelf', 'cubes', 'tv', 'screen', 'nightstand', 'mirror', 'rack', 'wire', 'fridge', 'minifridge', 'stove', 'counter', 'washer', 'dishwasher', 'cart', 'bin', 'hamper', 'basket', ...WALLED, ...KIND.back, 'table', 'island', 'shed', 'hoop', 'grill']), SEAT = new Set(['chair', 'foldchair', 'office', 'barchair']), backed = (o) => BACKED.has(o.s) && !(o.s === 'table' && o.h < 24); // a coffee table belongs out in the room
   function facing(o) { // which way it should face where it stands: chairs look at the table, small things sit like their desk, the rest put their back to the wall
     if (o.m || o.dr) return null;
     if (stows(o)) { const p = holders(o).find((q) => on(o, q)); if (p) return { key: 'on' + p.x + p.z, r: p.r }; if (isSmall(o)) return null; }
@@ -732,12 +733,12 @@ export function mount(root, api) {
     }
     o.w -= pad[0]; o.d -= pad[1]; Object.assign(o, best ? { x: best[1], z: best[2], r: best[3] } : { x, z, r: keep ? r0 : 0 }); if (isSmall(o)) { rest(o, !!best); if (!keep) { const f = facing(o); if (f) o.r = f.r; } } return !!best;
   }
-  /* Dining tables arrive with their chairs, each its own object */
-  const SEATS = { 'Dining table for 4': 4, 'Dining table for 6': 6, 'Round dining table': 4, 'Patio table': 4, 'Bar table': 2, 'Projector stand': 1 }; // a stand comes with its projector on top
+  /* Dining and plastic tables arrive with their chairs, each its own object */
+  const SEATS = { 'Dining table for 4': 4, 'Dining table for 6': 6, 'Round dining table': 4, 'Patio table': 4, 'Plastic table 4 ft': 4, 'Plastic table 6 ft': 6, 'Plastic table 8 ft': 8, 'Plastic card table': 4, 'Bar table': 2, 'Projector stand': 1 }; // a stand comes with its projector on top
   function seat(id, n) {
     if (n === 1) { if (Object.keys(items).length >= 250) return { ids: [], left: 0 }; const p = items[id], k = newId(); items[k] = { b: 0, f: 0, u: '', m: '', ...tpl(ALL.find((q) => q.n === 'Projector')), k: 0, x: p.x, z: p.z, y: p.y + p.h, r: p.r }; return { ids: [k], left: 0 }; }
-    const o = items[id], stool = n === 2, t = ALL.find((q) => q.n === (stool ? 'Bar stool' : 'Dining chair')), W = (o.w * INCH) / 2, D = (o.d * INCH) / 2, half = (t.d * INCH) / 2, ids = [];
-    const spots = stool ? [[-W / 2, 1, 0], [W / 2, 1, 0]] : o.s === 'round' ? [[0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] : [[-W / 2, 1, 0], [W / 2, 1, 0], [-W / 2, -1, 0], [W / 2, -1, 0], ...(n > 4 ? [[0, 0, 1], [0, 0, -1]] : [])];
+    const o = items[id], stool = n === 2, t = ALL.find((q) => q.n === (stool ? 'Bar stool' : o.s === 'plastic' ? 'Plastic folding chair' : 'Dining chair')), W = (o.w * INCH) / 2, D = (o.d * INCH) / 2, half = (t.d * INCH) / 2, ids = [];
+    const spots = stool ? [[-W / 2, 1, 0], [W / 2, 1, 0]] : o.s === 'round' || o.w < 40 ? [[0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] : [...[1, -1].flatMap((v) => (n > 6 ? [-0.64, 0, 0.64] : [-0.5, 0.5]).map((u) => [W * u, v, 0])), ...(n > 4 ? [[0, 0, 1], [0, 0, -1]] : [])];
     for (const [u, v, e] of spots) { // tuck a chair further under when a wall is close; leave it out if even that doesn't fit
       if (Object.keys(items).length >= 250) break; const k = newId(); let ok = false;
       for (const out of [0.02, -0.12, -0.26]) { const [x, z] = spun(o, e ? e * (W + half + out) : u, v * (D + half + out)); items[k] = { b: 0, f: 0, u: '', m: '', ...tpl(t), k: 0, x, z, r: (o.r + (e ? (e > 0 ? 270 : 90) : v > 0 ? 180 : 0)) % 360 }; if (!clash(k)) { ok = true; break; } }
@@ -781,7 +782,7 @@ export function mount(root, api) {
   function hitItem(e) { if (VIEW) return null;
     aim(e); const all = ray.intersectObjects(objects.children.filter((o) => o.visible), true), h = all.find((q) => !q.object.material.transparent) || all[0]; if (!h) return bodyAt(); // what you can see through an object comes first
     const w = ray.intersectObjects(wallsNow(), false)[0]; if (w && w.distance < h.distance - 0.03) return null;
-    let o = h.object; while (o && !o.userData.id) o = o.parent; return o?.userData.id && items[o.userData.id] ? { id: o.userData.id, y: h.point.y } : null;
+    let o = h.object; while (o && !o.userData.id) o = o.parent; return o?.userData.id && items[o.userData.id] ? { id: o.userData.id, y: h.point.y, at: h.point.clone() } : null;
   }
   const ahead = (d) => [cam.position.x - Math.sin(look.yaw) * d, cam.position.z - Math.cos(look.yaw) * d];
   const blocked = (x, z) => solids.some((s) => s.y0 < baseY(z) + 1.4 && s.y1 > baseY(z) + 0.35 && x > s.x0 - 0.17 && x < s.x1 + 0.17 && z > s.z0 - 0.17 && z < s.z1 + 0.17) || (z < BACK && (x < -3.6 || x > 3.45 || z < -12.8));
@@ -1135,10 +1136,10 @@ export function mount(root, api) {
     }
     if (rule) { const m = rule; rule = null; if (pd.moved && e.type === 'pointerup' && m.b && m.a.distanceTo(m.b) > 0.02) { rules = [m]; setTimeout(() => { if (!rules.includes(m)) return; rules = []; tools(); invalidate(); }, 2500); } tools(); return; }
     if (performance.now() - (pd.t || 0) > 60) look.vy = look.vp = 0;
-    if (drag) { const d = drag; drag = null; if (pd.moved && items[d.id]) { if (snug) api.toast(tooTall(items[d.id], snug.gap)); snug = null; if (!d.all) { const o = items[d.id], was = { ...o }, load = ridersOf([d.id]); makeRoom(d.id); follow(was, o, load); outline(); fields(); } redrawShadow(); for (const id of d.all ? d.all.keys() : [d.id, ...d.load.keys(), ...(d.mates?.list.flatMap((q) => [q.k, ...q.load.keys()]) || [])]) later(id); flush(); if (!d.all) autoLine(d.id); } else if (items[d.id]) { if (!d.all) { Object.assign(items[d.id], { x: d.x, z: d.z, y: d.was, r: d.from.r, f: d.from.f }); } if (e.type === 'pointerup') { if (d.id === sel && DOORED.has(items[d.id].s) && !items[d.id].m && !e.shiftKey) { const k = d.id; clearTimeout(doorT); doorT = setTimeout(() => { if (items[k]) openUp(k, items[k].f ? 0 : 1); }, 280); } else select(d.id); } } invalidate(); return; }
+    if (drag) { const d = drag; drag = null; if (pd.moved && items[d.id]) { if (snug) api.toast(tooTall(items[d.id], snug.gap)); snug = null; if (!d.all) { const o = items[d.id], was = { ...o }, load = ridersOf([d.id]); makeRoom(d.id); follow(was, o, load); outline(); fields(); } redrawShadow(); for (const id of d.all ? d.all.keys() : [d.id, ...d.load.keys(), ...(d.mates?.list.flatMap((q) => [q.k, ...q.load.keys()]) || [])]) later(id); flush(); if (!d.all) autoLine(d.id); } else if (items[d.id]) { if (!d.all) { Object.assign(items[d.id], { x: d.x, z: d.z, y: d.was, r: d.from.r, f: d.from.f }); } if (e.type === 'pointerup') { if (!e.shiftKey && pull(hitItem(e))) { /* that drawer moved */ } else if (d.id === sel && DOORED.has(items[d.id].s) && !items[d.id].m && !e.shiftKey) { const k = d.id; clearTimeout(doorT); doorT = setTimeout(() => { if (items[k]) openUp(k, items[k].f ? 0 : 1); }, 280); } else select(d.id); } } invalidate(); return; }
     if (pd.moved || e.type === 'pointercancel' || ruler) { invalidate(); return; }
     if (e.shiftKey && !pref.hand) { more(e); return; }
-    const h = pd.look ? null : hitItem(e); if (h) { select(h.id); return; }
+    const h = pd.look ? null : hitItem(e); if (pull(h)) return; if (h) { select(h.id); return; }
     const dr = !pd.look && hitDoor(e); if (dr) { clickDoor(dr); invalidate(); return; }
     if (pref.mode === 'walk') { const p = onPlane(baseY(cam.position.z)); if (p && ray.ray.direction.y < -0.05) goal = { x: p.x, z: p.z }; }
     select(null); invalidate();
@@ -1302,9 +1303,20 @@ export function mount(root, api) {
     const o = items[id], from = o.f ? 1 : 0, t = things.get(id); if (from === to) return;
     if (o.s === 'projector') { const q = { ...o }; if (to) { if (!toWall(q)) { api.toast('No wall close enough'); return; } } else { q.f = 0; q.y = 0; const w = (q.r * Math.PI) / 180; q.x += Math.sin(w) * 0.2; q.z += Math.cos(w) * 0.2; rest(q); } change(id, { x: q.x, y: q.y, z: q.z, r: q.r, f: q.f }, true); fields(); }
     else {
-      change(id, { f: to }, true); tween('flag' + id, 420, (k) => { const m = t.obj.children[0]; if (!m || !items[id] || k >= 1) return; const g = buildShape(o.s, o.w, o.h, o.d, o.c, clamp(from + (to - from) * k, 0.001, 1)); if (m.userData.own) m.geometry.dispose(); m.geometry = g; m.userData.own = true; if (!phone) renderer.shadowMap.needsUpdate = true; }, () => { const m = t.obj.children[0]; if (m?.userData.own) m.geometry.dispose(); t.key = ''; if (items[id]) sync(); });
+      change(id, { f: to }, true); tween('flag' + id, 420, (k) => { const m = t.obj.children[0]; if (!m || !items[id] || k >= 1) return; const g = buildShape(o.s, o.w, o.h, o.d, o.c, howOf(items[id], clamp(from + (to - from) * k, 0.001, 1))); if (m.userData.own) m.geometry.dispose(); m.geometry = g; m.userData.own = true; if (!phone) renderer.shadowMap.needsUpdate = true; }, () => { const m = t.obj.children[0]; if (m?.userData.own) m.geometry.dispose(); t.key = ''; if (items[id]) sync(); });
     }
     if (sel === id) body.querySelector('[data-act="flag"]')?.setAttribute('aria-checked', !!items[id].f);
+  }
+  function drawerAt(o, at) { // which drawer a click landed on, or -1
+    const n = drawersIn(o); if (!n || !at) return -1; const a = (o.r * Math.PI) / 180, u = at.x - o.x, v = at.z - o.z, x = u * Math.cos(a) - v * Math.sin(a), z = u * Math.sin(a) + v * Math.cos(a), y = at.y - baseOf(o) - o.y * INCH, H = o.h * INCH, D = (o.d * INCH) / 2; return z > D - 0.06 && y > H - 0.21 && y < H - 0.05 ? clamp(Math.floor((x / (o.w * INCH) + 0.5) * n), 0, n - 1) : -1;
+  }
+  function slide(id, to) { // drawers glide out and back in
+    const t = things.get(id), from = pulled(items[id]); change(id, { dw: to || '' }, true); const goal = pulled(items[id]);
+    tween('draw' + id, 380, (k) => { const m = t.obj.children[0], o = items[id]; if (!m || !o || k >= 1) return; const g = buildShape(o.s, o.w, o.h, o.d, o.c, [o.f, from.map((v, i) => v + (goal[i] - v) * k)]); if (m.userData.own) m.geometry.dispose(); m.geometry = g; m.userData.own = true; if (!phone) renderer.shadowMap.needsUpdate = true; }, () => { const m = t.obj.children[0]; if (m?.userData.own) m.geometry.dispose(); t.key = ''; if (items[id]) sync(); });
+    if (sel === id) body.querySelector('[data-act="drawers"]')?.setAttribute('aria-checked', !!to);
+  }
+  function pull(h) { // a click on a drawer of the counter you have open or picked
+    const o = h && items[h.id], i = o && (h.id === sel || h.id === into) ? drawerAt(o, h.at) : -1; if (i < 0) return false; slide(h.id, (o.dw || 0) ^ (1 << i)); return true;
   }
   function showEdit(dir = 1) {
     $('.h3-hint').classList.remove('on');
@@ -1322,6 +1334,7 @@ export function mount(root, api) {
       ${holds(o) ? `<h3>Holding</h3><div class="h3-turn h3-pose h3-hold">${OWN.map((q, i) => `<button type="button" class="btn" data-hold="${i}" aria-pressed="${i === +(o.jo || 0)}">${q ? q.n : 'Nothing'}</button>`).join('')}</div><div class="h3-paint${o.jo ? ' on' : ''}" data-kind="${o.jo || 0}"><div>${holdColors(o)}</div></div>` : ''}
       ${isLamp(o) ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!o.lo}" data-act="lamp"><span>Light on</span><i></i></button>` : ''}
       ${SWITCH(o) ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!!o.f}" data-act="flag"><span>${SWITCH(o)}</span><i></i></button>` : ''}
+      ${drawersIn(o) ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!!o.dw}" data-act="drawers"><span>Drawers open</span><i></i></button>` : ''}
       ${roomy(o) ? `<div class="h3-turn"><button type="button" class="btn" data-act="into">${I('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>')} Look inside</button></div>` : ''}
       ${tableOf(sel) ? '<div class="h3-turn"><button type="button" class="btn" data-act="lineup">Line up chairs</button></div>' : ''}
       ${TUCK.has(o.s) && !o.m ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!pref.solo}" data-act="solo"><span>Chairs at a table move together</span><i></i></button>` : ''}
@@ -1488,7 +1501,7 @@ export function mount(root, api) {
     else if (d.act === 'vest') { change(sel, { ve: items[sel].ve ? '' : 1 }, true); settleIn(sel); fields(); }
     else if (d.turn) change(sel, { r: (items[sel].r + +d.turn + 360) % 360 }); else if (d.c || d.bc || d.hc) { change(sel, d.c ? { c: d.c } : d.bc ? { bc: d.bc } : { hc: d.hc }); if (items[sel].s === 'freddy') fields(); }
     else if (d.cat) { pref.cat = d.cat; savePref(); results(); if (query && body.querySelector('.h3-none')) { query = ''; body.querySelector('.h3-find').value = ''; results(); } } /* nothing in this filter matches the search: show the filter itself */ else if (d.t) add(tpl(ALL[+d.t]));
-    else if (d.act) ({ savePlan: () => showPlan(), done: () => (sel || group.size ? select(null) : showList()), back: () => showList(), own: () => showOwn(), file: () => file.click(), photo: () => photoFile.click(), lookup: () => lookup(b), flip: () => change(sel, { f: items[sel].f ? 0 : 1 }), lineup: () => { const t = tableOf(sel); if (t) lineChairs(t); }, flag: () => flag(b), copy, copyMany: () => pasteMany([...group].map((id) => items[id])), delMany: removeMany, del: () => remove(sel), reset,
+    else if (d.act) ({ drawers: () => slide(sel, items[sel].dw ? 0 : 2 ** drawersIn(items[sel]) - 1), savePlan: () => showPlan(), done: () => (sel || group.size ? select(null) : showList()), back: () => showList(), own: () => showOwn(), file: () => file.click(), photo: () => photoFile.click(), lookup: () => lookup(b), flip: () => change(sel, { f: items[sel].f ? 0 : 1 }), lineup: () => { const t = tableOf(sel); if (t) lineChairs(t); }, flag: () => flag(b), copy, copyMany: () => pasteMany([...group].map((id) => items[id])), delMany: removeMany, del: () => remove(sel), reset,
       into: () => lookInto(sel), out: () => lookOut(), solo: () => { pref.solo = !pref.solo; savePref(); b.setAttribute('aria-checked', !pref.solo); }, keep: () => { const v = items[sel].k ? 0 : 1; b.setAttribute('aria-checked', !!v); if (!v && !pref.full) { pref.full = true; savePref(); $('.h3-full').setAttribute('aria-checked', true); } change(sel, { k: v }, true); } })[d.act]?.();
   });
   const tpl = ({ n, s, w, d, h, c, y }) => ({ n, s, w, d, h, c, y });

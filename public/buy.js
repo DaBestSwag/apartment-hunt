@@ -31,7 +31,7 @@ const KINDS = [ // in this order; the first whose shapes hold the object
 export const CATS = [
   ['sectional', 'Couches', (t) => /^(sofa|sectional)$/.test(t.s)], ['outsectional', 'Outdoor sectionals', (t) => t.s === 'patiosectional'], ['outsofa', 'Outdoor sofas', (t) => t.s === 'patiosofa'],
   ['console', 'Narrow tables', (t) => /^(table|island)$/.test(t.s) && t.d <= 12], ['kitchencart', 'Kitchen carts and counters', (t) => t.s === 'island'],
-  ['coffee', 'Coffee tables', (t) => t.s === 'table' && /coffee/i.test(t.n)], ['outcoffee', 'Outdoor coffee and side tables', (t) => t.s === 'plastic' && /coffee|side/i.test(t.n)], ['foldtable', 'Plastic and folding tables', (t) => t.s === 'plastic'],
+  ['coffee', 'Coffee tables', (t) => t.s === 'table' && /coffee/i.test(t.n)], ['outcoffee', 'Outdoor coffee and side tables', (t) => t.s === 'plastic' && /coffee|side/i.test(t.n)], ['foldtable', 'Plastic and folding tables', (t) => /^(plastic|foldedtable|tablestack)$/.test(t.s)],
   ['dintable', 'Dining tables', (t) => /^(table|round)$/.test(t.s)], ['dinchair', 'Dining chairs', (t) => t.s === 'chair'], ['foldchair', 'Folding chairs', (t) => /^(foldchair|foldedchair|chairstack)$/.test(t.s)], ['deskchair', 'Desk chairs', (t) => t.s === 'office'],
   ['desk', 'Desks', (t) => /desk/.test(t.s)], ['queenbed', 'Queen beds', (t) => t.s === 'bed'], ['dresser', 'Dressers', (t) => t.s === 'dresser'], ['wallshelf', 'Wall shelves', (t) => t.s === 'ledge'],
   ['tv65', 'TVs', (t) => t.s === 'tv'], ['foosball', 'Foosball tables', (t) => t.s === 'foosball'], ['hoop', 'Basketball hoops', (t) => t.s === 'hoop'], ['grill', 'Gas grills', (t) => t.s === 'grill'], ['firepit', 'Fire pits', (t) => t.s === 'firepit'], ['cooler', 'Coolers', (t) => t.s === 'cooler'],
