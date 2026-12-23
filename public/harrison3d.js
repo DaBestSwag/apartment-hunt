@@ -73,7 +73,7 @@ export function mount(root, api) {
       <div class="h3-grips">${[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => `<i class="h3-grip" data-x="${x}" data-z="${z}" title="Drag to resize · Shift keeps the proportions"></i>`).join('')}<i class="h3-grip h3-tallgrip" title="Drag to make it taller or shorter"></i><i class="h3-grip h3-lift" title="Drag up or down to raise or lower it · Shift stops it catching on what is under it"><b></b>${I('<path d="M12 4v16"/><path d="m7 9 5-5 5 5"/><path d="m7 15 5 5 5-5"/>', 15)}</i><i class="h3-grip h3-spin" title="Drag to turn · Shift for any angle"><b></b>${I('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>', 15)}</i></div>
       <div class="h3-top">
         <nav class="seg h3-modes" role="tablist" aria-label="3D view" style="--n:3"><span class="ind"></span><button type="button" role="tab" data-m="over">Overview</button><button type="button" role="tab" data-m="top">Top</button><button type="button" role="tab" data-m="walk">Walk</button></nav>
-        <div class="h3-sws"><button type="button" class="h3-sw h3-tall" role="switch" aria-checked="${!!pref.tall}" aria-label="Full walls" title="Show the walls at their real height">${I('<path d="M4 21V3h16v18"/><path d="M4 21h16"/><path d="M12 17V7"/><path d="m9 10 3-3 3 3"/><path d="m9 14 3 3 3-3"/>')}<span>Full walls</span><i></i></button><button type="button" class="h3-sw h3-full" role="switch" aria-checked="false" title="Show or hide all the furniture"><span>Furnished</span><i></i></button></div>
+        <div class="h3-sws"><button type="button" class="h3-sw h3-tall" role="switch" aria-checked="${!!pref.tall}" aria-label="Full walls" title="Show the walls at their real height">${I('<path d="M4 21V3h16v18"/><path d="M4 21h16"/><path d="M12 17V7"/><path d="m9 10 3-3 3 3"/><path d="m9 14 3 3 3-3"/>')}<span>Full walls</span><i></i></button><button type="button" class="h3-sw h3-full" role="switch" aria-checked="false" title="Show or hide all the furniture"><span>Furnished</span><i></i></button><button type="button" class="h3-sw h3-objs" role="switch" aria-checked="${!pref.gone}" title="Show or hide the Objects panel"><span>Objects</span><i></i></button></div>
       </div>
       <div class="h3-tools" role="group" aria-label="Tools">${[['select', 'Select', 'V', 'Click an object to edit it, drag it to move it', '<path d="m5 3 14 8-6.5 1.5L9 19z"/>'], ['hand', 'Hand', 'H', 'Drag to slide the view (or hold Shift)', '<path d="M12 3v18"/><path d="M3 12h18"/><path d="m9 6 3-3 3 3"/><path d="m9 18 3 3 3-3"/><path d="m6 9-3 3 3 3"/><path d="m18 9 3 3-3 3"/>'], ['ruler', 'Ruler', 'M', 'Drag between two points to measure', '<path d="M2.5 15.5 15.5 2.5l6 6-13 13z"/><path d="m7 11 2 2"/><path d="m10 8 3 3"/><path d="m13 5 2 2"/>'], ['dims', 'Sizes', '', 'Show room, door and object sizes', '<path d="M3 5v14"/><path d="M21 5v14"/><path d="M3 12h18"/><path d="m7 8-4 4 4 4"/><path d="m17 8 4 4-4 4"/>'], ['clear', 'Clear', '', 'Clear the measurements', '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>']].map(([k, n, key, tip, d]) => `<button type="button" class="h3-tool h3-${k}" data-tool="${k}" aria-label="${n}: ${tip}" title="${tip}">${I(d)}<span>${n}</span>${key ? `<kbd>${key}</kbd>` : ''}</button>`).join('')}</div>
       <div class="h3-into"><span>Inside <b></b></span><button type="button" class="btn primary" data-act="out">Done</button></div>
@@ -81,7 +81,7 @@ export function mount(root, api) {
       <div class="h3-hint" aria-hidden="true"></div>
       <div class="h3-load">Loading 3D…</div>
     </div>
-    <button type="button" class="h3-fold-tab" aria-label="Show or hide the Objects panel" title="Show or hide the Objects panel">${I('<path d="m9 6 6 6-6 6"/>', 16)}</button><aside class="h3-panel" aria-label="Objects"><i class="h3-edge" title="Drag to resize"></i><button type="button" class="h3-grab" aria-label="Open or close the panel"><i></i></button><div class="h3-body"></div></aside>
+    <button type="button" class="h3-fold-tab" aria-label="Show or hide the Objects panel" title="Show or hide the Objects panel">${I('<path d="m9 6 6 6-6 6"/>', 16)}</button><aside class="h3-panel" aria-label="Objects"><i class="h3-edge" title="Drag to make the panel wider or narrower"></i><button type="button" class="h3-grab" aria-label="Open or close the panel"><i></i></button><div class="h3-body"></div></aside>
     <input type="file" class="h3-file" accept=".glb,model/gltf-binary" hidden><input type="file" class="h3-photo" accept="image/*" hidden></div>`;
   const $ = (s) => root.querySelector(s), canvas = $('canvas'), stage = $('.h3-stage'), body = $('.h3-body'), panel = $('.h3-panel'), file = $('.h3-file');
 
@@ -957,7 +957,7 @@ export function mount(root, api) {
 
   /* ---------- Panel: list, edit, add ---------- */
   const shell = $('.h3'), wide = (v) => clamp(Math.round(v), 260, Math.max(260, Math.min(620, innerWidth * 0.55)));
-  function panelSize() { shell.style.setProperty('--pw', wide(pref.pw || 320) + 'px'); shell.classList.toggle('gone', !!pref.gone); panel.inert = !!pref.gone && !small.matches; }
+  function panelSize() { shell.style.setProperty('--pw', wide(pref.pw || 320) + 'px'); shell.classList.toggle('gone', !!pref.gone); $('.h3-objs').setAttribute('aria-checked', !pref.gone); panel.inert = !!pref.gone && !small.matches; }
   { const edge = $('.h3-edge'); let from = null; // computer: drag the panel's edge, double-click for the normal width
     edge.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); from = { x: e.clientX, w: panel.offsetWidth }; edge.setPointerCapture(e.pointerId); shell.classList.add('sizing'); });
     edge.addEventListener('pointermove', (e) => { if (!from) return; pref.pw = wide(from.w + from.x - e.clientX); panelSize(); });
@@ -1204,7 +1204,7 @@ export function mount(root, api) {
     else if (b.classList.contains('h3-tall')) { pref.tall = !pref.tall; b.setAttribute('aria-checked', pref.tall); savePref(); walls(); }
     else if (b.classList.contains('h3-full')) { flush(); setFull(!pref.full); }
     else if (d.unphoto) { const n = +d.unphoto; if (panel.dataset.view === 'own') { got = got.filter((_, i) => i !== n); showGot(); } else { change(sel, { i: photosOf(items[sel].i).filter((_, i) => i !== n).join(' ') }, true); showEdit(0); } }
-    else if (b.classList.contains('h3-fold-tab')) { pref.gone = !pref.gone; savePref(); panelSize(); }
+    else if (b.classList.contains('h3-fold-tab') || b.classList.contains('h3-objs')) { pref.gone = !pref.gone; savePref(); panelSize(); }
     else if (b.classList.contains('h3-grab')) { if (!grabbed) sheet(!pref.sheet); }
     else if (d.id) { const o = items[d.id]; if (!shown(o)) setFull(true); select(d.id); focusOn(o); }
     else if (d.keep) { const o = items[d.keep]; change(d.keep, { k: o.k ? 0 : 1 }, true); marks(); }
