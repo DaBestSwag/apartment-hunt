@@ -132,3 +132,6 @@ body.h3dmode .histbar { right: auto; left: 28px; bottom: 76px; top: auto; }
 /* number fields: drag sideways to change them */
 .h3-grid input[data-f] { cursor: ew-resize; touch-action: pan-y; transition: box-shadow .15s var(--ease); } .h3-grid input[data-f]:focus { cursor: text; }
 .h3-grid input[data-f].go { box-shadow: inset 0 0 0 2px var(--accent); } .h3.h3 input.go, .scrubbing .h3 input { user-select: none; } .scrubbing, .scrubbing * { cursor: ew-resize !important; }
+.h3-m.warn { --mc: #c25a00; } /* a door with something in its way */
+.h3-sws { display: flex; gap: 8px; pointer-events: none !important; } .h3-sws > * { pointer-events: auto; } .h3-tall svg { display: none; }
+@media (max-width: 860px) { .h3-top .h3-tall { width: 44px; padding: 0; justify-content: center; } .h3-tall span, .h3-tall i { display: none; } .h3-tall svg { display: block; } .h3-top .h3-tall[aria-checked="true"] { background: var(--accent); color: #fff; } .h3-top { gap: 6px; } .h3-sws { gap: 6px; } }
