@@ -133,9 +133,9 @@ export function makeSun({ scene, sun, hemi, solids, walls, ceil, swing, rooms, p
   }
   function follow() { if (on) doors.forEach((o, i) => { o.rotation.y = swing[i].o.rotation.y; }); swing[0].o.children[0].castShadow = !on; } // doors block light where they stand now
   function spill() { // a faint glow fanning out from the window over the door, fading before it reaches the floor
-    const v = [], c = [], n = 6, k = Math.min(1, soft * 1.6) * 0.018, lean = Math.max(-0.5, Math.min(0.5, -dir[0] * 0.6)); glow.geometry.dispose();
+    const v = [], c = [], n = 6, k = Math.min(1, soft * 1.6) * 0.0013 /* six sheets add up on screen, so each one stays very faint: always dimmer than the sunny bedroom */, lean = Math.max(-0.5, Math.min(0.5, -dir[0] * 0.6)); glow.geometry.dispose();
     for (let i = 0; i < n; i++) { const t = i / (n - 1), y = OVER.y0 + (OVER.y1 - OVER.y0) * t, far = 1.5 + 2.6 * t, wide = 0.25, a = [[OVER.x0, y, OVER.z + 0.06], [OVER.x1, y, OVER.z + 0.06], [Math.min(3.68, OVER.x1 + wide + lean), 0.25 + t * 0.7, OVER.z + far], [Math.max(1.17, OVER.x0 - wide + lean), 0.25 + t * 0.7, OVER.z + far]]; for (const q of [0, 1, 2, 0, 2, 3]) { v.push(...a[q]); const s = q < 2 ? k : 0; c.push(s, s * 0.82, s * 0.55); } }
-    glow.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3)).setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); glow.visible = k > 0.004;
+    glow.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3)).setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); glow.visible = k > 0.0003;
   }
   function off() {
     if (!on) return; on = false; casters.visible = beams.visible = glow.visible = false; U.uDayOn.value = 0; sun.position.copy(normal.pos); sun.target.position.copy(normal.tgt); sun.color.copy(normal.col); sun.intensity = normal.i; hemi.color.copy(normal.hc); hemi.groundColor.copy(normal.hg); hemi.intensity = normal.hi;
