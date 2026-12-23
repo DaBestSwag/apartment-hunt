@@ -21,6 +21,7 @@ const ROOMS = [ // inner size x0,z0,x1,z1; at/look = where Walk puts you
 /* What's in the place now. b = built in (always shown); the rest is the current tenants' furniture. x, z in metres; sizes in inches; r = which way it faces. */
 const D = (n, s, x, z, w, d, h, c, r = 0, more = {}) => ({ n, s, x, z, w, d, h, c, r, y: 0, ...more });
 const START = {
+  grill: D('Gas grill', 'grill', 1.3, -6.4, 52, 24, 46, '#26272a', 0, { k: 1 }), hammock: D('Hammock', 'hammock', -2.3, -8.7, 114, 44, 48, '#b5483a', 90, { k: 1 }),
   stove: D('Stove', 'stove', 3.37, 4.99, 30, 26, 46, '#1f2023', 270, { b: 1 }), sink: D('Sink + cabinets', 'sinkcounter', 3.39, 5.99, 47, 25, 36, '#c89455', 270, { b: 1 }),
   uppers: D('Wall cabinets', 'upper', 3.5, 5.95, 53, 16, 30, '#c89455', 270, { b: 1, y: 65 }), fridge: D('Fridge', 'fridge', 3.32, 7.0, 30, 31, 67, '#26272a', 270, { b: 1 }),
   toilet: D('Toilet', 'toilet', 3.36, 7.9, 16, 27, 31, '#f4f4f1', 270, { b: 1 }), vanity: D('Bathroom sink', 'vanity', 3.49, 8.5, 21, 17, 33, '#f1efe9', 270, { b: 1 }),
@@ -175,15 +176,15 @@ export function mount(root, api) {
   for (const [x, z, y] of [[2.4, 2.6, TOP], [2.4, 5.6, TOP], [2.4, -2.0, 2.73], [2.3, 11.3, TOP], [1.55, 8.6, 2.83]]) (G.ceil.bulb ||= []).push(new THREE.SphereGeometry(0.06, 12, 8).translate(x, y - 0.14, z));
   // open door leaves, drawn in place: [hinge x, hinge z, length, height, direction it points, material]
   const leaf = (x0, z0, x1, z1, h, m = 'trim') => { for (const g of ['low', 'full']) { put(g, m, Math.min(x0, x1), 0.01, Math.min(z0, z1), Math.max(x0, x1), g === 'low' ? Math.min(LOW, h) : h, Math.max(z0, z1)); } };
-  leaf(1.97, 7.5, 2.01, 6.7, 2.07); leaf(2.15, 7.96, 2.83, 8.0, 2.02); leaf(1.12, 9.63, 1.16, 10.38, 2.43); leaf(0.98, 0.03, 1.02, 0.87, 2.03, 'entry');
-  for (const [x, y, z] of [[1.04, 1.02, 0.78], [1.04, 1.25, 0.78], [1.95, 1.0, 6.78], [2.0, 1.0, -0.9], [1.18, 1.0, 10.3]]) (G.full.brass ||= []).push(new THREE.SphereGeometry(0.032, 10, 8).translate(x, y, z));
+  leaf(2.15, 7.96, 2.83, 8.0, 2.02); leaf(0.98, 0.03, 1.02, 0.87, 2.03, 'entry');
+  for (const [x, y, z] of [[1.04, 1.02, 0.78], [1.04, 1.25, 0.78], [2.0, 1.0, -0.9]]) (G.full.brass ||= []).push(new THREE.SphereGeometry(0.032, 10, 8).translate(x, y, z));
   solids.push({ x0: 0.97, x1: 1.03, z0: 0.02, z1: 0.88, y0: 0, y1: 2.05 }); // the front door stays shut
-  /* Doors that rest closed and swing open by themselves when you walk up to them: hinge x, z, width, height, open angle */
-  const swing = [[3.19, BACK, 0.74, 1.98, 1.65], [2.03, -0.19, 0.75, 2.29, -1.6]].map(([x, z, w, h, open]) => {
-    const o = new THREE.Group(), leafM = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.045).translate(-w / 2, h / 2, 0), mats.trim), knob = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8).scale(1, 1, 2.6).translate(0.07 - w, 1, 0), mats.brass);
+  /* Doors that rest closed and swing open by themselves when you walk up to them: hinge x, z, width, height, open angle, which side of the hinge it hangs */
+  const swing = [[3.19, BACK, 0.74, 1.98, 1.65], [2.03, -0.19, 0.75, 2.29, -1.6], [1.16, 9.57, 0.77, 2.45, -1.6, 1]].map(([x, z, w, h, open, side = -1]) => {
+    const o = new THREE.Group(), leafM = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.045).translate((side * w) / 2, h / 2, 0), mats.trim), knob = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8).scale(1, 1, 2.6).translate(side * (w - 0.07), 1, 0), mats.brass);
     leafM.castShadow = leafM.receiveShadow = true; o.add(leafM, knob); o.position.set(x, 0.005, z);
     if (z === BACK) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.24, 0.052).translate(-w / 2 + (i - 1) * 0.18, 1.12 + j * 0.27, 0), mats.pane); p.userData.pane = true; o.add(p); }
-    scene.add(o); return { o, x: x - w / 2, z, open, h, is: false };
+    scene.add(o); return { o, x: x + (side * w) / 2, z, open, h, is: false };
   });
   function doorCut(k) { for (const s of swing) { s.o.scale.y = k; s.o.children.forEach((c, i) => { if (i) c.visible = k > 0.95; }); } } // the overview cuts walls and doors at the same height
   function doorsNear(p) { for (const s of swing) { const near = pref.mode === 'walk' && Math.hypot(p.x - s.x, p.z - s.z) < 1.35; if (near === s.is) continue; s.is = near; const a = s.o.rotation.y, b = near ? s.open : 0; tween(s, 480, (k) => { s.o.rotation.y = a + (b - a) * k; }, redrawShadow); } }
@@ -371,10 +372,10 @@ export function mount(root, api) {
     if (pref.mode === 'walk') fly(spot(r), 750); else fly(overview(pref.mode, room)); invalidate();
   }
   let hintT = 0;
-  function hint() { const h = $('.h3-hint'); h.textContent = ruler ? (phone ? 'Drag between two points · a second finger turns the view' : 'Drag between two points to measure · Esc when done') : pref.hand ? (pref.mode === 'walk' ? 'Drag to look around' : 'Drag to slide the view · V to go back to selecting') : pref.mode === 'walk' ? (phone ? 'Drag to look · tap the floor to walk there' : 'Drag empty space to look · click the floor or use W A S D to walk') : phone ? 'Drag to turn · pinch to zoom · tap an object to edit' : 'Drag to turn · Shift-drag to slide · scroll to zoom · drag furniture to move it'; h.classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.remove('on'), 4200); }
+  function hint() { const h = $('.h3-hint'); h.textContent = ruler ? (phone ? 'Drag between two points · a second finger turns the view' : 'Drag between two points to measure · Esc when done') : pref.hand ? (pref.mode === 'walk' ? 'Drag to look around' : 'Drag to slide the view · V to go back to selecting') : pref.mode === 'walk' ? (phone ? 'Drag to look · tap the floor to walk there' : 'Drag empty space to look · click the floor or use W A S D to walk') : phone ? 'Drag to turn · pinch to zoom · tap an object to edit' : 'Drag to turn · Shift-drag to slide · drag furniture to move · Alt-drag to copy'; h.classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.remove('on'), 4200); }
 
   /* ---------- Sizes and ruler: lines drawn over the picture, so they stay thin and sharp at any zoom ---------- */
-  const DOORS = [['z', 1.0, 0.02, 0.88], ['x', BACK, 2.45, 3.19], ['x', -0.19, 1.28, 2.03], ['x', 7.56, 1.15, 1.98], ['z', 2.1, 8.0, 8.7], ['x', 9.57, 1.16, 1.93], ['z', 3.46, 9.78, 10.98, 'closet '], ['z', 0.9, -3.55, -2.05, 'closet ~']];
+  const DOORS = [['z', 1.0, 0.02, 0.88], ['x', BACK, 2.45, 3.19], ['x', -0.19, 1.28, 2.03], ['x', 7.56, 1.15, 1.98, 'opening '], ['z', 2.1, 8.0, 8.7], ['x', 9.57, 1.16, 1.93], ['z', 3.46, 9.78, 10.98, 'closet '], ['z', 0.9, -3.55, -2.05, 'closet ~']];
   const ftHalf = (m) => { const t = Math.round((m / INCH) * 2) / 2, f = Math.floor(t / 12), i = t - f * 12, n = Math.floor(i); return `${f}′ ${n}${i === n ? '' : '½'}″`; };
   const V = (x, y, z) => new THREE.Vector3(x, y, z), marksEl = $('.h3-marks'), drawn = new Map();
   let ruler = false, rule = null, rules = [], ruleN = 0, dead = null;
@@ -462,7 +463,7 @@ export function mount(root, api) {
     pd.look = ruler || pref.hand || e.shiftKey; // Hand, or Shift held: only the view moves
     tweens.delete('cam'); goal = null; pd.id = e.pointerId; pd.x = pd.lx = e.clientX; pd.y = pd.ly = e.clientY; pd.moved = false; look.vy = look.vp = 0;
     const h = pd.look ? null : hitItem(e); // a mouse can grab any furniture; built-in things, and fingers, need it selected first
-    if (h && (h.id === sel || (e.pointerType === 'mouse' && !items[h.id].b))) { const y = clamp(h.y, -10, cam.position.y - 0.25), p = onPlane(y), o = items[h.id]; if (p) { drag = { id: h.id, y, dx: o.x - p.x, dz: o.z - p.z, x: o.x, z: o.z }; e.stopImmediatePropagation(); canvas.setPointerCapture(e.pointerId); } }
+    if (h && (h.id === sel || (e.pointerType === 'mouse' && (!items[h.id].b || e.altKey)))) { const y = clamp(h.y, -10, cam.position.y - 0.25), p = onPlane(y), o = items[h.id]; if (p) { drag = { id: h.id, alt: e.altKey, y, dx: o.x - p.x, dz: o.z - p.z, x: o.x, z: o.z }; e.stopImmediatePropagation(); canvas.setPointerCapture(e.pointerId); } }
     else if (pref.mode === 'walk') canvas.setPointerCapture(e.pointerId);
   }
   canvas.addEventListener('pointermove', (e) => {
@@ -472,6 +473,7 @@ export function mount(root, api) {
     if (!pd.moved && Math.hypot(e.clientX - pd.x, e.clientY - pd.y) < (e.pointerType === 'mouse' ? 4 : 9)) return;
     pd.moved = true;
     if (rule) { ruleTo(e); invalidate(); return; }
+    if (drag?.alt && Object.keys(items).length < 250) { const id = newId(); items[id] = { ...items[drag.id], b: 0, k: 1 }; Object.assign(drag, { id, alt: false }); sync(); } // the copy moves, the original stays
     if (drag) { if (drag.id !== sel) select(drag.id); aim(e); const p = onPlane(drag.y), o = items[drag.id]; if (!p || !o || p.distanceTo(cam.position) > 45) return; o.x = clamp(p.x + drag.dx, -5, 5); o.z = clamp(p.z + drag.dz, -14, 14); snap(o); place(sel); if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); }
     else if (pref.mode === 'walk') { const k = 0.0042 * (cam.fov / 68); look.vy = (e.clientX - pd.lx) * k; look.vp = (e.clientY - pd.ly) * k; look.yaw += look.vy; look.pitch = clamp(look.pitch + look.vp, -1.3, 1.3); invalidate(); }
     pd.lx = e.clientX; pd.ly = e.clientY; pd.t = performance.now();
@@ -494,6 +496,9 @@ export function mount(root, api) {
   addEventListener('keydown', (e) => {
     if (!active || typing(e)) return; const k = e.key.toLowerCase(), o = sel && items[sel];
     if ((e.ctrlKey || e.metaKey) && k === 'd' && o) { e.preventDefault(); copy(); return; }
+    if ((e.ctrlKey || e.metaKey) && k === 'c' && o && !String(getSelection())) { e.preventDefault(); clip = { ...o, b: 0 }; api.toast(`${o.n} copied`); return; }
+    if ((e.ctrlKey || e.metaKey) && k === 'v' && clip) { e.preventDefault(); add({ ...clip }); return; }
+    if (k === 'alt') e.preventDefault(); // otherwise Windows Chrome jumps to its menu after an Alt-drag
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (k === 'v') setTool('select'); else if (k === 'h') setTool('hand'); else if (k === 'm') setTool(ruler ? 'select' : 'ruler');
     else if (k === 'escape') { if (ruler) setTool('select'); else if (panel.dataset.view === 'own') showList(); else select(null); }
@@ -594,6 +599,7 @@ export function mount(root, api) {
   }
   function fields() { const o = sel && items[sel]; if (!o || panel.dataset.view !== 'edit') return; for (const [k, v] of [['w', inch(o.w)], ['d', inch(o.d)], ['h', inch(o.h)], ['x', posX(o)], ['y', inch(o.y)], ['z', posZ(o)]]) { const i = body.querySelector(`[data-f="${k}"]`); if (i && i !== document.activeElement) i.value = v; } }
   function select(id) { if (id === sel && (id === null) === (panel.dataset.view !== 'edit')) return; const was = sel; sel = id; held(); if (id) { showEdit(); if (small.matches) sheet(true); } else if (was && panel.dataset.view === 'edit') { showList(); if (small.matches) sheet(false); } outline(); }
+  let clip = null; // Ctrl/Cmd+C, then V as many times as you like
   function copy() { const o = items[sel]; if (o) add({ ...o, b: 0 }); }
   const thumbs = new Map(); let snapR = null, snapT = 0, picN = 0;
   function pics() { // small pictures of each template, drawn once by a second tiny renderer that is thrown away when idle
