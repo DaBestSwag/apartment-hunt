@@ -8,6 +8,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildShape, mirrorGlass, footprint, tops, bedding, levels, seats, bodySize, stature, CATALOG, LOOKS, SHAPES, KIND, OUTFITS, TOPS, BOTTOMS, HATS, HAIR, HAIRS, wearing, putOn, INCH } from './h3d-furniture.js';
 import { START, LOCKED } from './h3d-items.js';
+import { makeLamps, isLamp, unlit, L as LAMP } from './h3d-lamps.js';
 import { makeSun, moment, now as clock, dayEnds, plain } from './h3d-sun.js';
 import { parseSize, parseLen, guessShape, readSold, soldDims, soldAs } from './h3d-size.js';
 
@@ -36,7 +37,7 @@ function unpack(s) {
   if (o.s === 'chairstack' && o.d === 38 && o.h === 14) [o.d, o.h] = [14, 38]; // saved while the stack still lay flat
   const num = (v, a, b, d) => (Number.isFinite(v) ? clamp(v, a, b) : d), str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   return { n: str(o.n, 60) || 'Object', s: Object.hasOwn(SHAPES, o.s) ? o.s : 'box', x: num(o.x, -30, 30, 2), z: num(o.z, -30, 30, 2), y: num(o.y, 0, 200, 0), r: num(o.r, 0, 360, 0) % 360,
-    w: num(o.w, 0.5, 400, 24), d: num(o.d, 0.5, 400, 24), h: num(o.h, 0.5, 400, 24), c: /^#[0-9a-f]{6}$/i.test(o.c) ? o.c : '#b9a078', b: o.b ? 1 : 0, k: o.p ? 1 : 0, f: o.s === 'person' || o.s === 'freddy' ? Math.round(num(o.f, 0, 4, 0)) : o.f ? 1 : 0, t: num(o.t, 0, 95, 0), a: o.s === 'freddy' ? Math.round(num(o.a, 0, OUTFITS.length - 1, 0)) : '', ha: o.s === 'freddy' ? Math.round(num(o.ha, 0, HATS.length - 1, 0)) : '', ve: o.s === 'freddy' && o.ve ? 1 : '', tp: o.s === 'freddy' && TOPS[o.tp] ? +o.tp : '', bt: o.s === 'freddy' && BOTTOMS[o.bt] ? +o.bt : '', bc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.bc) ? o.bc : '', hc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.hc) ? o.hc : '', i: photosOf(o.i).join(' '),
+    w: num(o.w, 0.5, 400, 24), d: num(o.d, 0.5, 400, 24), h: num(o.h, 0.5, 400, 24), c: /^#[0-9a-f]{6}$/i.test(o.c) ? o.c : '#b9a078', b: o.b ? 1 : 0, k: o.p ? 1 : 0, f: o.s === 'person' || o.s === 'freddy' ? Math.round(num(o.f, 0, 4, 0)) : o.f ? 1 : 0, t: num(o.t, 0, 95, 0), a: o.s === 'freddy' ? Math.round(num(o.a, 0, OUTFITS.length - 1, 0)) : '', ha: o.s === 'freddy' ? Math.round(num(o.ha, 0, HATS.length - 1, 0)) : '', ve: o.s === 'freddy' && o.ve ? 1 : '', tp: o.s === 'freddy' && TOPS[o.tp] ? +o.tp : '', bt: o.s === 'freddy' && BOTTOMS[o.bt] ? +o.bt : '', bc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.bc) ? o.bc : '', lo: o.lo ? 1 : '', hc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.hc) ? o.hc : '', i: photosOf(o.i).join(' '),
     dr: HOOKED.has(o.s) && Number.isInteger(o.dr) && o.dr && Math.abs(o.dr) <= 5 ? o.dr : '', du: HOOKED.has(o.s) && o.dr ? num(o.du, 0, 1, 0.4) : '',
     u: /^https:\/\//.test(o.u) ? str(o.u, 600) : '', m: /^[a-f0-9]{24}$/.test(o.m) ? o.m : '' };
 }
@@ -60,7 +61,7 @@ export function mount(root, api) {
         <nav class="seg h3-modes" role="tablist" aria-label="3D view" style="--n:3"><span class="ind"></span><button type="button" role="tab" data-m="over">Overview</button><button type="button" role="tab" data-m="top">Top</button><button type="button" role="tab" data-m="walk">Walk</button></nav>
         <div class="h3-sws"><button type="button" class="h3-sw h3-tall" role="switch" aria-checked="${!!pref.tall}" aria-label="Full walls" title="Show the walls at their real height">${I('<path d="M4 21V3h16v18"/><path d="M4 21h16"/><path d="M12 17V7"/><path d="m9 10 3-3 3 3"/><path d="m9 14 3 3 3-3"/>')}<span>Full walls</span><i></i></button><button type="button" class="h3-sw h3-full" role="switch" aria-checked="false" title="Show or hide all the furniture"><span>Furnished</span><i></i></button></div>
       </div>
-      <div class="h3-tools" role="group" aria-label="Tools">${[['select', 'Select', 'V', 'Click an object to edit it, drag it to move it', '<path d="m5 3 14 8-6.5 1.5L9 19z"/>'], ['hand', 'Hand', 'H', 'Drag to slide the view (or hold Shift)', '<path d="M12 3v18"/><path d="M3 12h18"/><path d="m9 6 3-3 3 3"/><path d="m9 18 3 3 3-3"/><path d="m6 9-3 3 3 3"/><path d="m18 9 3 3-3 3"/>'], ['ruler', 'Ruler', 'M', 'Drag between two points to measure', '<path d="M2.5 15.5 15.5 2.5l6 6-13 13z"/><path d="m7 11 2 2"/><path d="m10 8 3 3"/><path d="m13 5 2 2"/>'], ['dims', 'Sizes', '', 'Show room, door and object sizes', '<path d="M3 5v14"/><path d="M21 5v14"/><path d="M3 12h18"/><path d="m7 8-4 4 4 4"/><path d="m17 8 4 4-4 4"/>'], ['sun', 'Sun', '', 'See where sunlight falls through the day', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/>'], ['clear', 'Clear', '', 'Clear the measurements', '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>']].map(([k, n, key, tip, d]) => `<button type="button" class="h3-tool h3-${k}" data-tool="${k}" aria-label="${n}: ${tip}" title="${tip}">${I(d)}<span>${n}</span>${key ? `<kbd>${key}</kbd>` : ''}</button>`).join('')}</div>
+      <div class="h3-tools" role="group" aria-label="Tools">${[['select', 'Select', 'V', 'Click an object to edit it, drag it to move it', '<path d="m5 3 14 8-6.5 1.5L9 19z"/>'], ['hand', 'Hand', 'H', 'Drag to slide the view (or hold Shift)', '<path d="M12 3v18"/><path d="M3 12h18"/><path d="m9 6 3-3 3 3"/><path d="m9 18 3 3 3-3"/><path d="m6 9-3 3 3 3"/><path d="m18 9 3 3-3 3"/>'], ['ruler', 'Ruler', 'M', 'Drag between two points to measure', '<path d="M2.5 15.5 15.5 2.5l6 6-13 13z"/><path d="m7 11 2 2"/><path d="m10 8 3 3"/><path d="m13 5 2 2"/>'], ['dims', 'Sizes', '', 'Show room, door and object sizes', '<path d="M3 5v14"/><path d="M21 5v14"/><path d="M3 12h18"/><path d="m7 8-4 4 4 4"/><path d="m17 8 4 4-4 4"/>'], ['sun', 'Sun', '', 'See where sunlight falls through the day', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/>'], ...(VIEW ? [] : [['lamps', 'Lights', 'L', 'Turn all the lights on or off', '<path d="M9 18h6"/><path d="M10 21.5h4"/><path d="M12 2.5a6.5 6.5 0 0 0-4 11.6c.7.6 1 1.2 1 1.9h6c0-.7.3-1.3 1-1.9a6.5 6.5 0 0 0-4-11.6z"/>']]), ['clear', 'Clear', '', 'Clear the measurements', '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>']].map(([k, n, key, tip, d]) => `<button type="button" class="h3-tool h3-${k}" data-tool="${k}" aria-label="${n}: ${tip}" title="${tip}">${I(d)}<span>${n}</span>${key ? `<kbd>${key}</kbd>` : ''}</button>`).join('')}</div>
       <div class="h3-into"><span>Inside <b></b></span><button type="button" class="btn primary" data-act="out">Done</button></div>
       <div class="h3-sunbox" role="group" aria-label="Sunlight" inert><div class="h3-sunrow"><button type="button" class="btn icon" data-sun="play" aria-label="Play the day" title="Play the day from sunrise to sunset"></button><b class="h3-suntime"></b><div class="h3-days" role="group" aria-label="Time of year">${[['today', 'Today'], ['spring', 'Mar 20'], ['summer', 'Jun 21'], ['fall', 'Sep 22'], ['winter', 'Dec 21']].map(([k, n]) => `<button type="button" data-day="${k}">${n}</button>`).join('')}</div></div><div class="h3-suntrack"><input type="range" class="h3-sunbar" min="270" max="1290" step="5" aria-label="Time of day"></div><div class="h3-sunrow"><span class="h3-sunsay" aria-live="polite"></span><span class="h3-sunup"></span></div><div class="h3-sunhrs"></div></div>
       <div class="h3-rooms" role="group" aria-label="Go to a room">${[...ROOMS].reverse().map((r) => `<button type="button" data-room="${r.id}">${r.n === 'Living room + kitchen' ? 'Living room' : r.n}</button>`).join('')}<button type="button" data-room="all" class="on">All</button></div>
@@ -260,7 +261,7 @@ export function mount(root, api) {
   const hookY = (o, s) => Math.max(0, rnd(s.h / INCH - o.h - 4, 4)), hookOn = (o, q) => { if (o.dr !== q.dr) o.y = hookY(o, q.s); o.dr = q.dr; o.du = q.du; hinge(o); };
   function unhook(o) { if (o.dr) { o.r = (Math.round(o.r / 90) * 90) % 360; o.dr = o.du = ''; } }
   const PERSON = (o) => (o.s === 'person' || o.s === 'freddy') && !o.m, tallOf = (o) => (PERSON(o) ? stature(o) : o.h);
-  const shapeKey = (o) => [o.m || o.s, o.w, o.h, o.d, o.c, o.f, PERSON(o) && o.f === 1 ? o.y : '', o.s === 'freddy' ? 'a' + [o.a || 0, o.ha || 0, o.ve || 0, o.tp ?? '', o.bt ?? '', o.bc || '', o.hc || ''].join('.') : '', o.dr ? 'd' + Math.abs(o.dr) + '/' + o.y : ''].join();
+  const shapeKey = (o) => [o.m || o.s, o.w, o.h, o.d, o.c, o.f, o.lo ? 'off' : '', PERSON(o) && o.f === 1 ? o.y : '', o.s === 'freddy' ? 'a' + [o.a || 0, o.ha || 0, o.ve || 0, o.tp ?? '', o.bt ?? '', o.bc || '', o.hc || ''].join('.') : '', o.dr ? 'd' + Math.abs(o.dr) + '/' + o.y : ''].join();
   function place(id) { const o = items[id], t = things.get(id); if (o.dr) { hinge(o); tweens.delete('face' + id); } t.obj.position.set(o.x, baseOf(o) + o.y * INCH, o.z); if (!tweens.has('face' + id)) t.obj.rotation.y = (o.r * Math.PI) / 180; }
   function sync() { // make the scene match `items`
     for (const [id, t] of things) if (!items[id]) { things.delete(id); t.glass?.free(); pop(t, 0, () => { objects.remove(t.obj); }); }
@@ -276,7 +277,7 @@ export function mount(root, api) {
     if (into && !items[into]) lookOut();
     if (sel && !(items[sel] && shown(items[sel]))) select(null);
     if (group.size && [...group].some((id) => !items[id] || !shown(items[id]))) selectMany(group);
-    redrawShadow(); outline();
+    redrawShadow(); outline(); lampButton();
   }
   function clear(t, o) { // see-through objects draw with a material of their own
     const m = t.obj.children[0]; if (t.glass) t.glass.visible = !o.t; if (!m?.isMesh) return; if (!o.t) { m.material = itemMat; return; } t.mat ||= Object.assign(itemMat.clone(), { transparent: true, depthWrite: false }); t.mat.opacity = 1 - o.t / 100; m.material = t.mat;
@@ -316,7 +317,7 @@ export function mount(root, api) {
   }
   function dress(t, o, key) {
     let g = geoCache.get(key);
-    if (!g || o.m) { g = buildShape(o.m ? 'box' : o.s, o.w, o.h, o.d, o.c, PERSON(o) ? [o.f, o.y, o] : o.f); if (!o.m) { geoCache.set(key, g); if (geoCache.size > 300) { const k = geoCache.keys().next().value; geoCache.delete(k); } } }
+    if (!g || o.m) { g = buildShape(o.m ? 'box' : o.s, o.w, o.h, o.d, o.c, PERSON(o) ? [o.f, o.y, o] : o.f); if (o.lo && isLamp(o)) { const q = unlit(g); g.dispose(); g = q; } if (!o.m) { geoCache.set(key, g); if (geoCache.size > 300) { const k = geoCache.keys().next().value; geoCache.delete(k); } } }
     const mesh = new THREE.Mesh(g, itemMat); mesh.castShadow = o.h > 1; mesh.receiveShadow = true; t.obj.clear(); t.obj.add(mesh); t.glass?.free(); t.glass = null; if (!o.m && /mirror$/.test(o.s)) t.obj.add((t.glass = mirrorOf(o)));
     t.hook = null; if (o.dr) { // a flat steel hook over the top of the door
       const s = swing[Math.abs(o.dr) - 1], y0 = (o.y + o.h * 0.96) * INCH, up = Math.max(0.01, s.h - y0 + 0.012), z = (-o.d * INCH) / 2, g = new THREE.Group(), bar = (w, h, d, y, q) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(0, y, q), mats.pale); g.add(m); };
@@ -905,9 +906,24 @@ export function mount(root, api) {
   }
   const held = () => root.classList.toggle('editing', !!carry || !!into || !!sel || group.size > 0 || ruler || rules.length > 0); // .editing tells sync.js not to reload while something is selected or measured
   function tools() {
-    for (const [k, on] of [['select', !ruler && !pref.hand], ['hand', !ruler && pref.hand], ['ruler', ruler], ['dims', pref.dims], ['sun', pref.sun.on]]) root.querySelector(`[data-tool="${k}"]`).setAttribute('aria-pressed', !!on);
+    for (const [k, on] of [['select', !ruler && !pref.hand], ['hand', !ruler && pref.hand], ['ruler', ruler], ['dims', pref.dims], ['sun', pref.sun.on]]) root.querySelector(`[data-tool="${k}"]`).setAttribute('aria-pressed', !!on); lampButton();
     const c = $('.h3-clear'), on = rules.length > 0, hand = !ruler && pref.hand; c.classList.toggle('on', on); c.tabIndex = on ? 0 : -1; stage.classList.toggle('ruling', ruler); stage.classList.toggle('hand', hand); stage.classList.remove('over');
     ctl.mouseButtons.LEFT = hand ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; ctl.touches.ONE = hand ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; held(); invalidate();
+  }
+  /* ---------- Lights: on unless switched off, each on its own or all at once ---------- */
+  let glowing = null; const lampIds = () => Object.keys(items).filter((id) => isLamp(items[id])), lampOn = (id) => !items[id].lo;
+  function lampButton() { const b = root.querySelector('[data-tool="lamps"]'); if (!b) return; const l = lampIds(), on = l.some(lampOn); b.classList.toggle('none', !l.length); b.disabled = !l.length; b.setAttribute('aria-pressed', on); }
+  function fadeBulb(id, was) { // the bulb eases between its two looks, along with its glow
+    const m = things.get(id)?.obj.children[0]; if (!m?.isMesh || !was || was.attributes.color.count !== m.geometry.attributes.color.count) return; const end = m.geometry, a = was.attributes.color.array.slice(), b = end.attributes.color.array, g = end.clone(), v = g.attributes.color; m.geometry = g;
+    tween('bulb' + id, 260, (k) => { for (let i = 0; i < b.length; i++) v.array[i] = a[i] + (b[i] - a[i]) * k; v.needsUpdate = true; }, () => { if (m.geometry === g) m.geometry = end; g.dispose(); });
+  }
+  function switchLamps(ids, on) {
+    const l = ids.filter((id) => items[id] && lampOn(id) !== on); if (!l.length) return; const was = l.map((id) => things.get(id)?.obj.children[0]?.geometry); for (const id of l) { items[id].lo = on ? '' : 1; later(id); } sync(); l.forEach((id, i) => fadeBulb(id, was[i])); flush(); fields(); lampButton();
+  }
+  function allLamps() { const l = lampIds(), on = !l.some(lampOn); switchLamps(l, on); api.toast(on ? 'Lights on' : 'Lights off'); }
+  function lampStep(dt) {
+    glowing ||= makeLamps(solids); const dark = light?.on ? 1 - clamp((light.alt + 6) / 18, 0, 1) : 0; LAMP.uLampOn.value = light?.on ? 0.2 + 0.6 * dark : 0.16; // strongest after sunset, just a hint by day
+    const l = []; for (const id in items) if (isLamp(items[id])) l.push([id, items[id], shown(items[id]) && !veil.has(id) && lampOn(id)]); return glowing.step(l, dt, !ready);
   }
   /* ---------- Sunlight ---------- */
   const DAYS = { spring: [3, 20], summer: [6, 21], fall: [9, 22], winter: [12, 21] }, sunBox = $('.h3-sunbox'), sunBar = $('.h3-sunbar'), ALLDAY = ROOMS.filter((r) => r.id !== 'kitchen' && r.id !== 'hall').reverse().map((r) => [r.id === 'living' ? 'Living room' : r.n, r.r, r.id === 'yard' ? YARD : 0]);
@@ -1124,6 +1140,7 @@ export function mount(root, api) {
     if (k === 'alt') e.preventDefault(); // otherwise Windows Chrome jumps to its menu after an Alt-drag
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (k === 'v') setTool('select'); else if (k === 'h') setTool('hand'); else if (k === 'm') setTool(ruler ? 'select' : 'ruler');
+    else if (k === 'l' && !e.repeat && !VIEW) allLamps();
     else if (k === 'escape') { if (ruler) setTool('select'); else if (panel.dataset.view === 'own') showList(); else select(null); }
     else if (many && (k === 'delete' || k === 'backspace')) { e.preventDefault(); removeMany(); }
     else if (many && k === 'r') turnMany(e.shiftKey ? 90 : 15);
@@ -1157,7 +1174,7 @@ export function mount(root, api) {
     if (Q.run) { const ms = now - Q.now; if (ms < 200) { Q.slow += ms; Q.n++; } if (Q.n >= 18) { const avg = Q.slow / Q.n; if (avg > 24 && maxDpr * Q.level > Q.floor) Q.level = Math.max(Q.floor / maxDpr, Q.level * 0.8); else if (avg < 18.5 && Q.level < 1 && Q.tries < 4) { Q.level = Math.min(1, Q.level * 1.25); Q.tries++; } Q.slow = Q.n = 0; } }
     Q.now = now; Q.run = busy; if (!busy) Q.slow = Q.n = 0;
     clearTimeout(sharpT); setRes(busy ? maxDpr * Q.level : renderer.getPixelRatio());
-    seeThrough(); fadeNames(); cam.updateMatrixWorld(); const wait = reflect(); renderer.render(scene, cam); drawMarks(); drawGrips(); stats.frames++;
+    if (lampStep(dt)) busy = true; seeThrough(); fadeNames(); cam.updateMatrixWorld(); const wait = reflect(); renderer.render(scene, cam); drawMarks(); drawGrips(); stats.frames++;
     if (busy) invalidate(); else if (wait) { if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); } else if (renderer.getPixelRatio() < maxDpr) sharpT = setTimeout(() => { if (!raf && active) { setRes(maxDpr); renderer.render(scene, cam); } }, 160);
   }
   const stats = { frames: 0 };
@@ -1281,6 +1298,7 @@ export function mount(root, api) {
       <h3>Turn</h3><div class="h3-turn"><button type="button" class="btn" data-turn="-15" aria-label="Turn left 15 degrees">${I('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/>')}</button><button type="button" class="btn" data-turn="90">90°</button><button type="button" class="btn" data-turn="15" aria-label="Turn right 15 degrees">${I('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>')}</button>${(o.s === 'sectional' || o.s === 'patiosectional' || o.s === 'ldesk') && !o.m ? '<button type="button" class="btn" data-act="flip">Flip</button>' : ''}</div>`}
       ${o.s === 'shed' ? `<h3>Transparency</h3><label class="h3-range"><input type="range" min="0" max="95" step="5" value="${o.t || 0}" aria-label="Transparency"><output>${o.t || 0}%</output></label>` : ''}
       ${o.m || o.s === 'freddy' ? '' : `<h3>Color</h3>${colorRow('c', o.c, 'Color')}`}
+      ${isLamp(o) ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!o.lo}" data-act="lamp"><span>Light on</span><i></i></button>` : ''}
       ${SWITCH(o) ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!!o.f}" data-act="flag"><span>${SWITCH(o)}</span><i></i></button>` : ''}
       ${roomy(o) ? `<div class="h3-turn"><button type="button" class="btn" data-act="into">${I('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>')} Look inside</button></div>` : ''}
       ${tableOf(sel) ? '<div class="h3-turn"><button type="button" class="btn" data-act="lineup">Line up chairs</button></div>' : ''}
@@ -1296,7 +1314,7 @@ export function mount(root, api) {
   function wardrobe(o) { // Freddy's clothes: a whole outfit in one tap, or piece by piece
     const now = wearing(o); return `<h3>Hair</h3>${colorRow('hc', o.hc || HAIR, 'Hair color', HAIRS)}<h3>Outfit</h3><div class="h3-pose h3-fits">${OUTFITS.map((q, i) => `<button type="button" class="btn" data-fit="${i}" aria-pressed="${i === now.fit}">${q.n || q}</button>`).join('')}</div><h3>Top</h3><div class="h3-pose h3-fits">${TOPS.map((q, i) => `<button type="button" class="btn" data-top="${i}" aria-pressed="${i === now.top}">${q.n || q}</button>`).join('')}</div>${colorRow('c', o.c, 'Top color')}<h3>Bottoms</h3><div class="h3-pose h3-fits">${BOTTOMS.map((q, i) => `<button type="button" class="btn" data-bottom="${i}" aria-pressed="${i === now.bottom}">${q.n || q}</button>`).join('')}</div>${colorRow('bc', now.pants, 'Bottoms color')}<h3>Hat</h3><div class="h3-pose h3-fits">${HATS.map((q, i) => `<button type="button" class="btn" data-hat="${i}" aria-pressed="${i === (o.ha || 0)}">${q.n || q}</button>`).join('')}</div><button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!!o.ve}" data-act="vest"><span>Hi-vis vest</span><i></i></button>`;
   }
-  function fields() { const o = sel && items[sel]; if (!o || panel.dataset.view !== 'edit') return; if (PERSON(o)) body.querySelectorAll('[data-pose]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.pose === poseOf(o))); if (o.s === 'freddy') { const now = wearing(o); for (const [k, v] of [['fit', now.fit], ['top', now.top], ['bottom', now.bottom], ['hat', o.ha || 0]]) body.querySelectorAll(`[data-${k}]`).forEach((b) => b.setAttribute('aria-pressed', +b.dataset[k] === v)); body.querySelector('[data-act="vest"]')?.setAttribute('aria-checked', !!o.ve); for (const [k, v] of [['c', o.c], ['bc', now.pants], ['hc', o.hc || HAIR]]) { const i = body.querySelector(`.h3-any [data-key="${k}"]`); if (i && i !== document.activeElement) i.value = v; } } for (const [k, v] of [['sold', inch(soldAs(o))], ['w', inch(o.w)], ['d', inch(o.d)], ['h', inch(tallOf(o))], ['x', posX(o)], ['y', inch(o.y)], ['z', posZ(o)]]) { const i = body.querySelector(`[data-f="${k}"]`); if (i && i !== document.activeElement) i.value = v; } }
+  function fields() { const o = sel && items[sel]; if (!o || panel.dataset.view !== 'edit') return; body.querySelector('[data-act="lamp"]')?.setAttribute('aria-checked', !o.lo); if (PERSON(o)) body.querySelectorAll('[data-pose]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.pose === poseOf(o))); if (o.s === 'freddy') { const now = wearing(o); for (const [k, v] of [['fit', now.fit], ['top', now.top], ['bottom', now.bottom], ['hat', o.ha || 0]]) body.querySelectorAll(`[data-${k}]`).forEach((b) => b.setAttribute('aria-pressed', +b.dataset[k] === v)); body.querySelector('[data-act="vest"]')?.setAttribute('aria-checked', !!o.ve); for (const [k, v] of [['c', o.c], ['bc', now.pants], ['hc', o.hc || HAIR]]) { const i = body.querySelector(`.h3-any [data-key="${k}"]`); if (i && i !== document.activeElement) i.value = v; } } for (const [k, v] of [['sold', inch(soldAs(o))], ['w', inch(o.w)], ['d', inch(o.d)], ['h', inch(tallOf(o))], ['x', posX(o)], ['y', inch(o.y)], ['z', posZ(o)]]) { const i = body.querySelector(`[data-f="${k}"]`); if (i && i !== document.activeElement) i.value = v; } }
   function select(id, quiet) { // quiet: placed or dragged, so it is selected without opening its panel
     const view = panel.dataset.view; if (!group.size && id === sel && (quiet || (id === null) === (view !== 'edit'))) return; const was = sel || group.size; group.clear(); sel = id; held();
     if (id && quiet && view !== 'edit') { if (view !== 'list') showList(); if (small.matches) sheet(false); } else if (id) { showEdit(); if (small.matches) { sheet(true); reveal(items[id]); } } else if (was && ['edit', 'many'].includes(panel.dataset.view)) { showList(); if (small.matches) sheet(false); } outline(); }
@@ -1420,7 +1438,7 @@ export function mount(root, api) {
   file.addEventListener('change', () => { upload(file.files[0]); file.value = ''; });
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || performance.now() - dropped < 60) return; const d = b.dataset;
-    if (d.tool === 'dims') { pref.dims = !pref.dims; savePref(); tools(); } else if (d.tool === 'clear') { rules = []; tools(); } else if (d.tool === 'sun') setSun(!pref.sun.on); else if (d.tool) setTool(d.tool);
+    if (d.tool === 'dims') { pref.dims = !pref.dims; savePref(); tools(); } else if (d.tool === 'clear') { rules = []; tools(); } else if (d.tool === 'sun') setSun(!pref.sun.on); else if (d.tool === 'lamps') allLamps(); else if (d.tool) setTool(d.tool);
     else if (d.sun) play(!playing); else if (d.day) { pref.sun.day = d.day; savePref(); shine(); sunHours(); } else if (d.sunat) { play(false); pref.sun.min = +d.sunat; savePref(); shine(); }
     else if (d.m) setMode(d.m); else if (d.room) goRoom(d.room);
     else if (b.classList.contains('h3-tall')) { pref.tall = !pref.tall; b.setAttribute('aria-checked', pref.tall); savePref(); walls(); }
@@ -1441,6 +1459,7 @@ export function mount(root, api) {
     else if (d.fit) { change(sel, putOn(items[sel], 'outfit', +d.fit), true); settleIn(sel); fields(); }
     else if (d.top || d.bottom) { const p = putOn(items[sel], d.top ? 'top' : 'bottom', +(d.top || d.bottom)); if (Object.keys(p).length) { change(sel, p, true); settleIn(sel); fields(); } }
     else if (d.hat) { change(sel, { ha: +d.hat }, true); settleIn(sel); fields(); }
+    else if (d.act === 'lamp') switchLamps([sel], !!items[sel].lo);
     else if (d.act === 'vest') { change(sel, { ve: items[sel].ve ? '' : 1 }, true); settleIn(sel); fields(); }
     else if (d.turn) change(sel, { r: (items[sel].r + +d.turn + 360) % 360 }); else if (d.c || d.bc || d.hc) { change(sel, d.c ? { c: d.c } : d.bc ? { bc: d.bc } : { hc: d.hc }); if (items[sel].s === 'freddy') fields(); }
     else if (d.cat) { pref.cat = d.cat; savePref(); results(); if (query && body.querySelector('.h3-none')) { query = ''; body.querySelector('.h3-find').value = ''; results(); } } /* nothing in this filter matches the search: show the filter itself */ else if (d.t) add(tpl(ALL[+d.t]));

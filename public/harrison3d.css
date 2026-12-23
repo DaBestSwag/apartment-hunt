@@ -183,3 +183,5 @@ body.viewonly .h3 { grid-template-columns: minmax(0, 1fr); height: calc(100vh - 
 @media (max-width: 860px) { .h3-grips { z-index: 1; } }
 .h3-fits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .h3-fits .btn { padding-inline: 4px; min-width: 0; }
 .h3-fits + .h3-colors { margin-top: 10px; }
+
+.h3-lamps { transition: opacity .2s ease, background .2s ease, color .2s ease; } .h3-lamps.none { opacity: .4; }

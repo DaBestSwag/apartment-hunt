@@ -1,5 +1,6 @@
 /* Sunlight for the 14 Harrison 3D tab: where the sun really is for a date and time at the address, what gets in its way, and how much daylight reaches each room. */
 import * as THREE from 'three';
+import { L } from './h3d-lamps.js';
 
 const LAT = 40.706, LON = -73.9328, ZONE = 'America/New_York', RAD = Math.PI / 180;
 /* The street end of the building (+z) points to compass 347.9 degrees and +x to 257.9: from the city's outline of the building, which fits the scan to about half a metre. So the backyard faces south-southeast. */
@@ -39,12 +40,12 @@ export function dayEnds(day) { // sunrise and sunset, minutes after midnight
 const U = { uDay: { value: null }, uDayBox: { value: new THREE.Vector4(-4.2, -13.4, 8.4, 26.8) }, uDayOn: { value: 0 } };
 THREE.Material.prototype.onBeforeCompile = function (s) {
   if (!s.fragmentShader.includes('#include <lights_fragment_end>')) return;
-  Object.assign(s.uniforms, U);
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDay; uniform vec4 uDayBox; uniform float uDayOn;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-  if (uDayOn > 0.0) { vec3 dn = inverseTransformDirection(normal, viewMatrix), dp = inverseTransformDirection(-vViewPosition, viewMatrix) * length(vViewPosition) + cameraPosition;
-    reflectedLight.indirectDiffuse *= mix(1.0, texture2D(uDay, (dp.xz + dn.xz * 0.2 - uDayBox.xy) / uDayBox.zw).r, uDayOn); }`);
+  Object.assign(s.uniforms, U, L);
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDay; uniform vec4 uDayBox; uniform float uDayOn; uniform sampler2D uLamp; uniform float uLampOn;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  if (uDayOn > 0.0 || uLampOn > 0.0) { vec3 dn = inverseTransformDirection(normal, viewMatrix), dp = inverseTransformDirection(-vViewPosition, viewMatrix) * length(vViewPosition) + cameraPosition;
+    vec2 duv = (dp.xz + dn.xz * 0.2 - uDayBox.xy) / uDayBox.zw; reflectedLight.indirectDiffuse *= mix(1.0, texture2D(uDay, duv).r, uDayOn); reflectedLight.indirectDiffuse += diffuseColor.rgb * texture2D(uLamp, duv).rgb * uLampOn; }`);
 };
-export const plain = (fn) => { const v = U.uDayOn.value; U.uDayOn.value = 0; try { return fn(); } finally { U.uDayOn.value = v; } }; // for the small object pictures
+export const plain = (fn) => { const v = U.uDayOn.value, w = L.uLampOn.value; U.uDayOn.value = L.uLampOn.value = 0; try { return fn(); } finally { U.uDayOn.value = v; L.uLampOn.value = w; } }; // for the small object pictures
 
 /* ---------- The sun in the scene ---------- */
 export function makeSun({ scene, sun, hemi, solids, walls, ceil, swing, rooms, phone }) {

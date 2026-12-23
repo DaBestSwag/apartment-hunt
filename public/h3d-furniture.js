@@ -259,7 +259,7 @@ export const SHAPES = {
   tvstandup(p, w, h, d, c) { p.box(0, 0, 0, w * 0.4, 0.015, d, DARK); p.box(0, 0.01, 0, 0.05, 0.08, 0.05, DARK); p.box(0, 0.08, 0, w, h - 0.08, 0.04, '#0e0f12'); p.box(0, 0.09, 0.022, w - 0.02, h - 0.1, 0.004, '#1d2430'); },
   rug(p, w, h, d, c) { p.box(0, 0, 0, w, h, d, c); p.box(0, h, 0, w * 0.92, 0.002, d * 0.92, tint(c, 0.25)); p.box(0, h + 0.002, 0, w * 0.86, 0.002, d * 0.86, c); },
   roundrug(p, w, h, d, c) { p.cyl(0, 0, 0, Math.min(w, d) / 2, h, c, Math.min(w, d) / 2, 40); },
-  lamp(p, w, h, d, c) { const r = Math.min(w, d) / 2; p.cyl(0, 0, 0, r * 0.7, 0.025, DARK); p.cyl(0, 0.02, 0, 0.012, h * 0.85, DARK, 0.012, 8); p.cyl(0, h * 0.8, 0, r, h * 0.2, c, r * 0.75); },
+  lamp(p, w, h, d, c) { const r = Math.min(w, d) / 2; p.cyl(0, 0, 0, r * 0.7, 0.025, DARK); p.cyl(0, 0.02, 0, 0.012, h * 0.85, DARK, 0.012, 8); p.cyl(0, h * 0.8, 0, r, h * 0.2, c, r * 0.75); const glow = new THREE.Color('#ffe0a0').multiplyScalar(1.6); p.cyl(0, h * 0.8 - 0.003, 0, r * 0.93, 0.004, glow, r * 0.93, 24); p.cyl(0, h - 0.002, 0, r * 0.69, 0.003, glow, r * 0.69, 24); },
   plant(p, w, h, d, c) { const r = Math.min(w, d) / 2; p.cyl(0, 0, 0, r * 0.45, h * 0.24, '#c9c3b6', r * 0.58); p.cyl(0, h * 0.2, 0, 0.018, h * 0.4, '#6b4f35', 0.012, 7); for (let i = 0; i < 9; i++) { const a = i * 2.4, q = r * (0.25 + (i % 3) * 0.2); p.ball(Math.cos(a) * q, h * (0.5 + (i % 5) * 0.085), Math.sin(a) * q, r * 0.42, i % 2 ? c : shade(c, 0.8), 0.7); } },
   mirror(p, w, h, d, c) { p.box(0, 0, -0.005, w, h, d * 0.8, c); p.box(0, 0.03, d * 0.4, w - 0.06, h - 0.06, 0.006, '#cfdbe3'); },
   wallmirror(p, w, h, d, c) { // hung flat on the wall: a thin frame, the glass, two slanted lines of light
