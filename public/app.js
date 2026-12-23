@@ -1964,8 +1964,11 @@ function openVq(id) {
   const q = ([k, t]) => box(k, t, `data-vq="${esc(id)}" data-k="${k}" data-max="2000"`, a[k] || '');
   $('#vq-title').textContent = l?.address || (row && $('.inq-addr', row).textContent) || 'Visit questions';
   $('#vq-count').textContent = vqCount(id);
-  $('#vq-body').innerHTML = VISIT_QS.map(q).join('')
+  // Visited (the tour is over): questions you didn't answer wait behind "N more questions", so the answers read as a summary.
+  const done = visited(id), has = ([k]) => !!a[k]?.trim(), rest = done ? VISIT_QS.filter((x) => !has(x)) : [];
+  $('#vq-body').innerHTML = (done ? VISIT_QS.filter(has) : VISIT_QS).map(q).join('')
     + box('misc', 'Misc notes', `data-vnote="${esc(id)}" data-max="4000" style="min-height: 96px"`, edits[id]?.vnote || '')
+    + (rest.length ? `<button type="button" class="vq-mbtn" aria-expanded="false" aria-controls="vq-more">${CHEV}<span>${rest.length} more ${rest.length === 1 ? 'question' : 'questions'}</span></button><div class="vq-more" id="vq-more">${rest.map(q).join('')}</div>` : '')
     + (old.length ? `<h3>Earlier answers</h3>${old.map(q).join('')}` : '');
   vqDlg.showModal();
   $('#vq-body').scrollTop = 0;
@@ -1979,6 +1982,16 @@ function closeVq() {
 vqDlg.addEventListener('cancel', (e) => { e.preventDefault(); closeVq(); });
 $('#vq-close').addEventListener('click', closeVq);
 $('#vq-done').addEventListener('click', closeVq);
+$('#vq-body').addEventListener('click', (e) => { // "N more questions": open or close the unanswered ones
+  const b = e.target.closest('.vq-mbtn'), box = b && $('#vq-more');
+  if (!box) return;
+  const open = b.getAttribute('aria-expanded') !== 'true', from = box.offsetHeight;
+  b.setAttribute('aria-expanded', open);
+  box.classList.add('open');
+  const to = open ? box.scrollHeight : 0;
+  box.getAnimations().forEach((x) => x.cancel());
+  box.animate([{ height: from + 'px', opacity: open ? 0 : 1 }, { height: to + 'px', opacity: open ? 1 : 0 }], { duration: 260, easing: EASE }).onfinish = () => box.classList.toggle('open', open);
+});
 for (const el of [$('#inq-list'), vqDlg]) {
   el.addEventListener('input', visitInput);
   el.addEventListener('focusout', (e) => { if (e.target.closest('[data-vnote], [data-vq]')) vnoteFlush(); });
