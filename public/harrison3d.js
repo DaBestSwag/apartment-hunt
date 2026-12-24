@@ -57,7 +57,7 @@ export function mount(root, api) {
   const phone = matchMedia('(pointer: coarse)').matches || innerWidth < 700, dark = matchMedia('(prefers-color-scheme: dark)');
   const small = matchMedia('(max-width: 860px)');
   { const save = api.save; api = { ...api, save: (p) => { if (party) return; if ('try' in p) { p = { ...p }; delete p.try; if (!Object.keys(p).length) return; } save(p); queueMicrotask(() => { if (panel.dataset.view === 'list') results(false); }); } }; } // the list follows every change
-  const pref = { mode: 'over', full: true, dims: true, tall: false, doors: {}, hand: false, cat: 'All', sheet: false, sort: 'room', shut: {}, sun: { on: false, day: 'today', min: 720 }, ...api.store.get('h3dview', {}) };
+  const pref = { mode: 'over', full: true, dims: true, tall: false, doors: {}, hush: {}, hand: false, cat: 'All', sheet: false, sort: 'room', shut: {}, sun: { on: false, day: 'today', min: 720 }, ...api.store.get('h3dview', {}) };
   if (!pref.v) Object.assign(pref, { v: 1, full: true }); // Furnished used to start off, which hid part of the layout from anyone new
   let trial = null, party = null; // a listing standing where yours is, and party mode: both only on this screen, never saved
   const savePref = () => api.store.set('h3dview', party ? { ...pref, sun: party.sun } : pref);
@@ -75,7 +75,7 @@ export function mount(root, api) {
       <div class="h3-try" role="region" aria-label="Trying a listing" inert><div class="h3-tryt" aria-live="polite"></div><div class="h3-tryb"><button type="button" class="btn icon" data-try="prev" aria-label="Previous listing">${I('<path d="m15 18-6-6 6-6"/>')}</button><span class="h3-tryn"></span><button type="button" class="btn icon" data-try="next" aria-label="Next listing">${I('<path d="m9 6 6 6-6 6"/>')}</button><button type="button" class="btn" data-try="turn">Turn</button><button type="button" class="btn primary" data-try="off">Put mine back</button></div></div>
       <div class="h3-into"><span>Inside <b></b></span><button type="button" class="btn primary" data-act="out">Done</button></div>
       <div class="h3-sunbox" role="group" aria-label="Sunlight" inert><div class="h3-sunrow"><button type="button" class="btn icon" data-sun="play" aria-label="Play the day" title="Play the day from sunrise to sunset"></button><b class="h3-suntime"></b><div class="h3-days" role="group" aria-label="Time of year">${[['today', 'Today'], ['spring', 'Mar 20'], ['summer', 'Jun 21'], ['fall', 'Sep 22'], ['winter', 'Dec 21']].map(([k, n]) => `<button type="button" data-day="${k}">${n}</button>`).join('')}</div></div><div class="h3-suntrack"><input type="range" class="h3-sunbar" min="270" max="1290" step="5" aria-label="Time of day"></div><div class="h3-sunrow"><span class="h3-sunsay" aria-live="polite"></span><span class="h3-sunup"></span></div><div class="h3-sunhrs"></div></div>
-      <div class="h3-rooms" role="group" aria-label="Go to a room">${[...ROOMS].reverse().map((r) => `<button type="button" data-room="${r.id}">${r.n === 'Living room + kitchen' ? 'Living room' : r.n}</button>`).join('')}<button type="button" data-room="all" class="on">All</button></div>
+      <div class="h3-rooms" role="group" aria-label="Go to a room">${ROOMS.filter((r) => r.id !== 'hall').reverse().map((r) => `<button type="button" data-room="${r.id}">${r.n === 'Living room + kitchen' ? 'Living room' : r.n}</button>`).join('')}<button type="button" data-room="all" class="on">All</button></div>
       <div class="h3-hint" aria-hidden="true"></div>
       <div class="h3-load">Loading 3D…</div>
     </div>
@@ -88,7 +88,7 @@ export function mount(root, api) {
   const maxDpr = Math.min(devicePixelRatio || 1, phone ? 2 : 2), Q = { level: 1, tries: 0, slow: 0, n: 0, last: 0, now: 0, floor: phone ? 0.75 : 1 };
   renderer.setPixelRatio(maxDpr);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.05, 120);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.05, 260);
   cam.rotation.order = 'YXZ';
   const hemi = new THREE.HemisphereLight('#ffffff', '#d6cbbd', 2.2), sun = new THREE.DirectionalLight('#fff3df', 2.0);
   sun.position.set(-9, 17, -5); sun.target.position.set(0.5, 0, 0); sun.castShadow = true;
@@ -106,7 +106,7 @@ export function mount(root, api) {
   let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const M = (o) => new THREE.MeshLambertMaterial(o);
   const mats = {
-    wall: M({ color: '#efece5' }), cream: M({ color: '#ebe5cb' }), trim: M({ color: '#fbfaf7' }), glass: M({ color: '#bfdcec', transparent: true, opacity: 0.35, depthWrite: false }), entry: M({ color: '#4b4f47' }), dark: M({ color: '#3a3836' }), conc: M({ color: '#9b9992' }),
+    wall: M({ color: '#efece5' }), cream: M({ color: '#ebe5cb' }), trim: M({ color: '#fbfaf7' }), glass: M({ color: '#bfdcec', transparent: true, opacity: 0.35, depthWrite: false }), entry: M({ color: '#4b4f47' }), entryin: M({ color: '#5d6259' }), street: M({ color: '#2f4d3f' }), streetin: M({ color: '#3d614f' }), dark: M({ color: '#3a3836' }), conc: M({ color: '#9b9992' }),
     bark: M({ color: '#5a4a3d' }), hatch: M({ color: '#6d4a40' }), pane: M({ color: '#a9c6d6' }), pale: M({ color: '#c9cdd0' }), bulb: new THREE.MeshBasicMaterial({ color: '#fff1cf' }), brass: M({ color: '#c9a24b' }),
     wood: M({ map: tex(512, 0.72, 2.4, (g, s) => { for (let i = 0; i < 9; i++) for (let j = -1; j < 3; j++) { const w = s / 9, y = (j + (i * 0.37) % 1) * s * 0.5; g.fillStyle = `hsl(${25 + rand() * 6} ${46 + rand() * 8}% ${41 + rand() * 7}%)`; g.fillRect(i * w, y, w, s * 0.5); g.fillStyle = 'rgba(60,30,10,.35)'; g.fillRect(i * w, y, w, 2); g.fillRect(i * w, y, 1.5, s * 0.5); for (let k = 0; k < 5; k++) { g.fillStyle = `rgba(70,35,10,${rand() * 0.1})`; g.fillRect(i * w + rand() * w, y, 1.5, s * 0.5); } } }) }),
     leaves: M({ map: tex(512, 2.6, 2.6, (g, s) => { g.fillStyle = '#5f5a3c'; g.fillRect(0, 0, s, s); for (let i = 0; i < 2600; i++) { g.fillStyle = ['#a98d4c', '#8a6d3a', '#c0a862', '#6d6a3a', '#75572f', '#58602f'][i % 6]; g.save(); g.translate(rand() * s, rand() * s); g.rotate(rand() * 6.3); g.fillRect(-5, -2.5, 6 + rand() * 6, 3 + rand() * 3); g.restore(); } }) }),
@@ -172,6 +172,10 @@ export function mount(root, api) {
   put('base', 'conc', -3.94, YARD, BACK - 0.08, 3.81, -0.03, BACK + 0.03);
   // the building's hallway, an estimate
   wall('z', -0.55, -1.9, 13.05); wall('x', -1.85, -0.6, 0.21); wall('x', 13.0, -0.6, 0.73);
+  // its door to the street, seen from both sides. What it looks like is a guess. It stays solid when the wall it is in turns see-through, so you can always tell where the way in is
+  for (const [m, x0, y0, x1, y1, out] of [['trim', -0.46, 0, -0.36, 2.62, 0.03], ['trim', 0.56, 0, 0.66, 2.62, 0.03], ['trim', -0.36, 2.1, 0.56, 2.18, 0.03], ['trim', -0.5, 2.52, 0.7, 2.66, 0.05], ['pane', -0.36, 2.18, 0.56, 2.52, 0.012], ['conc', -0.42, 0, 0.62, 0.03, 0.09],
+    ['street', -0.36, 0.03, 0.56, 2.1, 0.015], ['streetin', -0.26, 0.3, 0.06, 0.88, 0.028], ['streetin', 0.14, 0.3, 0.46, 0.88, 0.028], ['trim', -0.25, 1.12, 0.45, 1.98, 0.024], ['pane', -0.21, 1.16, 0.41, 1.94, 0.03], ['trim', 0.085, 1.16, 0.115, 1.94, 0.036], ['brass', -0.3, 0.07, 0.5, 0.22, 0.024], ['brass', 0.485, 0.94, 0.52, 1.06, 0.075], ['brass', 0.48, 1.14, 0.53, 1.19, 0.035]])
+    for (const g of ['low', 'full']) put(g, m, x0, y0, 12.95 - out, x1, g === 'low' ? Math.min(y1, LOW) : y1, 13.05 + out);
   put('base', 'conc', -0.6, -0.06, -1.9, 0.95, 0, 8.34); put('base', 'conc', 0.9, -0.05, 0.96, 1.08, 0.002, 8.34); put('base', 'conc', -0.6, -0.06, 8.34, 0.73, 0, 13.05); put('ceil', 'wall', -0.6, TOP, -1.9, 1.05, TOP + 0.05, 13.05);
   // floors
   put('base', 'wood', 0.73, -0.06, 8.34, 3.95, 0, 13.05); put('base', 'wood', 0.95, -0.06, -1.9, 3.81, 0, 8.4); put('base', 'wood', 0.21, -0.06, BACK - 0.03, 3.81, 0, -1.8); put('base', 'btile', 2.15, 0, 7.61, 3.71, 0.008, 9.52);
@@ -197,6 +201,7 @@ export function mount(root, api) {
     const o = new THREE.Group(), leafM = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.045).translate((side * w) / 2, h / 2, 0), mats[m]), knob = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8).scale(1, 1, 2.6).translate(side * (w - 0.07), 1, 0), mats.brass);
     leafM.castShadow = leafM.receiveShadow = true; o.add(leafM, knob); o.position.set(x, 0.005, z);
     if (z === BACK) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.24, 0.052).translate(-w / 2 + (i - 1) * 0.18, 1.12 + j * 0.27, 0), mats.pane); p.userData.pane = true; o.add(p); }
+    if (m === 'entry') for (const [y, t] of [[0.55, 0.62], [1.42, 0.86]]) for (const q of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(w * 0.34, t, 0.062).translate((side * w) / 2 + q * w * 0.21, y, 0), mats.entryin); p.raycast = () => {}; o.add(p); } // raised panels
     const rest = wallDir + Math.sign(turn) * AJAR; o.rotation.y = rest; scene.add(o);
     return { o, x: x + (Math.cos(wallDir) * side * w) / 2, z: z - (Math.sin(wallDir) * side * w) / 2, rest, open: wallDir + turn, h, w, side, dir: wallDir, full: wallDir + (Math.abs(turn) > AJAR ? turn : 1.55), sign: Math.sign(turn), to: rest, n: ['Yard door', 'Evan’s Room door', 'Freddy’s Room door', 'Bathroom door', 'Front door'][i] };
   });
@@ -411,6 +416,7 @@ export function mount(root, api) {
       }
       if (hit) tight.push(hit);
     }
+    if (!trial && !party) for (const [n, id] of Object.entries(pref.hush)) if (!items[id] || (shown(items[id]) && !tight.some((t) => t.s.n === n && t.id === id))) { delete pref.hush[n]; savePref(); } // it was moved out of the way: warn again next time
     return tight;
   }
   const theDoor = (s) => (s.n.includes('’s ') ? s.n : 'the ' + s.n.toLowerCase());
@@ -904,13 +910,13 @@ export function mount(root, api) {
   stage.addEventListener('touchmove', (e) => { if (e.touches.length === 2 && !ctl.enableZoom && Math.abs(gap(e) / (spread || 1) - 1) > 0.1) ctl.enableZoom = true; if (!two || e.touches.length !== 2) return; const m = mid(e); truck(two.x - m.x, two.y - m.y); two = m; }, { passive: true });
   for (const k of ['touchend', 'touchcancel']) stage.addEventListener(k, () => { two = null; ctl.enableZoom = true; }, { passive: true });
   canvas.addEventListener('pointerdown', onDown); // before OrbitControls, so dragging the selected object never turns the view
-  const ctl = new OrbitControls(cam, canvas); Object.assign(ctl, { enableDamping: true, dampingFactor: 0.12, minDistance: 1.5, maxDistance: 45, maxPolarAngle: 1.45, zoomToCursor: true, screenSpacePanning: false, rotateSpeed: 0.8 });
+  const ctl = new OrbitControls(cam, canvas); Object.assign(ctl, { enableDamping: true, dampingFactor: 0.12, minDistance: 1.5, maxDistance: 100, maxPolarAngle: 1.45, zoomToCursor: true, screenSpacePanning: false, rotateSpeed: 0.8 });
   ctl.addEventListener('change', () => invalidate());
   const look = { yaw: 0, pitch: 0, vy: 0, vp: 0 }, keys = new Set(); let goal = null;
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0)), v2 = new THREE.Vector2(), v3 = new THREE.Vector3();
   const aim = (e) => { const b = canvas.getBoundingClientRect(); ray.setFromCamera(v2.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), cam); };
   const onPlane = (y) => { plane.constant = -y; return ray.ray.intersectPlane(plane, v3) ? v3.clone() : null; };
-  const tall = () => pref.mode === 'walk' || pref.tall; // Walk always has full walls; the other views are cut low unless Full walls is on
+  let whole = false; const tall = () => pref.mode === 'walk' || pref.tall || whole; // Walk always has full walls; the other views are cut low unless Full walls is on
   const wallsNow = (all) => [...(tall() ? groups.full : groups.low).children, ...swing.map((s) => s.o.children[0])].filter((m) => !m.userData.glass && (all || !m.userData.side?.on)); // see-through walls don't get in the way of a click
   function bodyAt() { // a press between someone's legs, or just beside a thin arm, still takes hold of them
     let b = null; for (const [id, o] of Object.entries(items)) { const h = PERSON(o) && shown(o) && things.get(id)?.obj.visible && bodyHit(o, 0, 0, 0); if (h && (!b || h.far < b.far)) b = { id, far: h.far, y: baseOf(o) + (o.y + h.y) * INCH }; }
@@ -958,7 +964,11 @@ export function mount(root, api) {
   /* What stands around the building: fetched the first time it is switched on. */
   let around = null, aroundP = null;
   function surround() { if (!pref.around || around) { invalidate(); return; } aroundP ||= import('./h3d-surround.js').then((m) => { around = m.makeSurround({ scene, phone, top: TOP, low: LOW }); invalidate(); }).catch(() => { aroundP = null; pref.around = false; savePref(); $('.h3-around').setAttribute('aria-checked', false); api.toast('Could not load the surroundings. Try again in a moment.'); }); }
-  const still = matchMedia('(prefers-reduced-motion: reduce)'), aroundStep = (dt) => { if (!around) return false; const jump = still.matches; return around.step(dt, cam, pref.mode, tall(), !!pref.around, jump); };
+  const still = matchMedia('(prefers-reduced-motion: reduce)'), aroundStep = (dt) => { if (!around) return false; const jump = still.matches; seeWhole(); return around.step(dt, cam, pref.mode, tall(), !!pref.around, jump, whole); };
+  function seeWhole() { // zoomed out to where you see the house from the parking lot side or the street, or far off from anywhere: it stands there with all its floors. Closer, from above, or with something selected, it opens up again
+    const c = cam.position, d = Math.hypot(c.x - 1.6, c.y - 1.3, c.z - 1) / home(), up = Math.asin(clamp((c.y - 1.3) / (d * homeD), -1, 1)) * 57.3, on = !!pref.around && pref.mode === 'over' && !into && !trial && !sel && !group.size && ((c.x > -0.6 && d > (whole ? 0.52 : 0.58) && up < (whole ? 40 : 35)) || d > (whole ? 1.16 : 1.24));
+    if (on !== whole) { whole = on; walls(); }
+  }
   function walls(first) { // they grow to full height and drop back, never jump
     const up = tall(), end = () => { groups.full.visible = high; groups.low.visible = !high; groups.ceil.visible = pref.mode === 'walk'; groups.full.scale.y = 1; doorCut(high ? 1 : 0.55); swingDoors(); redrawShadow(); };
     if (first || up === high) { high = up; cut = up ? 1 : LOW / TOP; if (!tweens.has('walls')) end(); return; }
@@ -1077,14 +1087,14 @@ export function mount(root, api) {
     return a < b ? [x0 + dx * a, y0 + dy * a, x0 + dx * b, y0 + dy * b] : null;
   }
   const va = V(0, 0, 0), vb = V(0, 0, 0), px = (v) => [((v.x + 1) / 2) * lastW, ((1 - v.y) / 2) * lastH];
-  let homeKey = '', homeD = 1;
+  let homeKey = '', homeD = 1; const home = () => { const key = pref.mode + lastW + 'x' + lastH; if (key !== homeKey) { const o = overview(pref.mode, null); homeKey = key; homeD = o.p.distanceTo(o.t); } return homeD; };
   function fadeNames() { // room names are for finding your way from afar; zoomed in they would cover the furniture
-    if (!labels.visible) return; const key = pref.mode + lastW + 'x' + lastH; if (key !== homeKey) { const o = overview(pref.mode, null); homeKey = key; homeD = o.p.distanceTo(o.t); }
+    if (!labels.visible) return; home();
     const a = clamp((cam.position.distanceTo(ctl.target) / homeD - 0.6) / 0.18, 0, 1); for (const l of labels.children) { l.material.opacity = a; l.visible = a > 0.01; }
   }
   function drawMarks() {
     const list = into ? [] : pref.dims ? sizeLines() : grip ? sizeLines().filter((l) => l[4] === 'obj') : [], go = moving(), mid = sel && items[sel] && onScreen(items[sel].x, baseOf(items[sel]) + yOf(items[sel]) * INCH, items[sel].z); if (go) list.splice(0, list.length, ...list.filter((l) => l[4] === 'obj' && !drag), ...gapLines()); for (const m of rule?.b ? [...rules, rule] : rules) list.push(['rule' + m.id, m.a, m.b, ftHalf(m.a.distanceTo(m.b)), 'rule']);
-    for (const t of tight) { const y = (t.s.o.position.z < BACK - 0.1 ? YARD : 0) + 0.04, [x, z] = leafAt(t.s, t.deg, t.s.w, 0); list.push(['tight' + t.s.n, V(t.s.o.position.x, y, t.s.o.position.z), V(x, y, z), `${t.s.n} hits ${items[t.id]?.n || ''}`, 'warn']); }
+    for (const t of tight) { if (pref.hush[t.s.n] === t.id) continue; const y = (t.s.o.position.z < BACK - 0.1 ? YARD : 0) + 0.04, [x, z] = leafAt(t.s, t.deg, t.s.w, 0); list.push(['tight' + t.s.n, V(t.s.o.position.x, y, t.s.o.position.z), V(x, y, z), `${t.s.n} hits ${items[t.id]?.n || ''}  ✕`, 'warn']); }
     const seen = new Set(), near = -0.08, taken = [];
     for (const [key, a, b, text, kind] of list) {
       va.copy(a).applyMatrix4(cam.matrixWorldInverse); vb.copy(b).applyMatrix4(cam.matrixWorldInverse);
@@ -1093,7 +1103,7 @@ export function mount(root, api) {
       const [x0, y0] = px(va.applyMatrix4(cam.projectionMatrix)), [x1, y1] = px(vb.applyMatrix4(cam.projectionMatrix)), c = clip2(x0, y0, x1, y1, lastW, lastH);
       if (!c || (kind !== 'rule' && kind !== 'warn' && kind !== 'gap' && Math.hypot(c[2] - c[0], c[3] - c[1]) < (kind === 'room' && !room && pref.mode !== 'walk' ? 64 : 24))) continue;
       seen.add(key); let g = drawn.get(key);
-      if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'h3-m ' + kind); g.innerHTML = '<path class="o"/><path class="l"/><circle r="3.5"/><circle r="3.5"/><g><rect rx="10" height="22" y="-11"/><text y="4.5" text-anchor="middle"></text></g>'; kind === 'gap' ? marksEl.prepend(g) : marksEl.append(g); drawn.set(key, g); }
+      if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'h3-m ' + kind); g.dataset.key = key; g.innerHTML = '<path class="o"/><path class="l"/><circle r="3.5"/><circle r="3.5"/><g><rect rx="10" height="22" y="-11"/><text y="4.5" text-anchor="middle"></text></g>'; kind === 'gap' ? marksEl.prepend(g) : marksEl.append(g); drawn.set(key, g); }
       const [o, l, c0, c1, t] = g.children, path = `M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}`; o.setAttribute('d', path); l.setAttribute('d', path);
       c0.setAttribute('cx', x0); c0.setAttribute('cy', y0); c1.setAttribute('cx', x1); c1.setAttribute('cy', y1);
       if (t.lastChild.textContent !== text) { t.lastChild.textContent = text; const w = text.length * 7.4 + 14; t.firstChild.setAttribute('width', w); t.firstChild.setAttribute('x', -w / 2); }
@@ -1106,6 +1116,10 @@ export function mount(root, api) {
     }
     for (const [k, g] of drawn) if (!seen.has(k)) { drawn.delete(k); g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: EASE }).onfinish = () => g.remove(); }
   }
+  marksEl.addEventListener('click', (e) => { // a door warning goes away when you click it, on this device, until that thing is moved clear of the door
+    const k = e.target.closest('.h3-m.warn')?.dataset.key, t = k && tight.find((q) => 'tight' + q.s.n === k); if (!t) return; pref.hush[t.s.n] = t.id; savePref(); invalidate();
+    api.toast('Warning hidden', () => { delete pref.hush[t.s.n]; savePref(); invalidate(); });
+  });
   /* Ruler: from the point you press to the point you drag to. Ends click onto walls and furniture edges; nearly straight lines become straight. */
   const hitDoor = (e) => { aim(e); const h = ray.intersectObjects([...wallsNow(), ...swing.map((s) => s.o.children[0]).filter((m) => m.userData.side?.on)], false)[0]; return h && swing.find((s) => s.o.children[0] === h.object); };
   function clickDoor(s) { // ajar, open, closed, and round again
