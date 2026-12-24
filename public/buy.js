@@ -35,7 +35,7 @@ export const CATS = [
   ['coffee', 'Coffee tables', (t) => t.s === 'table' && /coffee/i.test(t.n)], ['outcoffee', 'Outdoor coffee and side tables', (t) => t.s === 'plastic' && /coffee|side/i.test(t.n)], ['foldtable', 'Plastic and folding tables', (t) => /^(plastic|foldedtable|tablestack)$/.test(t.s)],
   ['dintable', 'Dining tables', (t) => /^(table|round)$/.test(t.s)], ['dinchair', 'Dining chairs', (t) => t.s === 'chair'], ['foldchair', 'Folding chairs', (t) => /^(foldchair|foldedchair|chairstack)$/.test(t.s)], ['deskchair', 'Desk chairs', (t) => t.s === 'office'],
   ['desk', 'Desks', (t) => /desk/.test(t.s)], ['queenbed', 'Queen beds', (t) => t.s === 'bed'], ['dresser', 'Dressers', (t) => t.s === 'dresser'], ['wallshelf', 'Wall shelves', (t) => t.s === 'ledge'],
-  ['tv65', 'TVs', (t) => t.s === 'tv'], ['foosball', 'Foosball tables', (t) => t.s === 'foosball'], ['hoop', 'Basketball hoops', (t) => t.s === 'hoop'], ['grill', 'Gas grills', (t) => t.s === 'grill'], ['firepit', 'Fire pits', (t) => t.s === 'firepit'], ['cooler', 'Coolers', (t) => t.s === 'cooler'],
+  ['tv65', 'TVs', (t) => t.s === 'tv'], ['foosball', 'Foosball tables', (t) => t.s === 'foosball'], ['arcade', 'Arcade machines', (t) => t.s === 'arcade'], ['hoop', 'Basketball hoops', (t) => t.s === 'hoop'], ['grill', 'Gas grills', (t) => t.s === 'grill'], ['firepit', 'Fire pits', (t) => t.s === 'firepit'], ['cooler', 'Coolers', (t) => t.s === 'cooler'],
   ['minifridge', 'Mini fridges', (t) => /fridge/.test(t.s) && t.h < 50], ['dishwasher', 'Countertop dishwashers', (t) => t.s === 'dishwasher'], ['microwave', 'Microwaves', (t) => t.s === 'microwave'], ['airfryer', 'Air fryers', (t) => t.s === 'airfryer'], ['induction', 'Induction cooktops', (t) => t.s === 'induction'],
   ['projector', 'Projectors', (t) => t.s === 'projector'], ['screen', 'Projector screens', (t) => t.s === 'screen'], ['partyspeaker', 'Party speakers', (t) => t.s === 'partyspeaker'],
   ['floorlamp', 'Floor lamps', (t) => t.s === 'lamp'], ['sconce', 'Wall sconces', (t) => t.s === 'sconce'], ['hamper', 'Laundry hampers', (t) => t.s === 'hamper'], ['dishrack', 'Dish drying racks', (t) => t.s === 'dishrack'], ['trashcan', 'Trash cans', (t) => t.s === 'bin'], ['spicerack', 'Spice racks', (t) => t.s === 'spice'], ['panrack', 'Hanging pan racks', (t) => t.s === 'panrack'],
@@ -62,6 +62,8 @@ const HOME = [40.707, -73.933], AREAS = {
   'east rutherford': [40.834, -74.097], 'carlstadt': [40.84, -74.091], 'clifton': [40.858, -74.164], 'passaic': [40.857, -74.129], 'paterson': [40.917, -74.172], 'garfield': [40.881, -74.113], 'lodi': [40.882, -74.083], 'hasbrouck heights': [40.858, -74.081],
   'elizabeth': [40.664, -74.211], 'hillside': [40.701, -74.23], 'union': [40.698, -74.263], 'linden': [40.622, -74.245], 'maplewood': [40.731, -74.274], 'south orange': [40.749, -74.261], 'livingston': [40.796, -74.315], 'roselle': [40.664, -74.263],
   'rahway': [40.608, -74.278], 'perth amboy': [40.507, -74.265], 'fair lawn': [40.94, -74.132], 'paramus': [40.945, -74.071],
+  'carle place': [40.752, -73.61], 'lindenhurst': [40.687, -73.373], 'ronkonkoma': [40.815, -73.112], 'hastings-on-hudson': [40.994, -73.879], 'buchanan': [41.262, -73.938], 'mohegan lake': [41.318, -73.846], 'monroe': [41.331, -74.187], 'park ridge': [41.037, -74.041],
+  'carteret': [40.577, -74.228], 'colonia': [40.592, -74.314], 'fanwood': [40.641, -74.384], 'old bridge': [40.415, -74.365], 'spotswood': [40.392, -74.398], 'north brunswick': [40.454, -74.482], 'somerset': [40.498, -74.489], 'hillsborough': [40.478, -74.627], 'marlboro': [40.315, -74.246], 'red bank': [40.347, -74.064], 'howell': [40.18, -74.198], 'brick': [40.058, -74.11],
 };
 /* A couch's length when only its title says it: 7.5' or 84". */
 const COUCHY = new Set(['sectional', 'outsectional', 'outsofa']), titled = (n) => { const s = String(n || ''), i = /(\d{2,3}(?:\.\d+)?)\s*(?:"|”|″|''|-?in(?:ch(?:es)?)?\b)/i.exec(s), f = /(\d{1,2}(?:\.\d+)?)\s*(?:'|’|′|-?\s?f(?:oo|ee)?t\b)(?!')/i.exec(s), v = i ? +i[1] : f ? +f[1] * 12 : 0; return v >= 48 && v <= 170 ? v : ''; };
@@ -167,7 +169,7 @@ export function mount(root, api) {
       const mine = g.ts.filter((t) => pref.mine || !gotIt(t)), l = [];
       for (const x of g.l) {
         const to = x.t ? [x.t] : mine; if (x.t && !pref.mine && gotIt(x.t)) continue;
-        const c = to.map((t) => ({ t, ...compare(x, t) })).sort((a, b) => (a.off ?? 1e9) - (b.off ?? 1e9))[0] || { off: null, text: 'No longer in the 3D model' }, far = +x.mi > 0 ? +x.mi : miles(x.a); if (pref.cat && g.cat !== pref.cat) continue;
+        const c = to.map((t) => ({ t, ...compare(x, t) })).sort((a, b) => (a.off ?? 1e9) - (b.off ?? 1e9))[0] || { off: null, text: 'Not in the 3D model' }, far = +x.mi > 0 ? +x.mi : miles(x.a); if (pref.cat && g.cat !== pref.cat) continue;
         if ((pref.mi && !(far <= pref.mi && far !== null)) || !hit(x.n, x.a, g.name, x.f)) continue; steps[x.s] = (steps[x.s] || 0) + 1; total++; if (step !== 'all' && x.s !== step) continue;
         const k = c.off !== null && c.t && c.off > c.t.tol ? 'no' : tier(c.off)[0]; n[k]++; if (pref.show.includes(k) || !['found', 'gone'].includes(x.s)) l.push({ x, c, far });
       }

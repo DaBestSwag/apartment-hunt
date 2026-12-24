@@ -20,6 +20,8 @@ const RULES = {
   desk: ['desk', /chair|lamp|mat\b|organizer|reception|standing desk converter|riser/i], foldchair: ['foldchair', /table|camp|lounge|zero gravity|beach|rocking|rent/i],
   queenbed: ['queenbed', /\b(twin|full|king|cal|crib|bunk|sofa|sheet|sheets|comforter|picture|photo|dog)\b/i], dresser: ['dresser', /night ?stand|ice chest|chest of toys|tool|knob|doll|jewel/i], wallshelf: ['wallshelf', /book ?case|stainless|garage|shoe/i],
   tv65: ['tv65', /stand|mount|console|remote|box only|broken|cracked|parts|unit|cabinet|table/i, /6[0-9]|7[0-5]/], foosball: ['foosball', /cleat|jersey|shoes|helmet|card/i, /foos|football table|soccer table|game table/i], hoop: ['hoop', /shoes|jersey|laundry|earring|mini|toddler|little ti[ck]|door|arcade|pop-a-shot|hula|chair|ottoman|ball net|\bnet\b(?!.*hoop)/i, /hoop|basketball (goal|stand|system)/i],
+  arcade: ['arcade', /pac-?man|galaga|asteroid|centipede|space invaders|pong|counter-?(cade|top)|mini\b|\bicade|artwork|art kit|marquees?$|mariques|kickplate|side panels|arcade1up stool|nintendo switch|\bnes\b|stolen|builds|modding|console/i, /arcade|multicade|street fighter|mortal kombat|nba jam|tekken|marvel|turtles|simpsons|x-?men/i],
+  arcade1up: ['arcade', /pac-?man|galaga|asteroid|centipede|space invaders|pong|counter-?(cade|top)|mini\b|artwork|art kit|marquees?$|mariques|side panels|arcade1up stool|stolen|modding|console/i, /arcade|1 ?up/i],
   grill: ['grill', /cover|griddle|charcoal|indoor|electric|tank|tool|george|utensil/i], firepit: ['firepit', /place|extingu|wood$|stick|tv|alarm|table ?top|works|cover|screen/i, /pit|bonfire|fire table|fire bowl|solo stove|chiminea/i], cooler: ['cooler', /\brent\b|wine|laptop|cpu|air cooler|water cooler|swamp|evaporative|fan|beverage cooler|bag|backpack|mug|tumbler/i],
   minifridge: ['minifridge', /wine|beauty|skin ?care|minecraft|\b[1-9]\d?\s?l\b|portable|car ref|12v|cabinet|merchandiser|display|shelf|vintage|beverage|built-in|turbo|drink ref|fireball|commercial/i], microwave: ['microwave', /stand|cart|shelf|over the range|over-the-range|cabinet|rack/i], airfryer: ['airfryer', /liner|accessor/i],
   dishwasher: ['dishwasher', /rack|panel|dish soap/i, /counter|portable|compact|mini|table ?top/i], projector: ['projector', /screen|mount|stand|slide|headlight|star|galaxy|night light|overhead/i], screen: ['screen', /monitor|room|sunscreen|privacy|tv|window|door|phone|ipad|laptop|divider/i, /project/i],
@@ -34,7 +36,7 @@ const MUST = {
 };
 const SKIP = /\b(iso|wanted|looking for|sold|for rent|rental)\b/i;
 /* Sizes sellers put in the title: "48 x 24", 84", 8 ft. Only where a number like that is the size of the thing. */
-const NO_SIZE = new Set(['dinchair', 'foldchair', 'minifridge', 'microwave', 'airfryer', 'cooler', 'dishwasher', 'projector', 'partyspeaker', 'induction', 'floorlamp', 'sconce', 'hamper', 'trashcan', 'spicerack', 'queenbed', 'hoop']);
+const NO_SIZE = new Set(['dinchair', 'foldchair', 'minifridge', 'microwave', 'airfryer', 'cooler', 'dishwasher', 'projector', 'partyspeaker', 'induction', 'floorlamp', 'sconce', 'hamper', 'trashcan', 'spicerack', 'queenbed', 'hoop', 'arcade']); // arcade: "60 in 1" is a number of games
 export function sizeOf(title, group) {
   if (NO_SIZE.has(group)) return {};
   const t = String(title).replace(/[”″“]|''/g, '"'), num = (x) => +x, one = t.match(/(\d{2,3}(?:\.\d+)?)\s*-?\s*(?:"|in\b|inch)/i);

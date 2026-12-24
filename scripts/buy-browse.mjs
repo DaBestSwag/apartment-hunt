@@ -38,7 +38,7 @@ function owned({ edits }) {
   for (const { o, ids } of same.values()) { const c = CATS.find(([, , f]) => f(o))?.[0]; if (!c) continue; const s = ids.map((id) => read(buy['g:' + id])).find(Boolean)?.s; if (!by.has(c)) by.set(c, []); by.get(c).push(['have', 'bought', 'skip'].includes(s)); }
   return new Set([...by].filter(([, l]) => l.every(Boolean)).map(([c]) => c));
 }
-const GROUPS = { outsofa: ['outsofa', 'outsectional'], outsectional: ['outsofa', 'outsectional'], plasticside: ['outcoffee'], steeltable: ['kitchencart'] }; // searches whose finds land in other groups
+const GROUPS = { outsofa: ['outsofa', 'outsectional'], outsectional: ['outsofa', 'outsectional'], plasticside: ['outcoffee'], steeltable: ['kitchencart'], arcade1up: ['arcade'] }; // searches whose finds land in other groups
 
 const syncing = () => { try { execFileSync('pgrep', ['-f', '(^|/)node messenger-sync\\.js']); return true; } catch { return false; } };
 const BLANK = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
@@ -82,9 +82,11 @@ async function visit(page, url) {
   return text;
 }
 
+const WIDE = new Set(['arcade', 'arcade1up']); // searched within 50 miles, everything else within 25
 async function searchOne(page, s, done) {
-  const text = await visit(page, `https://www.facebook.com/marketplace/nyc/search?query=${encodeURIComponent(s.q)}&radius=40`);
-  if (!/Within 25 mi/.test(text)) throw new Error('the page does not say "Within 25 mi"');
+  const [radius, says] = WIDE.has(s.cat) ? [81, 'Within 50 mi'] : [40, 'Within 25 mi'];
+  const text = await visit(page, `https://www.facebook.com/marketplace/nyc/search?query=${encodeURIComponent(s.q)}&radius=${radius}`);
+  if (!text.includes(says)) throw new Error(`the page does not say "${says}"`);
   const cards = new Map(); let still = 0;
   for (let i = 0; i < 25 && cards.size < WANT && still < 4; i++) {
     const before = cards.size;
