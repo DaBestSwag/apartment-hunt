@@ -1547,7 +1547,7 @@ export function mount(root, api) {
     if (p) { opts.prepend(...['full', 'tall:not(.h3-around)', 'around', 'dims', 'lamps', 'hand'].map(one).filter(Boolean)); stage.append(one('clear')); if (['Here now', 'To add'].includes(pref.cat)) pref.cat = 'All'; }
     else { sws.append(one('tall:not(.h3-around)'), one('around'), one('full')); one('select').after(one('hand')); one('ruler').after(one('dims')); if (one('lamps')) one('sun').after(one('lamps')); dock.append(one('clear')); stop = 0; optsOn = false; opts.classList.remove('on'); panel.classList.remove('open', 'peek'); }
   }
-  small.addEventListener('change', () => { fold(); panelSize(); if (panel.dataset.view === 'list') showList(0); else again(); if (small.matches && (sel || group.size)) goStop(1); ui(true); invalidate(); }); flat.addEventListener('change', () => { if (stop) goStop(stop); else ui(); });
+  small.addEventListener('change', () => { fold(); if (!small.matches) $('.h3-dropin').before(holdBox); tray(); panelSize(); if (panel.dataset.view === 'list') showList(0); else again(); if (small.matches && (sel || group.size)) goStop(1); ui(true); invalidate(); }); flat.addEventListener('change', () => { if (stop) goStop(stop); else ui(); });
   const roomOf = (o) => (ROOMS.find((r) => r.id !== 'kitchen' && inRoom(r, o.x, o.z)) || { n: o.z < BACK ? 'Backyard' : 'Hall + closets' }).n;
   const ALL = Object.entries(CATALOG).flatMap(([cat, list]) => list.map((t) => ({ ...t, cat }))), CATS = Object.keys(CATALOG);
   const catOf = (o) => (ALL.find((t) => t.n === o.n) || ALL.find((t) => t.s === laidDown(o).s))?.cat || ({ sinkcounter: 'Appliances', upper: 'Storage', toilet: 'Other', tub: 'Other', vanity: 'Other', tvstandup: 'Decor' })[o.s] || 'Other';
@@ -1678,7 +1678,7 @@ export function mount(root, api) {
     new ResizeObserver(holdSize).observe(panel); small.addEventListener('change', holdSize); }
   function tray() {
     if (VIEW) return; const by = { name: (a, b) => kept[a].n.localeCompare(kept[b].n), size: (a, b) => kept[b].w * kept[b].d - kept[a].w * kept[a].d, room: (a, b) => roomOf(kept[a]).localeCompare(roomOf(kept[b])) || kept[a].n.localeCompare(kept[b].n) }, l = tops0().sort(by[pref.sort] || by.room), n = Object.keys(kept).length, el = holdBox.querySelector('.h3-holdlist'), shut = !!pref.shut.hold;
-    holdBox.classList.toggle('shut', shut); holdBox.classList.toggle('none', !n); const h = holdBox.querySelector('.h3-sh'); h.setAttribute('aria-expanded', !shut); h.lastElementChild.textContent = `${small.matches ? 'Holding' : 'Holding zone'} · ${n}`; holdBox.querySelector('[data-act="backAll"]').disabled = !n; holdBox.querySelector('[data-act="holdAll"]').title = `Everything in ${room ? roomName(verRoom()) : 'the whole place'}`;
+    holdBox.classList.toggle('shut', shut); holdBox.classList.toggle('none', !n); const h = holdBox.querySelector('.h3-sh'); h.setAttribute('aria-expanded', !shut); h.lastElementChild.textContent = `${small.matches ? 'Holding' : 'Holding zone'} · ${n}`; holdBox.querySelector('[data-act="backAll"]').disabled = !n; const all = holdBox.querySelector('[data-act="holdAll"]'); all.textContent = small.matches ? 'Hold all' : 'Move all here'; /* phone: the row above is called Here */ all.title = `Everything in ${room ? roomName(verRoom()) : 'the whole place'}`;
     const html = l.length ? `${l.length > 1 ? `<div class="h3-sort" role="group" aria-label="Sort">${[['room', 'Room'], ['name', 'Name'], ['size', 'Size']].map(([k, t]) => `<button type="button" data-sort="${k}" class="${(by[pref.sort] ? pref.sort : 'room') === k ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}${l.map((id) => { const o = kept[id], m = kidsOf(id).length; return `<div class="h3-row" data-hid="${esc(id)}"><span class="h3-holdgrip" aria-hidden="true">${I('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>', 18)}</span><button type="button" class="h3-pick" data-kept="${esc(id)}" title="Drag into the room, or click to put it back"><i style="background:${esc(o.c)}"></i><span><b>${esc(o.n)}</b><small>${m ? `with ${m} more` : `${o.w}″ × ${o.d}″`}</small></span></button><button type="button" class="h3-keep" data-unkeep="${esc(id)}" aria-label="Remove ${esc(o.n)}" title="Remove for good">${I('<path d="M6 6l12 12M18 6 6 18"/>', 16)}</button></div>`; }).join('')}` : '<p class="h3-tip">Drag things here to keep them for later, then drag them back into the room.</p>';
     if (el.dataset.h === html) return; el.dataset.h = html; const at = new Map([...el.querySelectorAll('.h3-row')].map((r) => [r.dataset.hid, [r.offsetLeft, r.offsetTop]])); el.innerHTML = html; if (!ready || shut) return;
     [...el.querySelectorAll('.h3-row')].slice(0, 60).forEach((r) => { const a = at.get(r.dataset.hid), dx = a && a[0] - r.offsetLeft, dy = a && a[1] - r.offsetTop; if (!a) r.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: EASE }); else if (dx || dy) r.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 240, easing: EASE }); });
@@ -1689,7 +1689,8 @@ export function mount(root, api) {
       <div class="h3-cats" role="group" aria-label="Filter">${['All', ...CATS].map((c) => `<button type="button" data-cat="${c}">${c}</button>`).join('')}</div>
       ${adding ? own : '<div class="h3-plans"></div>'}<div class="h3-results"></div>${adding ? '' : `<p class="h3-tip">${PIN} keeps an object showing when Furnished is off.</p>
       <button type="button" class="btn h3-reset" data-act="reset">Reset everything to how it was</button>`}`, dir);
-    else swap(`<div class="h3-head"><h2>Objects</h2></div><input type="search" class="h3-find" placeholder="Search objects" aria-label="Search objects" autocomplete="off" value="${esc(query)}">
+    if (p && !adding) body.querySelector('.h3-results').after(holdBox); // phone: the holding zone is the next row of this list
+    if (!p) swap(`<div class="h3-head"><h2>Objects</h2></div><input type="search" class="h3-find" placeholder="Search objects" aria-label="Search objects" autocomplete="off" value="${esc(query)}">
       <div class="h3-cats" role="group" aria-label="Filter">${['All', 'Here now', 'To add', ...CATS].map((c) => `<button type="button" data-cat="${c}">${c}</button>`).join('')}</div>
       ${own}
       <div class="h3-plans"></div><div class="h3-results"></div><p class="h3-tip">${PIN} keeps an object showing when Furnished is off.</p>
@@ -1856,11 +1857,11 @@ export function mount(root, api) {
   }
   /* Drag straight from the Objects panel into the room (mouse; on a phone, tap to add): a card adds a new one, a row moves the one that's there. */
   let hold = null, dropped = 0;
-  root.addEventListener('pointerdown', (e) => { const g = e.target.closest('.h3-holdgrip'), el = g ? g.nextElementSibling : e.target.closest('.h3-card, .h3-pick'), q = el?.dataset; if (el && (q.t || q.id || q.kept) && (e.pointerType === 'mouse' || g || (q.kept && small.matches)) && !e.button) hold = { el, x: e.clientX, y: e.clientY, up: e.pointerType !== 'mouse' && !g }; });
+  root.addEventListener('pointerdown', (e) => { const g = e.target.closest('.h3-holdgrip'), el = g ? g.nextElementSibling : e.target.closest('.h3-card, .h3-pick'), q = el?.dataset; if (el && (q.t || q.id || q.kept) && (e.pointerType === 'mouse' || g) && !e.button) hold = { el, x: e.clientX, y: e.clientY }; });
   addEventListener('pointermove', (e) => {
     if (!hold) return;
     if (!carry) {
-      if (Math.hypot(e.clientX - hold.x, e.clientY - hold.y) < 7) return; if (hold.up && Math.abs(e.clientX - hold.x) > Math.abs(e.clientY - hold.y)) { hold = null; return; } // sideways scrolls the strip
+      if (Math.hypot(e.clientX - hold.x, e.clientY - hold.y) < 7) return;
       const { t, id, kept: kid } = hold.el.dataset; if (LOCKED.has(id) || (kid && !kept[kid])) { hold = null; return; } if ((t || kid) && Object.keys(items).length >= 250) { hold = null; return; }
       showAll();
       root.classList.add('editing'); const ghost = document.createElement('div'); ghost.className = 'h3-ghost'; ghost.textContent = t ? ALL[+t].n : (kept[kid] || items[id]).n; document.body.append(ghost); document.body.classList.add('h3-carry');
@@ -2060,7 +2061,7 @@ export function mount(root, api) {
     g.addEventListener('pointerdown', (e) => { if (e.button || !small.matches || flat.matches) return; begin(e.clientY, e.timeStamp); g.setPointerCapture(e.pointerId); });
     g.addEventListener('pointermove', (e) => { if (s && !q) move(e.clientY, e.timeStamp); });
     g.addEventListener('pointerup', (e) => { if (!q) end(e.timeStamp); }); g.addEventListener('pointercancel', (e) => { if (!q) end(e.timeStamp, true); });
-    body.addEventListener('touchstart', (e) => { const f = e.touches[0]; q = small.matches && !flat.matches && stop && e.touches.length === 1 && !e.target.closest('input[type="range"]') ? { x: f.clientX, y: f.clientY, t: e.timeStamp } : null; }, { passive: true });
+    body.addEventListener('touchstart', (e) => { const f = e.touches[0]; q = small.matches && !flat.matches && stop && e.touches.length === 1 && !e.target.closest('input[type="range"], .h3-holdgrip') ? { x: f.clientX, y: f.clientY, t: e.timeStamp } : null; }, { passive: true });
     body.addEventListener('touchmove', (e) => {
       if (!q) return; const f = e.touches[0], dx = f.clientX - q.x, dy = f.clientY - q.y; if (!q.go) { if (!dx && !dy) return; if (Math.abs(dx) > Math.abs(dy) || !(stop === 1 || (dy > 0 && body.scrollTop <= 0)) || !e.cancelable) { q = null; return; } q.go = true; begin(q.y, q.t); }
       e.preventDefault(); move(f.clientY, e.timeStamp);
