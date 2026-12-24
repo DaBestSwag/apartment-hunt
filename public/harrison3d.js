@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildShape, drawersIn, drawersOf, drawerPull, mirrorGlass, footprint, tops, bedding, levels, seats, bodySize, stature, CATALOG, LOOKS, SHAPES, KIND, OUTFITS, TOPS, BOTTOMS, HATS, HAIR, HAIRS, JOINTS, wearing, putOn, INCH } from './h3d-furniture.js';
+import { buildShape, STANDS, laidDown, drawersIn, drawersOf, drawerPull, mirrorGlass, footprint, tops, bedding, levels, seats, bodySize, stature, CATALOG, LOOKS, SHAPES, KIND, OUTFITS, TOPS, BOTTOMS, HATS, HAIR, HAIRS, JOINTS, wearing, putOn, INCH } from './h3d-furniture.js';
 import { START, LOCKED } from './h3d-items.js';
 import { roomAt as whichRoom, intoRoom } from './h3d-fit.js';
 import { makeLamps, isLamp, unlit, dimmed, L as LAMP } from './h3d-lamps.js';
@@ -43,7 +43,7 @@ function unpack(s) {
   if (o.s === 'chairstack' && o.d === 38 && o.h === 14) [o.d, o.h] = [14, 38]; // saved while the stack still lay flat
   const num = (v, a, b, d) => (Number.isFinite(v) ? clamp(v, a, b) : d), str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
   return { n: str(o.n, 60) || 'Object', s: Object.hasOwn(SHAPES, o.s) ? o.s : 'box', x: num(o.x, -30, 30, 2), z: num(o.z, -30, 30, 2), y: num(o.y, 0, 200, 0), r: num(o.r, 0, 360, 0) % 360,
-    w: num(o.w, 0.5, 400, 24), d: num(o.d, 0.5, 400, 24), h: num(o.h, 0.5, 400, 24), c: /^#[0-9a-f]{6}$/i.test(o.c) ? o.c : '#b9a078', b: o.b ? 1 : 0, k: o.p ? 1 : 0, f: o.s === 'person' || o.s === 'freddy' ? Math.round(num(o.f, 0, 4, 0)) : o.f ? 1 : 0, t: num(o.t, 0, 95, 0), a: o.s === 'freddy' ? Math.round(num(o.a, 0, OUTFITS.length - 1, 0)) : '', ha: o.s === 'freddy' ? Math.round(num(o.ha, 0, HATS.length - 1, 0)) : '', ve: o.s === 'freddy' && o.ve ? 1 : '', tp: o.s === 'freddy' && TOPS[o.tp] ? +o.tp : '', bt: o.s === 'freddy' && BOTTOMS[o.bt] ? +o.bt : '', bc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.bc) ? o.bc : '', lo: o.lo ? 1 : '', fc: SITS.has(o.s) && o.fc ? 1 : '', sc: SITS.has(o.s) && o.sc ? 1 : '', ft: typeof o.ft === 'string' ? str(o.ft, 40) : '', hz: typeof o.hz === 'string' ? str(o.hz, 40) : '' /* in the holding zone: '1', or the id of what it goes with */, un: o.un ? 1 : '', pj: o.s === 'projector' && o.pj ? 1 : '', yt: o.s === 'projector' && typeof o.yt === 'string' && /^[\w-]{11}$/.test(o.yt) ? o.yt : '', br: isLamp(o) && Number.isFinite(o.br) && o.br >= 5 && o.br < 100 ? Math.round(o.br) : '', dw: drawersIn(o) && Number.isInteger(o.dw) && o.dw > 0 && o.dw < 2 ** 30 ? o.dw : '', jo: holds(o) && OWN[o.jo] ? +o.jo : '', jc: holds(o) && OWN[o.jo] && /^#[0-9a-f]{6}$/i.test(o.jc) ? o.jc : '', hc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.hc) ? o.hc : '', i: photosOf(o.i).join(' '),
+    w: num(o.w, 0.5, 400, 24), d: num(o.d, 0.5, 400, 24), h: num(o.h, 0.5, 400, 24), c: /^#[0-9a-f]{6}$/i.test(o.c) ? o.c : '#b9a078', b: o.b ? 1 : 0, k: o.p ? 1 : 0, f: o.s === 'person' || o.s === 'freddy' ? Math.round(num(o.f, 0, 4, 0)) : o.f ? 1 : 0, t: num(o.t, 0, 95, 0), a: o.s === 'freddy' ? Math.round(num(o.a, 0, OUTFITS.length - 1, 0)) : '', ha: o.s === 'freddy' ? Math.round(num(o.ha, 0, HATS.length - 1, 0)) : '', ve: o.s === 'freddy' && o.ve ? 1 : '', tp: o.s === 'freddy' && TOPS[o.tp] ? +o.tp : '', bt: o.s === 'freddy' && BOTTOMS[o.bt] ? +o.bt : '', bc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.bc) ? o.bc : '', lo: o.lo ? 1 : '', vs: o.s === 'onend' && STANDS.has(o.vs) ? o.vs : '', fc: SITS.has(o.s) && o.fc ? 1 : '', sc: SITS.has(o.s) && o.sc ? 1 : '', ft: typeof o.ft === 'string' ? str(o.ft, 40) : '', hz: typeof o.hz === 'string' ? str(o.hz, 40) : '' /* in the holding zone: '1', or the id of what it goes with */, un: o.un ? 1 : '', pj: o.s === 'projector' && o.pj ? 1 : '', yt: o.s === 'projector' && typeof o.yt === 'string' && /^[\w-]{11}$/.test(o.yt) ? o.yt : '', br: isLamp(o) && Number.isFinite(o.br) && o.br >= 5 && o.br < 100 ? Math.round(o.br) : '', dw: drawersIn(o) && Number.isInteger(o.dw) && o.dw > 0 && o.dw < 2 ** 30 ? o.dw : '', jo: holds(o) && OWN[o.jo] ? +o.jo : '', jc: holds(o) && OWN[o.jo] && /^#[0-9a-f]{6}$/i.test(o.jc) ? o.jc : '', hc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.hc) ? o.hc : '', i: photosOf(o.i).join(' '),
     di: typeof o.di === 'string' ? str(o.di, 40) : '', dn: o.di && Number.isInteger(o.dn) && o.dn >= 0 && o.dn < 30 ? o.dn : '', ku: o.di ? num(o.ku, -5, 5, 0) : '', kv: o.di ? num(o.kv, 0, 5, 0.1) : '', ka: o.di ? num(o.ka, 0, 360, 0) : '', // in a drawer: whose, which one, and where in it
     dr: HOOKED.has(o.s) && Number.isInteger(o.dr) && o.dr && Math.abs(o.dr) <= 5 ? o.dr : '', du: HOOKED.has(o.s) && o.dr ? num(o.du, 0, 1, 0.4) : '',
     u: /^https:\/\//.test(o.u) ? str(o.u, 600) : '', m: /^[a-f0-9]{24}$/.test(o.m) ? o.m : '' };
@@ -302,8 +302,8 @@ export function mount(root, api) {
   const hookY = (o, s) => Math.max(0, rnd(s.h / INCH - o.h - 4, 4)), hookOn = (o, q) => { if (o.dr !== q.dr) o.y = hookY(o, q.s); o.dr = q.dr; o.du = q.du; hinge(o); };
   function unhook(o) { if (o.dr) { o.r = (Math.round(o.r / 90) * 90) % 360; o.dr = o.du = ''; } }
   const PERSON = (o) => (o.s === 'person' || o.s === 'freddy') && !o.m, tallOf = (o) => (PERSON(o) ? stature(o) : o.h);
-  const pulled = (o) => Array.from({ length: drawersIn(o) }, (_, i) => ((o.dw || 0) >> i) & 1), howOf = (o, f = o.f) => (o.dw ? [f, pulled(o)] : f); // which drawers are out
-  const shapeKey = (o) => [o.m || o.s, o.w, o.h, o.d, o.c, o.dw ? o.f + 'w' + o.dw : o.f, o.lo ? 'off' : o.br || '', PERSON(o) && o.f === 1 ? o.y : '', o.s === 'freddy' ? 'a' + [o.a || 0, o.ha || 0, o.ve || 0, o.tp ?? '', o.bt ?? '', o.bc || '', o.hc || ''].join('.') : '', o.dr ? 'd' + Math.abs(o.dr) + '/' + o.y : ''].join();
+  const pulled = (o) => Array.from({ length: drawersIn(o) }, (_, i) => ((o.dw || 0) >> i) & 1), howOf = (o, f = o.f) => (o.s === 'onend' ? { vs: o.vs, f } : o.dw ? [f, pulled(o)] : f); // which drawers are out
+  const shapeKey = (o) => [o.m || (o.vs ? 'onend/' + o.vs : o.s), o.w, o.h, o.d, o.c, o.dw ? o.f + 'w' + o.dw : o.f, o.lo ? 'off' : o.br || '', PERSON(o) && o.f === 1 ? o.y : '', o.s === 'freddy' ? 'a' + [o.a || 0, o.ha || 0, o.ve || 0, o.tp ?? '', o.bt ?? '', o.bc || '', o.hc || ''].join('.') : '', o.dr ? 'd' + Math.abs(o.dr) + '/' + o.y : ''].join();
   function place(id) { const o = items[id], t = things.get(id); if (o.di && !tuckIn(o) && !chestOf(o) && items[o.di] === undefined) leaveDrawer(o); if (o.dw) for (const k of inDrawersOf(id)) if (things.has(k)) place(k); if (o.dr) { hinge(o); tweens.delete('face' + id); } t.obj.position.set(o.x, baseOf(o) + o.y * INCH, o.z); if (!tweens.has('face' + id)) t.obj.rotation.y = (o.r * Math.PI) / 180; }
   function sync() { // make the scene match `items`
     for (const [id, t] of things) if (!items[id]) { things.delete(id); t.glass?.free(); pop(t, 0, () => { objects.remove(t.obj); }); }
@@ -622,7 +622,7 @@ export function mount(root, api) {
     const Y = WALL_Y[o.s] ?? o.y; let best = null; for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = new THREE.Raycaster(new THREE.Vector3(o.x, baseOf(o) + 0.7, o.z), new THREE.Vector3(x, 0, z)), w = wallAt(q, baseOf(o) + (Y + o.h / 2) * INCH); if (w && (!best || w.far < best.far)) best = w; }
     if (best) { hang(o, best); o.y = Y; } return !!best;
   }
-  const BACKED = new Set(['shoerack', 'foldedchair', 'foldedtable', 'tablestack', 'arcade', 'partyspeaker', 'subwoofer', 'bed', 'console', 'bunk', 'sofa', 'sectional', 'armchair', 'patiosofa', 'patiosectional', 'patiochair', 'desk', 'ldesk', 'deskset', 'standing', 'dresser', 'utensildrawer', 'wardrobe', 'shelf', 'cubes', 'tv', 'screen', 'nightstand', 'mirror', 'rack', 'wire', 'fridge', 'minifridge', 'stove', 'counter', 'washer', 'dishwasher', 'cart', 'bin', 'hamper', 'basket', ...WALLED, ...KIND.back, 'table', 'island', 'shed', 'hoop', 'grill']), SEAT = new Set(['chair', 'foldchair', 'office', 'barchair']), backed = (o) => BACKED.has(o.s) && !(o.s === 'table' && o.h < 24); // a coffee table belongs out in the room
+  const BACKED = new Set(['onend', 'shoerack', 'foldedchair', 'foldedtable', 'tablestack', 'arcade', 'partyspeaker', 'subwoofer', 'bed', 'console', 'bunk', 'sofa', 'sectional', 'armchair', 'patiosofa', 'patiosectional', 'patiochair', 'desk', 'ldesk', 'deskset', 'standing', 'dresser', 'utensildrawer', 'wardrobe', 'shelf', 'cubes', 'tv', 'screen', 'nightstand', 'mirror', 'rack', 'wire', 'fridge', 'minifridge', 'stove', 'counter', 'washer', 'dishwasher', 'cart', 'bin', 'hamper', 'basket', ...WALLED, ...KIND.back, 'table', 'island', 'shed', 'hoop', 'grill']), SEAT = new Set(['chair', 'foldchair', 'office', 'barchair']), backed = (o) => BACKED.has(o.s) && !(o.s === 'table' && o.h < 24); // a coffee table belongs out in the room
   function facing(o) { // which way it should face where it stands: chairs look at the table, small things sit like their desk, the rest put their back to the wall
     if (o.m || o.dr) return null;
     if (stows(o)) { const p = holders(o).find((q) => on(o, q)); if (p) return { key: 'on' + p.x + p.z, r: p.r }; if (isSmall(o)) return null; }
@@ -1489,7 +1489,7 @@ export function mount(root, api) {
   function sheet(open) { liftTo(open); pref.sheet = open; panel.classList.toggle('open', open); $('.h3-grab').setAttribute('aria-expanded', open); savePref(); }
   const roomOf = (o) => (ROOMS.find((r) => r.id !== 'kitchen' && inRoom(r, o.x, o.z)) || { n: o.z < BACK ? 'Backyard' : 'Hall + closets' }).n;
   const ALL = Object.entries(CATALOG).flatMap(([cat, list]) => list.map((t) => ({ ...t, cat }))), CATS = Object.keys(CATALOG);
-  const catOf = (o) => (ALL.find((t) => t.n === o.n) || ALL.find((t) => t.s === o.s))?.cat || ({ sinkcounter: 'Appliances', upper: 'Storage', toilet: 'Other', tub: 'Other', vanity: 'Other', tvstandup: 'Decor' })[o.s] || 'Other';
+  const catOf = (o) => (ALL.find((t) => t.n === o.n) || ALL.find((t) => t.s === laidDown(o).s))?.cat || ({ sinkcounter: 'Appliances', upper: 'Storage', toilet: 'Other', tub: 'Other', vanity: 'Other', tvstandup: 'Decor' })[o.s] || 'Other';
   let query = '', listTop = 0;
   const wanted = (cat, ...words) => (pref.cat === 'All' || pref.cat === 'Here now' || pref.cat === 'To add' || pref.cat === cat) && query.toLowerCase().replace(/\bscones?\b/g, 'sconce').replace(/minifridge/g, 'mini fridge').replace(/foose?ball/g, 'foosball').replace(/table tennis/g, 'ping pong').replace(/billiards?/g, 'pool').split(/\s+/).every((w) => words.join(' ').toLowerCase().includes(w));
   function rows() {
@@ -1643,6 +1643,13 @@ export function mount(root, api) {
   function pull(h) { // a click on a drawer of the thing you have open or picked
     const o = h && items[h.id], i = o && (h.id === sel || h.id === into) ? drawerAt(o, h.at) : -1; if (i < 0) return false; slide(h.id, (o.dw || 0) ^ (1 << i)); return true;
   }
+  const standable = (o) => !!o && !o.m && !o.b && (STANDS.has(o.s) || (o.s === 'onend' && !!o.vs));
+  function standUp(id) { // on one end, or back on its feet
+    const o = items[id]; if (!standable(o) || LOCKED.has(id)) return; const up = o.s !== 'onend', riders = up ? [...ridersOf([id]).keys()] : [], patch = { s: up ? 'onend' : o.vs, vs: up ? o.s : '', w: o.h, h: o.w, fc: '', sc: '' }, q = { ...o, ...patch };
+    if (stayIn(q)) Object.assign(patch, { x: q.x, z: q.z }); change(id, patch); if ((items[id].s === 'onend') !== up) return; // no room: it said so
+    for (const k of riders) if (items[k]) { sink(k); place(k); later(k); } // what was on it goes down to the floor
+    flush(); showEdit(0); const t = things.get(id), n = items[id]; tween('tip' + id, 460, (k) => { const m = t.obj.children[0]; if (!m) return; const a = (1 - k) * (up ? -1 : 1) * (Math.PI / 2), w = n.w * INCH, h = n.h * INCH, c = Math.cos(a), s = Math.sin(a); m.rotation.z = a; m.position.set((s * h) / 2, (c * h + Math.abs(s) * w - c * h) / 2, 0); if (!phone) renderer.shadowMap.needsUpdate = true; invalidate(); }, () => { const m = t.obj.children[0]; if (m) { m.rotation.z = 0; m.position.set(0, 0, 0); } redrawShadow(); });
+  }
   function showEdit(dir = 1) {
     $('.h3-hint').classList.remove('on');
     const o = items[sel]; panel.dataset.view = 'edit';
@@ -1661,6 +1668,7 @@ export function mount(root, api) {
       ${isLamp(o) ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!o.lo}" data-act="lamp"><span>${o.s === 'firepit' ? 'Fire lit' : 'Light on'}</span><i></i></button>${o.s === 'firepit' ? '' : `<h3>Brightness</h3><label class="h3-range"><input type="range" data-dim min="5" max="100" step="5" value="${o.br || 100}" aria-label="Brightness"><output>${o.br || 100}%</output></label>`}` : ''}
       ${o.s === 'projector' && !o.m ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!!o.pj}" data-act="pj"><span>Projector on</span><i></i></button><p class="h3-shownote" role="status">${esc(showNote(sel))}</p><button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!!show?.loud}" data-act="loud"><span>Sound</span><i></i></button><h3>Video</h3><label class="h3-yt"><span>YouTube link</span><input data-yt type="url" inputmode="url" autocomplete="off" enterkeyhint="go" placeholder="Playing The Room trailer" value="${o.yt ? 'https://youtu.be/' + o.yt : ''}"></label><div class="h3-turn"><button type="button" class="btn" data-act="yt0"${o.yt ? '' : ' hidden'}>Back to The Room trailer</button></div>` : ''}
       ${SWITCH(o) ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!!o.f}" data-act="flag"><span>${SWITCH(o)}</span><i></i></button>` : ''}
+      ${standable(o) ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${o.s === 'onend'}" data-act="stand" title="Stand it on one end to store it"><span>Stand on end</span><i></i></button>` : ''}
       ${drawersIn(o) ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!!o.dw}" data-act="drawers"><span>Drawers open</span><i></i></button><p class="h3-shownote h3-stored" role="status"></p>` : ''}
       ${roomy(o) ? `<div class="h3-turn"><button type="button" class="btn" data-act="into">${I('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>')} Look inside</button></div>` : ''}
       ${canSeat(o) ? ['fc', 'sc'].map((k) => `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!!o[k]}" data-act="${k}"><span>${k === 'fc' ? 'Fill with chairs' : 'Straighten chairs'}</span><i></i></button>`).join('') : ''}
@@ -1682,7 +1690,7 @@ export function mount(root, api) {
   }
   function extras() { // how it gets in, and what is in its drawers
     const o = sel && items[sel]; if (!o) return;
-    { const p = body.querySelector('.h3-getin'), q = LOCKED.has(sel) || o.b || o.m || PERSON(o) ? null : intoRoom(o, whichRoom(o.x, o.z)); if (p) { p.textContent = q ? 'Getting it in: ' + q.text : ''; p.dataset.k = q?.k || ''; } }
+    { const p = body.querySelector('.h3-getin'), q = LOCKED.has(sel) || o.b || o.m || PERSON(o) ? null : intoRoom(laidDown(o), whichRoom(o.x, o.z)); if (p) { p.textContent = q ? 'Getting it in: ' + q.text : ''; p.dataset.k = q?.k || ''; } }
     { const p = body.querySelector('.h3-stored'), l = p && inDrawersOf(sel).map((k) => items[k].n); if (p) p.textContent = l.length ? 'In the drawers: ' + l.join(', ') : o.dw ? 'Drag small things into an open drawer' : 'Click a drawer to open it'; }
   }
   function fields() { const o = sel && items[sel]; if (!o || panel.dataset.view !== 'edit') return; showFields();
@@ -1841,6 +1849,7 @@ export function mount(root, api) {
     else if (d.hold) { if (+d.hold !== +(items[sel].jo || 0)) change(sel, { jo: +d.hold || '', jc: '' }, true); fields(); }
     else if (d.jc) { change(sel, { jc: d.jc }, true); fields(); }
     else if (d.act === 'burn') { if (burns?.on(sel)) burns.back(sel); else burns?.start(sel); burnField(); outline(); }
+    else if (d.act === 'stand') standUp(sel);
     else if (d.act === 'pj') runShow(sel, !items[sel].pj);
     else if (d.act === 'loud') { theShow().sound(!show.loud); showFields(); }
     else if (d.act === 'yt0') { change(sel, { yt: '' }, true); showFields(); }

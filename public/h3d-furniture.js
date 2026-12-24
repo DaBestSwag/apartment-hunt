@@ -169,6 +169,7 @@ function curls(part, S, tilt, head, skin, hat, color) {
   }
 }
 export const SHAPES = {
+  onend(p, w, h, d, c) { p.soft(0, 0, 0, w, h, d, c, 0.03); }, // a couch or table standing on its end: buildShape draws the real thing
   bed(p, w, h, d, c) {
     const head = Math.min(0.08, d * 0.05), top = Math.min(0.56, h * 0.62);
     p.soft(0, 0.02, -d / 2 + head / 2, w, h - 0.02, head, shade(c, 0.82), 0.03);
@@ -706,7 +707,11 @@ export function footprint(o) {
   if (o.s === 'ldesk') { const t = Math.min(0.6, d * 0.5, w * 0.45); return L(t, -s, t); }
   return [[-a, -b, a, b]];
 }
+/* Couches and tables that can be stood on one end to store them. Their saved shape is then 'onend', with the real one in `vs` and width and height swapped, so everything else treats them as a plain tall block. */
+export const STANDS = new Set(['sofa', 'sectional', 'patiosofa', 'patiosectional', 'table', 'round', 'plastic', 'poker', 'foldedtable', 'tablestack', 'multigame', 'foosball', 'pool', 'pingpong', 'airhockey', 'beerpong', 'picnic', 'sofatable']);
+export const laidDown = (o) => (o.s === 'onend' && STANDS.has(o.vs) ? { ...o, s: o.vs, vs: '', w: o.h, h: o.w } : o);
 export function buildShape(shape, wIn, hIn, dIn, color, flip) {
+  if (shape === 'onend' && STANDS.has(flip?.vs)) return buildShape(flip.vs, hIn, wIn, dIn, color, flip.f).rotateZ(Math.PI / 2).translate((wIn * INCH) / 2, (hIn * INCH) / 2, 0);
   const p = painter();
   (Object.hasOwn(SHAPES, shape) ? SHAPES[shape] : SHAPES.box)(p, wIn * INCH, hIn * INCH, dIn * INCH, color, flip);
   const g = p.done(); if (!Object.hasOwn(MORE.SHAPES, shape) || typeof flip === 'string') return g; // a string: only a part of it
