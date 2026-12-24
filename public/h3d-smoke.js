@@ -30,7 +30,7 @@ export function bend(S, i) { // shoulder, elbow, hand
 }
 export { via, clear };
 
-export function makeSmokers({ scene, items, things, seen, blocked, still, floor, mat, phone, away = () => false }) {
+export function makeSmokers({ scene, items, things, seen, blocked, still, floor, mat, phone, away = () => false, free = () => true }) {
   const all = new Map(), taken = new Map(), eye = new THREE.Frustum(), m4 = new THREE.Matrix4(), ball = new THREE.Sphere(), flameMat = new THREE.MeshBasicMaterial({ color: '#ffb03a' }), emberMat = new THREE.MeshBasicMaterial({ color: '#ff5a1c' }), dot = new THREE.IcosahedronGeometry(1, 1), kit = {};
 
   /* ---------- Smoke: one cloud of soft puffs for everybody ---------- */
@@ -53,13 +53,38 @@ export function makeSmokers({ scene, items, things, seen, blocked, still, floor,
     smoke.visible = air > 0; cloud.attributes.position.needsUpdate = cloud.attributes.look.needsUpdate = true;
   }
 
+  /* ---------- Passing it around: people next to each other share what one of them was given ---------- */
+  const lent = new Map(), had = new Map(), NEXT = 1.35; let clock = 0; // whose it is -> who has it now; when each last had it
+  const ownerOf = (id) => { for (const [k, to] of lent) if (to === id) return k; return items()[id]?.jo ? id : null; }, ownOf = (id) => (lent.has(id) ? 0 : items()[ownerOf(id)]?.jo || 0);
+  const upright = (o) => !!o && !o.m && (o.s === 'person' || o.s === 'freddy') && (!o.f || o.f === 1 || o.f === 3);
+  const beside = (a, b, far) => { const A = things.get(a)?.obj, B = things.get(b)?.obj; if (!A || !B || !seen(a) || !seen(b) || still(a) || still(b)) return false; const p = A.position, q = B.position; return Math.hypot(p.x - q.x, p.z - q.z) < far && Math.abs(p.y - q.y) < 0.75 && !blocked(p.x, p.z, q.x, q.z); };
+  const faces = (a, b) => { const A = things.get(a).obj, v = things.get(b).obj.position.clone().sub(A.position).applyQuaternion(A.quaternion.clone().invert()); return Math.abs(Math.atan2(v.x, v.z)) < 2; }; // not behind their back
+  function partner(S) { // whoever has waited longest
+    const l = items(); if (!upright(l[S.id])) return null; let best = null; for (const id in l) { if (id === S.id || !upright(l[id]) || (l[id].jo && id !== S.owner) || all.has(id) || [...lent.values()].includes(id) || away(id) || !beside(S.id, id, NEXT) || !faces(S.id, id) || !faces(id, S.id)) continue; const t = had.get(id) ?? -1, d = things.get(id).obj.position.distanceTo(things.get(S.id).obj.position); if (!best || t < best.t || (t === best.t && d < best.d)) best = { id, t, d }; } return best?.id || null;
+  }
+  const chest = (S) => { const P = things.get(S.id).obj; return S.F.hip.clone().add(V(0, 0.24 * S.F.S, 0.16 * S.F.S)).applyQuaternion(P.quaternion).add(P.position); }, toLocal = (S, v) => { const P = things.get(S.id).obj; return v.clone().sub(P.position).applyQuaternion(P.quaternion.clone().invert()); };
+  const meet = (S, k) => { const T = all.get(S.with); if (!T) return S.hand[S.main].clone(); const a = chest(S), b = chest(T), v = b.clone().sub(a).setY(0).normalize(); return toLocal(S, a.lerp(b, 0.5).addScaledVector(v, k)); }; // halfway between the two
+  function offer(S, id) {
+    const T = start(id, null, S); T.with = S.id; S.with = id; T.plan = [{ n: 'take', ms: 950, reach: () => meet(T, -0.05) }, { n: 'taking', ms: 3000, now: true, reach: () => meet(T, 0.01) }, { n: 'back', ms: 500, last: true }]; T.step = null; const x = () => at(S, S.H.g, S.H.hold, meet(S, 0.02).add(V(0, (S.H.off || 0) * S.F.hand, 0)));
+    S.plan = [{ n: 'offer', ms: 950, x }, { n: 'offering', ms: 2600, x, now: true }];
+  }
+  function handOver(S, T) { // from S to T, without it jumping
+    const A = things.get(S.id).obj.quaternion, B = things.get(T.id).obj.quaternion.clone().invert(), w = S.held.p.clone().applyQuaternion(A).add(things.get(S.id).obj.position), k = T.id === S.owner; if (k) lent.delete(S.owner); else lent.set(S.owner, T.id); had.set(S.id, clock); had.set(T.id, clock + 1e-3);
+    Object.assign(T, { taking: null, with: null, left: S.left, size: 1, hit: S.hit, held: { p: toLocal(T, w), q: B.multiply(A.clone().multiply(S.held.q)) } }); round(T); T.plan.unshift({ n: 'lower', ms: 900, x: toHold });
+    if (S.single) { S.rig.remove(S.single); S.single.geometry.dispose(); S.single = null; } Object.assign(S, { held: null, cut: '', with: null, hit: 0, ending: true, plan: [] }); begin(S, { n: 'back', ms: 650, last: true });
+  }
+  function share() {
+    const l = items(); for (const [k, to] of [...lent]) if (!l[k]?.jo || !upright(l[to]) || l[to].jo || away(to) || !upright(l[k]) || !beside(k, to, NEXT + 0.3) && !beside(to, k, NEXT + 0.3)) lent.delete(k);
+    for (const S of [...all.values()]) { if (S.taking) { const T = all.get(S.taking); if (!S.ending && (!T || T.ending || T.with !== S.id || still(S.id))) stop(S); continue; } if (!S.with || S.ending) continue; const T = all.get(S.with); if (!T || T.taking !== S.id || T.ending) { S.with = null; if (/^offer/.test(S.step?.n)) { S.plan = []; round(S); } } else if (S.step?.n === 'offering' && T.step?.n === 'taking' && S.held) handOver(S, T); }
+  }
+
   /* ---------- One smoker ---------- */
   const lighter = () => (kit.lighter ||= (() => { const g = new THREE.Group(), a = new THREE.Mesh(new THREE.BoxGeometry(0.021, 0.055, 0.012), new THREE.MeshLambertMaterial({ color: '#e2572b' })), b = new THREE.Mesh(new THREE.BoxGeometry(0.019, 0.014, 0.011).translate(0, 0.034, 0), new THREE.MeshLambertMaterial({ color: '#b9bec4' })); g.add(a, b); return g; })()).clone();
   const speck = (material) => { const m = new THREE.Mesh(dot, material); m.raycast = () => {}; m.scale.setScalar(1e-4); return m; };
-  function start(id, item) {
-    const o = items()[id], t = things.get(id), base = t.obj.children[0], F = limbs(o), own = item ? 0 : o.jo, rig = new THREE.Group(), torso = new THREE.Group(), mk = (g, to) => { const m = new THREE.Mesh(g, base.material); m.castShadow = m.receiveShadow = true; to.add(m); return m; };
-    mk(F.legs, rig); mk(F.torso.translate(-F.hip.x, -F.hip.y, -F.hip.z), torso); torso.position.copy(F.hip); rig.add(torso); const arms = [0, 1].map((i) => [mk(F.upper[i], rig), mk(F.fore[i], rig)]), S = { id, item, own, left: 1, col: '', cut: '', size: own ? 0 : 1, over: 0, o, key: t.key, base, rig, torso, F, arms, hand: F.idle.map((v) => v.clone()), turn: new THREE.Quaternion(), sit: 0, held: null, flame: speck(flameMat), ember: speck(emberMat), fire: lighter(), step: null, plan: [], hit: 0, t: 0, puffT: 0 };
-    rig.add(S.flame, S.ember, S.fire); S.fire.traverse((m) => { m.raycast = () => {}; }); S.fire.visible = false; base.visible = false; t.obj.add(rig); all.set(id, S); if (!own) taken.set(item, id); round(S); if (own) S.held = at(S, S.H.g, S.H.hold, S.hand[1].clone()); return S;
+  function start(id, item, from) { // from: somebody handing it over
+    const o = items()[id], t = things.get(id), base = t.obj.children[0], F = limbs(o), own = item ? 0 : from ? from.own : ownOf(id), rig = new THREE.Group(), torso = new THREE.Group(), mk = (g, to) => { const m = new THREE.Mesh(g, base.material); m.castShadow = m.receiveShadow = true; to.add(m); return m; };
+    mk(F.legs, rig); mk(F.torso.translate(-F.hip.x, -F.hip.y, -F.hip.z), torso); torso.position.copy(F.hip); rig.add(torso); const arms = [0, 1].map((i) => [mk(F.upper[i], rig), mk(F.fore[i], rig)]), S = { id, item, own, owner: from ? from.owner : ownerOf(id), taking: from ? from.id : null, with: null, left: 1, col: '', cut: '', size: own ? 0 : 1, over: 0, o, key: t.key, base, rig, torso, F, arms, hand: F.idle.map((v) => v.clone()), turn: new THREE.Quaternion(), sit: 0, held: null, flame: speck(flameMat), ember: speck(emberMat), fire: lighter(), step: null, plan: [], hit: 0, t: 0, puffT: 0 };
+    rig.add(S.flame, S.ember, S.fire); S.fire.traverse((m) => { m.raycast = () => {}; }); S.fire.visible = false; base.visible = false; t.obj.add(rig); all.set(id, S); if (!own) taken.set(item, id); round(S); if (own && !from) S.held = at(S, S.H.g, S.H.hold, S.hand[1].clone()); return S;
   }
   function drop(S) { // back to the plain figure, everything where it was put
     const t = things.get(S.id); if (t) { t.obj.remove(S.rig); if (S.base.parent === t.obj) S.base.visible = true; } S.rig.traverse((m) => { if (m.isMesh && m.geometry !== dot && !S.fire.children.includes(m)) m.geometry.dispose(); }); home(S.item); all.delete(S.id); if (taken.get(S.item) === S.id) taken.delete(S.item);
@@ -67,7 +92,7 @@ export function makeSmokers({ scene, items, things, seen, blocked, still, floor,
   /* The little piece in the hand (their own, or one off a tray). A joint gets shorter as it burns: the mouth end stays where it is. */
   const inHand = (S) => S.own || items()[S.item]?.s === 'joints', dims = (S) => { const o = OWN[S.own || 1], k = S.F.toy ? S.F.toy * (o.s === 'bong' ? 0.55 : 0.9) : 1; return [o.w * k, o.h * k, o.d * k]; };
   function piece(S) {
-    const o = OWN[S.own || 1], [w, h, d] = dims(S), c = (S.own ? items()[S.id]?.jc : items()[S.item]?.c) || o.c, left = o.s === 'joint' ? Math.ceil(S.left * 30) / 30 : 1, cut = [S.own, c, left].join(); if (S.single && S.cut === cut) return S.single;
+    const o = OWN[S.own || 1], [w, h, d] = dims(S), c = (S.own ? items()[S.owner]?.jc : items()[S.item]?.c) || o.c, left = o.s === 'joint' ? Math.ceil(S.left * 30) / 30 : 1, cut = [S.own, c, left].join(); if (S.single && S.cut === cut) return S.single;
     const hh = o.s === 'joint' ? h * coneAt(left) : h, g = buildShape(o.s, w * left, hh, o.s === 'joint' ? hh : d, c, left < 1 ? left : 0).translate((-(w - w * left) / 2) * INCH, ((h - hh) / 2) * INCH, 0); S.cut = cut;
     if (S.single) { S.single.geometry.dispose(); S.single.geometry = g; } else { S.single = new THREE.Mesh(g, mat); S.single.raycast = () => {}; S.rig.add(S.single); } if (o.s === 'joint') S.H.tip.x = (left - 0.5) * w * INCH; return S.single;
   }
@@ -108,7 +133,7 @@ export function makeSmokers({ scene, items, things, seen, blocked, still, floor,
   function stop(S) { S.ending = true; S.plan = []; S.sitTo = 0; begin(S, S.own && S.held ? { n: 'back', ms: 320, x: (q) => at(q, q.H.g, q.H.hold, via(q.F.idle[q.main], q)), last: true, gone: true } : S.held ? { n: 'putdown', ms: 320, x: (q) => local(q, q.item), last: true } : { n: 'back', ms: 320, last: true }); }
 
   function act(S, dt) {
-    const { F } = S, P = things.get(S.id).obj; if (!S.step || S.t >= 1) { if (S.step?.last) { drop(S); return; } if (S.step?.n === 'putdown') { S.held = null; home(S.item); if (S.single) S.single.visible = false; } if (S.step?.n === 'toss') letGo(S); if (!S.plan.length) { const id = !S.own && pick(S.id); if (S.own) round(S); else if (id) { S.item = id; taken.set(id, S.id); round(S); } else if (pick(S.id, true)) S.plan = [{ n: 'wait', ms: 1200, free: true }]; /* somebody else has it: wait for a turn */ else { stop(S); return; } } begin(S, S.plan.shift()); }
+    const { F } = S, P = things.get(S.id).obj; if (!S.step || S.t >= 1) { if (S.step?.last) { drop(S); return; } if (S.step?.n === 'putdown') { S.held = null; home(S.item); if (S.single) S.single.visible = false; } if (S.step?.n === 'toss') letGo(S); if (!S.plan.length) { const id = !S.own && pick(S.id); if (S.own) { const p = S.tried || S.left < STUB + 0.02 ? null : partner(S); if (!p) { S.tried = 0; round(S); } else if (free(p)) { S.tried = 1; offer(S, p); } else { S.asks = (S.asks || 0) + 1; if (S.asks > 3) { S.asks = 0; S.tried = 1; } S.plan = [{ n: 'rest', ms: 700, x: toHold }]; } } else if (id) { S.item = id; taken.set(id, S.id); round(S); } else if (pick(S.id, true)) S.plan = [{ n: 'wait', ms: 1200, free: true }]; /* somebody else has it: wait for a turn */ else { stop(S); return; } } begin(S, S.plan.shift()); }
     const s = S.step; S.t = Math.min(1, S.t + (dt * 1000) / s.ms); const u = s.now ? 1 : ease(S.t), main = S.main, off = 1 - main;
     // lean and turn toward what they reach for; sit up if they were lying down
     const goal = s.reach ? s.reach() : s.x && s.n !== 'lift' && s.n !== 'inhale' && !(F.sit && /lower|exhale|rest|draw/.test(s.n)) ? grip(S, s.x(S)) : null, sh = F.sit ? via(F.shoulder[main], { F, turn: Q(S.sit) }) : F.shoulder[main]; let lean = 0, tw = 0, dir = 0; if (goal && !s.last) { const v = goal.clone().sub(sh), side = Math.hypot(goal.x - F.hip.x, goal.z - F.hip.z); dir = Math.atan2(goal.x - F.hip.x, goal.z - F.hip.z); lean = F.toy ? clamp((v.length() - (F.L1 + F.L2) * 1.45) / (0.3 * F.S), 0, 0.55) : clamp((v.length() - (F.L1 + F.L2) * 0.94) / (0.26 * F.S), 0, 0.85); tw = side < 0.12 ? 0 : clamp(dir, -1.1, 1.1) * clamp((Math.abs(dir) - 0.5) / 0.9, 0, 1) * 0.8; } if (s.n === 'exhale') lean = -0.07;
@@ -139,11 +164,11 @@ export function makeSmokers({ scene, items, things, seen, blocked, still, floor,
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   /* Once a frame. True while someone in view is smoking or there is smoke in the air. */
   function step(dt, cam, px, bright = 1) {
-    const l = items(); tone.value = bright; view.value = px / (2 * Math.tan((cam.fov * Math.PI) / 360)); let live = false; eye.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    for (const S of [...all.values()]) { const t = things.get(S.id), q = l[S.item]; if (!t || !l[S.id] || !seen(S.id) || t.key !== S.key || S.base.parent !== t.obj || (!S.own && l[S.id].jo) || (!S.own && (!q || !things.has(S.item) || q.m))) { if (t && things.has(S.item)) home(S.item); drop(S); continue; } if (S.own) { if (!S.ending && ((l[S.id].jo || 0) !== S.own || away(S.id))) stop(S); } else if (!S.ending && (still(S.id) || (S.step?.n !== 'wait' && gap(S.id, S.item) === Infinity))) stop(S); }
-    for (const id in l) if ((!calm.matches || l[id].jo) && holds(l[id]) && (l[id].jo || !BEASTS.has(l[id].s)) && !all.has(id) && seen(id) && things.has(id) && (l[id].jo || !still(id)) && things.get(id).obj.scale.x > 0.99) { if (l[id].jo) { if (away(id)) continue; const S = start(id, null); if (calm.matches) { S.size = 1; begin(S, { n: 'rest', ms: 1, x: toHold, now: true }); S.t = 0.5; } } /* less motion: they just hold it */ else { const k = pick(id); if (k) start(id, k); } }
+    const l = items(); tone.value = bright; view.value = px / (2 * Math.tan((cam.fov * Math.PI) / 360)); let live = false; clock += dt; share(); eye.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    for (const S of [...all.values()]) { const t = things.get(S.id), q = l[S.item]; if (!t || !l[S.id] || !seen(S.id) || t.key !== S.key || S.base.parent !== t.obj || (!S.own && ownOf(S.id)) || (!S.own && (!q || !things.has(S.item) || q.m))) { if (t && things.has(S.item)) home(S.item); drop(S); continue; } if (S.taking) continue; if (S.own) { if (!S.ending && (ownOf(S.id) !== S.own || away(S.id))) stop(S); } else if (!S.ending && (still(S.id) || (S.step?.n !== 'wait' && gap(S.id, S.item) === Infinity))) stop(S); }
+    for (const id in l) { const own = ownOf(id); if (lent.has(id)) continue; if ((!calm.matches || own) && holds(l[id]) && (own || !BEASTS.has(l[id].s)) && !all.has(id) && seen(id) && things.has(id) && (own || !still(id)) && things.get(id).obj.scale.x > 0.99) { if (own) { if (away(id)) continue; const S = start(id, null); if (calm.matches) { S.size = 1; begin(S, { n: 'rest', ms: 1, x: toHold, now: true }); S.t = 0.5; } } /* less motion: they just hold it */ else { const k = pick(id); if (k) start(id, k); } } }
     for (const S of [...all.values()]) { ball.center.copy(things.get(S.id).obj.position); ball.center.y += 0.8; ball.radius = 1.8; if (!eye.intersectsSphere(ball) && !S.ending) continue; if (calm.matches && !S.ending) { act(S, 0); continue; } live = true; act(S, dt); }
     if (fall(dt)) live = true; if (air || live) drift(dt); return live || air > 0;
   }
-  return { step, now: () => [...all.values()].map((S) => ({ id: S.id, item: S.item, own: S.own, left: S.left, butts: butts.map((b) => [...b.m.position.toArray(), b.y]), step: S.step?.n, t: S.t, tray: S.tray, held: S.held?.p.toArray(), at: S.held?.p.clone().applyQuaternion(things.get(S.id).obj.quaternion).add(things.get(S.id).obj.position).toArray() })), get air() { return air; }, has: (id) => all.has(id), puff(...a) { puff(...a); air = Math.max(1, air); }, clear() { for (const S of [...all.values()]) drop(S); } };
+  return { step, now: () => [...all.values()].map((S) => ({ id: S.id, item: S.item, own: S.own, owner: S.owner, with: S.with, left: S.left, butts: butts.map((b) => [...b.m.position.toArray(), b.y]), step: S.step?.n, t: S.t, tray: S.tray, held: S.held?.p.toArray(), at: S.held?.p.clone().applyQuaternion(things.get(S.id).obj.quaternion).add(things.get(S.id).obj.position).toArray() })), get air() { return air; }, has: (id) => all.has(id), puff(...a) { puff(...a); air = Math.max(1, air); }, clear() { for (const S of [...all.values()]) drop(S); } };
 }
