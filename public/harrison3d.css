@@ -221,3 +221,10 @@ body.h3dmode.h3walk .histbar, .h3.walking .h3-panel, .h3.walking .h3-fold-tab, .
 .h3-side::before { width: 20px; height: 7px; border-radius: 4px; rotate: var(--turn, 0rad); } .h3-spin b, .h3-lift b { pointer-events: none; }
 .h3-deg { display: block; flex: 1.15; min-width: 0; } .h3-deg input { width: 100%; } .h3-deg input:disabled { opacity: .45; cursor: default !important; }
 .h3-m.gap { --mc: #0b7f86; } .h3-m.gap .l { stroke-dasharray: 5 4; }
+
+/* Versions of the room you are looking at, right above the rooms */
+.h3-vers { position: absolute; left: 124px; right: 64px; bottom: 62px; padding: 6px 0; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; pointer-events: none; } .h3-vers::-webkit-scrollbar { display: none; }
+.h3-vers button { pointer-events: auto; flex: none; max-width: 200px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: color-mix(in srgb, var(--card) 76%, transparent); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); box-shadow: 0 2px 12px rgba(0,0,0,.14); color: var(--text); font: 600 13px var(--font); cursor: pointer; transition: background-color .2s, color .2s, transform .12s var(--ease); }
+.h3-vers button.on { background: var(--text); color: var(--card); } .h3-vers button:active { transform: scale(.97); } .h3-planacts .btn:disabled { opacity: .4; cursor: default; }
+.h3.walking .h3-vers, body.viewonly .h3-vers, .h3-stage:has(.h3-sunbox.on) .h3-vers { display: none; }
+@media (max-width: 860px) { .h3-vers { left: 0; right: 76px; padding: 6px 0 6px 12px; bottom: calc(126px + env(safe-area-inset-bottom)); } .h3-vers button { min-height: 44px; max-width: 170px; } }
