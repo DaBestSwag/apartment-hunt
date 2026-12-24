@@ -25,7 +25,7 @@ const near = V(), clear = (S, p, r) => { // moves p out of the legs of someone s
 };
 export function bend(S, i) { // shoulder, elbow, hand
   const { F } = S, a = via(F.shoulder[i], S), v = S.hand[i].clone().sub(a), give = F.toy ? clamp(v.length() / ((F.L1 + F.L2) * 0.98), 1, 1.6) : 1, L1 = F.L1 * give, L2 = F.L2 * give, // short arms stretch: they are soft
-    l = clamp(v.length(), 0.2 * (L1 + L2), (L1 + L2) * 0.998); v.normalize(); const pole = V(F.side[i] * 0.75, -1, -0.35).applyQuaternion(F.back ? S.turn.clone().multiply(Q(F.back)) : yaw(S)); pole.addScaledVector(v, -pole.dot(v)).normalize();
+    l = clamp(v.length(), 0.2 * (L1 + L2), (L1 + L2) * 0.998); v.normalize(); const pole = (S.elbow ? V(F.side[i] * 0.22, -0.25, -1) : V(F.side[i] * 0.75, -1, -0.35)).applyQuaternion(F.back ? S.turn.clone().multiply(Q(F.back)) : yaw(S)); pole.addScaledVector(v, -pole.dot(v)).normalize();
   const x = (l * l + L1 * L1 - L2 * L2) / (2 * l), e = a.clone().addScaledVector(v, x).addScaledVector(pole, Math.sqrt(Math.max(0, L1 * L1 - x * x))), end = a.clone().addScaledVector(v, l), [u, f] = S.arms[i]; if (F.lap?.length) { clear(S, e, F.thick * 0.8); const m = e.clone().add(end).multiplyScalar(0.5); e.add(clear(S, m.clone(), F.thick * 0.7).sub(m).multiplyScalar(2)); } u.position.copy(a); u.quaternion.setFromUnitVectors(UP, e.clone().sub(a).normalize()); f.position.copy(e); f.quaternion.setFromUnitVectors(UP, end.clone().sub(e).normalize()); u.scale.y = F.lap?.length ? e.distanceTo(a) / L1 : give; f.scale.y = F.lap?.length ? end.distanceTo(e) / L2 : give; return end;
 }
 export { via, clear };

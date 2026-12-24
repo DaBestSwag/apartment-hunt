@@ -206,8 +206,8 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
       return { h, lean: t < 0 ? 0.3 * Math.sin(PI * (1 + t / 0.75)) : t < 1.5 ? 0.14 : 0.02, look: t < 1.5 ? null : D.c || D.aim, fast: 16, after: () => { const m = hold(D, 'ball', () => mesh(own ? buildShape('sportsball', own.w, own.h, own.d, own.c).translate(0, -r, 0) : buildShape('sportsball', 9.45, 9.45, 9.45, '#d9742b').translate(0, -0.12, 0))); if (own) D.props.ball.k = 1; m.position.lerp(ball, D.set ? 1 : (D.set = 1)); m.rotation.x = D.t * 5; } };
     },
     dance(D, dt) {
-      const { F } = D, m = (D.move = danceAt(D.da, clock * 2.07)); D.mix = near(D.mix || 0, 1, 4, dt); dancePose(D, m, D.mix);
-      return { h: m.hands.map((v, i) => D.rig.localToWorld(via(F.shoulder[i], D).add(V(v[0] * F.side[i], v[1], v[2]).multiplyScalar(F.S)))), lean: 0, turn: Q(m.bend, m.twist, m.tip), fast: 20 };
+      const { F } = D, m = (D.move = danceAt(D.da, clock * 1.75 + (D.late ??= rnd(-0.12, 0.12)))); D.elbow = true; D.mix = near(D.mix || 0, 1, 4, dt); dancePose(D, m, D.mix);
+      return { h: m.hands.map((v, i) => D.rig.localToWorld(via(F.shoulder[i], D).add(V(v[0] * F.side[i], v[1], v[2]).multiplyScalar(F.L1 + F.L2)))), lean: 0, turn: Q(m.bend, m.twist, m.tip), fast: 20 };
     },
     ball: (D, dt) => ACTS.hoop(D, dt),
     pad(D, dt) {

@@ -154,8 +154,8 @@ body.h3dmode .histbar { right: auto; left: 28px; bottom: 76px; top: auto; }
 .h3-sw + .h3-turn, .h3-turn + .h3-sw { margin-top: 8px; }
 .h3-planhead { display: flex; align-items: center; gap: 8px; } .h3-planhead .h3-sh { flex: 1; min-width: 0; } .h3-planhead .btn { flex: none; min-height: 34px; } .h3-lab { display: block; margin-bottom: 6px; color: var(--muted); font-size: 13px; }
 .h3-pick .h3-planpic { width: 74px; height: 34px; display: grid; place-items: center; overflow: hidden; background: var(--fill); } .h3-planpic svg { width: 100%; height: 100%; display: block; } .h3-planpic rect { stroke: rgba(0,0,0,.25); stroke-width: .02; } .h3-planpic .rm { fill: #d9d3c7; stroke: none; }
-.h3-planacts { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .28s var(--ease), visibility 0s .28s; } .h3-planacts > div { display: flex; flex-wrap: wrap; gap: 6px; overflow: hidden; min-height: 0; } .h3-planacts .btn { flex: 1 1 auto; min-height: 36px; margin: 4px 0 8px; padding: 0 10px; } .h3-plan.open .h3-planacts { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .28s var(--ease), visibility 0s; } .h3-plan.open > .h3-pick { background: var(--fill); }
-@media (max-width: 860px) { .h3-planhead .btn, .h3-planacts .btn { min-height: 44px; } }
+.h3-plan { display: flex; align-items: center; gap: 4px; } .h3-plan > .h3-pick { flex: 1; min-width: 0; } .h3-plandots { display: none; flex: none; } @media (max-width: 860px), (hover: none) { .h3-plandots { display: grid; place-items: center; width: 44px; min-height: 44px; } }
+@media (max-width: 860px) { .h3-planhead .btn { min-height: 44px; } }
 
 /* Objects panel: an edge you can see is for dragging */
 .h3-edge { width: 16px; } .h3-edge::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); opacity: 0; transition: opacity .15s; } .h3-edge:hover::before, .h3.sizing .h3-edge::before { opacity: 1; }
@@ -213,10 +213,9 @@ body.h3dmode.h3walk .histbar, .h3.walking .h3-panel, .h3.walking .h3-fold-tab, .
 .h3-try.on { translate: -50% 0; opacity: 1; visibility: visible; transition: translate .32s var(--ease), opacity .24s, visibility 0s; }
 .h3-tryt { min-height: 82px; } .h3-tryt a, .h3-tryt b { display: block; font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--accent); } .h3-tryt b { color: inherit; } .h3-tryt p { margin: 3px 0 0; } .h3-tryt .ok { color: var(--yes-t); } .h3-tryt .no { color: var(--no-t); }
 .h3-tryb { display: flex; align-items: center; gap: 8px; } .h3-tryb [data-try="off"] { margin-left: auto; } .h3-tryn { min-width: 62px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
-.h3.trying .h3-rooms, .h3.trying .h3-peg, .h3.party .h3-sunbox { display: none; }
+.h3.trying .h3-rooms, .h3.trying .h3-peg { display: none; }
 @media (max-width: 860px) { .h3-try { width: calc(100% - 20px); bottom: calc(10px + env(safe-area-inset-bottom)); } .h3-tryt { min-height: 118px; } .h3-tryb { gap: 6px; } .h3-tryb .btn { min-height: 44px; padding-inline: 13px; white-space: nowrap; } .h3-tryn { min-width: 54px; } .h3-tryb .btn.icon { min-width: 44px; } }
 .h3-getin { margin: 4px 2px 0; font-size: 13px; color: var(--muted); } .h3-getin:empty, .h3-stored:empty { display: none; } .h3-getin[data-k="no"] { color: var(--no-t); } .h3-getin[data-k="near"] { color: var(--maybe-t); }
-.h3-tool[data-tool="party"][aria-pressed="true"] { background: #b14be0; color: #fff; }
 /* one-side handles, the angle box, and the space left while something moves */
 .h3-side::before { width: 20px; height: 7px; border-radius: 4px; rotate: var(--turn, 0rad); } .h3-spin b, .h3-lift b { pointer-events: none; }
 .h3-deg { display: block; flex: 1.15; min-width: 0; } .h3-deg input { width: 100%; } .h3-deg input:disabled { opacity: .45; cursor: default !important; }
@@ -225,7 +224,7 @@ body.h3dmode.h3walk .histbar, .h3.walking .h3-panel, .h3.walking .h3-fold-tab, .
 /* Versions of the room you are looking at, right above the rooms */
 .h3-vers { position: absolute; left: 124px; right: 64px; bottom: 62px; padding: 6px 0; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; pointer-events: none; } .h3-vers::-webkit-scrollbar { display: none; }
 .h3-vers button { pointer-events: auto; flex: none; max-width: 200px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: color-mix(in srgb, var(--card) 76%, transparent); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); box-shadow: 0 2px 12px rgba(0,0,0,.14); color: var(--text); font: 600 13px var(--font); cursor: pointer; transition: background-color .2s, color .2s, transform .12s var(--ease); }
-.h3-vers button.on { background: var(--text); color: var(--card); } .h3-vers button:active { transform: scale(.97); } .h3-planacts .btn:disabled { opacity: .4; cursor: default; }
+.h3-vers button.on { background: var(--text); color: var(--card); } .h3-vers button:active { transform: scale(.97); }
 .h3.walking .h3-vers, body.viewonly .h3-vers, .h3-stage:has(.h3-sunbox.on) .h3-vers { display: none; }
 @media (max-width: 860px) { .h3-vers { left: 0; right: 76px; padding: 6px 0 6px 12px; bottom: calc(126px + env(safe-area-inset-bottom)); } .h3-vers button { min-height: 44px; max-width: 170px; } }
 
