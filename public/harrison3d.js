@@ -272,7 +272,7 @@ export function mount(root, api) {
     }
   }
   function placeBolts() {
-    const walk = pref.mode === 'walk', p = cam.position, k = (2 * Math.tan((cam.fov * Math.PI) / 360) * 26) / (lastH || 800), near = walk || p.distanceTo(ctl.target) < home() * 1.6; // from far out, over the neighborhood, they would only pile up
+    const walk = pref.mode === 'walk', p = cam.position, k = (2 * Math.tan((cam.fov * Math.PI) / 360) * (phone ? 16 : 26)) / (lastH || 800), near = walk || p.distanceTo(ctl.target) < home() * 1.6; // from far out, over the neighborhood, they would only pile up
     for (const s of bolts.children) if (s.isSprite) {
       const { o, plate } = s.userData, [x0, z0, x1, z1] = ROOMS.find((r) => r.id === o.r).r, e = 0.25;
       s.scale.set(k, k, 1); s.visible = walk ? p.x > x0 - e && p.x < x1 + e && p.z > z0 - e && p.z < z1 + e : near; // walking: only the room you are in, not through its walls
