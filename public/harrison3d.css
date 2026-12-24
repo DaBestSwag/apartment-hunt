@@ -256,3 +256,7 @@ body.h3dmode.h3walk .histbar, .h3.walking .h3-panel, .h3.walking .h3-fold-tab, .
 @media (max-width: 860px) { .h3-sunbox { right: auto; width: calc(100% - 24px); } .h3-sunbox.min { width: 224px; bottom: calc(186px + env(safe-area-inset-bottom)); } .h3:not(.walking) .h3-stage:has(.h3-sunbox.on.min) .h3-vers { left: 0; } .h3-stage:has(.h3-sunbox.on.min) .h3-peg { display: grid; } }
 .h3-sw[hidden] { display: none; }
 .h3-dance[hidden] { display: none; } .h3-dance .h3-fits { padding: 10px 2px 2px; }
+/* Drag the line above the holding zone to make it taller or shorter */
+section.h3-hold { position: relative; } .h3-holdedge { position: absolute; z-index: 2; left: 0; right: 0; top: -8px; height: 16px; cursor: ns-resize; touch-action: none; outline: none; } .h3-holdedge::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 3px; background: var(--accent); opacity: 0; transition: opacity .15s; } .h3-holdedge::after { content: ""; position: absolute; left: 50%; top: 6px; width: 56px; height: 5px; margin-left: -28px; border-radius: 3px; background: var(--muted); opacity: .6; transition: opacity .15s; }
+.h3-holdedge:hover::before, .h3-holdedge:focus-visible::before, .h3-hold.sizing .h3-holdedge::before, .h3-holdedge:hover::after, .h3-hold.sizing .h3-holdedge::after { opacity: 1; } .h3-hold.shut .h3-holdedge, .h3-hold.none .h3-holdedge { display: none; }
+@media (max-width: 860px) { .h3-holdedge { display: none; } }
