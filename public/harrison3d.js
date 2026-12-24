@@ -88,7 +88,7 @@ export function mount(root, api) {
   const maxDpr = Math.min(devicePixelRatio || 1, phone ? 2 : 2), Q = { level: 1, tries: 0, slow: 0, n: 0, last: 0, now: 0, floor: phone ? 0.75 : 1 };
   renderer.setPixelRatio(maxDpr);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.05, 260);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.05, 420);
   cam.rotation.order = 'YXZ';
   const hemi = new THREE.HemisphereLight('#ffffff', '#d6cbbd', 2.2), sun = new THREE.DirectionalLight('#fff3df', 2.0);
   sun.position.set(-9, 17, -5); sun.target.position.set(0.5, 0, 0); sun.castShadow = true;
