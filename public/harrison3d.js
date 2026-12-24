@@ -29,6 +29,11 @@ const ROOMS = [ // inner size x0,z0,x1,z1; at/look = where Walk puts you
   { id: 'hall', n: 'Hallway', r: [-0.5, -1.79, 0.72, 12.95], at: [0.2, -1.2], look: [0.2, 6], est: 1 }, // the building's, outside the front door: neither the scan nor the video shows it, so its size is a guess
   { id: 'yard', n: 'Backyard', r: [-3.84, -12.95, 3.61, -3.98], at: [2.4, -6.6], look: [0.4, -12.5] },
 ];
+/* The outlets the walkthrough video shows: middle of the plate, and the way it faces. All read off the video against the doors, windows and fixtures around them, so give or take 4 inches. */
+const OUTLETS = [
+  { n: 'Kitchen, behind the spices', r: 'living', x: 3.7, y: 1.18, z: 5.71, f: -Math.PI / 2 }, { n: 'Kitchen, by the sink', r: 'living', x: 3.7, y: 1.18, z: 6.16, f: -Math.PI / 2 },
+  { n: 'Bathroom, over the sink', r: 'bath', x: 3.7, y: 1.12, z: 8.42, f: -Math.PI / 2 }, { n: 'Freddy’s Room, between the windows', r: 'front', x: 2.2, y: 0.77, z: 12.94, f: Math.PI }, { n: 'Evan’s Room, by the living room door', r: 'back', x: 1.14, y: 0.38, z: -0.24, f: Math.PI },
+];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (v, n = 1000) => Math.round(v * n) / n;
 const ft = (inch) => { const t = Math.round(inch), f = Math.floor(t / 12); return `${f ? f + '′' : ''}${t - f * 12}″`; };
@@ -252,6 +257,28 @@ export function mount(root, api) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(2.3, 0.374, 1); s.position.set((r.r[0] + r.r[2]) / 2, r.id === 'yard' ? 0.2 : 2.5, r.id === 'yard' ? -8.6 : (r.r[1] + r.r[3]) / 2); s.renderOrder = 9; labels.add(s);
   }
 
+  /* Outlets: a plate with a yellow edge on the wall, and a yellow lightning bolt over it that stays the same size on screen and shows through furniture. */
+  const bolts = new THREE.Group(); scene.add(bolts);
+  {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    g.fillStyle = '#ffd60a'; g.strokeStyle = '#1c1c1e'; g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#1c1c1e'; g.beginPath(); [[73, 18], [35, 71], [60, 71], [53, 110], [93, 54], [67, 54]].forEach((q) => g.lineTo(...q)); g.fill();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const badge = new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, sizeAttenuation: false, toneMapped: false }), yellow = new THREE.MeshBasicMaterial({ color: '#ffd60a', toneMapped: false }), B = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+    const edge = B(0.112, 0.156, 0.004, 0, 0, 0.002), face = mergeGeometries([B(0.07, 0.114, 0.008, 0, 0, 0.004), B(0.034, 0.03, 0.004, 0, 0.022, 0.009), B(0.034, 0.03, 0.004, 0, -0.022, 0.009)]), holes = mergeGeometries([0.024, -0.02].flatMap((y) => [B(0.003, 0.01, 0.002, -0.007, y, 0.011), B(0.003, 0.01, 0.002, 0.007, y, 0.011), B(0.005, 0.005, 0.002, 0, y - 0.011, 0.011)]));
+    for (const o of OUTLETS) {
+      const plate = new THREE.Group(), s = new THREE.Sprite(badge); plate.add(new THREE.Mesh(edge, yellow), new THREE.Mesh(face, mats.trim), new THREE.Mesh(holes, mats.dark)); plate.position.set(o.x, o.y, o.z); plate.rotation.y = o.f;
+      s.center.set(0.5, -0.12); s.position.set(o.x + Math.sin(o.f) * 0.02, o.y + 0.078, o.z + Math.cos(o.f) * 0.02); s.renderOrder = 8; for (const q of [s, ...plate.children]) q.raycast = () => {}; s.userData = { o, plate }; bolts.add(s, plate);
+    }
+  }
+  function placeBolts() {
+    const walk = pref.mode === 'walk', p = cam.position, k = (2 * Math.tan((cam.fov * Math.PI) / 360) * 26) / (lastH || 800), near = walk || p.distanceTo(ctl.target) < home() * 1.6; // from far out, over the neighborhood, they would only pile up
+    for (const s of bolts.children) if (s.isSprite) {
+      const { o, plate } = s.userData, [x0, z0, x1, z1] = ROOMS.find((r) => r.id === o.r).r, e = 0.25;
+      s.scale.set(k, k, 1); s.visible = walk ? p.x > x0 - e && p.x < x1 + e && p.z > z0 - e && p.z < z1 + e : near; // walking: only the room you are in, not through its walls
+      plate.visible = high ? cut > 0.95 : o.y + 0.08 < LOW; // the overview cuts the walls lower than some of them
+    }
+  }
+
   /* ---------- Objects ---------- */
   const itemMat = new THREE.MeshLambertMaterial({ vertexColors: true }), things = new Map(), objects = new THREE.Group(), geoCache = new Map(), models = new Map();
   scene.add(objects);
@@ -353,7 +380,7 @@ export function mount(root, api) {
     mPlane.setFromNormalAndCoplanarPoint(mN, mP).applyMatrix4(eye2.matrixWorldInverse); const e = eye2.projectionMatrix.elements; mClip.set(mPlane.normal.x, mPlane.normal.y, mPlane.normal.z, mPlane.constant);
     mQ.set((Math.sign(mClip.x) + e[8]) / e[0], (Math.sign(mClip.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); mClip.multiplyScalar(2 / mClip.dot(mQ)); e[2] = mClip.x; e[6] = mClip.y; e[10] = mClip.z + 1; e[14] = mClip.w; eye2.projectionMatrixInverse.copy(eye2.projectionMatrix).invert();
     g.shot ||= new THREE.WebGLRenderTarget(MSIZE, MSIZE, { type: THREE.HalfFloatType, samples: phone ? 0 : 4 });
-    const off = []; for (const t of things.values()) if (t.glass?.visible) { t.glass.visible = false; off.push(t.glass); } for (const q of [labels, box, ...boxes]) if (q.visible) { q.visible = false; off.push(q); } // another mirror in this one shows plain glass; room names and outlines stay out
+    const off = []; for (const t of things.values()) if (t.glass?.visible) { t.glass.visible = false; off.push(t.glass); } for (const q of [labels, bolts, box, ...boxes]) if (q.visible) { q.visible = false; off.push(q); } // another mirror in this one shows plain glass; room names and outlines stay out
     const was = renderer.getRenderTarget(); renderer.setRenderTarget(g.shot); renderer.clear(); renderer.render(scene, eye2); renderer.setRenderTarget(was); for (const q of off) q.visible = true;
     g.material.uniforms.map.value = g.shot.texture; g.material.visible = true; return left > 1;
   }
@@ -1088,7 +1115,7 @@ export function mount(root, api) {
   const va = V(0, 0, 0), vb = V(0, 0, 0), px = (v) => [((v.x + 1) / 2) * lastW, ((1 - v.y) / 2) * lastH];
   let homeKey = '', homeD = 1; const home = () => { const key = pref.mode + lastW + 'x' + lastH; if (key !== homeKey) { const o = overview(pref.mode, null); homeKey = key; homeD = o.p.distanceTo(o.t); } return homeD; };
   function fadeNames() { // room names are for finding your way from afar; zoomed in they would cover the furniture
-    if (!labels.visible) return; home();
+    placeBolts(); if (!labels.visible) return; home();
     const a = clamp((cam.position.distanceTo(ctl.target) / homeD - 0.6) / 0.18, 0, 1); for (const l of labels.children) { l.material.opacity = a; l.visible = a > 0.01; }
   }
   function drawMarks() {
@@ -1996,6 +2023,6 @@ export function mount(root, api) {
     hide() { show?.awake(false); flush(); keepView(); active = false; keys.clear(); cancelAnimationFrame(raf); raf = 0; },
     flush,
     refresh() { endSpin(); if (drag || carry || grip || scrub) return; const from = poses(); items = readItems(); if (sel && !items[sel]) { sel = null; held(); showList(); } sync(); glide(from); verBar(); if (group.size) outline(); if (panel.dataset.view === 'edit') { fields(); const n = body.querySelector('.h3-name'); if (n && n !== document.activeElement) n.value = items[sel].n; } else if (panel.dataset.view === 'list') results(false); }, // undo, redo
-    debug: { kept: () => kept, px: (p) => { cam.updateMatrixWorld(); const r = canvas.getBoundingClientRect(), q = new THREE.Vector3(...p).project(cam); return [r.left + ((q.x + 1) / 2) * r.width, r.top + ((1 - q.y) / 2) * r.height]; }, seen: (id) => !!things.get(id)?.on, trial: () => trial && { ...trial, n: trial.list.length }, burns: () => burns?.now() ?? [], eye: (p, t) => { tweens.delete('cam'); cam.position.set(...p); ctl.target.set(...t); ctl.update(); invalidate(); }, smokers: () => smokers?.now() ?? [], show: () => show?.now() ?? [], doers: () => doers?.now() ?? [], shift: (id) => doers?.shift(id), stages: () => doers?.stages() ?? [], frames: () => stats.frames, hostOf: (id) => hostOf(items[id])?.n, sun: () => light, shine: (day, min) => { pref.sun.day = day; pref.sun.min = min; shine(); sunHours(); }, lookInto, fits: (id) => fits(items[id]), into: () => into, sides, ridersOf: (id) => [...ridersOf([id]).keys()], tight: () => tight.map((t) => [t.s.n, items[t.id]?.n, t.deg].join(' | ')), facing: (id) => facing(items[id]), groups, swing, rules: () => rules.map((m) => [m.a.toArray(), m.b.toArray(), ftHalf(m.a.distanceTo(m.b))]), project(x, y, z) { const p = V(x, y, z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; }, clash, select, stats, Q, cam, renderer, items: () => items, pose(x, y, z, yaw, pitch, fov) { tweens.delete('cam'); goal = null; cam.position.set(x, y, z); look.yaw = yaw; look.pitch = pitch; cam.fov = fov; cam.updateProjectionMatrix(); cam.rotation.set(pitch, yaw, 0); invalidate(); }, screen(id) { const o = items[id], p = new THREE.Vector3(o.x, baseOf(o) + (o.y + o.h * 0.6) * INCH, o.z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; } },
+    debug: { outlets: () => bolts.children.filter((s) => s.isSprite).map((s) => ({ ...s.userData.o, on: s.visible, plate: s.userData.plate.visible })), kept: () => kept, px: (p) => { cam.updateMatrixWorld(); const r = canvas.getBoundingClientRect(), q = new THREE.Vector3(...p).project(cam); return [r.left + ((q.x + 1) / 2) * r.width, r.top + ((1 - q.y) / 2) * r.height]; }, seen: (id) => !!things.get(id)?.on, trial: () => trial && { ...trial, n: trial.list.length }, burns: () => burns?.now() ?? [], eye: (p, t) => { tweens.delete('cam'); cam.position.set(...p); ctl.target.set(...t); ctl.update(); invalidate(); }, smokers: () => smokers?.now() ?? [], show: () => show?.now() ?? [], doers: () => doers?.now() ?? [], shift: (id) => doers?.shift(id), stages: () => doers?.stages() ?? [], frames: () => stats.frames, hostOf: (id) => hostOf(items[id])?.n, sun: () => light, shine: (day, min) => { pref.sun.day = day; pref.sun.min = min; shine(); sunHours(); }, lookInto, fits: (id) => fits(items[id]), into: () => into, sides, ridersOf: (id) => [...ridersOf([id]).keys()], tight: () => tight.map((t) => [t.s.n, items[t.id]?.n, t.deg].join(' | ')), facing: (id) => facing(items[id]), groups, swing, rules: () => rules.map((m) => [m.a.toArray(), m.b.toArray(), ftHalf(m.a.distanceTo(m.b))]), project(x, y, z) { const p = V(x, y, z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; }, clash, select, stats, Q, cam, renderer, items: () => items, pose(x, y, z, yaw, pitch, fov) { tweens.delete('cam'); goal = null; cam.position.set(x, y, z); look.yaw = yaw; look.pitch = pitch; cam.fov = fov; cam.updateProjectionMatrix(); cam.rotation.set(pitch, yaw, 0); invalidate(); }, screen(id) { const o = items[id], p = new THREE.Vector3(o.x, baseOf(o) + (o.y + o.h * 0.6) * INCH, o.z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; } },
   };
 }
