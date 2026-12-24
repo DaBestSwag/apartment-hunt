@@ -30,7 +30,7 @@ const ROOMS = [ // inner size x0,z0,x1,z1; at/look = where Walk puts you
 ];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (v, n = 1000) => Math.round(v * n) / n;
-const ft = (inch) => { const t = Math.round(inch), f = Math.floor(t / 12); return `${f}′${t - f * 12}″`; };
+const ft = (inch) => { const t = Math.round(inch), f = Math.floor(t / 12); return `${f ? f + '′' : ''}${t - f * 12}″`; };
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
 const I = (d, s = 18) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const PIN = I('<path d="M12 17v5"/><path d="M8 3h8l-1 7 3 4H6l3-4z"/>', 16);
@@ -65,7 +65,7 @@ export function mount(root, api) {
   root.innerHTML = `<div class="h3">
     <div class="h3-stage"><canvas aria-label="3D model of 14 Harrison. Drag to look around, tap an object to edit it." tabindex="0"></canvas>
       <svg class="h3-marks" aria-hidden="true"></svg><div class="h3-lasso" hidden></div>
-      <div class="h3-grips">${[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => `<i class="h3-grip" data-x="${x}" data-z="${z}" title="Drag to resize · Shift keeps the proportions"></i>`).join('')}<i class="h3-grip h3-tallgrip" title="Drag to make it taller or shorter"></i><i class="h3-grip h3-lift" title="Drag up or down to raise or lower it · Shift stops it catching on what is under it"><b></b>${I('<path d="M12 4v16"/><path d="m7 9 5-5 5 5"/><path d="m7 15 5 5 5-5"/>', 15)}</i><i class="h3-grip h3-spin" title="Drag to turn · Shift for any angle"><b></b>${I('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>', 15)}</i></div>
+      <div class="h3-grips">${[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => `<i class="h3-grip" data-x="${x}" data-z="${z}" title="Drag to resize · Shift keeps the proportions"></i>`).join('')}<i class="h3-grip h3-tallgrip" title="Drag to make it taller or shorter"></i><i class="h3-grip h3-lift" title="Drag up or down to raise or lower it · Shift stops it catching on what is under it"><b></b>${I('<path d="M12 4v16"/><path d="m7 9 5-5 5 5"/><path d="m7 15 5 5 5-5"/>', 15)}</i><i class="h3-grip h3-spin" title="Drag to turn · Shift for any angle"><b></b>${I('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>', 15)}</i>${[[-1, 0], [1, 0], [0, -1], [0, 1]].map(([x, z]) => `<i class="h3-grip h3-side" data-x="${x}" data-z="${z}" title="Drag to change only the ${x ? 'width' : 'depth'}"></i>`).join('')}</div>
       <div class="h3-top">
         <nav class="seg h3-modes" role="tablist" aria-label="3D view" style="--n:3"><span class="ind"></span><button type="button" role="tab" data-m="over">Overview</button><button type="button" role="tab" data-m="top">Top</button><button type="button" role="tab" data-m="walk">Walk</button></nav>
         <div class="h3-sws"><button type="button" class="h3-sw h3-tall" role="switch" aria-checked="${!!pref.tall}" aria-label="Full walls" title="Show the walls at their real height">${I('<path d="M4 21V3h16v18"/><path d="M4 21h16"/><path d="M12 17V7"/><path d="m9 10 3-3 3 3"/><path d="m9 14 3 3 3-3"/>')}<span>Full walls</span><i></i></button><button type="button" class="h3-sw h3-tall h3-around" role="switch" aria-checked="${!!pref.around}" aria-label="Surround" title="Show the street, the parking lot, the empty lot and the buildings around">${I('<path d="M3 21h18"/><path d="M5 21V8l5-3v16"/><path d="M10 21V11h5v10"/><path d="M15 21V4h4v17"/>')}<span>Surround</span><i></i></button><button type="button" class="h3-sw h3-full" role="switch" aria-checked="false" aria-label="Furnished" title="Show or hide all the furniture">${I('<path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3"/><path d="M3 11.5a2 2 0 0 1 4 0V14h10v-2.5a2 2 0 0 1 4 0V18H3z"/><path d="M6 18v2"/><path d="M18 18v2"/>')}<span>Furnished</span><i></i></button></div>
@@ -795,11 +795,11 @@ export function mount(root, api) {
   const boxes = []; // one outline per grouped object
   function outline() {
     checkDoors(); swingDoors();
-    [...group].forEach((id, i) => { const o = items[id], b = (boxes[i] ||= scene.add(new THREE.LineSegments(box.geometry, box.material.clone())) && scene.children.at(-1)); b.renderOrder = 10; b.visible = true; b.position.set(o.x, baseOf(o) + o.y * INCH, o.z); b.rotation.y = (o.r * Math.PI) / 180; b.scale.set(o.w * INCH + 0.02, o.h * INCH + 0.02, o.d * INCH + 0.02); b.material.color.set('#0a84ff'); }); boxes.slice(group.size).forEach((b) => { b.visible = false; });
+    [...group].forEach((id, i) => { const o = items[id], b = (boxes[i] ||= scene.add(new THREE.LineSegments(box.geometry, box.material.clone())) && scene.children.at(-1)); b.renderOrder = 10; b.visible = true; frameBox(b, glides.get(id) || o, 0.02); b.material.color.set('#0a84ff'); }); boxes.slice(group.size).forEach((b) => { b.visible = false; });
     const all = group.size > 1 && (grip?.whole || bigBox()); if (all) { box.visible = true; box.material.opacity = 0.45; box.position.set(all.x, baseOf(all) + all.y * INCH, all.z); box.rotation.y = (all.r * Math.PI) / 180; box.scale.set(all.w * INCH + 0.05, all.h * INCH + 0.05, all.d * INCH + 0.05); box.material.color.set('#0a84ff'); invalidate(); return; }
     box.material.opacity = 1; const o = sel && items[sel]; box.visible = !!o && !burns?.on(sel); if (!o) { invalidate(); return; }
     const hit = clash(sel), door = hit ? '' : doorNote(sel);
-    box.position.set(o.x, baseOf(o) + yOf(o) * INCH, o.z); box.rotation.y = (o.r * Math.PI) / 180; box.scale.set(o.w * INCH + 0.02, hOf(o) * INCH + 0.02, o.d * INCH + 0.02); box.material.color.set(hit || door ? '#ff9f0a' : '#0a84ff');
+    frameBox(box, glides.get(sel) || o, 0.02); box.material.color.set(hit || door ? '#ff9f0a' : '#0a84ff');
     const s = body.querySelector('.h3-fit'); if (s) { s.textContent = hit ? `Overlaps ${hit}` : door || (o.dr ? `Hanging on ${theDoor(swing[Math.abs(o.dr) - 1])}` : 'Fits here'); s.classList.toggle('bad', !!(hit || door)); extras(); }
     invalidate();
   }
@@ -814,7 +814,23 @@ export function mount(root, api) {
   function onDoor(o, { x = o.x, z = o.z, r, ...rest }) { // nudging slides it along the door, turning puts it on the other side
     const s = swing[Math.abs(o.dr) - 1], a = s.o.rotation.y, half = (o.w * INCH) / 2, by = ((x - o.x) * Math.cos(a) - (z - o.z) * Math.sin(a)) * s.side; if (by) rest.du = clamp(o.du + by, Math.min(half, s.w / 2), Math.max(s.w - half, s.w / 2)); if (r != null && r !== o.r) rest.dr = -o.dr; return rest;
   }
-  function change(id, patch, now) { if (LOCKED.has(id) && ['x', 'y', 'z', 'r', 'w', 'd', 'h'].some((k) => k in patch)) return; const o = items[id], was = { ...o }; if (o.dr) patch = onDoor(o, patch); if (o.di) patch = inDrawer(o, patch); const l = ['x', 'y', 'z', 'r', 'h'].some((k) => k in patch) ? goWith([id, ...group]) : new Map(); const m = matesOf(id); const solid = ['x', 'y', 'z', 'r', 'w', 'd', 'h', 's'].some((k) => k in patch) || ('f' in patch && ['sectional', 'patiosectional', 'ldesk'].includes(o.s)), ok = !solid || o.m ? true : fits(o); Object.assign(o, patch); if (PERSON(o) && ('x' in patch || 'z' in patch)) { const on0 = hostOf(was); if (!on0 || !near(on0, o.x, o.z, 0.02)) { const q = (!o.f || on0) && perch(o, o.x, o.z); if (q) takeSeat(o, q); else if (on0) rise(o); } } if (solid && !stayIn(o) && ok) { Object.assign(o, was); api.toast(`No room for that: ${o.n} would go through a wall`); if (sel === id) fields(); return; } mirror(id, m); keepMates(m); follow(was, o, l); relevel(was, o, l); l.forEach((_, k) => later(k)); sync(); if (now) { later(id); flush(); } else later(id); }
+  /* Anything changed from a button, a key, a typed number or Undo slides to its new place: `items` has the final values at once, only the picture eases over. */
+  const glides = new Map(), poses = () => new Map(Object.entries(items).map(([k, o]) => [k, [{ ...o }, { ...(glides.get(k) || o) }]]));
+  function frameBox(b, o, pad) { b.position.set(o.x, baseOf(o) + yOf(o) * INCH, o.z); b.rotation.y = (o.r * Math.PI) / 180; b.scale.set(o.w * INCH + pad, hOf(o) * INCH + pad, o.d * INCH + pad); }
+  function glide(from, ms = 260) {
+    for (const [id, [was, a]] of from) {
+      const n = items[id], t0 = things.get(id); if (!n || !t0 || id === 'try' || n.dr || was.dr || n.di || was.di || !t0.obj.visible) continue; const sized = ['w', 'd', 'h'].some((k) => Math.abs(n[k] - was[k]) > 0.05);
+      if (!sized && Math.hypot(n.x - was.x, n.z - was.z) < 0.006 && Math.abs(n.y - was.y) < 0.05 && Math.round(n.r) === Math.round(was.r)) continue;
+      const by = ((n.r - a.r + 540) % 360) - 180, size = sized || a.w !== was.w || a.d !== was.d || a.h !== was.h; tweens.delete('face' + id);
+      tween('glide' + id, ms, (k) => {
+        const o = items[id], t = things.get(id); if (!o || !t) return; const p = { ...o, r: o.r - by * (1 - k) }; for (const v of ['x', 'y', 'z', 'w', 'd', 'h']) p[v] = a[v] + (o[v] - a[v]) * k; glides.set(id, p);
+        t.obj.position.set(p.x, baseOf(o) + p.y * INCH, p.z); t.obj.rotation.y = (p.r * Math.PI) / 180; if (size) t.obj.scale.set(p.w / o.w, p.h / o.h, p.d / o.d);
+        if (id === sel) frameBox(box, p, 0.02); else if (group.has(id)) frameBox(boxes[[...group].indexOf(id)], p, 0.02); if (!phone) renderer.shadowMap.needsUpdate = true;
+      }, () => { glides.delete(id); if (size) things.get(id)?.obj.scale.setScalar(1); if (items[id]) place(id); if (id === sel) frameBox(box, items[id], 0.02); redrawShadow(); });
+    }
+  }
+  function endGlides() { for (const id of [...glides.keys()]) { const t = tweens.get('glide' + id); tweens.delete('glide' + id); t?.fn(1); t?.done(); } } // grabbed on the way: it is where it was going
+  function change(id, patch, now) { if (LOCKED.has(id) && ['x', 'y', 'z', 'r', 'w', 'd', 'h'].some((k) => k in patch)) return; const o = items[id], was = { ...o }, from = poses(); if (o.dr) patch = onDoor(o, patch); if (o.di) patch = inDrawer(o, patch); const l = ['x', 'y', 'z', 'r', 'h'].some((k) => k in patch) ? goWith([id, ...group]) : new Map(); const m = matesOf(id); const solid = ['x', 'y', 'z', 'r', 'w', 'd', 'h', 's'].some((k) => k in patch) || ('f' in patch && ['sectional', 'patiosectional', 'ldesk'].includes(o.s)), ok = !solid || o.m ? true : fits(o); Object.assign(o, patch); if (PERSON(o) && ('x' in patch || 'z' in patch)) { const on0 = hostOf(was); if (!on0 || !near(on0, o.x, o.z, 0.02)) { const q = (!o.f || on0) && perch(o, o.x, o.z); if (q) takeSeat(o, q); else if (on0) rise(o); } } if (solid && !stayIn(o) && ok) { Object.assign(o, was); api.toast(`No room for that: ${o.n} would go through a wall`); if (sel === id) fields(); return; } mirror(id, m); keepMates(m); follow(was, o, l); relevel(was, o, l); l.forEach((_, k) => later(k)); sync(); glide(from); if (now) { later(id); flush(); } else later(id); }
   const newId = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   function setFull(v) { pref.full = v; savePref(); $('.h3-full').setAttribute('aria-checked', v); sync(); if (panel.dataset.view === 'list') marks(); }
   const showAll = () => { if (!pref.full) setFull(true); }; // adding or dragging in something new: don't let it vanish
@@ -1023,7 +1039,7 @@ export function mount(root, api) {
 
   /* ---------- Sizes and ruler: lines drawn over the picture, so they stay thin and sharp at any zoom ---------- */
   const DOORS = [['z', 1.0, 0.02, 0.88], ['x', BACK, 2.45, 3.19], ['x', -0.19, 1.28, 2.03], ['x', 7.56, 1.15, 1.98, 'opening '], ['z', 2.1, 8.0, 8.7], ['x', 9.57, 1.16, 1.93], ['z', 3.46, 9.78, 10.98, 'closet '], ['z', 0.9, -3.55, -2.05, 'closet ~']];
-  const ftHalf = (m) => { const t = Math.round((m / INCH) * 2) / 2, f = Math.floor(t / 12), i = t - f * 12, n = Math.floor(i); return `${f}′ ${n}${i === n ? '' : '½'}″`; };
+  const ftHalf = (m) => { const t = Math.round((m / INCH) * 2) / 2, f = Math.floor(t / 12), i = t - f * 12, n = Math.floor(i); return `${f ? f + '′ ' : ''}${n || i === n ? n : ''}${i === n ? '' : '½'}″`; };
   const V = (x, y, z) => new THREE.Vector3(x, y, z), marksEl = $('.h3-marks'), drawn = new Map();
   let ruler = false, rule = null, rules = [], ruleN = 0, dead = null;
   function sizeLines() { // [key, from, to, text, kind]
@@ -1035,10 +1051,23 @@ export function mount(root, api) {
       if (walk && q.id !== 'yard') { const z = q.look[1] < q.at[1] ? z0 + 0.06 : z1 - 0.06; line(q.id + 'y', V(x1 - 0.06, 0, z), V(x1 - 0.06, q.id === 'back' ? 2.73 : q.id === 'bath' ? 2.83 : TOP, z), about); }
       if (walk || one) DOORS.forEach(([dir, c, a, b, pre = 'door '], i) => { const x = dir === 'x' ? (a + b) / 2 : c, z = dir === 'x' ? c : (a + b) / 2; if (x > x0 - 0.25 && x < x1 + 0.25 && z > z0 - 0.25 && z < z1 + 0.25) line('door' + i, dir === 'x' ? V(a, 0.03, c) : V(c, 0.03, a), dir === 'x' ? V(b, 0.03, c) : V(c, 0.03, b), pre, 'door'); });
     }
-    const o = sel && !burns?.on(sel) && items[sel];
+    const o = sel && !burns?.on(sel) && (glides.get(sel) || items[sel]), size = (v) => `${rnd(v, 1)}″`;
     if (o) {
-      const [A, B, C] = [[-1, 1], [1, 1], [1, -1]].map(([i, j]) => { const a = (o.r * Math.PI) / 180, x = (i * o.w * INCH) / 2, z = (j * o.d * INCH) / 2; return V(o.x + x * Math.cos(a) + z * Math.sin(a), baseOf(o) + o.y * INCH, o.z - x * Math.sin(a) + z * Math.cos(a)); });
-      line('objw', A, B, '', 'obj'); line('objd', B, C, '', 'obj'); if (o.h > 1) line('objh', A, A.clone().setY(A.y + o.h * INCH), '', 'obj');
+      const [A, B, C] = [[-1, -1], [1, -1], [1, 1]].map(([i, j]) => { const a = (o.r * Math.PI) / 180, x = (i * o.w * INCH) / 2, z = (j * o.d * INCH) / 2; return V(o.x + x * Math.cos(a) + z * Math.sin(a), baseOf(o) + o.y * INCH, o.z - x * Math.sin(a) + z * Math.cos(a)); });
+      list.push(['objw', A, B, size(o.w), 'obj'], ['objd', B, C, size(o.d), 'obj']); if (o.h > 1) list.push(['objh', A, A.clone().setY(A.y + o.h * INCH), size(tallOf(o)), 'obj']);
+    }
+    return list;
+  }
+  /* While something moves: how much room is left on each side, up to the nearest wall or object at its height. */
+  let gapT = 0; const moving = () => (drag && pd.moved) || carry?.over || (grip?.on && (grip.sx || grip.sz)) || (scrub?.on && 'xzwd'.includes(scrub.k)) || performance.now() < gapT;
+  function gapLines() {
+    const id = carry?.id || drag?.id || sel, many = group.size > 1, o = many ? bigBox() : glides.get(id) || items[id]; if (!o || o.dr) return [];
+    const rect = (q) => { const l = corners(q, 0), x = l.map((p) => p[0]), z = l.map((p) => p[1]); return { x0: Math.min(...x), x1: Math.max(...x), z0: Math.min(...z), z1: Math.max(...z), l }; }, me = rect(o), y0 = baseOf(o) + yOf(o) * INCH, y1 = y0 + hOf(o) * INCH, square = o.r % 90 === 0, all = [...solids], list = [];
+    for (const [k, p] of Object.entries(items)) { if (k === id || group.has(k) || !shown(p) || p.dr || p.s === 'lights' || p.h <= 2 || Math.abs(p.x - o.x) > 9 || Math.abs(p.z - o.z) > 9 || (!many && on(p, o))) continue; const y = baseOf(p) + yOf(p) * INCH; all.push({ ...rect(p), y0: y, y1: y + hOf(p) * INCH }); }
+    for (const [key, u, v, way] of [['gapl', 'x', 'z', -1], ['gapr', 'x', 'z', 1], ['gapb', 'z', 'x', -1], ['gapf', 'z', 'x', 1]]) {
+      const edge = me[u + (way > 0 ? 1 : 0)], i = u === 'x' ? 0 : 1, tip = me.l.find((p) => p[i] === edge), lo = square ? me[v + 0] + 0.02 : tip[1 - i] - 0.01, hi = square ? me[v + 1] - 0.02 : tip[1 - i] + 0.01; let best = 7, at = 0;
+      for (const s of all) { if (s.y1 < y0 + 0.03 || s.y0 > y1 - 0.03) continue; const g = way > 0 ? s[u + 0] - edge : edge - s[u + 1], a = Math.max(lo, s[v + 0]), b = Math.min(hi, s[v + 1]); if (b > a && g > -0.02 && g < best) { best = g; at = (a + b) / 2; } }
+      if (best > 0.012 && best < 7) { const p = (e) => (u === 'x' ? V(e, y0 + 0.02, at) : V(at, y0 + 0.02, e)); list.push([key, p(edge), p(edge + way * best), ftHalf(best), 'gap']); }
     }
     return list;
   }
@@ -1054,22 +1083,26 @@ export function mount(root, api) {
     const a = clamp((cam.position.distanceTo(ctl.target) / homeD - 0.6) / 0.18, 0, 1); for (const l of labels.children) { l.material.opacity = a; l.visible = a > 0.01; }
   }
   function drawMarks() {
-    const list = into ? [] : pref.dims ? sizeLines() : grip ? sizeLines().filter((l) => l[4] === 'obj') : []; for (const m of rule?.b ? [...rules, rule] : rules) list.push(['rule' + m.id, m.a, m.b, ftHalf(m.a.distanceTo(m.b)), 'rule']);
+    const list = into ? [] : pref.dims ? sizeLines() : grip ? sizeLines().filter((l) => l[4] === 'obj') : [], go = moving(), mid = sel && items[sel] && onScreen(items[sel].x, baseOf(items[sel]) + yOf(items[sel]) * INCH, items[sel].z); if (go) list.splice(0, list.length, ...list.filter((l) => l[4] === 'obj' && !drag), ...gapLines()); for (const m of rule?.b ? [...rules, rule] : rules) list.push(['rule' + m.id, m.a, m.b, ftHalf(m.a.distanceTo(m.b)), 'rule']);
     for (const t of tight) { const y = (t.s.o.position.z < BACK - 0.1 ? YARD : 0) + 0.04, [x, z] = leafAt(t.s, t.deg, t.s.w, 0); list.push(['tight' + t.s.n, V(t.s.o.position.x, y, t.s.o.position.z), V(x, y, z), `${t.s.n} hits ${items[t.id]?.n || ''}`, 'warn']); }
-    const seen = new Set(), near = -0.08;
+    const seen = new Set(), near = -0.08, taken = [];
     for (const [key, a, b, text, kind] of list) {
       va.copy(a).applyMatrix4(cam.matrixWorldInverse); vb.copy(b).applyMatrix4(cam.matrixWorldInverse);
       if (va.z > near && vb.z > near) continue;
       if (va.z > near) va.lerp(vb, (va.z - near) / (va.z - vb.z)); else if (vb.z > near) vb.lerp(va, (vb.z - near) / (vb.z - va.z));
       const [x0, y0] = px(va.applyMatrix4(cam.projectionMatrix)), [x1, y1] = px(vb.applyMatrix4(cam.projectionMatrix)), c = clip2(x0, y0, x1, y1, lastW, lastH);
-      if (!c || (kind !== 'rule' && kind !== 'warn' && Math.hypot(c[2] - c[0], c[3] - c[1]) < (kind === 'room' && !room && pref.mode !== 'walk' ? 64 : 24))) continue;
+      if (!c || (kind !== 'rule' && kind !== 'warn' && kind !== 'gap' && Math.hypot(c[2] - c[0], c[3] - c[1]) < (kind === 'room' && !room && pref.mode !== 'walk' ? 64 : 24))) continue;
       seen.add(key); let g = drawn.get(key);
-      if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'h3-m ' + kind); g.innerHTML = '<path class="o"/><path class="l"/><circle r="3.5"/><circle r="3.5"/><g><rect rx="10" height="22" y="-11"/><text y="4.5" text-anchor="middle"></text></g>'; marksEl.append(g); drawn.set(key, g); }
+      if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'h3-m ' + kind); g.innerHTML = '<path class="o"/><path class="l"/><circle r="3.5"/><circle r="3.5"/><g><rect rx="10" height="22" y="-11"/><text y="4.5" text-anchor="middle"></text></g>'; kind === 'gap' ? marksEl.prepend(g) : marksEl.append(g); drawn.set(key, g); }
       const [o, l, c0, c1, t] = g.children, path = `M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}`; o.setAttribute('d', path); l.setAttribute('d', path);
       c0.setAttribute('cx', x0); c0.setAttribute('cy', y0); c1.setAttribute('cx', x1); c1.setAttribute('cy', y1);
       if (t.lastChild.textContent !== text) { t.lastChild.textContent = text; const w = text.length * 7.4 + 14; t.firstChild.setAttribute('width', w); t.firstChild.setAttribute('x', -w / 2); }
       const live = rule && key === 'rule' + rule.id; // while dragging, the number sits above the pointer so a finger doesn't cover it
-      t.setAttribute('transform', `translate(${((c[0] + c[2]) / 2).toFixed(1)} ${clamp((c[1] + c[3]) / 2 - (live ? 28 : 0), 14, lastH - 14).toFixed(1)})`);
+      let tx = (c[0] + c[2]) / 2, ty = (c[1] + c[3]) / 2 - (live ? 28 : 0); const half = +t.firstChild.getAttribute('width') / 2;
+      if (kind === 'obj' && mid) { const dx = tx - mid[0], dy = ty - mid[1], l = Math.hypot(dx, dy) || 1, by = gripOut + 12 + (Math.abs(dx) / l) * half + (Math.abs(dy) / l) * 11; tx += (dx / l) * by; ty += (dy / l) * by; } // outside the box and its handles
+      else if (kind === 'gap' && Math.hypot(c[2] - c[0], c[3] - c[1]) < half * 2 + 8) { const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1; tx = x1 + (dx / l) * (half + 8); ty = y1 + (dy / l) * 18; } // too tight for its number: put it just past the end
+      if (kind === 'gap') for (let i = 0; i < 4 && taken.some((q) => Math.abs(q[0] - tx) < q[2] + half + 2 && Math.abs(q[1] - ty) < 24); i++) ty += 25; /* never on top of the size you are changing */ if (kind === 'obj' || kind === 'gap') taken.push([tx, ty, half]);
+      t.setAttribute('transform', `translate(${clamp(tx, half + 4, lastW - half - 4).toFixed(1)} ${clamp(ty, 14, lastH - 14).toFixed(1)})`);
     }
     for (const [k, g] of drawn) if (!seen.has(k)) { drawn.delete(k); g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: EASE }).onfinish = () => g.remove(); }
   }
@@ -1180,7 +1213,7 @@ export function mount(root, api) {
   addEventListener('keyup', (e) => { if (e.key === 'Shift') stage.classList.toggle('hand', !ruler && pref.hand); });
 
   /* ---------- Handles on the selected object: corners resize, the round one turns ---------- */
-  const lasso = $('.h3-lasso'), grips = $('.h3-grips'), gripEls = [...grips.children], [tallEl, liftEl, spinEl] = gripEls.slice(4), spun = (o, x, z) => { const a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return [o.x + x * c + z * s, o.z - x * s + z * c]; };
+  const lasso = $('.h3-lasso'), grips = $('.h3-grips'), gripEls = [...grips.children], [tallEl, liftEl, spinEl, ...sideEls] = gripEls.slice(4), spun = (o, x, z) => { const a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return [o.x + x * c + z * s, o.z - x * s + z * c]; };
   const onScreen = (x, y, z) => { va.set(x, y, z).applyMatrix4(cam.matrixWorldInverse); if (va.z > -0.08) return null; return px(va.applyMatrix4(cam.projectionMatrix)); };
   const gripY = (o) => { const y = baseOf(o) + yOf(o) * INCH; return clamp(y + hOf(o) * INCH, y, Math.max(y, cam.position.y - 0.3)); }; // on the top of the box, where the outline is easiest to see
   /* Several selected objects turn as one: a box around them all, with one turn handle. */
@@ -1191,27 +1224,33 @@ export function mount(root, api) {
   }
   const wholeSet = () => new Map([...group, ...goWith([...group]).keys()].filter((id) => items[id]).map((id) => [id, { ...items[id] }]));
   function turnSet(set, g, deg) { g.ox ??= g.x; g.oz ??= g.z; g.x = g.ox; g.z = g.oz; const ids = [...set.keys()].filter((id) => items[id]), a = (deg * Math.PI) / 180, c = Math.cos(a), n = Math.sin(a); for (const [id, q] of set) { const x = q.x - g.x, z = q.z - g.z; if (items[id]) { Object.assign(items[id], { x: g.x + x * c + z * n, z: g.z - x * n + z * c, r: (((q.r + deg) % 360) + 360) % 360 }); } } const x0 = items[ids[0]].x, z0 = items[ids[0]].z, bad = deg ? stayAll(ids) : 0; g.x += items[ids[0]].x - x0; g.z += items[ids[0]].z - z0; ids.forEach((id) => place(id)); return bad; }
+  let gripOut = 7;
   function drawGrips() {
-    const all = group.size > 1 && (grip?.whole || bigBox()); grips.classList.toggle('all', !!all); const o = all || (sel && stepped(items[sel], sel)), on = !!o && !trial && !burns?.on(sel) && !LOCKED.has(sel) && !ruler && !pref.hand && !drag && !carry; grips.classList.toggle('on', on); if (!on) return;
+    const all = group.size > 1 && (grip?.whole || bigBox()); grips.classList.toggle('all', !!all); const o = all || (sel && (glides.get(sel) || stepped(items[sel], sel))), on = !!o && !trial && !burns?.on(sel) && !LOCKED.has(sel) && !ruler && !pref.hand && !drag && !carry; grips.classList.toggle('on', on); if (!on) return;
     const y = grip ? grip.y : gripY(o), w = (o.w * INCH) / 2, d = (o.d * INCH) / 2, m = onScreen(o.x, y, o.z), at = gripEls.slice(0, 4).map((g) => { const [x, z] = spun(o, g.dataset.x * w, g.dataset.z * d); return onScreen(x, y, z); });
-    const big = m && at.every(Boolean) ? Math.max(...at.map((p) => Math.hypot(p[0] - m[0], p[1] - m[1]))) : 99, out = clamp(46 - big, 7, 30); // sit just outside the box, further out on a small object so its middle stays free to drag
+    const big = m && at.every(Boolean) ? Math.max(...at.map((p) => Math.hypot(p[0] - m[0], p[1] - m[1]))) : 99, out = (gripOut = clamp(46 - big, 7, 30)); // sit just outside the box, further out on a small object so its middle stays free to drag
     gripEls.slice(0, 4).forEach((g, i) => {
       const p = at[i]; g.classList.toggle('off', !p || !m || !!o.dr); if (!p || !m) return; const x = p[0] - m[0], z = p[1] - m[1], l = Math.hypot(x, z) || 1; g.style.transform = `translate(${(p[0] + (x / l) * out).toFixed(1)}px, ${(p[1] + (z / l) * out).toFixed(1)}px)`;
       if (!grip) g.style.cursor = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][((Math.round(Math.atan2(z, x) / (Math.PI / 4)) % 4) + 4) % 4];
     });
+    sideEls.forEach((g) => { // one side at a time, once that side is long enough to have room between its corners
+      const [i, j] = g.dataset.x === '1' ? [1, 2] : g.dataset.x === '-1' ? [0, 3] : g.dataset.z === '1' ? [2, 3] : [0, 1], a = at[i], b = at[j], len = a && b && m ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0, on = len > (phone ? 110 : 76) && !o.dr && !(PERSON(o) && g.dataset.z !== '0'); g.classList.toggle('off', !on); if (!on) return;
+      const [px, py] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n = [(b[1] - a[1]) / len, (a[0] - b[0]) / len], w = (px - m[0]) * n[0] + (py - m[1]) * n[1] < 0 ? -1 : 1, turn = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      g.style.transform = `translate(${(px + n[0] * w * out).toFixed(1)}px, ${(py + n[1] * w * out).toFixed(1)}px)`; g.style.setProperty('--turn', turn.toFixed(3) + 'rad'); if (!grip) g.style.cursor = ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][((Math.round(Math.atan2(n[1], n[0]) / (Math.PI / 4)) % 4) + 4) % 4];
+    });
     { // straight up from the top: a square for the height, an arrow to lift the whole thing. Looking straight down there is no up to drag along, so they go away.
-      const top = baseOf(o) + (yOf(o) + hOf(o)) * INCH, a = onScreen(o.x, top, o.z), b = onScreen(o.x, top + 0.3, o.z), ok = a && b && a[1] - b[1] > 14, y0 = ok ? Math.max(phone ? 152 : 66, Math.min(a[1], ...at.filter(Boolean).map((p) => p[1]))) : 0;
+      const top = baseOf(o) + (yOf(o) + hOf(o)) * INCH, a = onScreen(o.x, top, o.z), b = onScreen(o.x, top + 0.3, o.z), ok = a && b && a[1] - b[1] > 14, y0 = ok ? Math.max(phone ? 152 : 66 + 64 * clamp((310 - Math.min(a[0], lastW - a[0])) / 60, 0, 1) /* clear of the buttons in the top corners */, Math.min(a[1], ...at.filter(Boolean).map((p) => p[1]))) : 0;
       liftEl.classList.toggle('off', !ok); tallEl.classList.toggle('off', !ok || rolled(o)); if (ok) { tallEl.style.transform = `translate(${a[0].toFixed(1)}px, ${(y0 - 26).toFixed(1)}px)`; liftEl.style.transform = `translate(${a[0].toFixed(1)}px, ${(y0 - (phone ? 70 : 60)).toFixed(1)}px)`; }
     }
     const [ex, ez] = spun(o, 0, d), [fx, fz] = spun(o, 0, d + 0.3), e = onScreen(ex, y, ez), n = onScreen(fx, y, fz); spinEl.classList.toggle('off', !e || !n || !!o.dr); if (!e || !n) return;
-    const l = Math.hypot(n[0] - e[0], n[1] - e[1]), [ux, uy] = l > 0.5 ? [(n[0] - e[0]) / l, (n[1] - e[1]) / l] : [0, 1]; spinEl.style.transform = `translate(${(e[0] + ux * 42).toFixed(1)}px, ${(e[1] + uy * 42).toFixed(1)}px)`;
+    const l = Math.hypot(n[0] - e[0], n[1] - e[1]), [ux, uy] = l > 0.5 ? [(n[0] - e[0]) / l, (n[1] - e[1]) / l] : [0, 1]; const far = phone ? 58 : 46; spinEl.style.transform = `translate(${(e[0] + ux * far).toFixed(1)}px, ${(e[1] + uy * far).toFixed(1)}px)`;
   }
   const near45 = (a) => Math.round(a / 45) * 45, wrap = (a) => ((Math.round(a) % 360) + 360) % 360;
   let spinEnd = null; // the last bit of a turn, easing onto its angle
   function endSpin() { if (!spinEnd) return; const f = spinEnd; spinEnd = null; tweens.delete('spin'); f(); }
   grips.addEventListener('pointerdown', (e) => {
     const on = sel || [...group][0]; if (e.altKey && !e.button && !grip && items[on]) { e.preventDefault(); aim(e); onDown(e, { id: on, y: gripY(items[on]) }); return; } // Alt copies, even when a handle is under the pointer
-    if (group.size > 1) {
+    endGlides(); if (group.size > 1) {
       const el = e.target.closest('.h3-spin'), g = el && !grip && !e.button && bigBox(); if (!g) return; e.preventDefault(); e.stopPropagation(); endSpin(); aim(e); const y = gripY(g), p = onPlane(y); if (!p) return; tweens.delete('cam'); goal = null; group.forEach((id) => { tweens.delete('face' + id); place(id); });
       grip = { whole: g, r0: g.r, okR: g.r, bad: [...group].filter((id) => !fits(items[id])).length, set: wholeSet(), pid: e.pointerId, el, y, on: false, px: e.clientX, py: e.clientY, turn: g.r - (Math.atan2(p.x - g.x, p.z - g.z) * 180) / Math.PI }; el.setPointerCapture(e.pointerId); el.classList.add('go'); spinEl.firstElementChild.textContent = ''; invalidate(); return;
     }
@@ -1245,7 +1284,7 @@ export function mount(root, api) {
       o.r = e.shiftKey ? Math.round(raw) : n + Math.sign(off) * Math.max(0, (Math.abs(off) - 7) * (22.5 / 15.5)); spinEl.firstElementChild.textContent = wrap(e.shiftKey ? raw : n) + '°'; o.x = was.x; o.z = was.z; if (!stayIn(o) && grip.fit0) Object.assign(o, { x: grip.ok.x, z: grip.ok.z, r: grip.ok.r }); else grip.ok = { ...o }; place(grip.id); follow(was, o, grip.load);
     } else {
       const a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), x = p.x + grip.ox - grip.fx, z = p.z + grip.oz - grip.fz, half = (v) => clamp(Math.round((v / INCH) * 2) / 2, 1, 400);
-      let w = half((x * c - z * s) * grip.sx), d = half((x * s + z * c) * grip.sz); if (e.shiftKey) { const k = Math.max(w / was.w, d / was.d); w = half(was.w * k * INCH); d = half(was.d * k * INCH); }
+      let w = grip.sx ? half((x * c - z * s) * grip.sx) : was.w, d = grip.sz ? half((x * s + z * c) * grip.sz) : was.d; if (e.shiftKey) { const k = !grip.sx ? d / was.d : !grip.sz ? w / was.w : Math.max(w / was.w, d / was.d); w = half(was.w * k * INCH); d = half(was.d * k * INCH); }
       const size = (w, d) => { const lx = (grip.sx * w * INCH) / 2, lz = (grip.sz * d * INCH) / 2; Object.assign(o, { w, d, x: grip.fx + lx * c + lz * s, z: grip.fz - lx * s + lz * c }); return fits(o) || !grip.fit0; };
       if (size(w, d) || (!e.shiftKey && (size(w, grip.ok.d) || size(grip.ok.w, d)))) grip.ok = { ...o }; else size(grip.ok.w, grip.ok.d); w = o.w; d = o.d; place(grip.id); /* stops at the wall */ t.obj.scale.set(w / was.w, 1, d / was.d);
     }
@@ -1281,10 +1320,10 @@ export function mount(root, api) {
   ctl.addEventListener('start', () => { hub = findHub(); });
   let doorT = 0; // clicking a selected cupboard or oven works its doors; a double-click looks inside instead
   canvas.addEventListener('dblclick', (e) => {
-    if (ruler || pref.hand) return; clearTimeout(doorT); const h = hitItem(e); if (!h) return; const o = items[h.id], id = roomy(o) ? h.id : Object.keys(items).find((k) => roomy(items[k]) && shown(items[k]) && on(o, items[k])); if (id && id !== into) lookInto(id);
+    if (ruler || pref.hand) return; clearTimeout(doorT); const h = hitItem(e); if (!h) return; const o = items[h.id], id = roomy(o) ? h.id : Object.keys(items).find((k) => roomy(items[k]) && shown(items[k]) && on(o, items[k])); if (id && id !== into) lookInto(id); else if (!id) zoomTo(o);
   });
   function onDown(e, held) {
-    endSpin();
+    endSpin(); endGlides();
     if (ruler && !(e.pointerType === 'mouse' && e.button)) {
       if (pd.id !== null) { dead = pd.id; pd.id = null; rule = null; } // a second finger: stop measuring and turn the view instead
       else { const p = pick(e); if (p) { tweens.delete('cam'); goal = null; Object.assign(pd, { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }); rule = { id: ++ruleN, a: stick(p), b: null }; e.stopImmediatePropagation(); canvas.setPointerCapture(e.pointerId); return; } }
@@ -1301,6 +1340,15 @@ export function mount(root, api) {
     if (drag.all) for (const [id, at] of drag.all) { Object.assign(items[id], at); place(id); }
     else { Object.assign(items[drag.id], drag.from); mirror(drag.id, drag.mates); drag.load.forEach((q, k) => { items[k] = { ...q }; place(k); }); sync(); place(drag.id); }
   };
+  function dropDrag() { // let go of it without keeping the move
+    const d = drag, from = poses(); tweens.delete('face' + d.id);
+    if (d.twin) { const ids = d.all ? [...d.all.keys()] : [d.id]; drag = null; select(null); for (const id of ids) delete items[id]; sync(); } else { back(); drag = null; }
+    snug = null; glide(from); outline(); fields(); redrawShadow();
+  }
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !active || !(grip || scrub?.on || carry || (drag && pd.moved))) return; e.preventDefault(); e.stopImmediatePropagation();
+    if (carry) drop(false); else if (drag) { dropDrag(); dead = pd.id; pd.id = null; } else { const from = poses(), q = { type: 'pointercancel', pointerId: (grip || scrub).pid }; grip ? letGo(q) : scrubEnd(q); glide(from); }
+  }, true);
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerId === dead) { e.stopImmediatePropagation(); return; }
     if (pd.id === null && e.pointerType === 'mouse' && !ruler && !pref.hand && !e.shiftKey && !carry) stage.classList.toggle('over', !!hitItem(e) || !!hitDoor(e));
@@ -1332,6 +1380,7 @@ export function mount(root, api) {
     }
     if (rule) { const m = rule; rule = null; if (pd.moved && e.type === 'pointerup' && m.b && m.a.distanceTo(m.b) > 0.02) { rules = [m]; setTimeout(() => { if (!rules.includes(m)) return; rules = []; tools(); invalidate(); }, 2500); } tools(); return; }
     if (performance.now() - (pd.t || 0) > 60) look.vy = look.vp = 0;
+    if (drag && pd.moved && e.type === 'pointercancel') { dropDrag(); return; }
     if (drag) { const d = drag; drag = null; if (pd.moved && items[d.id]) { if (snug) api.toast(tooTall(items[d.id], snug.gap)); snug = null; if (!d.all) { const o = items[d.id], was = { ...o }, load = ridersOf([d.id]); if (!o.di) makeRoom(d.id); follow(was, o, load); outline(); fields(); } redrawShadow(); if (d.id === 'try') { trial.fits = true; select(null); tryNote(); return; } for (const id of d.all ? d.all.keys() : [d.id, ...d.load.keys(), ...(d.mates?.list.flatMap((q) => [q.k, ...q.load.keys()]) || [])]) later(id); flush(); if (!d.all) autoLine(d.id); } else if (items[d.id]) { if (!d.all) { Object.assign(items[d.id], { x: d.x, z: d.z, y: d.was, r: d.from.r, f: d.from.f }); } if (e.type === 'pointerup') { if (!e.shiftKey && pull(hitItem(e))) { /* that drawer moved */ } else if (d.id === sel && DOORED.has(items[d.id].s) && !items[d.id].m && !e.shiftKey) { const k = d.id; clearTimeout(doorT); doorT = setTimeout(() => { if (items[k]) openUp(k, items[k].f ? 0 : 1); }, 280); } else select(d.id); } } invalidate(); return; }
     if (pd.moved || e.type === 'pointercancel' || ruler) { invalidate(); return; }
     if (e.shiftKey && !pref.hand) { more(e); return; }
@@ -1362,7 +1411,9 @@ export function mount(root, api) {
     else if (many && k === 'r') turnMany(e.shiftKey ? 90 : 15);
     else if (o && (k === 'delete' || k === 'backspace')) { e.preventDefault(); remove(sel); }
     else if (o && k === 'r') change(sel, { r: (o.r + (e.shiftKey ? 90 : 15)) % 360 });
-    else if ((o || many) && k.startsWith('arrow')) { e.preventDefault(); const [a, b] = MOVE[k], n = (e.shiftKey ? 12 : 1) * INCH, yaw = pref.mode === 'walk' ? look.yaw : ctl.getAzimuthalAngle(), q = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2), c = Math.round(Math.cos(q)), s = Math.round(Math.sin(q)); if (many) { const set = wholeSet(), ids = [...set.keys()]; for (const i of ids) { items[i].x += (a * c - b * s) * n; items[i].z += (-a * s - b * c) * n; } stayAll(ids); ids.forEach((i) => { place(i); later(i); }); redrawShadow(); } else change(sel, { x: o.x + (a * c - b * s) * n, z: o.z + (-a * s - b * c) * n }); fields(); outline(); }
+    else if (o && k === 'f') zoomTo(o);
+    else if (o && (k === 'pageup' || k === 'pagedown')) { e.preventDefault(); change(sel, { y: clamp(o.y + (k === 'pageup' ? 1 : -1) * (e.shiftKey ? 12 : 1), 0, 200) }); fields(); outline(); }
+    else if ((o || many) && k.startsWith('arrow')) { e.preventDefault(); showGap(); const [a, b] = MOVE[k], n = (e.shiftKey ? 12 : 1) * INCH, yaw = pref.mode === 'walk' ? look.yaw : ctl.getAzimuthalAngle(), q = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2), c = Math.round(Math.cos(q)), s = Math.round(Math.sin(q)); if (many) { const from = poses(), set = wholeSet(), ids = [...set.keys()]; for (const i of ids) { items[i].x += (a * c - b * s) * n; items[i].z += (-a * s - b * c) * n; } stayAll(ids); ids.forEach((i) => { place(i); later(i); }); glide(from); redrawShadow(); } else change(sel, { x: o.x + (a * c - b * s) * n, z: o.z + (-a * s - b * c) * n }); fields(); outline(); }
     else if (pref.mode === 'walk' && MOVE[k]) { e.preventDefault(); goal = null; tweens.delete('cam'); keys.add(k); invalidate(); }
   });
   addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
@@ -1390,7 +1441,7 @@ export function mount(root, api) {
     if (Q.run) { const ms = now - Q.now; if (ms < 200) { Q.slow += ms; Q.n++; } if (Q.n >= 18) { const avg = Q.slow / Q.n; if (avg > 24 && maxDpr * Q.level > Q.floor) Q.level = Math.max(Q.floor / maxDpr, Q.level * 0.8); else if (avg < 18.5 && Q.level < 1 && Q.tries < 4) { Q.level = Math.min(1, Q.level * 1.25); Q.tries++; } Q.slow = Q.n = 0; } }
     Q.now = now; Q.run = busy; if (!busy) Q.slow = Q.n = 0;
     clearTimeout(sharpT); setRes(busy ? maxDpr * Q.level : liveT ? maxDpr : renderer.getPixelRatio()); clearTimeout(liveT); liveT = 0;
-    if (lampStep(dt)) busy = true; if (aroundStep(dt)) busy = true; if (showStep(dt)) busy = true; seeThrough(); fadeNames(); cam.updateMatrixWorld(); const burning = ready && fireStep(dt), live = (ready && smokeStep(dt)) || burning; if (live && !busy && ++liveN % (phone ? 10 : 4) === 0) changes++; /* mirrors keep up at an easier pace */ const wait = reflect(); draw(); drawMarks(); drawGrips(); stats.frames++;
+    if (lampStep(dt)) busy = true; if (aroundStep(dt)) busy = true; if (showStep(dt)) busy = true; seeThrough(); fadeNames(); cam.updateMatrixWorld(); const burning = ready && fireStep(dt), live = (ready && smokeStep(dt)) || burning; if (live && !busy && ++liveN % (phone ? 10 : 4) === 0) changes++; /* mirrors keep up at an easier pace */ const wait = reflect(); draw(); drawGrips(); drawMarks(); stats.frames++;
     if (!busy && !viewT) viewT = setTimeout(keepView, 300);
     if (busy) invalidate(); else if (live) liveT = setTimeout(() => { if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); }, phone ? 26 : 22); // about 30 pictures a second, never more than it needs
     else if (wait) { if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); } else if (renderer.getPixelRatio() < maxDpr) sharpT = setTimeout(() => { if (!raf && active) { setRes(maxDpr); draw(); } }, 160);
@@ -1517,7 +1568,7 @@ export function mount(root, api) {
   function showEdit(dir = 1) {
     $('.h3-hint').classList.remove('on');
     const o = items[sel]; panel.dataset.view = 'edit';
-    swap(`<div class="h3-head"><button type="button" class="btn icon" data-act="done" aria-label="Back to all objects">${I('<path d="m15 18-6-6 6-6"/>')}</button><input class="h3-name" data-f="n" value="${esc(o.n)}" maxlength="60" aria-label="Name"></div>
+    swap(`<div class="h3-head"><button type="button" class="btn icon" data-act="done" aria-label="Back to all objects">${I('<path d="m15 18-6-6 6-6"/>')}</button><input class="h3-name" data-f="n" value="${esc(o.n)}" maxlength="60" aria-label="Name"><button type="button" class="btn icon" data-act="zoom" aria-label="Zoom to it" title="Zoom to it (F)">${I('<path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/>')}</button></div>
       <div class="h3-fit" role="status"></div>
       <p class="h3-getin" role="status"></p>
       ${LOCKED.has(sel) ? '<p class="h3-lock">Locked in its original place</p>' : `${SOLD.has(o.s) && !o.m && !(o.s === 'tvstandup' && o.w / o.h > 1.7) ? `<h3>Screen size, as sold</h3><div class="h3-grid">${field('sold', 'Diagonal', inch(soldAs(o)))}</div>` : ''}
@@ -1525,7 +1576,7 @@ export function mount(root, api) {
       ${PERSON(o) ? `<h3>Pose</h3><div class="h3-turn h3-pose">${[['stand', 'Stand'], ['sit', 'Sit'], ['lie', 'Lie down']].map(([k, t]) => `<button type="button" class="btn" data-pose="${k}" aria-pressed="${k === poseOf(o)}">${t}</button>`).join('')}</div><div class="h3-turn" hidden><button type="button" class="btn danger" data-act="burn">Walk into the fire</button></div>` : ''}
       ${o.s === 'freddy' && !o.m ? wardrobe(o) : ''}
       <h3>Position</h3><div class="h3-grid">${field('x', 'X · across', posX(o))}${field('y', 'Y · off floor', inch(o.y))}${field('z', 'Z · along', posZ(o))}</div>
-      <h3>Turn</h3><div class="h3-turn"><button type="button" class="btn" data-turn="-15" aria-label="Turn left 15 degrees">${I('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/>')}</button><button type="button" class="btn" data-turn="90">90°</button><button type="button" class="btn" data-turn="15" aria-label="Turn right 15 degrees">${I('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>')}</button>${(o.s === 'sectional' || o.s === 'patiosectional' || o.s === 'ldesk') && !o.m ? '<button type="button" class="btn" data-act="flip">Flip</button>' : ''}</div>`}
+      <h3>Turn</h3><div class="h3-turn">${`<span class="h3-grid h3-deg"><input data-f="r" inputmode="text" autocomplete="off" value="${Math.round(o.r)}°" aria-label="Angle in degrees" title="Drag sideways to turn, or click to type"${o.dr ? ' disabled' : ''}></span>`}<button type="button" class="btn" data-turn="-15" aria-label="Turn left 15 degrees">${I('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/>')}</button><button type="button" class="btn" data-turn="90">90°</button><button type="button" class="btn" data-turn="15" aria-label="Turn right 15 degrees">${I('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>')}</button>${(o.s === 'sectional' || o.s === 'patiosectional' || o.s === 'ldesk') && !o.m ? '<button type="button" class="btn" data-act="flip">Flip</button>' : ''}</div>`}
       ${o.s === 'shed' ? `<h3>Transparency</h3><label class="h3-range"><input type="range" min="0" max="95" step="5" value="${o.t || 0}" aria-label="Transparency"><output>${o.t || 0}%</output></label>` : ''}
       ${o.m || o.s === 'freddy' ? '' : `<h3>Color</h3>${colorRow('c', o.c, 'Color', o.s === 'joint' || o.s === 'joints' ? JOINTS : COLORS)}`}
       ${holds(o) ? `<h3>Holding</h3><div class="h3-turn h3-pose h3-hold">${OWN.map((q, i) => `<button type="button" class="btn" data-hold="${i}" aria-pressed="${i === +(o.jo || 0)}">${q ? q.n : 'Nothing'}</button>`).join('')}</div><div class="h3-paint${o.jo ? ' on' : ''}" data-kind="${o.jo || 0}"><div>${holdColors(o)}</div></div>` : ''}
@@ -1543,6 +1594,8 @@ export function mount(root, api) {
       <div class="h3-acts"><button type="button" class="btn" data-act="copy">Duplicate</button>${LOCKED.has(sel) ? '' : '<button type="button" class="btn danger" data-act="del">Delete</button>'}</div>`, dir);
     outline();
   }
+  const shows = (o, k) => ({ sold: () => inch(soldAs(o)), h: () => inch(tallOf(o)), x: () => posX(o), z: () => posZ(o), r: () => `${Math.round(o.r) % 360}°` })[k]?.() ?? inch(o[k]);
+  const showGap = () => { gapT = performance.now() + 1300; setTimeout(invalidate, 1350); }; // keeps the space around it showing for a moment
   const poseOf = (o) => ['stand', 'sit', 'lie', 'sit', 'lie'][o.f];
   const GLASS = ['#8fd0c8', '#3f7fb8', '#7a5cc0', '#d0588f', '#c4382a', '#e0893a', '#e3c23f', '#4f9a52', '#dfe7ea', '#2d2a2b'], holdColors = (o) => (OWN[o.jo] ? colorRow('jc', o.jc || OWN[o.jo].c, OWN[o.jo].n + ' color', +o.jo === 1 ? JOINTS : GLASS) : '');
   const COLORS = ['#f3f1ec', '#c9c2b4', '#8c8f86', '#474b55', '#1f2023', '#9a6b3f', '#c99c62', '#4f7a45', '#3d5a7c', '#b5483a'], colorRow = (k, v, name, l = COLORS) => `<div class="h3-colors">${l.map((c) => `<button type="button" data-${k}="${c}" style="background:${c}" aria-label="${name} ${c}"></button>`).join('')}<label class="h3-any" title="Any color"><input type="color" data-key="${k}" value="${esc(v)}" aria-label="${name}: any"></label></div>`;
@@ -1556,7 +1609,7 @@ export function mount(root, api) {
   }
   function fields() { const o = sel && items[sel]; if (!o || panel.dataset.view !== 'edit') return; showFields();
     extras();
-    body.querySelector('[data-act="lamp"]')?.setAttribute('aria-checked', !o.lo); for (const k of ['fc', 'sc']) body.querySelector(`[data-act="${k}"]`)?.setAttribute('aria-checked', !!o[k]); body.querySelector('[data-act="un"]')?.setAttribute('aria-checked', !!items[seatOf(sel)]?.un); if (holds(o)) { body.querySelectorAll('[data-hold]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.hold === +(o.jo || 0))); const f = body.querySelector('.h3-paint'); if (f) { if (o.jo && f.dataset.kind !== String(o.jo)) { f.firstElementChild.innerHTML = holdColors(o); f.dataset.kind = o.jo; } f.classList.toggle('on', !!o.jo); f.inert = !o.jo; } const i = body.querySelector('.h3-any [data-key="jc"]'); if (i && o.jo && i !== document.activeElement) i.value = o.jc || OWN[o.jo].c; } if (PERSON(o)) body.querySelectorAll('[data-pose]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.pose === poseOf(o))); if (o.s === 'freddy') { const now = wearing(o); for (const [k, v] of [['fit', now.fit], ['top', now.top], ['bottom', now.bottom], ['hat', o.ha || 0]]) body.querySelectorAll(`[data-${k}]`).forEach((b) => b.setAttribute('aria-pressed', +b.dataset[k] === v)); body.querySelector('[data-act="vest"]')?.setAttribute('aria-checked', !!o.ve); for (const [k, v] of [['c', o.c], ['bc', now.pants], ['hc', o.hc || HAIR]]) { const i = body.querySelector(`.h3-any [data-key="${k}"]`); if (i && i !== document.activeElement) i.value = v; } } for (const [k, v] of [['sold', inch(soldAs(o))], ['w', inch(o.w)], ['d', inch(o.d)], ['h', inch(tallOf(o))], ['x', posX(o)], ['y', inch(o.y)], ['z', posZ(o)]]) { const i = body.querySelector(`[data-f="${k}"]`); if (i && i !== document.activeElement) i.value = v; } }
+    body.querySelector('[data-act="lamp"]')?.setAttribute('aria-checked', !o.lo); for (const k of ['fc', 'sc']) body.querySelector(`[data-act="${k}"]`)?.setAttribute('aria-checked', !!o[k]); body.querySelector('[data-act="un"]')?.setAttribute('aria-checked', !!items[seatOf(sel)]?.un); if (holds(o)) { body.querySelectorAll('[data-hold]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.hold === +(o.jo || 0))); const f = body.querySelector('.h3-paint'); if (f) { if (o.jo && f.dataset.kind !== String(o.jo)) { f.firstElementChild.innerHTML = holdColors(o); f.dataset.kind = o.jo; } f.classList.toggle('on', !!o.jo); f.inert = !o.jo; } const i = body.querySelector('.h3-any [data-key="jc"]'); if (i && o.jo && i !== document.activeElement) i.value = o.jc || OWN[o.jo].c; } if (PERSON(o)) body.querySelectorAll('[data-pose]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.pose === poseOf(o))); if (o.s === 'freddy') { const now = wearing(o); for (const [k, v] of [['fit', now.fit], ['top', now.top], ['bottom', now.bottom], ['hat', o.ha || 0]]) body.querySelectorAll(`[data-${k}]`).forEach((b) => b.setAttribute('aria-pressed', +b.dataset[k] === v)); body.querySelector('[data-act="vest"]')?.setAttribute('aria-checked', !!o.ve); for (const [k, v] of [['c', o.c], ['bc', now.pants], ['hc', o.hc || HAIR]]) { const i = body.querySelector(`.h3-any [data-key="${k}"]`); if (i && i !== document.activeElement) i.value = v; } } for (const [k, v] of [['sold', inch(soldAs(o))], ['w', inch(o.w)], ['d', inch(o.d)], ['h', inch(tallOf(o))], ['x', posX(o)], ['y', inch(o.y)], ['z', posZ(o)], ['r', Math.round(o.r) % 360 + '°']]) { const i = body.querySelector(`[data-f="${k}"]`); if (i && k === 'r') i.disabled = !!o.dr; if (i && i !== document.activeElement) i.value = v; } }
   function select(id, quiet) { // quiet: placed or dragged, so it is selected without opening its panel
     { const o = id && items[id]; if (o?.di && shutIn(o) && !looking()) slide(o.di, (items[o.di].dw || 0) | (1 << o.dn)); }
     const view = panel.dataset.view; if (!group.size && id === sel && (quiet || (id === null) === (view !== 'edit'))) return; const was = sel || group.size; group.clear(); sel = id; held();
@@ -1573,7 +1626,7 @@ export function mount(root, api) {
       <div class="h3-picked">${[...group].map((id) => `<div class="h3-row"><button type="button" class="h3-pick" data-id="${esc(id)}"><i style="background:${esc(items[id].c)}"></i><span><b>${esc(items[id].n)}</b><small>${esc(roomOf(items[id]))}</small></span></button></div>`).join('')}</div>`, dir);
   }
   function turnMany(deg) { // around the middle of the group
-    endSpin(); const g = bigBox(), set = wholeSet(); if (!g) return; const was = [...set.keys()].filter((id) => !fits(items[id])).length; if (turnSet(set, g, deg) > was) { turnSet(set, g, 0); outline(); api.toast('No room to turn them here: they would go through a wall'); return; } sync(); for (const id of set.keys()) later(id); redrawShadow(); outline();
+    endSpin(); const g = bigBox(), set = wholeSet(), from = poses(); if (!g) return; const was = [...set.keys()].filter((id) => !fits(items[id])).length; if (turnSet(set, g, deg) > was) { turnSet(set, g, 0); outline(); api.toast('No room to turn them here: they would go through a wall'); return; } sync(); glide(from); for (const id of set.keys()) later(id); redrawShadow(); outline();
   }
   function pasteMany(list) {
     showAll();
@@ -1713,34 +1766,45 @@ export function mount(root, api) {
     else if (d.act === 'vest') { change(sel, { ve: items[sel].ve ? '' : 1 }, true); settleIn(sel); fields(); }
     else if (d.turn) change(sel, { r: (items[sel].r + +d.turn + 360) % 360 }); else if (d.c || d.bc || d.hc) { change(sel, d.c ? { c: d.c } : d.bc ? { bc: d.bc } : { hc: d.hc }); if (items[sel].s === 'freddy') fields(); }
     else if (d.cat) { pref.cat = d.cat; savePref(); results(); if (query && body.querySelector('.h3-none')) { query = ''; body.querySelector('.h3-find').value = ''; results(); } } /* nothing in this filter matches the search: show the filter itself */ else if (d.t) add(tpl(ALL[+d.t]));
-    else if (d.act) ({ fc: () => { tableSwitch(sel, 'fc'); b.setAttribute('aria-checked', !!items[sel]?.fc); }, sc: () => { tableSwitch(sel, 'sc'); b.setAttribute('aria-checked', !!items[sel]?.sc); }, drawers: () => slide(sel, items[sel].dw ? 0 : 2 ** drawersIn(items[sel]) - 1), savePlan: () => showPlan(), done: () => (sel || group.size ? select(null) : showList()), back: () => showList(), own: () => showOwn(), file: () => file.click(), photo: () => photoFile.click(), lookup: () => lookup(b), flip: () => change(sel, { f: items[sel].f ? 0 : 1 }), lineup: () => { const t = tableOf(sel); if (t) lineChairs(t); }, flag: () => flag(b), copy, copyMany: () => pasteMany([...group].map((id) => items[id])), delMany: removeMany, del: () => remove(sel), reset,
+    else if (d.act) ({ zoom: () => { if (small.matches) focusOn(items[sel]); else zoomTo(items[sel]); }, fc: () => { tableSwitch(sel, 'fc'); b.setAttribute('aria-checked', !!items[sel]?.fc); }, sc: () => { tableSwitch(sel, 'sc'); b.setAttribute('aria-checked', !!items[sel]?.sc); }, drawers: () => slide(sel, items[sel].dw ? 0 : 2 ** drawersIn(items[sel]) - 1), savePlan: () => showPlan(), done: () => (sel || group.size ? select(null) : showList()), back: () => showList(), own: () => showOwn(), file: () => file.click(), photo: () => photoFile.click(), lookup: () => lookup(b), flip: () => change(sel, { f: items[sel].f ? 0 : 1 }), lineup: () => { const t = tableOf(sel); if (t) lineChairs(t); }, flag: () => flag(b), copy, copyMany: () => pasteMany([...group].map((id) => items[id])), delMany: removeMany, del: () => remove(sel), reset,
       into: () => lookInto(sel), out: () => lookOut(), un: () => { const t = seatOf(sel); if (t) { unlockChairs(t); b.setAttribute('aria-checked', !!items[t].un); } }, keep: () => { const v = items[sel].k ? 0 : 1; b.setAttribute('aria-checked', !!v); if (!v && !pref.full) { pref.full = true; savePref(); $('.h3-full').setAttribute('aria-checked', true); } change(sel, { k: v }, true); } })[d.act]?.();
   });
   const tpl = ({ n, s, w, d, h, c, y }) => ({ n, s, w, d, h, c, y });
   function marks() { body.querySelectorAll('.h3-row').forEach((r) => { const id = r.querySelector('.h3-pick').dataset.id, o = items[id], k = r.querySelector('.h3-keep'); if (!o) return; r.classList.toggle('off', !shown(o)); k?.classList.toggle('on', !!o.k); k?.setAttribute('aria-pressed', !!o.k); }); }
   function reset() { if (!Object.values(api.get()).some((v) => v)) { api.toast('Nothing has been changed yet'); return; } flush(); api.save(Object.fromEntries(Object.keys(api.get()).map((k) => [k, null]))); items = readItems(); sync(); showList(0); api.toast('Back to how it was', api.undo); }
   function focusOn(o) { if (pref.mode === 'walk') return; const t = new THREE.Vector3(o.x, 0, o.z), d = cam.position.clone().sub(ctl.target); if (d.length() > 9) d.setLength(9); fly({ p: t.clone().add(d), t }); }
+  function zoomTo(o) { // close enough to work on it, from the side you were already looking from
+    if (pref.mode === 'walk') return; const t = new THREE.Vector3(o.x, baseOf(o) + (o.y + hOf(o) / 2) * INCH, o.z), d = cam.position.clone().sub(ctl.target); d.setLength(clamp(Math.max(o.w, o.d, o.h) * INCH * 3.4, 1.6, 9)); fly({ p: t.clone().add(d), t }, 520);
+  }
   const setTo = (o, k, v) => {
+    if (k === 'r') return { r: ((Math.round(v) % 360) + 360) % 360 };
     if (k === 'sold') { const q = clamp(v, 15, 300), name = /^(TV|Projector screen|Monitor)( [\d.]+")?$/.exec(o.n); return { ...soldDims(q, o.s), d: o.d, ...(name ? { n: name[1] + ' ' + q + '"' } : {}) }; }
     return k === 'x' ? { x: clamp(X0 + v * INCH, -5, 5) } : k === 'z' ? { z: clamp(Z0 + v * INCH, -14, 14) } : k === 'y' ? { y: clamp(v, 0, 200) } : k === 'h' && PERSON(o) ? (([h, d]) => ({ h, d }))(bodySize(o.f, clamp(v, 12, 100))) : { [k]: clamp(v, 0.5, 400) };
   };
   const nameNow = () => { const n = body.querySelector('.h3-name'); if (n && sel && n !== document.activeElement) n.value = items[sel].n; };
+  const valueOf = (o, k) => (k === 'x' ? (o.x - X0) / INCH : k === 'z' ? (o.z - Z0) / INCH : k === 'sold' ? soldAs(o) : k === 'h' ? tallOf(o) : o[k]);
   let scrub = null; // drag sideways on a number to change it; a plain click still types
   body.addEventListener('pointerdown', (e) => {
-    const i = e.target.closest('input[data-f]'), k = i?.dataset.f, o = sel && items[sel]; if (!i || !o || k === 'n' || e.button || scrub || i === document.activeElement) return;
+    const i = e.target.closest('input[data-f]'), k = i?.dataset.f, o = sel && items[sel]; if (!i || !o || k === 'n' || i.disabled || e.button || scrub || i === document.activeElement) return; endGlides();
     if (body.contains(document.activeElement)) document.activeElement.blur(); if (e.pointerType === 'mouse') e.preventDefault();
-    scrub = { i, k, id: sel, pid: e.pointerId, x: e.clientX, on: false, was: { ...o }, from: k === 'x' ? (o.x - X0) / INCH : k === 'z' ? (o.z - Z0) / INCH : k === 'sold' ? soldAs(o) : k === 'h' ? tallOf(o) : o[k] }; i.setPointerCapture(e.pointerId);
+    scrub = { i, k, id: sel, pid: e.pointerId, x: e.clientX, on: false, was: { ...o }, from: valueOf(o, k) }; i.setPointerCapture(e.pointerId);
   });
   body.addEventListener('pointermove', (e) => {
     const q = scrub; if (!q || e.pointerId !== q.pid) return; const dx = e.clientX - q.x, o = items[q.id], t = things.get(q.id); if (!o || !t || (!q.on && Math.abs(dx) < 4)) return;
     if (!q.on) { q.on = true; q.i.classList.add('go'); root.classList.add('scrubbing'); }
-    q.mates ??= matesOf(q.id); q.load ||= 'xyzh'.includes(q.k) ? goWith([q.id]) : new Map(); Object.assign(o, setTo(q.was, q.k, Math.round((q.from + dx * (e.shiftKey ? 1 : 0.25)) * 2) / 2)); q.fit0 ??= fits(q.was); if (!stayIn(o) && q.fit0) Object.assign(o, q.ok || q.was); else q.ok = { ...o }; place(q.id); mirror(q.id, q.mates); follow(q.was, o, q.load); relevel(q.was, o, q.load); t.obj.scale.set(o.w / q.was.w, o.h / q.was.h, o.d / q.was.d); if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); nameNow();
+    q.mates ??= matesOf(q.id); q.load ||= 'xyzhr'.includes(q.k) ? goWith([q.id]) : new Map(); let v = Math.round((q.from + dx * (e.shiftKey ? 1 : 0.25)) * 2) / 2; if (q.k === 'r') { v = q.from + dx * 0.5; if (!e.shiftKey && Math.abs(v - near45(v)) < 5) v = near45(v); } /* clicks onto every 45 degrees; Shift: any angle */ Object.assign(o, setTo(q.was, q.k, v)); q.fit0 ??= fits(q.was); if (!stayIn(o) && q.fit0) Object.assign(o, q.ok || q.was); else q.ok = { ...o }; place(q.id); mirror(q.id, q.mates); follow(q.was, o, q.load); relevel(q.was, o, q.load); t.obj.scale.set(o.w / q.was.w, o.h / q.was.h, o.d / q.was.d); if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); nameNow();
   });
   const scrubEnd = (e) => {
     const q = scrub; if (!q || e.pointerId !== q.pid) return; scrub = null; q.i.classList.remove('go'); root.classList.remove('scrubbing'); const o = items[q.id], t = things.get(q.id);
     if (!q.on) { if (e.type === 'pointerup' && e.pointerType === 'mouse') { q.i.focus(); q.i.select(); } return; } if (!o || !t) return;
     if (e.type === 'pointercancel') { Object.assign(o, q.was); mirror(q.id, q.mates); follow(q.was, o, q.load); } t.obj.scale.setScalar(1); sync(); outline(); fields(); nameNow(); redrawShadow(); if (e.type === 'pointerup') { later(q.id); keepMates(q.mates); q.load.forEach((_, k) => later(k)); flush(); }
   };
+  body.addEventListener('keydown', (e) => { // up and down step the number (Shift: a foot, or 15 degrees), Esc leaves it as it was
+    const i = e.target.closest?.('input[data-f]'), k = i?.dataset.f, o = sel && items[sel]; if (!o || !k) return;
+    if (e.key === 'Escape') { i.value = k === 'n' ? o.n : ''; fields(); i.blur(); fields(); e.stopPropagation(); return; }
+    if (k === 'n' || !/^Arrow(Up|Down)$/.test(e.key)) return; e.preventDefault(); const typed = k === 'r' ? parseFloat(i.value) : null, by = (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? (k === 'r' ? 15 : 12) : 1);
+    change(sel, setTo(o, k, (Number.isFinite(typed) ? typed : Math.round(valueOf(o, k) * 4) / 4) + by)); nameNow(); if ('xzwd'.includes(k)) showGap(); outline(); i.value = shows(items[sel], k); i.select();
+  });
   body.addEventListener('pointerup', scrubEnd); body.addEventListener('pointercancel', scrubEnd);
   body.addEventListener('change', (e) => {
     if ('yt' in e.target.dataset) { setVideo(e.target); return; }
@@ -1748,8 +1812,8 @@ export function mount(root, api) {
     if (e.target.closest('.h3-any')) return;
     if (!k || !o) return;
     if (k === 'n') { change(sel, { n: e.target.value.trim().slice(0, 60) || o.n }); return; }
-    const neg = /^\s*-/.test(e.target.value), v = parseLen(e.target.value.replace(/^\s*-/, '')); e.target.blur();
-    if (v != null) { change(sel, setTo(o, k, neg && 'xyz'.includes(k) ? -v : v)); nameNow(); }
+    const neg = /^\s*-/.test(e.target.value), v = k === 'r' ? parseFloat(e.target.value.replace(/^\s*-/, '')) : parseLen(e.target.value.replace(/^\s*-/, '')); e.target.blur();
+    if (v != null && !Number.isNaN(v)) { change(sel, setTo(o, k, neg && 'xyzr'.includes(k) ? -v : v)); nameNow(); }
     fields();
   });
   body.addEventListener('input', (e) => {
@@ -1782,7 +1846,7 @@ export function mount(root, api) {
     tryOn, show() { active = true; show?.awake(true); resize(); invalidate(); },
     hide() { show?.awake(false); flush(); keepView(); active = false; keys.clear(); cancelAnimationFrame(raf); raf = 0; },
     flush,
-    refresh() { endSpin(); if (drag || carry || grip || scrub) return; items = readItems(); if (sel && !items[sel]) { sel = null; held(); showList(); } sync(); if (group.size) outline(); if (panel.dataset.view === 'edit') { fields(); const n = body.querySelector('.h3-name'); if (n && n !== document.activeElement) n.value = items[sel].n; } else if (panel.dataset.view === 'list') results(false); }, // undo, redo
+    refresh() { endSpin(); if (drag || carry || grip || scrub) return; const from = poses(); items = readItems(); if (sel && !items[sel]) { sel = null; held(); showList(); } sync(); glide(from); if (group.size) outline(); if (panel.dataset.view === 'edit') { fields(); const n = body.querySelector('.h3-name'); if (n && n !== document.activeElement) n.value = items[sel].n; } else if (panel.dataset.view === 'list') results(false); }, // undo, redo
     debug: { px: (p) => { cam.updateMatrixWorld(); const r = canvas.getBoundingClientRect(), q = new THREE.Vector3(...p).project(cam); return [r.left + ((q.x + 1) / 2) * r.width, r.top + ((1 - q.y) / 2) * r.height]; }, seen: (id) => !!things.get(id)?.on, trial: () => trial && { ...trial, n: trial.list.length }, party: () => party && { at: [...party.at.keys()], pj: party.pj }, burns: () => burns?.now() ?? [], eye: (p, t) => { tweens.delete('cam'); cam.position.set(...p); ctl.target.set(...t); ctl.update(); invalidate(); }, smokers: () => smokers?.now() ?? [], show: () => show?.now() ?? [], doers: () => doers?.now() ?? [], shift: (id) => doers?.shift(id), stages: () => doers?.stages() ?? [], frames: () => stats.frames, hostOf: (id) => hostOf(items[id])?.n, sun: () => light, shine: (day, min) => { pref.sun.day = day; pref.sun.min = min; shine(); sunHours(); }, lookInto, fits: (id) => fits(items[id]), into: () => into, sides, ridersOf: (id) => [...ridersOf([id]).keys()], tight: () => tight.map((t) => [t.s.n, items[t.id]?.n, t.deg].join(' | ')), facing: (id) => facing(items[id]), groups, swing, rules: () => rules.map((m) => [m.a.toArray(), m.b.toArray(), ftHalf(m.a.distanceTo(m.b))]), project(x, y, z) { const p = V(x, y, z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; }, clash, select, stats, Q, cam, renderer, items: () => items, pose(x, y, z, yaw, pitch, fov) { tweens.delete('cam'); goal = null; cam.position.set(x, y, z); look.yaw = yaw; look.pitch = pitch; cam.fov = fov; cam.updateProjectionMatrix(); cam.rotation.set(pitch, yaw, 0); invalidate(); }, screen(id) { const o = items[id], p = new THREE.Vector3(o.x, baseOf(o) + (o.y + o.h * 0.6) * INCH, o.z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; } },
   };
 }

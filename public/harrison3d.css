@@ -191,7 +191,7 @@ body.viewonly .h3 { grid-template-columns: minmax(0, 1fr); height: calc(100vh - 
 
 .h3-lamps { transition: opacity .2s ease, background .2s ease, color .2s ease; } .h3-lamps.none { opacity: .4; }
 /* the projector: the player sits behind the 3D picture and shows through a hole in it */
-.h3-show { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: #000; }
+.h3-show { position: absolute; inset: 0; isolation: isolate; /* keeps the players under the picture, whatever order they have among themselves */ overflow: hidden; pointer-events: none; background: #000; }
 .h3-show iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; visibility: hidden; background: #000; }
 .h3-shownote { margin: 6px 2px 10px; font-size: 13px; color: var(--muted); }
 .h3-yt { display: block; } .h3-yt span { display: block; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
@@ -217,3 +217,7 @@ body.h3dmode.h3walk .histbar, .h3.walking .h3-panel, .h3.walking .h3-fold-tab, .
 @media (max-width: 860px) { .h3-try { width: calc(100% - 20px); bottom: calc(10px + env(safe-area-inset-bottom)); } .h3-tryt { min-height: 118px; } .h3-tryb { gap: 6px; } .h3-tryb .btn { min-height: 44px; padding-inline: 13px; white-space: nowrap; } .h3-tryn { min-width: 54px; } .h3-tryb .btn.icon { min-width: 44px; } }
 .h3-getin { margin: 4px 2px 0; font-size: 13px; color: var(--muted); } .h3-getin:empty, .h3-stored:empty { display: none; } .h3-getin[data-k="no"] { color: var(--no-t); } .h3-getin[data-k="near"] { color: var(--maybe-t); }
 .h3-tool[data-tool="party"][aria-pressed="true"] { background: #b14be0; color: #fff; }
+/* one-side handles, the angle box, and the space left while something moves */
+.h3-side::before { width: 20px; height: 7px; border-radius: 4px; rotate: var(--turn, 0rad); } .h3-spin b, .h3-lift b { pointer-events: none; }
+.h3-deg { display: block; flex: 1.15; min-width: 0; } .h3-deg input { width: 100%; } .h3-deg input:disabled { opacity: .45; cursor: default !important; }
+.h3-m.gap { --mc: #0b7f86; } .h3-m.gap .l { stroke-dasharray: 5 4; }
