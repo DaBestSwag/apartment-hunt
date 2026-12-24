@@ -244,3 +244,8 @@ body.h3dmode.h3walk .histbar, .h3.walking .h3-panel, .h3.walking .h3-fold-tab, .
   .h3-panel { z-index: 2; } .h3-panel.open.tucked { transform: translateY(calc(100% - 64px - env(safe-area-inset-bottom))); }
 }
 @media (max-width: 860px) { body.h3dmode:has(.h3-panel.open:not(.tucked)) .toast { bottom: calc(min(56%, 460px) + 12px); } }
+/* The right-click menu */
+.h3-menu { position: fixed; z-index: 60; min-width: 176px; max-width: 260px; padding: 6px; border-radius: 14px; background: color-mix(in srgb, var(--card) 92%, transparent); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); box-shadow: 0 8px 30px rgba(0,0,0,.35), 0 0 0 1px var(--line); }
+.h3-menu button { display: block; width: 100%; min-height: 36px; padding: 0 12px; border: 0; border-radius: 9px; background: none; color: var(--text); font: 500 14px var(--font); text-align: left; cursor: pointer; } .h3-menu button:hover, .h3-menu button:focus-visible { background: var(--accent); color: #fff; outline: none; } .h3-menu .danger { color: #ff453a; } .h3-menu .danger:hover, .h3-menu .danger:focus-visible { background: #ff453a; color: #fff; } .h3-menu p { margin: 0; padding: 8px 12px; color: var(--muted); font-size: 13px; }
+/* Rows picked with Shift-click */
+.h3-body .h3-pick, .h3-body .h3-card { user-select: none; -webkit-user-select: none; } .h3-body .h3-pick { transition: background-color .15s var(--ease), box-shadow .15s var(--ease); } .h3-body .h3-row > .h3-pick.on { background: color-mix(in srgb, var(--accent) 26%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
