@@ -9,6 +9,7 @@ body.h3dmode .bar-top { display: none; } /* those are for the listings; feedback
 body.h3dmode #tabs { flex: 1 1 100%; }
 .h3, body.viewonly .h3 { display: block; min-height: 0; overflow: hidden; overflow: clip; height: calc(100vh - var(--bar-h)); height: calc(100dvh - var(--bar-h)); }
 body.viewonly .h3 { height: 100vh; height: 100dvh; }
+body.h3dmode .notice { position: fixed; z-index: 60; left: 10px; right: 10px; top: calc(var(--bar-h) + 62px); margin: 0; min-height: 60px; } body.h3dmode:has(.notice:not([hidden])) :is(.h3-into, .h3-hint, .h3-clear) { top: 142px; } /* over the picture: it must not push the bar off the screen */
 .h3-stage { height: 100%; border-radius: 0; box-shadow: none; overflow: clip; } /* clip: nothing off to the side can ever be scrolled into view */
 .h3-fold-tab, .h3-edge, .h3-holdedge { display: none; }
 .h3-grips { z-index: 1; } .h3-grip { left: -22px; top: -22px; width: 44px; height: 44px; }
@@ -57,6 +58,8 @@ body.viewonly .h3-top { right: 10px; }
 .h3-cats { flex-wrap: nowrap; margin: 0 -16px 10px; padding: 0 16px; overflow: auto hidden; scrollbar-width: none; } .h3-cats::-webkit-scrollbar { display: none; }
 .h3-here { position: relative; } .h3-here > .h3-sort { position: absolute; z-index: 1; right: 0; top: 0; margin: 0; } .h3-here > .h3-sort button { padding: 0 10px; } .h3-here .h3-sh { min-height: 44px; }
 .h3-planhead .btn { min-height: 44px; } .h3-cats button { min-width: 44px; } .h3-crow input { height: 44px; } .h3-planhead + .h3-fold .h3-tip { margin: 0 0 6px; } .h3-photos span button { width: 32px; height: 32px; }
+
+.h3-form { grid-template-columns: minmax(0, 1fr); }
 
 /* An object: what you do most is right under its name, the rest is a pull away */
 .h3-head { margin-bottom: 8px; } .h3-title { flex: 1; min-width: 0; display: grid; } .h3-title .h3-name.h3-name.h3-name { min-height: 48px; padding: 0 6px 18px; margin-left: -6px; background: none; text-overflow: ellipsis; } .h3-title .h3-name.h3-name.h3-name:focus { background: var(--fill); }
