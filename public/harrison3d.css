@@ -256,3 +256,4 @@ body.h3dmode.h3walk .histbar, .h3.walking .h3-panel, .h3.walking .h3-fold-tab, .
 .h3:not(.walking) .h3-stage:has(.h3-sunbox.on.min) .h3-vers { display: flex; left: 350px; } body.viewonly .h3 .h3-stage .h3-vers.h3-vers { display: none; }
 @media (max-width: 860px) { .h3-sunbox { right: auto; width: calc(100% - 24px); } .h3-sunbox.min { width: 224px; bottom: calc(186px + env(safe-area-inset-bottom)); } .h3:not(.walking) .h3-stage:has(.h3-sunbox.on.min) .h3-vers { left: 0; } .h3-stage:has(.h3-sunbox.on.min) .h3-peg { display: grid; } }
 .h3-sw[hidden] { display: none; }
+.h3-dance[hidden] { display: none; } .h3-dance .h3-fits { padding: 10px 2px 2px; }

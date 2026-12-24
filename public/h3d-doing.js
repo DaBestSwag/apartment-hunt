@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { limbs, buildShape, foosPlan, INCH } from './h3d-furniture.js';
 import { bend, via, clear } from './h3d-smoke.js';
+import { danceAt, bendyLegs } from './h3d-dance.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = (x = 0, y = 0, z = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ')), UP = V(0, 1, 0), PI = Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, rnd = (a, b) => a + Math.random() * (b - a), turnTo = (a) => ((((a + PI) % (2 * PI)) + 2 * PI) % (2 * PI)) - PI, near = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-dt * k));
 const STEP = 0.95, FIRE = 2.6, DESKS = new Set(['desk', 'ldesk', 'standing', 'deskset']), FLAT = new Set(['lights', 'rug', 'roundrug', 'hammock', 'hoop', 'umbrella', 'curtains', 'blinds', 'sconce', 'globe', 'ceillight', 'pendant']);
@@ -46,7 +47,7 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
   let clock = 0; const TURN = 15, beerTurn = (id) => Math.floor(clock / TURN + ([...id].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) * 377 % 997) / 498.5) % 2 === 1;
   /* ---------- What is there to do here? The nearest thing wins ---------- */
   function find(id) {
-    const l = items(), o = l[id], P = at(id), y = floor(id), sit = o.f === 1 || o.f === 3; if (o.f && !sit) return null; let best = null; const take = (d, a) => { if (!best || d < best.d) best = { d, ...a }; }, others = [...all.values()].filter((D) => D.id !== id && !D.ending);
+    const l = items(), o = l[id], P = at(id), y = floor(id), sit = o.f === 1 || o.f === 3; if (o.da && !o.f) return { d: 0, k: 'dance', item: id }; if (o.f && !sit) return null; let best = null; const take = (d, a) => { if (!best || d < best.d) best = { d, ...a }; }, others = [...all.values()].filter((D) => D.id !== id && !D.ending);
     for (const k in l) {
       const q = l[k]; if (q.m || k === id || !things.has(k) || !seen(k) || still(k)) continue; const C = at(k), far = flat(P, C);
       if (q.s === 'firepit' && far < FIRE + (q.w * INCH) / 2 && lit(k) && !blocked(P.x, P.z, C.x, C.z) && Math.abs(floor(k) - y) < 0.3) {
@@ -168,7 +169,7 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
     },
     dj(D, dt) { // a hand on the record, the other on the mixer; now and then both on the records, or one in the air
       const o = items()[D.item], w = o.w * INCH, H = o.h * INCH, d = o.d * INCH, two = w > 0.8, m = Math.min(0.32, w * 0.21), W = two ? (w - m) / 2 - 0.006 : w, R = Math.min(W * 0.37, d * 0.45), tall = H / (H * 0.52 + 0.056), top = (H * 0.52 + 0.025) * tall, disc = (two ? [-1, 1] : [0]).map((s) => (s * (w - W)) / 2 - W * 0.1);
-      const beat = (D.beat = (D.beat ?? rnd(0, 32)) + dt * 2.07), part = Math.floor(beat / 8) % 4, sway = Math.sin(beat * PI), rub = 0.45 * Math.sin(beat * PI * 2) * (beat % 4 < 3 ? 1 : 0.2), on = (i) => V(disc[i] + R * 0.62 * Math.sin(rub * (i ? 1 : -1)), top + 0.02, R * 0.62 * Math.cos(rub)), mix = (s) => (two ? V(s * m * 0.3, H * 0.6 * tall + 0.035, d * (0.12 + 0.13 * Math.sin(beat * 0.8))) : V(W * 0.38, top + 0.02, d * (0.2 + 0.09 * Math.sin(beat * 0.8))));
+      const beat = clock * 2.07 + (D.from ??= Math.floor(rnd(0, 4)) * 8), part = Math.floor(beat / 8) % 4, sway = Math.sin(beat * PI), rub = 0.45 * Math.sin(beat * PI * 2) * (beat % 4 < 3 ? 1 : 0.2), on = (i) => V(disc[i] + R * 0.62 * Math.sin(rub * (i ? 1 : -1)), top + 0.02, R * 0.62 * Math.cos(rub)), mix = (s) => (two ? V(s * m * 0.3, H * 0.6 * tall + 0.035, d * (0.12 + 0.13 * Math.sin(beat * 0.8))) : V(W * 0.38, top + 0.02, d * (0.2 + 0.09 * Math.sin(beat * 0.8))));
       const l = two ? (part === 1 ? [mix(-1), on(1)] : part === 2 ? [on(0), on(1)] : [on(0), mix(1)]) : [on(0), mix(1)], h = l.map((v) => world(D.item, v)); let air = -1; if (h[0].clone().sub(h[1]).dot(right(D)) > 0) h.reverse();
       if (part === 3) { air = h.indexOf(h.find((q) => q.distanceTo(world(D.item, mix(1))) < 0.01)); const { F } = D; if (air >= 0) h[air] = D.rig.localToWorld(F.shoulder[air].clone().add(V(F.side[air] * 0.12, 0.36 + 0.07 * sway, 0.16).multiplyScalar(F.S))); }
       const used = disc.map((_, i) => part !== 3 && (two ? part === 2 || (part === 1 ? i === 1 : i === 0) : true)); D.spin ||= disc.map(() => 0);
@@ -204,6 +205,10 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
         if (a < 0.5) h = grab(high.clone().addScaledVector(v, 0.12), 0.9); }
       return { h, lean: t < 0 ? 0.3 * Math.sin(PI * (1 + t / 0.75)) : t < 1.5 ? 0.14 : 0.02, look: t < 1.5 ? null : D.c || D.aim, fast: 16, after: () => { const m = hold(D, 'ball', () => mesh(own ? buildShape('sportsball', own.w, own.h, own.d, own.c).translate(0, -r, 0) : buildShape('sportsball', 9.45, 9.45, 9.45, '#d9742b').translate(0, -0.12, 0))); if (own) D.props.ball.k = 1; m.position.lerp(ball, D.set ? 1 : (D.set = 1)); m.rotation.x = D.t * 5; } };
     },
+    dance(D, dt) {
+      const { F } = D, m = (D.move = danceAt(D.da, clock * 2.07)); D.mix = near(D.mix || 0, 1, 4, dt); dancePose(D, m, D.mix);
+      return { h: m.hands.map((v, i) => D.rig.localToWorld(via(F.shoulder[i], D).add(V(v[0] * F.side[i], v[1], v[2]).multiplyScalar(F.S)))), lean: 0, turn: Q(m.bend, m.twist, m.tip), fast: 20 };
+    },
     ball: (D, dt) => ACTS.hoop(D, dt),
     pad(D, dt) {
       const { F } = D, S = F.S, n = D.beat = (D.beat ?? rnd(0, 5)) + dt, hot = ease(Math.sin(n * 0.6) * 1.5), tilt = Math.sin(n * 1.9) * 0.25 * hot, q = V(0.03 * Math.sin(n * 1.1) * hot, F.hip.y + (0.155 + 0.03 * hot) * S, F.hip.z + (0.225 + 0.02 * hot) * S), h = [-1, 1].map((s, i) => D.rig.localToWorld(q.clone().add(V(s * 0.07, s * 0.07 * Math.sin(tilt) + 0.002 * Math.sin(n * (17 + i * 4)), -0.02)))); return { h, lean: 0.06 + 0.16 * hot, fast: 11, after: () => { const m = hold(D, 'pad', () => mesh(buildShape('gamepad', 6.3, 4.2, 2.4, items()[D.item]?.c || '#f1f1ee').translate(0, -0.03, 0))); m.position.copy(D.rig.localToWorld(q.clone().add(V(0, 0.01, 0.015)))); m.quaternion.copy(D.rig.getWorldQuaternion(new THREE.Quaternion())).multiply(Q(0.5, 0, tilt)); } };
@@ -221,13 +226,18 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
   function hold(D, name, make, size = 1) { // something in their hands, made the first time it is asked for
     const l = (D.props ||= {}); if (!l[name]) { const m = make(); m.traverse((q) => { q.raycast = () => {}; }); m.scale.setScalar(1e-3); D.rig.parent.parent.add(m); l[name] = { m, k: 0 }; } l[name].want = size; return l[name].m;
   }
+  /* Dancing: the hips lead, the knees bend to keep the feet on the floor, and everyone hears the same beat */
+  function dancePose(D, m, k) { // k: how far into it they are
+    const { F, rig } = D, S = F.S, ry = m.ry * k, off = V(...m.off).multiplyScalar(S * k); D.legs ||= bendyLegs(rig.children[0].geometry, S, F.hip.y); rig.children[0].frustumCulled = false;
+    rig.position.add(off.clone().applyAxisAngle(UP, D.r + m.spin * k)); rig.rotation.y = D.r + m.spin * k + ry; rig.updateWorldMatrix(true, false); D.legs(m.feet.map((f) => V(...f).multiplyScalar(S * k).sub(off).applyAxisAngle(UP, -ry)), (m.turn || 0) * k - ry);
+  }
   const at0 = (id) => things.get(id).obj.quaternion;
   function spatula(D) { const g = new THREE.Group(), steel = paint('#c3c8cc'), dark = paint('#1d1e21'), blade = mesh(new THREE.BoxGeometry(0.078, 0.003, 0.092).rotateX(0.7), steel), neck = mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.2, 8).rotateX(PI / 2).translate(0, 0, 0.12), steel), grip = mesh(new THREE.CylinderGeometry(0.011, 0.009, 0.13, 10).rotateX(PI / 2).translate(0, 0, 0.285), dark); g.add(blade, neck, grip); g.traverse((m) => { m.raycast = () => {}; }); D.rig.parent.parent.add(g); return g; }
 
   /* ---------- One person ---------- */
   function start(id, a) {
     const o = items()[id], t = things.get(id), base = t.obj.children[0], F = limbs(o), rig = new THREE.Group(), torso = new THREE.Group(), mk = (g, to) => { const m = mesh(g, base.material); to.add(m); return m; };
-    mk(F.legs, rig); mk(F.torso.translate(-F.hip.x, -F.hip.y, -F.hip.z), torso); torso.position.copy(F.hip); rig.add(torso); const arms = [0, 1].map((i) => [mk(F.upper[i], rig), mk(F.fore[i], rig)]), D = { ...a, id, F, rig, torso, arms, base, key: t.key, sit: !!o.f, bb: o.bb || 0, hand: F.idle.map((v) => v.clone()), turn: new THREE.Quaternion(), lean: 0, tw: 0, up: 0, off: V(), r: 0, t: 0, was: place(id, a.item, a.hoop) };
+    mk(F.legs, rig); mk(F.torso.translate(-F.hip.x, -F.hip.y, -F.hip.z), torso); torso.position.copy(F.hip); rig.add(torso); const arms = [0, 1].map((i) => [mk(F.upper[i], rig), mk(F.fore[i], rig)]), D = { ...a, id, F, rig, torso, arms, base, key: t.key, sit: !!o.f, bb: o.bb || 0, da: o.da || 0, hand: F.idle.map((v) => v.clone()), turn: new THREE.Quaternion(), lean: 0, tw: 0, up: 0, off: V(), r: 0, t: 0, was: place(id, a.item, a.hoop) };
     base.visible = false; t.obj.add(rig); if (D.seat) D.stood = at(D.seat).clone(); if (D.spot) { D.to = within(id, D.spot.p).setY(0); D.toR = turnTo(Math.atan2(D.spot.look.x - D.spot.p.x, D.spot.look.z - D.spot.p.z) - facing(id)); }
     if (D.prop) { const c = D.c, w = D.prop === 'laptop' ? [12.5, 9, 13] : [13, 1, 5], m = (D.gear = mesh(buildShape(D.prop, ...w, '#3a3c41'))); m.raycast = () => {}; m.rotation.y = Math.atan2(at(id).x - c.x, at(id).z - c.z); if (D.item && DESKS.has(items()[D.item].s)) { const q = facing(D.item); m.rotation.y = q + Math.round(turnTo(m.rotation.y - q) / (PI / 2)) * (PI / 2); } m.position.copy(c); m.position.y -= 0.03; if (D.prop === 'laptop') m.position.addScaledVector(V(Math.sin(m.rotation.y), 0, Math.cos(m.rotation.y)), 0.01); m.scale.setScalar(1e-3); t.obj.parent.add(m); }
     all.set(id, D);
@@ -242,10 +252,10 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
   function act(D, dt) {
     const { F, rig } = D; D.t += dt; if (D.ending) D.end += dt;
     const goal = D.ending || !D.to ? V() : D.to, r = D.ending || !D.to ? 0 : D.toR, k = D.ending ? 9 : 4.5; D.off.lerp(goal, 1 - Math.exp(-dt * k)); D.r = near(D.r, r, k, dt); const left = D.off.distanceTo(goal); rig.position.copy(D.off); if (D.seat) roll(D, D.off); rig.position.y = D.sit ? 0 : Math.min(0.02, left * 0.12) * Math.abs(Math.sin(D.t * 11)); rig.rotation.y = D.r; rig.scale.copy(D.base.scale); rig.updateWorldMatrix(true, false);
-    const here = !D.ending && left < 0.1 && Math.abs(D.r - r) < 0.25; if (here && !D.here) { D.here = true; if (PLAYED.has(D.k)) stage(D.item).users.add(D); } const p = here ? ACTS[D.k](D, dt) : { h: [], lean: 0, fast: 9 };
+    const here = !D.ending && left < 0.1 && Math.abs(D.r - r) < 0.25; if (here && !D.here) { D.here = true; if (PLAYED.has(D.k)) stage(D.item).users.add(D); } const p = here ? ACTS[D.k](D, dt) : { h: [], lean: 0, fast: 9 }; if (!here && D.move) { D.mix = near(D.mix, 0, 11, dt); D.move.spin = turnTo(D.move.spin); dancePose(D, D.move, D.mix); }
     const aim = p.h.map((v) => v && rig.worldToLocal(v.clone())), look = p.look && rig.worldToLocal(p.look.clone()), dir = look ? clamp(Math.atan2(look.x - F.hip.x, look.z - F.hip.z), -1, 1) : 0; let lean = p.lean || 0, reach = 0; const up = V(0, 1, 0);
-    for (const i of [0, 1]) if (aim[i]) { const s = F.shoulder[i].clone().sub(F.hip).applyQuaternion(Q(lean, dir * 0.6).multiply(Q(F.sit * D.up))).add(F.hip); reach = Math.max(reach, (aim[i].distanceTo(s) - (F.L1 + F.L2) * 0.93) / (0.27 * F.S)); } lean += clamp(reach, 0, 0.62);
-    D.lean = near(D.lean, here ? lean : 0, D.ending ? 11 : 4.5, dt); D.tw = near(D.tw, here ? dir * 0.6 : 0, D.ending ? 11 : 4, dt); D.up = near(D.up, D.ending || F.sit > 0.3 ? 0 : 1, 5, dt); D.turn.setFromAxisAngle(V(Math.cos(dir), 0, -Math.sin(dir)), D.lean).multiply(Q(0, D.tw)).multiply(Q(F.sit * D.up)); D.torso.quaternion.copy(D.turn);
+    for (const i of [0, 1]) if (aim[i]) { const s = F.shoulder[i].clone().sub(F.hip).applyQuaternion(Q(lean, dir * 0.6).multiply(Q(F.sit * D.up))).add(F.hip); reach = Math.max(reach, (aim[i].distanceTo(s) - (F.L1 + F.L2) * 0.93) / (0.27 * F.S)); } if (!p.turn) lean += clamp(reach, 0, 0.62);
+    D.lean = near(D.lean, here ? lean : 0, D.ending ? 11 : 4.5, dt); D.tw = near(D.tw, here ? dir * 0.6 : 0, D.ending ? 11 : 4, dt); D.up = near(D.up, D.ending || F.sit > 0.3 ? 0 : 1, 5, dt); D.turn.setFromAxisAngle(V(Math.cos(dir), 0, -Math.sin(dir)), D.lean).multiply(Q(0, D.tw)).multiply(Q(F.sit * D.up)); if (D.move) D.turn.multiply(Q().slerp(p.turn || Q(D.move.bend, D.move.twist, D.move.tip), D.mix)); D.torso.quaternion.copy(D.turn);
     D.warm = near(D.warm || 0, here ? 1 : 0, 3, dt); for (const i of [0, 1]) { const to = aim[i] || via(F.idle[i], D); D.hand[i].lerp(to, 1 - Math.exp(-dt * (aim[i] ? 3.5 + (p.fast - 3.5) * D.warm : D.ending ? 11 : 5))); if (F.lap?.length) clear(D, D.hand[i], F.thick); }
     const ends = [bend(D, 0), bend(D, 1)]; p.after?.(ends); for (const q of Object.values(D.props || {})) { q.k = near(q.k, D.ending ? 0 : q.want, D.ending ? 16 : 11, dt); q.m.scale.setScalar(Math.max(1e-3, q.k)); } if (D.gear) { D.size = near(D.size || 0, D.ending ? 0 : 1, 9, dt); D.gear.scale.setScalar(Math.max(1e-3, D.size)); } if (D.ending && D.tool) { D.size = near(D.size, 0, 14, dt); D.tool.scale.setScalar(Math.max(1e-3, D.size)); }
     for (const m of rig.children) if (m.isMesh) m.material = D.base.material; D.torso.children[0].material = D.base.material; if (D.ending && D.end > 0.55) drop(D);
@@ -255,7 +265,7 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
   /* Once a frame, after the smokers. True while somebody in view is busy. */
   function step(dt, cam) {
     const l = items(); let live = false; clock += dt; if (calm.matches) return false; eye.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    for (const D of [...all.values()]) { const t = things.get(D.id), o = l[D.id], q = l[D.item]; if (!t || !o || !seen(D.id) || busy(D.id) || t.key !== D.key || D.base.parent !== t.obj || !q || !things.has(D.item)) { drop(D); continue; } if (!D.ending && (still(D.id) || still(D.item) || (o.bb || 0) !== D.bb || (D.seat && still(D.seat)) || !seen(D.item) || (o.jo && !wants(D.id)) || place(D.id, D.item, D.hoop) !== D.was || (D.hoop && (!l[D.hoop] || !seen(D.hoop) || still(D.hoop))) || ((D.k === 'warm' || D.beer) && !lit(D.item)) || ((D.turns || D.beer) && beerTurn(D.id) !== !!D.beer))) stop(D); }
+    for (const D of [...all.values()]) { const t = things.get(D.id), o = l[D.id], q = l[D.item]; if (!t || !o || !seen(D.id) || busy(D.id) || t.key !== D.key || D.base.parent !== t.obj || !q || !things.has(D.item)) { drop(D); continue; } if (!D.ending && (still(D.id) || still(D.item) || (o.bb || 0) !== D.bb || (o.da || 0) !== D.da || (D.seat && still(D.seat)) || !seen(D.item) || (o.jo && !wants(D.id)) || place(D.id, D.item, D.hoop) !== D.was || (D.hoop && (!l[D.hoop] || !seen(D.hoop) || still(D.hoop))) || ((D.k === 'warm' || D.beer) && !lit(D.item)) || ((D.turns || D.beer) && beerTurn(D.id) !== !!D.beer))) stop(D); }
     for (const D of all.values()) if (!D.ending && (D.look = (D.look ?? 1.5) - dt) < 0) { D.look = 1.5; if (D.k === 'ball' && D.hoop) continue; const a = find(D.id); if (a?.k === 'ball' && (D.k === 'ball' ? a.hoop : a.d < D.d)) stop(D); } // a ball or a hoop was put down next to them meanwhile
     for (const st of [...stages.values()]) { const t = things.get(st.id); if (!t || !l[st.id] || t.key !== st.key || st.base.parent !== t.obj) { for (const D of [...st.users]) drop(D); shut(st); } }
     for (const id in l) if (person(l[id]) && (!l[id].jo || wants(id)) && !all.has(id) && !(asked.get(id) > clock) && things.has(id) && seen(id) && !busy(id) && !still(id) && things.get(id).obj.scale.x > 0.99) { const a = find(id); looked.delete(id); if (a) start(id, a); }
