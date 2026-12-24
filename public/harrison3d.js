@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildShape, STANDS, laidDown, drawersIn, drawersOf, drawerPull, mirrorGlass, footprint, tops, bedding, levels, seats, bodySize, stature, CATALOG, LOOKS, SHAPES, KIND, OUTFITS, TOPS, BOTTOMS, HATS, HAIR, HAIRS, JOINTS, wearing, putOn, INCH } from './h3d-furniture.js';
+import { buildShape, STANDS, laidDown, drawersIn, drawersOf, drawerPull, mirrorGlass, footprint, bulk, tops, bedding, levels, seats, bodySize, stature, CATALOG, LOOKS, SHAPES, KIND, OUTFITS, TOPS, BOTTOMS, HATS, HAIR, HAIRS, JOINTS, wearing, putOn, INCH } from './h3d-furniture.js';
 import { START, LOCKED } from './h3d-items.js';
 import { roomAt as whichRoom, intoRoom } from './h3d-fit.js';
 import { makeLamps, isLamp, unlit, dimmed, L as LAMP } from './h3d-lamps.js';
@@ -420,18 +420,18 @@ export function mount(root, api) {
   /* Does it fit? Footprints that cross a wall or another object at the same height. */
   const corners = (o, g = 0.025) => { const a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), w = Math.max(0.01, (o.w * INCH) / 2 - g), d = Math.max(0.01, (o.d * INCH) / 2 - g); return [[-w, -d], [w, -d], [w, d], [-w, d]].map(([x, z]) => [o.x + x * c + z * s, o.z - x * s + z * c]); };
   const apart = (A, B) => { for (const P of [A, B]) for (let i = 0; i < 4; i++) { const [x0, z0] = P[i], [x1, z1] = P[(i + 1) % 4], nx = z1 - z0, nz = x0 - x1, pr = (Q2) => Q2.map(([x, z]) => x * nx + z * nz), a = pr(A), b = pr(B); if (Math.max(...a) <= Math.min(...b) || Math.max(...b) <= Math.min(...a)) return true; } return false; };
-  const areas = (o, g = 0.025) => { const a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return footprint(o).map(([x0, z0, x1, z1]) => { const e = Math.min(g, (x1 - x0) / 2 - 0.005, (z1 - z0) / 2 - 0.005); return [[x0 + e, z0 + e], [x1 - e, z0 + e], [x1 - e, z1 - e], [x0 + e, z1 - e]].map(([x, z]) => [o.x + x * c + z * s, o.z - x * s + z * c]); }); }; // the floor it really covers: an L is two rectangles
+  const areas = (o, g = 0.025, lo = -Infinity, hi = Infinity) => { const a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return (bulk(o)?.filter((q) => q[4] < hi && q[5] > lo) || footprint(o)).map(([x0, z0, x1, z1]) => { const e = Math.min(g, (x1 - x0) / 2 - 0.005, (z1 - z0) / 2 - 0.005); return [[x0 + e, z0 + e], [x1 - e, z0 + e], [x1 - e, z1 - e], [x0 + e, z1 - e]].map(([x, z]) => [o.x + x * c + z * s, o.z - x * s + z * c]); }); }; // the floor it really covers: an L is two rectangles. lo, hi: only its parts between these heights above its own bottom (a hoop is open under the rim)
   const touch = (A, B) => A.some((a) => B.some((b) => !apart(a, b)));
   const TUCK = new Set(['chair', 'foldchair', 'office', 'stool', 'bench', 'barchair']), TBL = new Set(['plastic', 'table', 'round', 'desk', 'standing', 'island', 'picnic', 'ldesk', 'poker', 'pingpong', 'beerpong']);
   const rolled = (o) => o.s === 'screen' && o.f && !o.m, yOf = (o) => (rolled(o) ? o.y + o.h - 4 : o.y), hOf = (o) => (rolled(o) ? 4 : o.h);
   const pairs = (a, b) => (a.s === 'umbrella' && TBL.has(b.s)) || (a.s === 'overtoilet' && b.s === 'toilet') || (a.s === 'showercurtain' && b.s === 'tub'); // made to go through or around each other
   function clash(id) {
     const o = items[id]; if (!o || o.h <= 1 || o.s === 'lights' || o.di) return ''; // lights are only a cable: nothing bumps into them
-    const y0 = baseOf(o) + yOf(o) * INCH + 0.03, y1 = y0 + hOf(o) * INCH - 0.06, A = corners(o), L = areas(o);
+    const bottom = baseOf(o) + yOf(o) * INCH, y0 = bottom + 0.03, y1 = y0 + hOf(o) * INCH - 0.06, A = corners(o), L = areas(o);
     if (o.s !== 'hammock' && !o.dr) for (const s of solids) if (s.y1 > y0 && s.y0 < y1 && touch(L, [[[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]]])) return 'a wall';
     for (const [k, p] of Object.entries(items)) {
       if (k === id || !shown(p) || p.di || p.h <= 1 || p.s === 'lights' || pairs(o, p) || pairs(p, o) || (p.s === 'shed' && o.h + o.y < p.h * 0.84 && A.every(([x, z]) => over(p, x, z))) || (TUCK.has(o.s) && TBL.has(p.s)) || (TUCK.has(p.s) && TBL.has(o.s)) || (PERSON(o) && o.f && TBL.has(p.s)) || (PERSON(p) && p.f && TBL.has(o.s)) || on(o, p) || on(p, o)) continue;
-      const q = baseOf(p) + yOf(p) * INCH; const flat = WALLED.has(o.s) && WALLED.has(p.s); if (q + hOf(p) * INCH > y0 && q < y1 && touch(flat ? areas(o, 0.004) : L, areas(p, flat ? 0.004 : 0.025))) return p.n; // flat things on one wall are only an inch deep
+      const q = baseOf(p) + yOf(p) * INCH; const flat = WALLED.has(o.s) && WALLED.has(p.s); if (q + hOf(p) * INCH > y0 && q < y1 && touch(flat ? areas(o, 0.004) : bulk(o) ? areas(o, 0.025, q + 0.03 - bottom, q + hOf(p) * INCH - 0.03 - bottom) : L, areas(p, flat ? 0.004 : 0.025, y0 - q, y1 - q))) return p.n; // flat things on one wall are only an inch deep
     }
     return '';
   }
@@ -442,7 +442,7 @@ export function mount(root, api) {
       let hit = null;
       for (const [id, o] of Object.entries(items)) {
         const y = baseOf(o) + yOf(o) * INCH; if (o.b || o.dr || !shown(o) || o.h <= 1 || y > s.h || y + hOf(o) * INCH < 0.03 || Math.hypot(o.x - s.o.position.x, o.z - s.o.position.z) > s.w + (Math.hypot(o.w, o.d) * INCH) / 2) continue;
-        const A = areas(o, 0.01); for (let deg = 0; deg <= 85 && deg < (hit?.deg ?? 99); deg += 5) if (touch(A, [[leafAt(s, deg, 0.05, -0.02), leafAt(s, deg, s.w, -0.02), leafAt(s, deg, s.w, 0.02), leafAt(s, deg, 0.05, 0.02)]])) { hit = { s, id, deg }; break; }
+        const A = areas(o, 0.01, -y, s.h - y); for (let deg = 0; deg <= 85 && deg < (hit?.deg ?? 99); deg += 5) if (touch(A, [[leafAt(s, deg, 0.05, -0.02), leafAt(s, deg, s.w, -0.02), leafAt(s, deg, s.w, 0.02), leafAt(s, deg, 0.05, 0.02)]])) { hit = { s, id, deg }; break; }
       }
       if (hit) tight.push(hit);
     }
@@ -607,10 +607,14 @@ export function mount(root, api) {
     return ids.filter((id) => !fits(items[id])).length;
   }
   function lastFit(o, st) { if (fits(o)) st.good = { x: o.x, y: o.y, z: o.z, r: o.r }; else if (st.good) Object.assign(o, st.good); }
+  function front0(p, o) { // how far out from the middle of p its front is where o stands; null: nothing there at this height
+    const l = bulk(p); if (!l) return (p.d * INCH) / 2; const a = (p.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), x = o.x - p.x, z = o.z - p.z, u = x * c - z * s, v = x * s + z * c, y = (yOf(o) - yOf(p)) * INCH;
+    const m = l.filter((q) => q[4] < y + hOf(o) * INCH - 0.03 && q[5] > y + 0.03 && u > q[0] && u < q[2] && v > q[1] && v < q[3]); return m.length ? Math.max(...m.map((q) => q[3])) : null;
+  }
   function keepIn(o) { // for a drop: inside the walls, and not hidden inside a cabinet
     stayIn(o, true); if ((HANGS.has(o.s) && o.y > 0.4) || holders(o).some((p) => on(o, p))) return; const [hx, hz] = halves(o); if (isSmall(o)) { if (o.y < 0.4) rest(o); return; } // under a counter: up on top of it
-    if (TUCK.has(o.s) || o.h <= 1) return; const p = Object.values(items).find((q) => q !== o && shown(q) && !riding.has(q) && !q.m && q.h > 12 && backed(q) && q.s !== 'shed' && !TBL.has(q.s) && baseOf(q) === baseOf(o) && q.y < o.y + o.h && q.y + q.h > o.y && over(q, o.x, o.z));
-    if (p) { const a = (p.r * Math.PI) / 180, X = Math.sin(a), Z = Math.cos(a), half = Math.abs(X) * hx + Math.abs(Z) * hz, v = (o.x - p.x) * X + (o.z - p.z) * Z, by = (p.d * INCH) / 2 + half + 0.01 - v; o.x += X * by; o.z += Z * by; } // inside a cabinet or the fridge: out in front of it
+    if (TUCK.has(o.s) || o.h <= 1) return; const p = Object.values(items).find((q) => q !== o && shown(q) && !riding.has(q) && !q.m && q.h > 12 && backed(q) && q.s !== 'shed' && !TBL.has(q.s) && baseOf(q) === baseOf(o) && q.y < o.y + o.h && q.y + q.h > o.y && over(q, o.x, o.z) && front0(q, o) != null);
+    if (p) { const a = (p.r * Math.PI) / 180, X = Math.sin(a), Z = Math.cos(a), half = Math.abs(X) * hx + Math.abs(Z) * hz, v = (o.x - p.x) * X + (o.z - p.z) * Z, by = front0(p, o) + half + 0.01 - v; o.x += X * by; o.z += Z * by; } // inside a cabinet or the fridge: out in front of it
   }
   function makeRoom(id) { // dropped onto something already standing there: slide to the nearest free spot on the same top
     const o = items[id]; if (o && loose && HOOKED.has(o.s) && !o.dr) { // let go in mid-air: over to the nearest wall
@@ -801,8 +805,9 @@ export function mount(root, api) {
     tween('face' + id, 220, (k) => { t.obj.rotation.y = a + by * k; }, redrawShadow);
   }
   /* Lines a dragged object up with its neighbours: sides click together when they nearly touch, and edges or middles line up when it stands beside, in front of or under another one. */
+  const core = (p) => { const b = bulk(p)?.[0]; if (!b) return p; const [x, z] = spun(p, 0, (b[1] + b[3]) / 2); return { ...p, x, z, w: (b[2] - b[0]) / INCH, d: (b[3] - b[1]) / INCH, h: b[5] / INCH }; }; // things line up with the foot of a hoop, not with the air under its rim
   function lineUp(o, st, wx, wz) {
-    const near = Object.values(items).filter((p) => p !== o && shown(p) && !riding.has(p) && p.s !== 'lights' && baseOf(p) === baseOf(o) && Math.hypot(p.x - o.x, p.z - o.z) < ((Math.hypot(p.w, p.d) + Math.hypot(o.w, o.d)) / 2) * INCH + 0.6), up = o.y > 0.4 && holders(o).some((p) => on(o, p));
+    const near = Object.values(items).filter((p) => p !== o && shown(p) && !riding.has(p) && p.s !== 'lights' && baseOf(p) === baseOf(o) && Math.hypot(p.x - o.x, p.z - o.z) < ((Math.hypot(p.w, p.d) + Math.hypot(o.w, o.d)) / 2) * INCH + 0.6).map(core), up = o.y > 0.4 && holders(o).some((p) => on(o, p));
     const slant = (p) => { const m = (((p.r - o.r) % 90) + 90) % 90; return m > 45 ? m - 90 : m; };
     if (st && !up && !wx && !wz) { // almost parallel to the one it touches: turn the last few degrees
       if (st.lean != null && !near.some((p) => Math.abs(slant(p)) < 0.01 && p.r % 90 && !apart(corners(o, -0.12), corners(p)))) { o.r = st.lean; st.lean = null; }

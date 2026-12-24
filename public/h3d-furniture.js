@@ -709,6 +709,11 @@ export function footprint(o) {
   if (o.s === 'ldesk') { const t = Math.min(0.6, d * 0.5, w * 0.45); return L(t, -s, t); }
   return [[-a, -b, a, b]];
 }
+/* What a basketball hoop is really made of, as boxes [x0, z0, x1, z1, from, to] in metres (the drawing uses the same numbers): the space under the arms, backboard and rim is free. null: a plain block. */
+export function bulk(o) {
+  if (o.s !== 'hoop' || o.m) return null; const w = o.w * INCH, h = o.h * INCH, d = o.d * INCH, rim = h * 0.8, bz = d * 0.02, R = Math.min(0.2286, w * 0.22), pz = -d / 2 + 0.36;
+  return [[-w * 0.36, -d / 2, w * 0.36, d * 0.04, 0, 0.18], [-0.045, pz - 0.045, 0.045, pz + 0.045, 0.15, 0.15 + h * 0.86], [-0.03, Math.min(pz, bz), 0.03, Math.max(pz, bz), rim + 0.05, rim + 0.47], [-w / 2, bz - 0.02, w / 2, bz + 0.03, rim - 0.12, h], [-R, bz + 0.02, R, bz + 0.17 + R * 2, rim - 0.4, rim + 0.02]];
+}
 /* Couches and tables that can be stood on one end to store them. Their saved shape is then 'onend', with the real one in `vs` and width and height swapped, so everything else treats them as a plain tall block. */
 export const STANDS = new Set(['sofa', 'sectional', 'patiosofa', 'patiosectional', 'table', 'round', 'plastic', 'poker', 'foldedtable', 'tablestack', 'multigame', 'foosball', 'pool', 'pingpong', 'airhockey', 'beerpong', 'picnic', 'sofatable']);
 export const laidDown = (o) => (o.s === 'onend' && STANDS.has(o.vs) ? { ...o, s: o.vs, vs: '', w: o.h, h: o.w } : o);
