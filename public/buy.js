@@ -1,7 +1,7 @@
 // "14H Buy" tab. List: everything in the 14 Harrison 3D model with its size, what still has to be bought, how close a match must be
 // and the most to pay. Inquiry: listings found for each thing, how far off their size is, and where the conversation stands.
 // Saved in the site's shared edits as edits.buy, one JSON string per record ("" or null = gone):
-//   g:<object id>  { s: need|have|bought|skip, m: max price each, t: 5|10|20 }   settings of a thing (identical objects share one record)
+//   g:<object id>  { s: need|have|bought|skip, m: max price each, t: 5|10|20, p: 1-4 }   settings of a thing (identical objects share one record)
 //   c:<id>         { n, w, d, h, q }                                             something to buy that isn't in the 3D model
 //   l:<id>         { g, n, u, p, w, d, a, f, s }                                 a listing: for which object, title, link, price, size, area, fit note, status
 // Listings found by the Marketplace search live apart from the shared edits (KV "buy.finds", /api/buy-finds, see scripts/BUY-SCAN.md), so there can be
@@ -9,6 +9,7 @@
 // (status, delete) is a small l:m<no> record on top: { s } or { x: 1 }.
 // The site is public: no seller names, phone numbers or messages belong in here.
 import { START, LOCKED } from './h3d-items.js';
+import { roomAt, intoRoom } from './h3d-fit.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const EASE = 'cubic-bezier(.2,.8,.2,1)', rnd = (v) => Math.round(v * 2) / 2, money = (v) => '$' + Math.round(v).toLocaleString('en-US');
@@ -62,6 +63,8 @@ const HOME = [40.707, -73.933], AREAS = {
   'elizabeth': [40.664, -74.211], 'hillside': [40.701, -74.23], 'union': [40.698, -74.263], 'linden': [40.622, -74.245], 'maplewood': [40.731, -74.274], 'south orange': [40.749, -74.261], 'livingston': [40.796, -74.315], 'roselle': [40.664, -74.263],
   'rahway': [40.608, -74.278], 'perth amboy': [40.507, -74.265], 'fair lawn': [40.94, -74.132], 'paramus': [40.945, -74.071],
 };
+/* A couch's length when only its title says it: 7.5' or 84". */
+const COUCHY = new Set(['sectional', 'outsectional', 'outsofa']), titled = (n) => { const s = String(n || ''), i = /(\d{2,3}(?:\.\d+)?)\s*(?:"|”|″|''|-?in(?:ch(?:es)?)?\b)/i.exec(s), f = /(\d{1,2}(?:\.\d+)?)\s*(?:'|’|′|-?\s?f(?:oo|ee)?t\b)(?!')/i.exec(s), v = i ? +i[1] : f ? +f[1] * 12 : 0; return v >= 48 && v <= 170 ? v : ''; };
 export const miles = (area) => { const l = String(area || '').toLowerCase().split(/[,/]/).map((x) => AREAS[x.trim()]).find(Boolean); return l ? Math.hypot((l[0] - HOME[0]) * 69, (l[1] - HOME[1]) * 52.3) : null; };
 const OWNED = /monitor|soundbar|griddle/i; // Evan has these already
 const NOT_BOUGHT = new Set(['person', 'freddy', 'lights', 'jacket', 'hoodie', 'pocket', 'shoes']);
@@ -74,7 +77,7 @@ const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
 export function mount(root, api) {
   let sub = api.store.get('buy.sub', 'list'), sort = api.store.get('buy.sort', 'size'), only = api.store.get('buy.only', 'all'), find = '', adding = '';
-  root.innerHTML = `<div class="buy"><div class="buy-head"><nav class="seg small buy-tabs" style="--n:2" role="tablist" aria-label="14H Buy"><span class="ind"></span><button type="button" role="tab" data-sub="list">List</button><button type="button" role="tab" data-sub="inq">Inquiry</button></nav>
+  root.innerHTML = `<div class="buy"><div class="buy-head"><nav class="seg small buy-tabs" style="--n:3" role="tablist" aria-label="14H Buy"><span class="ind"></span><button type="button" role="tab" data-sub="list">List</button><button type="button" role="tab" data-sub="short">Shortlist</button><button type="button" role="tab" data-sub="inq">Inquiry</button></nav>
     <p class="buy-sum" role="status"></p><button type="button" class="btn primary buy-add"></button></div>
     <div class="buy-tools"><label class="lsearch"><input type="search" placeholder="Search" aria-label="Search things to buy" autocomplete="off"></label><div class="chips scroll buy-chips"></div></div><div class="buy-body"></div></div>
     <dialog class="edlg" aria-labelledby="buy-dt"><form novalidate><div class="edit-head"><h2 id="buy-dt"></h2></div><div class="edit-body"></div><div class="edit-foot"><span class="grow"></span><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">Add</button></div></form></dialog>`;
@@ -87,21 +90,21 @@ export function mount(root, api) {
     for (const [id, v] of Object.entries(saved)) { if (LOCKED.has(id)) continue; if (v === 'x') delete all[id]; else { const o = read(v); if (o) all[id] = o; } }
     for (const [id, o] of Object.entries(all)) {
       if (o.b || LOCKED.has(id) || NOT_BOUGHT.has(o.s) || !(o.w > 0 && o.d > 0 && o.h > 0)) continue;
-      const key = [o.n, o.s, o.w, o.d, o.h].join('|'); if (!out.has(key)) out.set(key, { n: String(o.n || 'Object'), s: o.s, w: o.w, d: o.d, h: o.h, ids: [], yard: 0, c: o.c });
-      const t = out.get(key); t.ids.push(id); if (o.z < -3.98) t.yard++;
+      const key = [o.n, o.s, o.w, o.d, o.h].join('|'); if (!out.has(key)) out.set(key, { n: String(o.n || 'Object'), s: o.s, w: o.w, d: o.d, h: o.h, ids: [], yard: 0, c: o.c, rooms: new Set() });
+      const t = out.get(key); t.ids.push(id); t.rooms.add(roomAt(o.x, o.z)); if (o.z < -3.98) t.yard++;
     }
     for (const [k, v] of Object.entries(r)) if (k.startsWith('c:')) { const o = read(v); if (o) out.set(k, { n: String(o.n || 'Thing'), s: '', own: k, w: +o.w || 0, d: +o.d || 0, h: +o.h || 0, ids: [k], qty: Math.max(1, +o.q || 1), yard: 0 }); }
     return [...out.values()].map((t) => {
       t.ids.sort(); const at = t.ids.find((id) => read(r['g:' + id])) || t.ids[0], g = read(r['g:' + at]) || {}; t.id = at; t.qty ||= t.ids.length;
       const k = t.own ? -1 : KINDS.findIndex(([, l]) => l.split(' ').includes(t.s)); t.kind = t.own ? 'Added by you' : KINDS[k]?.[0] || 'Kitchen and small things';
-      t.st = STATES.some(([s]) => s === g.s) ? g.s : OWNED.test(t.n) ? 'have' : t.own || (k >= 0 && k < 6) ? 'need' : ''; t.max = +g.m > 0 ? +g.m : 0; t.tol = TIERS.some(([v]) => v === g.t) ? g.t : 20; t.set = g; const c = t.own ? null : CATS.find(([, , f]) => f(t)); t.cat = c ? c[0] : t.id; t.catN = c ? c[1] : t.n; return t;
+      t.st = STATES.some(([s]) => s === g.s) ? g.s : OWNED.test(t.n) ? 'have' : t.own || (k >= 0 && k < 6) ? 'need' : ''; t.max = +g.m > 0 ? +g.m : 0; t.pri = [1, 2, 3, 4].includes(g.p) ? g.p : 0; t.tol = TIERS.some(([v]) => v === g.t) ? g.t : 20; t.set = g; const c = t.own ? null : CATS.find(([, , f]) => f(t)); t.cat = c ? c[0] : t.id; t.catN = c ? c[1] : t.n; return t;
     });
   }
   const setThing = (t, patch) => { const o = { ...t.set, ...patch }; for (const k of Object.keys(o)) if (o[k] === '' || o[k] === 0) delete o[k]; save('g:' + t.id, o); };
   let finds = { sheets: [], list: [] };
   function listings() { // the search's finds with your changes on top, then the ones added by hand
     const r = recs(), out = [], used = new Set();
-    for (const f of finds.list) { const id = 'l:m' + f.no, o = read(r[id]); used.add(id); if (o?.x) continue; out.push({ u: `https://www.facebook.com/marketplace/item/${f.no}/`, ...f, ...o, id, c: f.c, i: f.i, a: o?.a || f.a, s: f.gone && [undefined, 'found', 'pick'].includes(o?.s) ? 'gone' : o?.s || 'found' }); }
+    for (const f of finds.list) { const id = 'l:m' + f.no, o = read(r[id]); used.add(id); if (o?.x) continue; out.push({ u: `https://www.facebook.com/marketplace/item/${f.no}/`, ...f, ...(!f.w && COUCHY.has(f.c) ? { w: titled(f.n) } : {}), ...o, id, c: f.c, i: f.i, a: o?.a || f.a, s: f.gone && [undefined, 'found', 'pick'].includes(o?.s) ? 'gone' : o?.s || 'found' }); }
     for (const [id, v] of Object.entries(r)) if (id.startsWith('l:') && !used.has(id)) { const o = read(v); if (o && !o.x) out.push({ s: 'found', ...o, id }); }
     return out;
   }
@@ -120,16 +123,30 @@ export function mount(root, api) {
   const section = (key, name, n, html) => { const id = 'buy-' + key, shut = !!api.shut(id); return `<section class="buy-sec"><div class="section-head"><button class="collapse" type="button" data-collapse="${esc(id)}" aria-label="Collapse or expand ${esc(name)}" aria-expanded="${!shut}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><h2>${esc(name)} <span class="badge">${n}</span></h2></div><div class="collapsible" data-collapsible="${esc(id)}" data-open="${!shut}"><div class="inner"><div class="buy-rows">${html}</div></div></div></section>`; };
   const hit = (...s) => { const q = find.trim().toLowerCase(); return !q || q.split(/\s+/).every((w) => s.join(' ').toLowerCase().includes(w)); };
 
+  /* Getting it in: the worst answer over the rooms it is meant for. A listing's missing depth or height is taken from yours, and said so. */
+  const RANK = ['yes', 'ask', 'near', 'no'], DOORS = { yes: 'Fits the doors', ask: 'Ask its size', near: 'Tight fit', no: 'Won’t fit' };
+  const into = (o, t, unsure) => [...(t?.rooms || [])].map((r) => intoRoom(o, r, unsure)).filter(Boolean).sort((a, b) => RANK.indexOf(b.k) - RANK.indexOf(a.k))[0] || null;
+  const doorLine = (q) => (q ? `<p class="buy-dim buy-door" data-k="${q.k}"><b>${DOORS[q.k]}.</b> ${esc(q.text)}</p>` : '');
+  const theirs = (x, t) => { const a = +x.w, b = +x.d; if (!a || !t || !t.s) return null; const h = +x.h || 0; return into({ s: t.s, w: a, d: b || t.d, h: h || t.h }, t, [!b && 'depth', !h && 'height'].filter(Boolean)); };
+  const priSeg = (t) => `<div class="buy-pri" role="group" aria-label="Shortlist ${esc(t.n)}">${[1, 2, 3, 4].map((v) => `<button type="button" data-pri="${v}" style="--c:var(--p${v})" class="${t.pri === v ? 'on' : ''}" aria-pressed="${t.pri === v}">P${v}</button>`).join('')}</div>`;
+  const TRY = new Set(['sofa', 'sectional', 'patiosofa', 'patiosectional', 'armchair', 'patiochair']);
+  const lrow = ({ x, c, far }, many) => { const [k, name] = tier(c.off), over = c.t?.max && +x.p > c.t.max; return `<article class="buy-row buy-lst ${['pass', 'gone'].includes(x.s) ? 'off' : ''}" data-l="${esc(x.id)}">
+        <${link(x.u) ? `a href="${esc(x.u)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"` : 'div'} class="buy-pic" ${x.i && finds.sheets[x.i[0]] ? `data-pic="${+x.i[0]},${+x.i[1]}"` : ''}>${x.i && finds.sheets[x.i[0]] ? '' : NOPIC}</${link(x.u) ? 'a' : 'div'}>
+        <div class="buy-what"><h3>${link(x.u) ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.n || 'Listing')}</a>` : esc(x.n || 'Listing')}</h3><p>${+x.w ? esc([+x.w, +x.d || '?'].join(' × ')) + ' in' : 'No size in the listing'}${x.a ? ` · ${esc(x.a)}` : ''}${far === null ? '' : ` · ${+x.mi > 0 ? '' : 'about '}${Math.max(1, Math.round(far))} mi`}</p>${x.f ? `<p class="buy-dim">${esc(x.f)}</p>` : ''}${doorLine(theirs(x, c.t))}</div>
+        <div class="buy-price ${over ? 'over' : ''}">${Number.isFinite(+x.p) && x.p !== '' && x.p != null ? (+x.p ? money(+x.p) : 'Free') : 'No price'}${over ? '<small>over your max</small>' : ''}</div>
+        <div class="buy-fit"><span class="buy-tier" data-k="${k}">${name}</span><p class="buy-dim">${esc(c.text)}${many > 1 && c.off !== null ? ` than your ${esc(size(c.t))}` : ''}</p></div>
+        <div class="buy-end">${+x.w && c.t && TRY.has(c.t.s) && +x.w >= c.t.w * 0.4 ? `<button type="button" class="chip-btn" data-try="${esc(c.t.id)}">Try in 3D</button>` : ''}<button type="button" class="chip-btn ${!['found', 'pass', 'gone'].includes(x.s) ? 'on' : ''}" data-pick aria-pressed="${!['found', 'pass', 'gone'].includes(x.s)}" ${['found', 'pick'].includes(x.s) ? '' : 'disabled'}>Message this one</button><select class="fsel" data-stat aria-label="Status">${STEPS.map(([v, s]) => `<option value="${v}" ${x.s === v ? 'selected' : ''}>${s}</option>`).join('')}</select><button type="button" class="btn icon" data-del aria-label="Delete this listing" title="Delete"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></article>`; };
+
   function drawList(all) {
-    const n = (s) => all.filter((t) => t.st === s).length, chips = [['all', 'All'], ...STATES, ['', 'Not sorted']];
-    $('.buy-chips').innerHTML = chips.map(([v, l]) => `<button type="button" class="chip-btn ${only === v ? 'on' : ''}" data-only="${v}" aria-pressed="${only === v}">${l} · ${v === 'all' ? all.length : n(v)}</button>`).join('') + `<select class="fsel" data-sort aria-label="Sort">${[['size', 'Biggest first'], ['name', 'Name'], ['max', 'Max price']].map(([v, l]) => `<option value="${v}" ${sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-    const by = { size: (a, b) => b.w * b.d - a.w * a.d, name: (a, b) => a.n.localeCompare(b.n), max: (a, b) => b.max - a.max }[sort] || (() => 0), ls = grouped(all);
-    const show = all.filter((t) => (only === 'all' || t.st === only) && hit(t.n, t.kind, t.yard ? 'yard backyard outdoor' : 'inside')).sort((a, b) => by(a, b) || a.n.localeCompare(b.n));
+    const n = (s) => all.filter((t) => t.st === s).length, chips = [['all', 'All'], ['short', 'Shortlist'], ...STATES, ['', 'Not sorted']];
+    $('.buy-chips').innerHTML = chips.map(([v, l]) => `<button type="button" class="chip-btn ${only === v ? 'on' : ''}" data-only="${v}" aria-pressed="${only === v}">${l} · ${v === 'all' ? all.length : v === 'short' ? all.filter((t) => t.pri).length : n(v)}</button>`).join('') + `<select class="fsel" data-sort aria-label="Sort">${[['size', 'Biggest first'], ['pri', 'P1 first'], ['name', 'Name'], ['max', 'Max price']].map(([v, l]) => `<option value="${v}" ${sort === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    const by = { size: (a, b) => b.w * b.d - a.w * a.d, pri: (a, b) => (a.pri || 9) - (b.pri || 9), name: (a, b) => a.n.localeCompare(b.n), max: (a, b) => b.max - a.max }[sort] || (() => 0), ls = grouped(all);
+    const show = all.filter((t) => (only === 'all' || (only === 'short' ? t.pri : t.st === only)) && hit(t.n, t.kind, t.yard ? 'yard backyard outdoor' : 'inside')).sort((a, b) => by(a, b) || a.n.localeCompare(b.n));
     body.innerHTML = [...KINDS.map(([k]) => k), 'Added by you', 'Kitchen and small things'].map((k) => {
       const l = show.filter((t) => t.kind === k); if (!l.length) return '';
       return section(k.toLowerCase().replace(/\W+/g, '-'), k, l.length, l.map((t) => { const m = (ls.get(t.cat)?.l || []).filter((x) => { if (x.g && !t.ids.includes(x.g)) return false; const { off } = compare(x, t); return off === null || off <= t.tol; }).length; return `<article class="buy-row buy-thing" data-id="${esc(t.id)}">
-        <div class="buy-pic" data-draw="${esc(t.id)}">${t.own ? NOPIC : ''}</div><div class="buy-what"><h3>${esc(t.n)}${t.qty > 1 ? ` <b>× ${t.qty}</b>` : ''}</h3><p>${esc(size(t))}${t.w >= 24 ? ` <span>(${ft(t.w)} long)</span>` : ''}</p><p class="buy-dim">${t.own ? 'Not in the 3D model' : t.yard === t.ids.length ? 'Backyard' : t.yard ? `${t.yard} in the backyard, ${t.ids.length - t.yard} inside` : 'Inside'}</p></div>
-        <div class="buy-ctl">${seg('st', STATES, t.st, 'Do you need it')}</div>
+        <div class="buy-pic" data-draw="${esc(t.id)}">${t.own ? NOPIC : ''}</div><div class="buy-what"><h3>${esc(t.n)}${t.qty > 1 ? ` <b>× ${t.qty}</b>` : ''}</h3><p>${esc(size(t))}${t.w >= 24 ? ` <span>(${ft(t.w)} long)</span>` : ''}</p><p class="buy-dim">${t.own ? 'Not in the 3D model' : t.yard === t.ids.length ? 'Backyard' : t.yard ? `${t.yard} in the backyard, ${t.ids.length - t.yard} inside` : 'Inside'}</p>${t.own ? '' : doorLine(into(t, t))}</div>
+        <div class="buy-ctl">${seg('st', STATES, t.st, 'Do you need it')}${priSeg(t)}</div>
         <div class="buy-ctl">${t.w && t.d ? seg('tol', TIERS, t.tol, 'How close the size must be') : ''}<p class="buy-dim buy-aim">Look for ${esc(aim(t))}</p></div>
         <div class="buy-end"><label class="buy-max"><span>Max $</span><input inputmode="numeric" maxlength="6" value="${t.max || ''}" placeholder="–" aria-label="Most to pay for each ${esc(t.n)}"></label><a class="btn" href="${esc(search(t))}" target="_blank" rel="noopener">Search</a><button type="button" class="btn" data-go>Matches · ${m}</button>${t.own ? '<button type="button" class="btn" data-del>Delete</button>' : ''}</div></article>`; }).join(''));
     }).join('') || `<p class="empty">Nothing here. Try another filter, or use + Add thing.</p>`;
@@ -160,20 +177,33 @@ export function mount(root, api) {
     $('.buy-chips').innerHTML = `<div class="buy-tiers" role="group" aria-label="How close in size">${TIERKEYS.map(([k, name]) => `<button type="button" class="chip-btn ${pref.show.includes(k) ? 'on' : ''}" data-tier="${k}" aria-pressed="${pref.show.includes(k)}">${name} · ${n[k]}</button>`).join('')}<button type="button" class="chip-btn ${pref.mine ? 'on' : ''}" data-showmine aria-pressed="${!!pref.mine}">Things I have</button></div><div class="buy-sels">${sel('data-pref="mi"', 'Miles from 14 Harrison', pref.mi, [[0, 'Any distance'], ...[2, 5, 10, 15, 25].map((v) => [v, `Within ${v} miles`])])}${sel('data-pref="cat"', 'Which thing', pref.cat, [['', 'All furniture'], ...gs.map((g) => [g.cat, `${g.name} · ${g.l.length}`]).sort((a, b) => a[1].localeCompare(b[1]))])}${sel('data-step', 'Status', step, [['all', `Any status · ${total}`], ...STEPS.map(([v, l]) => [v, `${l} · ${steps[v] || 0}`])])}${sel('data-pref="sort"', 'Sort', pref.sort, [['fit', 'Best size first'], ['price', 'Cheapest first'], ['mi', 'Closest first']])}</div>`;
     body.innerHTML = rows.map((g) => {
       const max = lim.get(g.cat) || PAGE, left = g.l.length - max;
-      return section('inq-' + g.cat, g.name, g.l.length, `${g.mine.length ? `<div class="buy-mine">${g.mine.map((t) => `<p><span>Yours: ${esc(t.n)}, ${esc(size(t))}${t.max ? `, up to ${money(t.max)}` : ''}</span><button type="button" class="chip-btn ${t.st === 'have' ? 'on' : ''}" data-mine data-id="${esc(t.id)}" aria-pressed="${t.st === 'have'}" aria-label="I have this: ${esc(t.n)}">I have this</button></p>`).join('')}</div>` : ''}${g.l.slice(0, max).map(({ x, c, far }) => { const [k, name] = tier(c.off), over = c.t?.max && +x.p > c.t.max; return `<article class="buy-row buy-lst ${['pass', 'gone'].includes(x.s) ? 'off' : ''}" data-l="${esc(x.id)}">
-        <${link(x.u) ? `a href="${esc(x.u)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"` : 'div'} class="buy-pic" ${x.i && finds.sheets[x.i[0]] ? `data-pic="${+x.i[0]},${+x.i[1]}"` : ''}>${x.i && finds.sheets[x.i[0]] ? '' : NOPIC}</${link(x.u) ? 'a' : 'div'}>
-        <div class="buy-what"><h3>${link(x.u) ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.n || 'Listing')}</a>` : esc(x.n || 'Listing')}</h3><p>${+x.w ? esc([+x.w, +x.d || '?'].join(' × ')) + ' in' : 'No size in the listing'}${x.a ? ` · ${esc(x.a)}` : ''}${far === null ? '' : ` · ${+x.mi > 0 ? '' : 'about '}${Math.max(1, Math.round(far))} mi`}</p>${x.f ? `<p class="buy-dim">${esc(x.f)}</p>` : ''}</div>
-        <div class="buy-price ${over ? 'over' : ''}">${Number.isFinite(+x.p) && x.p !== '' && x.p != null ? (+x.p ? money(+x.p) : 'Free') : 'No price'}${over ? '<small>over your max</small>' : ''}</div>
-        <div class="buy-fit"><span class="buy-tier" data-k="${k}">${name}</span><p class="buy-dim">${esc(c.text)}${g.mine.length > 1 && c.off !== null ? ` than your ${esc(size(c.t))}` : ''}</p></div>
-        <div class="buy-end"><button type="button" class="chip-btn ${!['found', 'pass', 'gone'].includes(x.s) ? 'on' : ''}" data-pick aria-pressed="${!['found', 'pass', 'gone'].includes(x.s)}" ${['found', 'pick'].includes(x.s) ? '' : 'disabled'}>Message this one</button><select class="fsel" data-stat aria-label="Status">${STEPS.map(([v, s]) => `<option value="${v}" ${x.s === v ? 'selected' : ''}>${s}</option>`).join('')}</select><button type="button" class="btn icon" data-del aria-label="Delete this listing" title="Delete"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></article>`; }).join('')}${g.l.length > PAGE ? `<div class="buy-pages"><button type="button" class="btn buy-hid" data-more="${esc(g.cat)}" data-n="${left > 0 ? max + 24 : PAGE}">${left > 0 ? `Show ${Math.min(24, left)} more of ${left}` : 'Show fewer'}</button></div>` : ''}`);
+      return section('inq-' + g.cat, g.name, g.l.length, `${g.mine.length ? `<div class="buy-mine">${g.mine.map((t) => `<p><span>Yours: ${esc(t.n)}, ${esc(size(t))}${t.max ? `, up to ${money(t.max)}` : ''}</span><button type="button" class="chip-btn ${t.st === 'have' ? 'on' : ''}" data-mine data-id="${esc(t.id)}" aria-pressed="${t.st === 'have'}" aria-label="I have this: ${esc(t.n)}">I have this</button></p>`).join('')}</div>` : ''}${g.l.slice(0, max).map((r) => lrow(r, g.mine.length)).join('')}${g.l.length > PAGE ? `<div class="buy-pages"><button type="button" class="btn buy-hid" data-more="${esc(g.cat)}" data-n="${left > 0 ? max + 24 : PAGE}">${left > 0 ? `Show ${Math.min(24, left)} more of ${left}` : 'Show fewer'}</button></div>` : ''}`);
     }).join('') || `<p class="empty">${gs.length ? 'Nothing matches these filters.' : 'No listings yet. Use + Add furniture listing to save one you found.'}</p>`;
   }
+  /* Shortlist: the objects you gave a P1 to P4, most wanted first, each with the best listings for it. */
+  const BAD = /\b(broken|non.?functional|as.is|cracked|for parts|parts only|repairs?|not working|damaged|wanted|iso|looking for|rental|rent|cushions? only|covers? only|slipcover|dollhouse|barbie|toy|doll|kids?|toddler|cover for|mattress only)\b/i;
+  function best(t, l) {
+    const sane = l.filter((x) => (!x.g || t.ids.includes(x.g)) && !['pass', 'gone', 'bought'].includes(x.s) && !BAD.test(x.n || '') && !(t.s === 'bed' && /mattress/i.test(x.n) && !/frame/i.test(x.n))), cost = (x) => (Number.isFinite(+x.p) && +x.p > 1 && !/^(\d)\1{3,}$|^1234/.test(String(x.p)) ? +x.p : null), ps = sane.map(cost).filter((p) => p !== null).sort((a, b) => a - b), mid = ps[ps.length >> 1] || 100;
+    return sane.map((x) => {
+      if (+x.w && t.w && Math.max(+x.w, +x.d || 0) < Math.max(t.w, t.d) * 0.4) x = { ...x, w: '', d: '' }; // a date or a price read as a size
+      const c = { t, ...compare(x, t) }, far = +x.mi > 0 ? +x.mi : miles(x.a), p = cost(x), door = theirs(x, t); if (c.off !== null && c.off > t.tol) return null; if (t.max && p !== null && p > t.max) return null;
+      const cheap = p !== null && p < mid * 0.2; return { x, c, far, score: (c.off === null ? 0.7 : c.off / 20) + (p === null ? 1 : cheap ? 0.7 : Math.min(2.5, p / mid)) * 0.7 + (far === null ? 0.8 : far / 25) + (door?.k === 'no' ? 3 : 0) - (x.f ? 0.4 : 0) - (['pick', 'sent', 'reply', 'pickup'].includes(x.s) ? 5 : 0) };
+    }).filter(Boolean).sort((a, b) => a.score - b.score);
+  }
+  function drawShort(all) {
+    const mine = all.filter((t) => t.pri && hit(t.n, t.kind)).sort((a, b) => a.pri - b.pri || b.w * b.d - a.w * a.d), rest = all.filter((t) => !t.pri && (t.st === 'need' || (!t.st && t.kind !== 'Kitchen and small things')) && hit(t.n, t.kind)).sort((a, b) => b.w * b.d - a.w * a.d), ls = grouped(all);
+    $('.buy-chips').innerHTML = [1, 2, 3, 4].map((v) => `<span class="buy-count" style="--c:var(--p${v})">P${v} · ${all.filter((t) => t.pri === v).length}</span>`).join('');
+    const head = (t) => `<div class="buy-short" data-id="${esc(t.id)}"><div class="buy-pic" data-draw="${esc(t.id)}">${t.own ? NOPIC : ''}</div><div class="buy-what"><h3>${esc(t.n)}${t.qty > 1 ? ` <b>× ${t.qty}</b>` : ''}</h3><p>${esc(size(t))}</p>${t.own ? '' : doorLine(into(t, t))}</div>${priSeg(t)}<label class="buy-max"><span>Max $</span><input inputmode="numeric" maxlength="6" value="${t.max || ''}" placeholder="–" aria-label="Most to pay for each ${esc(t.n)}"></label>`;
+    body.innerHTML = mine.map((t) => { const l = best(t, (ls.get(t.cat)?.l || []).map((x) => ({ ...x }))); return section('short-' + t.id, `P${t.pri} · ${t.n}`, l.length, `<article class="buy-row buy-pickrow" data-id="${esc(t.id)}">${head(t)}<button type="button" class="btn" data-go>All listings</button></div></article>${l.slice(0, 3).map((r) => lrow(r, 1)).join('') || '<p class="buy-dim">No listing fits your size and max price yet. The daily search keeps looking.</p>'}`); }).join('')
+      + (rest.length ? section('short-rest', 'Not on your shortlist', rest.length, rest.map((t) => `<article class="buy-row buy-pickrow" data-id="${esc(t.id)}">${head(t)}</div></article>`).join('')) : '') || '<p class="empty">Nothing here. Use + Add thing to add something you need.</p>';
+  }
   let step = api.store.get('buy.step', 'all'); const lim = new Map(), pref = { show: ['yes', 'near', 'maybe', 'ask'], mi: 0, cat: '', sort: 'fit', mine: false, ...api.store.get('buy.inq', {}) }; // lim: how many listings a group shows
+  const DRAW = { list: drawList, short: drawShort, inq: drawInq }; if (!DRAW[sub]) sub = 'list';
   function render() {
     const all = things(), need = all.filter((t) => t.st === 'need'), set = need.filter((t) => t.max);
     $$('.buy-tabs button').forEach((b, i) => { const on = b.dataset.sub === sub; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); if (on) $('.buy-tabs').style.setProperty('--i', i); });
     $('.buy-sum').textContent = `${plural(need.reduce((n, t) => n + t.qty, 0), 'piece')} to buy · ${set.length ? `up to ${money(set.reduce((n, t) => n + t.max * t.qty, 0))}${set.length < need.length ? ` (${need.length - set.length} without a max price)` : ''}` : 'no max prices set'}`;
-    $('.buy-add').textContent = sub === 'list' ? '+ Add thing' : '+ Add furniture listing'; (sub === 'list' ? drawList : drawInq)(all); $('.buy-tools').classList.toggle('inq', sub === 'inq'); pictures(all);
+    $('.buy-add').textContent = sub !== 'inq' ? '+ Add thing' : '+ Add furniture listing'; DRAW[sub](all); $('.buy-tools').classList.toggle('inq', sub === 'inq'); pictures(all);
   }
   /* Pictures. Listings: a square of a sheet of small photos, fetched when it comes near the screen. Things: drawn from the 3D model's own shapes, once each. */
   const drawn = new Map(), key3 = (t) => [t.s, t.w, t.d, t.h, t.c].join('|'); let eye = null, queue = [], studio = null, busy = false, idle = 0;
@@ -206,6 +236,9 @@ export function mount(root, api) {
     if (at && at[1] >= 0) { const r = $$('[data-id], [data-l]').find((e) => key(e) === at[0]); $$('button, input, select, a', r || body)[at[1]]?.focus({ preventScroll: true }); }
   }
   const thing = (el) => { const id = el.closest('[data-id]')?.dataset.id; return id && things().find((t) => t.id === id); }, listing = (el) => { const id = el.closest('[data-l]')?.dataset.l; return id && listings().find((l) => l.id === id); };
+  /* What the 3D tab needs to stand a listing where yours is. Nothing about it gets saved. */
+  const offer = (x, t) => ({ id: t.ids[0], no: x.id, n: String(x.n || 'Listing').slice(0, 60), u: link(x.u), p: x.p, w: +x.w, d: +x.d || t.d, h: +x.h || t.h, guess: [!+x.d && 'depth', !+x.h && 'height'].filter(Boolean), door: theirs(x, t)?.text || '' });
+  const tryList = (t) => (grouped(things()).get(t.cat)?.l || []).filter((x) => +x.w >= t.w * 0.4 && !['pass', 'gone'].includes(x.s) && !BAD.test(x.n || '') && (!x.g || t.ids.includes(x.g))).sort((a, b) => (compare(a, t).off ?? 1e6) - (compare(b, t).off ?? 1e6));
   const setListing = (l, patch) => save(l.id, { ...read(recs()[l.id]), ...patch }); // a find keeps only what you changed
 
   /* Add a thing or a listing. */
@@ -228,11 +261,13 @@ export function mount(root, api) {
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); closeAdd(); }); dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-close]')) closeAdd(); });
 
   const setStep = (v) => { step = v; api.store.set('buy.step', v); }, setPref = (k, v) => { pref[k] = v; api.store.set('buy.inq', pref); };
-  function goSub(v) { if (v === sub) return; const dir = v === 'inq' ? 1 : -1; sub = v; api.store.set('buy.sub', v); find = ''; $('.lsearch input').value = ''; render(); body.animate([{ opacity: 0, transform: `translateX(${dir * 16}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE }); }
+  function goSub(v) { if (v === sub) return; const o = ['list', 'short', 'inq'], dir = o.indexOf(v) > o.indexOf(sub) ? 1 : -1; sub = v; api.store.set('buy.sub', v); find = ''; $('.lsearch input').value = ''; render(); body.animate([{ opacity: 0, transform: `translateX(${dir * 16}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE }); }
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || dlg.contains(b)) return; const d = b.dataset;
-    if (d.sub) goSub(d.sub); else if (b.classList.contains('buy-add')) openAdd(sub === 'list' ? 'thing' : 'listing');
+    if (d.sub) goSub(d.sub); else if (b.classList.contains('buy-add')) openAdd(sub !== 'inq' ? 'thing' : 'listing');
     else if ('only' in d) { only = d.only; api.store.set('buy.only', only); redraw(); }
+    else if (d.pri) { const t = thing(b); if (t) { const p = t.pri === +d.pri ? 0 : +d.pri; setThing(t, { p, ...(p && t.st !== 'need' ? { s: 'need' } : {}) }); redraw(); } }
+    else if ('try' in d) { const l = listing(b), t = l && things().find((q) => q.id === d.try); if (l && t) api.tryIn(offer(l, t), tryList(t).map((x) => offer(x, t))); }
     else if (d.st) { const t = thing(b); if (t) { setThing(t, { s: d.st }); redraw(); } } else if (d.tol) { const t = thing(b); if (t) { setThing(t, { t: +d.tol }); redraw(); } }
     else if ('more' in d) { lim.set(d.more, +d.n); redraw(); }
     else if (d.tier) { setPref('show', pref.show.includes(d.tier) ? pref.show.filter((k) => k !== d.tier) : [...pref.show, d.tier]); redraw(); }
@@ -248,7 +283,7 @@ export function mount(root, api) {
     else if ('stat' in el.dataset) { const l = listing(el); if (l) { setListing(l, { s: el.value }); redraw(); } }
     else if (el.closest('.buy-max')) { const t = thing(el), v = Math.round(+el.value.replace(/[^\d.]/g, '')) || 0; if (t && v !== t.max) { setThing(t, { m: v }); redraw(); } else el.value = t?.max || ''; }
   });
-  root.addEventListener('input', (e) => { if (e.target.closest('.lsearch')) { find = e.target.value; const all = things(); (sub === 'list' ? drawList : drawInq)(all); pictures(all); } });
+  root.addEventListener('input', (e) => { if (e.target.closest('.lsearch')) { find = e.target.value; const all = things(); DRAW[sub](all); pictures(all); } });
   root.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.closest('.buy-max')) e.target.blur(); });
   root.addEventListener('focusin', (e) => root.classList.toggle('editing', !!e.target.closest('.buy-max, .lsearch'))); root.addEventListener('focusout', () => root.classList.remove('editing')); // a sync waits while you type
   render();

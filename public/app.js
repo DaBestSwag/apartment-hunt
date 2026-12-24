@@ -1664,7 +1664,7 @@ function openBuy() {
   if (buy) { buy.refresh(); return; }
   const el = $('#view-buy'); el.innerHTML ||= '<p class="empty">Loading…</p>';
   buyP ||= import('./buy.js').then((m) => {
-    buy = m.mount(el, { store, toast: (msg, un) => toast(msg, un), undo: () => undo(), shut: (k) => collapsed[k], items: () => edits.h3d || {}, get: () => edits.buy || {},
+    buy = m.mount(el, { store, toast: (msg, un) => toast(msg, un), undo: () => undo(), shut: (k) => collapsed[k], items: () => edits.h3d || {}, get: () => edits.buy || {}, tryIn: (o, l) => { showView('h3d'); openH3d(); h3dP?.then(() => h3d?.tryOn(o, l)); },
       save: (patch) => { if (VIEW_ONLY) return; edits.buy = { ...edits.buy, ...patch }; store.set('edits', edits); } });
   }).catch((e) => { console.error(e); buyP = null; el.innerHTML = '<p class="empty">This tab couldn\u2019t load. Check your connection, then open it again.</p>'; });
 }

@@ -77,10 +77,13 @@ export const drawersIn = (o) => drawersOf(o).length;
 const outOf = (how) => (Array.isArray(how) ? how[1] : []);
 /* An open drawer, pulled out by L: the gap it leaves, its floor, sides and back. */
 function tray(p, x, y, z, w, h, L, c) { const k = tint(c, 0.18), m = z + L / 2; p.box(x, y + 0.004, z, w - 0.014, h - 0.01, 0.003, '#1f1a16'); p.box(x, y + 0.008, m, w - 0.024, 0.01, L, k); for (const s of [-1, 1]) p.box(x + s * (w / 2 - 0.018), y + 0.008, m, 0.012, h * 0.77, L, k); p.box(x, y + 0.008, z + L - 0.005, w - 0.024, h * 0.77, 0.01, k); }
-/* Drawer fronts on the front face; D: how far each one is out, 0 to 1. With drawers open below it, one comes out less, so you can see into them all. */
+/* How far each drawer sticks out, in metres. With drawers open below it, one comes out less, so you can see into them all. */
+const pullOf = (l, rows, D) => l.map(({ d, j }, n) => { let under = 0; for (let i = 1; i <= j; i++) under += D[n - i] || 0; return (D[n] || 0) * d * 0.62 * (1 - (0.7 * under) / Math.max(1, rows - 1)); });
+export const drawerPull = (o, D) => pullOf(drawersOf(o), BLOCK[o.s](o.w * INCH, o.h * INCH, o.d * INCH)[5], D);
+/* Drawer fronts on the front face; D: how far each one is out, 0 to 1. */
 const fronts = (p, block, c, D = [], knob = METAL) => {
-  const l = slots(block), rows = block[5]; l.forEach(({ x, y, z, w, h, d, j }, n) => {
-    let under = 0; for (let i = 1; i <= j; i++) under += D[n - i] || 0; const L = (D[n] || 0) * d * 0.62 * (1 - (0.7 * under) / Math.max(1, rows - 1));
+  const l = slots(block), out = pullOf(l, block[5], D); l.forEach(({ x, y, z, w, h }, n) => {
+    const L = out[n];
     if (L > 0.004) tray(p, x, y, z, w, h, L, c); p.box(x, y, z + 0.006 + L, w, h, 0.012, c); p.box(x, y + h * 0.72, z + 0.02 + L, Math.min(0.12, w * 0.3), 0.012, 0.018, knob);
   });
 };
