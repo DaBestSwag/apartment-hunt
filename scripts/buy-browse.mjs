@@ -1,6 +1,7 @@
 // The browser part of scripts/BUY-SCAN.md (steps 1-5): searches, photo sheets and listing pages. Runs on Evan's Mac only.
 // READ-ONLY on Facebook: it opens pages, scrolls, closes a "Push notifications request" notice and opens "See more" in a description.
 // Nothing in here can message, save or follow, and nothing here writes to the site.
+//   node scripts/buy-browse.mjs saved   only Evan's saved page (about a minute) -> .feedback-cache/buy-scan/saved.json, for the same merge
 //   node scripts/buy-browse.mjs scan [--only=coffee,desk] [--pages=60]   -> .feedback-cache/buy-scan/run.json (the file for `buy-finds.mjs merge`) and pages.txt (page texts, to check the sizes)
 // One tab in the texts-bot Facebook window (fb-profile), one page at a time. Pauses while messenger-sync.js runs. An interrupted scan carries on where it was if started again within 3 hours.
 // Exit code 3 = login page, CAPTCHA or "going too fast": the run is over, tell Evan, don't retry.
@@ -95,13 +96,33 @@ async function searchOne(page, s, done) {
     await page.mouse.move(800, 700); await page.mouse.wheel(0, 2500); await page.waitForTimeout(1800);
   }
   if (!cards.size) throw new Error('no cards');
+  const l = lines(cards); done[s.cat] = l; log(`${s.cat}: ${cards.size} cards, ${l.length} kept`);
+}
+function lines(cards) {
   const l = [];
   for (const [no, { t, img }] of cards) {
     const p = t.split('\n').map((x) => x.trim()).filter((x) => x && !/^just listed$/i.test(x)); if (/partner listing|sponsored/i.test(t) || /ships to you/i.test(p.at(-1) || '')) continue;
     let i = 0; while (i < 2 && /^(free$|[$€£]\s?[\d,.]+$)/i.test(p[i] || '')) i++; if (!i || p.length < i + 2) continue;
     l.push({ no, img, line: `${no}|${p[0].replace(/~/g, '-')}~${p.slice(i, -1).join(' ').replace(/~/g, '-')}~${p.at(-1).replace(/~/g, '-')}` });
   }
-  done[s.cat] = l; log(`${s.cat}: ${cards.size} cards, ${l.length} kept`);
+  return l;
+}
+/* What Evan saved on Facebook, read to the end of the page. Reading only: nothing gets saved or unsaved. */
+async function savedOnes(page, st) {
+  await visit(page, 'https://www.facebook.com/marketplace/you/saved'); const cards = new Map(); let still = 0;
+  for (let i = 0; i < 60 && still < 5; i++) {
+    const before = cards.size;
+    for (const [no, t, img] of await page.$$eval('a[href*="/marketplace/item/"]', (as) => as.map((a) => [a.href.match(/item\/(\d+)/)?.[1], a.innerText, a.querySelector('img')?.src || '']))) if (no && t.trim() && !cards.has(no)) cards.set(no, { t, img });
+    still = cards.size === before ? still + 1 : 0; await page.mouse.move(800, 700); await page.mouse.wheel(0, 2500); await page.waitForTimeout(1500);
+  }
+  if (!cards.size) throw new Error('no saved listings on the page');
+  st.saved = [...cards.keys()]; st.done.saved = lines(cards); log(`saved on Facebook: ${cards.size}, ${st.done.saved.length} still for sale`);
+}
+async function savedOnly() {
+  fs.mkdirSync(DIR, { recursive: true }); const live = await json('/api/buy-finds'), st = { done: {} };
+  const bad = await browse(['saved'], (page) => savedOnes(page, st)); if (bad.length) throw new Error('the saved page could not be read');
+  const s = await sheets(['saved'], st.done, live.list), out = join(DIR, 'saved.json');
+  fs.writeFileSync(out, JSON.stringify({ searches: s.searches, saved: st.saved }, null, 1)); log(`next: node scripts/buy-finds.mjs merge ${out} --dry`);
 }
 
 /* Photo sheets: squares of 100 px, 14 across. Returns the merge file's `searches`. */
@@ -169,18 +190,19 @@ async function scan() {
   const all = searches().filter((s) => !only.length || only.includes(s.cat)), run = all.filter((s) => !(GROUPS[s.cat] || [s.cat]).every((c) => has.has(c)));
   log(`${live.list.length} saved listings, ${run.length} searches${all.length > run.length ? `, skipped (already owned): ${all.filter((s) => !run.includes(s)).map((s) => s.cat).join(', ')}` : ''}`);
   const badSearch = await browse(run.filter((s) => !st.done[s.cat]), async (page, s) => { await searchOne(page, s, st.done); keep(st); });
-  if (!st.sheets) { st.sheets = await sheets(run.map((s) => s.cat), st.done, live.list); keep(st); }
-  const seen = [...new Set(Object.values(st.done).flat().map((x) => x.no))], shown = new Set(seen), old = (a, b) => (a.page || 0) - (b.page || 0) || (a.seen || 0) - (b.seen || 0), up = live.list.filter((f) => !f.gone);
-  const marked = Object.entries(state.data.edits.buy || {}).filter(([k, v]) => /^l:m\d+$/.test(k) && ['pick', 'sent', 'reply', 'pickup'].includes(read(v)?.s)).map(([k]) => k.slice(3));
-  st.open ||= [...new Set([...marked, ...up.filter((f) => !shown.has(f.no)).sort(old).map((f) => f.no), ...up.sort(old).slice(0, 40).map((f) => f.no)])].slice(0, Math.min(60, +opt('pages', 60)));
+  if (!st.saved) { await browse(['saved'], (page) => savedOnes(page, st)); keep(st); }
+  if (!st.sheets) { st.sheets = await sheets([...run.map((s) => s.cat), 'saved'], st.done, live.list); keep(st); }
+  const seen = [...new Set(Object.entries(st.done).filter(([k]) => k !== 'saved').flatMap(([, l]) => l).map((x) => x.no))], shown = new Set(seen), old = (a, b) => (a.page || 0) - (b.page || 0) || (a.seen || 0) - (b.seen || 0), up = live.list.filter((f) => !f.gone);
+  const marked = Object.entries(state.data.edits.buy || {}).filter(([k, v]) => /^l:m\d+$/.test(k) && ['pick', 'sent', 'reply', 'pickup'].includes(read(v)?.s)).map(([k]) => k.slice(3)), kept = (st.saved || []).filter((no) => !up.find((f) => f.no === no)?.page).slice(0, 25); // saved ones never opened yet: for their size and place
+  st.open ||= [...new Set([...marked, ...kept, ...up.filter((f) => !shown.has(f.no)).sort(old).map((f) => f.no), ...up.sort(old).slice(0, 40).map((f) => f.no)])].slice(0, Math.min(60, +opt('pages', 60)));
   const read1 = new Set(st.texts.map((x) => x.match(/^## (\d+)/)[1]));
   const badPage = await browse(st.open.filter((no) => !read1.has(no)), async (page, no) => { await pageOne(page, no, st.pages, st.texts); keep(st); });
-  fs.writeFileSync(join(DIR, 'run.json'), JSON.stringify({ searches: st.sheets.searches, seen, pages: st.pages }, null, 1)); fs.writeFileSync(join(DIR, 'pages.txt'), st.texts.join('\n\n')); st.over = true; keep(st);
+  fs.writeFileSync(join(DIR, 'run.json'), JSON.stringify({ searches: st.sheets.searches, seen, saved: st.saved, pages: st.pages }, null, 1)); fs.writeFileSync(join(DIR, 'pages.txt'), st.texts.join('\n\n')); st.over = true; keep(st);
   log(`searches ${Object.keys(st.done).length} of ${run.length}${badSearch.length ? `, failed: ${badSearch.map((s) => s.cat).join(', ')}` : ''}; ${seen.length} listings seen; photos ${st.sheets.photos}${st.sheets.blank ? `, ${st.sheets.blank} did not load` : ''}`);
   log(`pages opened ${st.texts.length}: ${st.pages.filter((p) => p.gone).length} gone, ${st.pages.filter((p) => p.w).length} with a size, ${st.texts.length - st.pages.length} unclear, ${badPage.length} failed; marked by Evan: ${marked.length}`);
   log(`next: check sizes in ${join(DIR, 'pages.txt')}, then node scripts/buy-finds.mjs merge ${join(DIR, 'run.json')} --dry`);
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  try { if (process.argv[2] === 'scan') await scan(); else { console.log('scan'); process.exitCode = 1; } } catch (e) { console.error(e instanceof Blocked ? `STOPPED, Facebook needs Evan: ${e.message}` : `failed: ${e.message}`); process.exitCode = e instanceof Blocked ? 3 : 1; }
+  try { if (process.argv[2] === 'scan') await scan(); else if (process.argv[2] === 'saved') await savedOnly(); else { console.log('scan or saved'); process.exitCode = 1; } } catch (e) { console.error(e instanceof Blocked ? `STOPPED, Facebook needs Evan: ${e.message}` : `failed: ${e.message}`); process.exitCode = e instanceof Blocked ? 3 : 1; }
   process.exit();
 }

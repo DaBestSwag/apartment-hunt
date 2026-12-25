@@ -2,7 +2,7 @@
 //   node scripts/buy-finds.mjs known              item numbers already saved, by search (so a run only photographs new ones)
 //   node scripts/buy-finds.mjs check [n]          the n saved listings whose page was looked at longest ago
 //   node scripts/buy-finds.mjs merge <file.json>  adds and updates, uploads the photo sheets, writes .buy-finds.json, prints the save command. --dry uploads nothing
-// The file: { searches: [{ cat, jpg, cols, rows, from, items: ["<item number>|$price~title~town", ...] }], seen: [numbers], pages: [{ no, w, d, a, lat, lng, gone }] }
+// The file: { searches: [{ cat, jpg, cols, rows, from, items: ["<item number>|$price~title~town", ...] }], seen: [numbers], saved: [every number on Evan's Facebook saved page], pages: [{ no, w, d, a, lat, lng, gone }] }
 //   items are in photo order (left to right, top to bottom); several searches can share one jpg (the same file counts once towards the 40 photos a day), `from` = the place of a search's first photo in it; pages = listing pages that were opened.
 import fs from 'node:fs';
 
@@ -48,10 +48,16 @@ export function sizeOf(title, group) {
   const f = t.match(/\b(\d{1,2}(?:\.\d)?)\s*-?\s*(?:ft|foot|feet)\b/i); if (f && f[1] >= 2 && f[1] <= 12) return { w: num(f[1]) * 12 };
   return {};
 }
+/* A listing Evan saved on Facebook comes without a search, so its title has to say what it is. Order matters; a word a group's own rules are too loose about is asked for here. */
+const SAVED = [['outsectional'], ['arcade'], ['foosball'], ['hoop'], ['firepit'], ['grill'], ['cooler'], ['minifridge'], ['microwave'], ['airfryer'], ['dishwasher', /dish/i], ['induction', /induction|cook ?top|hot ?plate/i], ['screen', /projector screen/i], ['projector'], ['partyspeaker', /party/i], ['outcoffee', /(?=.*(?:outdoor|patio))(?=.*table)/i], ['plasticside'], ['coffee', /coffee/i], ['console', /console|entry/i], ['kitchencart', /island|\bcart\b|butcher(?!.*(?:holder|knife))/i], ['steeltable', /steel/i],
+  ['foldchair', /fold/i], ['foldtable', /fold|plastic/i], ['dinchair', /dining|kitchen/i], ['dintable', /dining|kitchen/i], ['desk', /desk|workstation/i], ['queenbed', /queen/i], ['dresser'], ['wallshelf', /wall|float/i], ['floorlamp', /floor ?(lamp|light)|standing lamp/i], ['sconce'], ['hamper', /hamper|laundry/i], ['dishrack', /dish/i], ['trashcan'], ['spicerack', /spice/i], ['panrack', /rack/i]];
+/* He also saves vans and film gear for work. The site is public and about the apartment, so those stay out. */
+const NOT_HOME = /\b(van|vans|transit|sprinter|promaster|freightliner|e250|lift ?gate|tommy|passenger|generator|predator|ecoflow|power station|scooter|apple watch|air ?pods?|wf 1000\w*|headphones|shopify|mac mini|western digital|stanley powerit|camera|lens|lenses|cine|cinema lenses|primes?|panchro|zeiss|lomo|leica|arri|sigma|sony gm|nisi|dzofilm|7artisans|blackmagic|davinci|steadicam|steadimate|ready rig|smallhd|teradek|tilta|smallrig|small rig|nucleus|matte ?box|aputure|godox|nanlight|astera|fresnel|solarspot|mole richardson|c[- ]?stands?|avenger|matthews|butterfly|pipe clamps|duvetyne|scrim|stingers|rags|pelican|nanuk|o.?connor|hand truck|studio share|space for rent|\d+mah|soulcycle)\b/i;
 export function place(cat, title) { // the group a found title belongs in, or '' to leave it out
+  if (cat === 'saved') { if (NOT_HOME.test(title) || SKIP.test(title)) return ''; if (/\b[6-8]\d\b/.test(title) && /\btv\b|qled|oled|\bx90/i.test(title)) return 'tv65'; for (const [k, need] of SAVED) { const c = (!need || need.test(title)) && place(k, title); if (c) return c; } return 'other'; }
   const r = RULES[cat]; if (!r || SKIP.test(title) || (r[1] && r[1].test(title)) || (r[2] ? !r[2].test(title) : MUST[r[0]] && !MUST[r[0]].test(title))) return '';
   if (r[0] !== 'outdoor') return r[0];
-  if (!/outdoor|outside|patio|garden|yard|deck|balcony|porch|rooftop|terrace|wicker|rattan|teak|resin|lawn|bamboo|alumin/i.test(title)) return place('sectional', title); // an indoor couch in the outdoor results
+  if (!/outdoor|outside|patio|garden|yard|deck|balcony|porch|rooftop|terrace|wicker|rattan|\bteak|resin|lawn|bamboo|alumin/i.test(title)) return place('sectional', title); // an indoor couch in the outdoor results
   if (/umbrella|rug|heater|swing|chaise|loung|dining|bar set|bistro|rocking|one seater|chairs? -|chairs?\)|cushion covers/i.test(title)) return '';
   return /sectional|l[- ]?shape|modul|corner|\bset\b|furniture/i.test(title) ? 'outsectional' : /couch|sofa|love ?seat|bench/i.test(title) ? 'outsofa' : '';
 }
@@ -61,7 +67,7 @@ const live = async () => { const r = await fetch(SITE + '/api/buy-finds'); if (!
 if (cmd === 'known') { const l = (await live()).list, by = {}; for (const f of l) (by[f.c] ||= []).push(f.no); console.log(JSON.stringify(by)); }
 else if (cmd === 'check') { const l = (await live()).list.filter((f) => !f.gone).sort((a, b) => (a.page || 0) - (b.page || 0) || (a.seen || 0) - (b.seen || 0)); console.log(l.slice(0, +arg || 40).map((f) => f.no).join('\n')); }
 else if (cmd === 'merge') {
-  const file = JSON.parse(fs.readFileSync(arg, 'utf8')), all = await live(), at = new Map(all.list.map((f) => [f.no, f])), n = { new: 0, again: 0, skipped: 0, gone: 0 };
+  const file = JSON.parse(fs.readFileSync(arg, 'utf8')), all = await live(), at = new Map(all.list.map((f) => [f.no, f])), n = { new: 0, again: 0, skipped: 0, gone: 0, saved: 0, unsaved: 0 };
   if (!dry && fs.existsSync(OUT)) fs.copyFileSync(OUT, OUT + '.old');
   for (const s of file.searches || []) {
     let sheet = -1; const fresh = [];
@@ -75,6 +81,11 @@ else if (cmd === 'merge') {
     sheet = all.sheets.findIndex((x) => x.id === id); if (sheet < 0 || dry) sheet = all.sheets.push({ id, c: s.cols, r: s.rows }) - 1; for (const [f, i] of fresh) f.i = [sheet, i];
   }
   for (const no of file.seen || []) { const f = at.get(String(no)); if (f) { f.seen = now; delete f.gone; } }
+  if (file.saved?.length) { // the whole saved page: what isn't on it any more was unsaved
+    const on = new Set(file.saved.map(String)), had = [...at.values()].filter((f) => f.sv);
+    if (had.length > 5 && had.filter((f) => on.has(f.no)).length < had.length / 2) console.log('SAVES LEFT ALONE: more than half of them are missing from the saved page, so it was probably not read to the end');
+    else for (const f of at.values()) if (on.has(f.no)) { if (!f.sv) n.saved++; f.sv = 1; } else if (f.sv) { delete f.sv; n.unsaved++; }
+  }
   for (const g of file.pages || []) {
     const f = at.get(String(g.no)); if (!f) continue; f.page = now; if (g.gone) { if (!f.gone) n.gone++; f.gone = 1; continue; } delete f.gone; f.seen = now;
     if (+g.w >= 5) { f.w = +g.w; if (+g.d >= 5) f.d = +g.d; else delete f.d; } if (g.a) f.a = g.a;

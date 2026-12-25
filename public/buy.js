@@ -5,8 +5,8 @@
 //   c:<id>         { n, w, d, h, q }                                             something to buy that isn't in the 3D model
 //   l:<id>         { g, n, u, p, w, d, a, f, s }                                 a listing: for which object, title, link, price, size, area, fit note, status
 // Listings found by the Marketplace search live apart from the shared edits (KV "buy.finds", /api/buy-finds, see scripts/BUY-SCAN.md), so there can be
-// thousands: { sheets: [{ id, c: columns, r: rows }], list: [{ no, c: kind of thing, n, p, a, w, d, i: [sheet, position], seen, gone }] }. What you do with one
-// (status, delete) is a small l:m<no> record on top: { s } or { x: 1 }.
+// thousands: { sheets: [{ id, c: columns, r: rows }], list: [{ no, c: kind of thing, n, p, a, w, d, i: [sheet, position], seen, gone, sv: 1 = saved on Facebook }] }. What you do with one
+// (status, delete, save, star) is a small l:m<no> record on top: { s, sv, star } or { x: 1 }. sv there (1 or 0) wins over the find's own.
 // The site is public: no seller names, phone numbers or messages belong in here.
 import { START, LOCKED } from './h3d-items.js';
 import { roomAt, intoRoom } from './h3d-fit.js';
@@ -17,7 +17,7 @@ const ft = (v) => { const t = Math.round(v), f = Math.floor(t / 12); return `${f
 const STATES = [['need', 'Need'], ['have', 'I have it'], ['bought', 'Bought'], ['skip', 'Skip']], TIERS = [[5, 'Close'], [10, 'Near'], [20, 'Loose']];
 const STEPS = [['found', 'Found'], ['pick', 'Picked'], ['sent', 'Messaged'], ['reply', 'Replied'], ['pickup', 'Pickup set'], ['bought', 'Bought'], ['pass', 'Passed'], ['gone', 'No longer available']];
 const KINDS = [ // in this order; the first whose shapes hold the object
-  ['Couches', 'sofa sectional armchair ottoman patiosofa patiosectional patiochair lounge'],
+  ['Couches', 'sofa sectional consolesectional reclinesectional armchair ottoman patiosofa patiosectional patiochair lounge'],
   ['Tables and counters', 'table round plastic island desk ldesk deskset standing counter picnic'],
   ['Chairs', 'chair foldchair foldedchair chairstack office stool bench barchair beanbag cushion campchair adirondack'],
   ['Beds and storage', 'bed bunk dresser wardrobe shelf cubes wire console shoerack rack nightstand cart ledge trunk filecab safe coattree overtoilet suitcase'],
@@ -30,7 +30,7 @@ const KINDS = [ // in this order; the first whose shapes hold the object
 ];
 /* What counts as the same kind of thing when looking for listings: one group in Inquiry each. The first test that fits wins; anything else is its own group. */
 export const CATS = [
-  ['sectional', 'Couches', (t) => /^(sofa|sectional)$/.test(t.s)], ['outsectional', 'Outdoor sectionals', (t) => t.s === 'patiosectional'], ['outsofa', 'Outdoor sofas', (t) => t.s === 'patiosofa'],
+  ['sectional', 'Couches', (t) => /^(sofa|(console|recline)?sectional)$/.test(t.s)], ['outsectional', 'Outdoor sectionals', (t) => t.s === 'patiosectional'], ['outsofa', 'Outdoor sofas', (t) => t.s === 'patiosofa'],
   ['console', 'Narrow tables', (t) => /^(table|island)$/.test(t.s) && t.d <= 12], ['kitchencart', 'Kitchen carts and counters', (t) => t.s === 'island'],
   ['coffee', 'Coffee tables', (t) => t.s === 'table' && /coffee/i.test(t.n)], ['outcoffee', 'Outdoor coffee and side tables', (t) => t.s === 'plastic' && /coffee|side/i.test(t.n)], ['foldtable', 'Plastic and folding tables', (t) => /^(plastic|foldedtable|tablestack)$/.test(t.s)],
   ['dintable', 'Dining tables', (t) => /^(table|round)$/.test(t.s)], ['dinchair', 'Dining chairs', (t) => t.s === 'chair'], ['foldchair', 'Folding chairs', (t) => /^(foldchair|foldedchair|chairstack)$/.test(t.s)], ['deskchair', 'Desk chairs', (t) => t.s === 'office'],
@@ -70,6 +70,7 @@ const COUCHY = new Set(['sectional', 'outsectional', 'outsofa']), titled = (n) =
 export const miles = (area) => { const l = String(area || '').toLowerCase().split(/[,/]/).map((x) => AREAS[x.trim()]).find(Boolean); return l ? Math.hypot((l[0] - HOME[0]) * 69, (l[1] - HOME[1]) * 52.3) : null; };
 const OWNED = /monitor|soundbar|griddle/i; // Evan has these already
 const NOT_BOUGHT = new Set(['person', 'freddy', 'lights', 'jacket', 'hoodie', 'pocket', 'shoes']);
+const TAGS = [['sv', 'Save', 'Saved', '<path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4.5L6 20V5a1 1 0 0 1 1-1z"/>'], ['star', 'Star', 'Starred', '<path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>']];
 const PAGE = 8, TIERKEYS = [['yes', 'Close'], ['near', 'Near'], ['maybe', 'Loose'], ['ask', 'Size not listed'], ['no', 'Too far off']];
 const NOPIC = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3zM6 18v2M18 18v2"/></svg>';
 const read = (v) => { try { const o = typeof v === 'string' && v ? JSON.parse(v) : null; return o && typeof o === 'object' ? o : null; } catch { return null; } };
@@ -132,13 +133,14 @@ export function mount(root, api) {
   const doorLine = (q) => (q ? `<p class="buy-dim buy-door" data-k="${q.k}"><b>${DOORS[q.k]}.</b> ${esc(q.text)}</p>` : '');
   const theirs = (x, t) => { const a = +x.w, b = +x.d; if (!a || !t || !t.s) return null; const h = +x.h || 0, [pw, pd] = String(x.pc || '').split('x').map(Number); if (pw > 0 && pd > 0 && h) { const q = into({ s: 'piece', w: pw, d: pd, h }, t, []); return q && { ...q, text: 'Biggest piece: ' + q.text.replace(/^It /, 'it ') }; } /* the ad gives the size of one piece */ return into({ s: t.s, w: a, d: b || t.d, h: h || t.h }, t, [!b && 'depth', !h && 'height'].filter(Boolean)); };
   const priSeg = (t) => `<div class="buy-pri" role="group" aria-label="Shortlist ${esc(t.n)}">${[1, 2, 3, 4].map((v) => `<button type="button" data-pri="${v}" style="--c:var(--p${v})" class="${t.pri === v ? 'on' : ''}" aria-pressed="${t.pri === v}">P${v}</button>`).join('')}</div>`;
-  const TRY = new Set(['sofa', 'sectional', 'patiosofa', 'patiosectional', 'armchair', 'patiochair']);
+  const TRY = new Set(['sofa', 'sectional', 'consolesectional', 'reclinesectional', 'patiosofa', 'patiosectional', 'armchair', 'patiochair']);
+  const tags = (x) => TAGS.map(([k, name, , d]) => `<button type="button" class="chip-btn buy-tag ${x[k] ? 'on' : ''}" data-tag="${k}" aria-pressed="${!!x[k]}"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">${d}</svg>${name}</button>`).join('');
   const lrow = ({ x, c, far }, many) => { const [k, name] = tier(c.off), over = c.t?.max && +x.p > c.t.max; return `<article class="buy-row buy-lst ${['pass', 'gone'].includes(x.s) ? 'off' : ''}" data-l="${esc(x.id)}">
         <${link(x.u) ? `a href="${esc(x.u)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"` : 'div'} class="buy-pic" ${x.i && finds.sheets[x.i[0]] ? `data-pic="${+x.i[0]},${+x.i[1]}"` : ''}>${x.i && finds.sheets[x.i[0]] ? '' : NOPIC}</${link(x.u) ? 'a' : 'div'}>
         <div class="buy-what"><h3>${link(x.u) ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.n || 'Listing')}</a>` : esc(x.n || 'Listing')}</h3><p>${+x.w ? esc([+x.w, +x.d || '?'].join(' × ')) + ' in' : 'No size in the listing'}${x.a ? ` · ${esc(x.a)}` : ''}${far === null ? '' : ` · ${+x.mi > 0 ? '' : 'about '}${Math.max(1, Math.round(far))} mi`}</p>${x.f ? `<p class="buy-dim">${esc(x.f)}</p>` : ''}${doorLine(theirs(x, c.t))}</div>
         <div class="buy-price ${over ? 'over' : ''}">${Number.isFinite(+x.p) && x.p !== '' && x.p != null ? (+x.p ? money(+x.p) : 'Free') : 'No price'}${over ? '<small>over your max</small>' : ''}</div>
         <div class="buy-fit"><span class="buy-tier" data-k="${k}">${name}</span><p class="buy-dim">${esc(c.text)}${many > 1 && c.off !== null ? ` than your ${esc(size(c.t))}` : ''}</p></div>
-        <div class="buy-end">${+x.w && c.t && TRY.has(c.t.s) && +x.w >= c.t.w * 0.4 ? `<button type="button" class="chip-btn" data-try="${esc(c.t.id)}">Try in 3D</button>` : ''}<button type="button" class="chip-btn ${!['found', 'pass', 'gone'].includes(x.s) ? 'on' : ''}" data-pick aria-pressed="${!['found', 'pass', 'gone'].includes(x.s)}" ${['found', 'pick'].includes(x.s) ? '' : 'disabled'}>Message this one</button><select class="fsel" data-stat aria-label="Status">${STEPS.map(([v, s]) => `<option value="${v}" ${x.s === v ? 'selected' : ''}>${s}</option>`).join('')}</select><button type="button" class="btn icon" data-del aria-label="Delete this listing" title="Delete"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></article>`; };
+        <div class="buy-end">${tags(x)}${+x.w && c.t && TRY.has(c.t.s) && +x.w >= c.t.w * 0.4 ? `<button type="button" class="chip-btn" data-try="${esc(c.t.id)}">Try in 3D</button>` : ''}<button type="button" class="chip-btn ${!['found', 'pass', 'gone'].includes(x.s) ? 'on' : ''}" data-pick aria-pressed="${!['found', 'pass', 'gone'].includes(x.s)}" ${['found', 'pick'].includes(x.s) ? '' : 'disabled'}>Message this one</button><select class="fsel" data-stat aria-label="Status">${STEPS.map(([v, s]) => `<option value="${v}" ${x.s === v ? 'selected' : ''}>${s}</option>`).join('')}</select><button type="button" class="btn icon" data-del aria-label="Delete this listing" title="Delete"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></article>`; };
 
   function drawList(all) {
     const n = (s) => all.filter((t) => t.st === s).length, chips = [['all', 'All'], ['short', 'Shortlist'], ...STATES, ['', 'Not sorted']];
@@ -163,21 +165,21 @@ export function mount(root, api) {
   }
   const gotIt = (t) => ['have', 'bought', 'skip'].includes(t.st);
   function drawInq(all) {
-    const gs = [...grouped(all).values()].filter((g) => g.l.length), open = gs.filter((g) => pref.mine || !g.ts.length || g.ts.some((t) => !gotIt(t))), n = Object.fromEntries(TIERKEYS.map(([k]) => [k, 0])), steps = {}; let total = 0;
+    const gs = [...grouped(all).values()].filter((g) => g.l.length), n = Object.fromEntries(TIERKEYS.map(([k]) => [k, 0])), steps = {}, tagN = { sv: 0, star: 0 }, tag = pref.tag; let total = 0;
     if (pref.cat && !gs.some((g) => g.cat === pref.cat)) pref.cat = '';
-    const rows = open.map((g) => {
-      const mine = g.ts.filter((t) => pref.mine || !gotIt(t)), l = [];
+    const rows = gs.map((g) => {
+      const mine = g.ts.filter((t) => tag || pref.mine || !gotIt(t)), l = [], own = !pref.mine && g.ts.length && g.ts.every(gotIt);
       for (const x of g.l) {
-        const to = x.t ? [x.t] : mine; if (x.t && !pref.mine && gotIt(x.t)) continue;
-        const c = to.map((t) => ({ t, ...compare(x, t) })).sort((a, b) => (a.off ?? 1e9) - (b.off ?? 1e9))[0] || { off: null, text: 'Not in the 3D model' }, far = +x.mi > 0 ? +x.mi : miles(x.a); if (pref.cat && g.cat !== pref.cat) continue;
-        if ((pref.mi && !(far <= pref.mi && far !== null)) || !hit(x.n, x.a, g.name, x.f)) continue; steps[x.s] = (steps[x.s] || 0) + 1; total++; if (step !== 'all' && x.s !== step) continue;
-        const k = c.off !== null && c.t && c.off > c.t.tol ? 'no' : tier(c.off)[0]; n[k]++; if (pref.show.includes(k) || !['found', 'gone'].includes(x.s)) l.push({ x, c, far });
+        const to = x.t ? [x.t] : mine, c = to.map((t) => ({ t, ...compare(x, t) })).sort((a, b) => (a.off ?? 1e9) - (b.off ?? 1e9))[0] || { off: null, text: 'Not in the 3D model' }, far = +x.mi > 0 ? +x.mi : miles(x.a); if (pref.cat && g.cat !== pref.cat) continue;
+        if ((pref.mi && !(far <= pref.mi && far !== null)) || !hit(x.n, x.a, g.name, x.f)) continue; for (const [k] of TAGS) if (x[k]) tagN[k]++;
+        if (tag ? !x[tag] : own || (x.t && !pref.mine && gotIt(x.t))) continue; steps[x.s] = (steps[x.s] || 0) + 1; total++; if (step !== 'all' && x.s !== step) continue;
+        const k = c.off !== null && c.t && c.off > c.t.tol ? 'no' : tier(c.off)[0]; n[k]++; if (tag || x.sv || x.star || pref.show.includes(k) || !['found', 'gone'].includes(x.s)) l.push({ x, c, far });
       }
       const price = (r) => (Number.isFinite(+r.x.p) && r.x.p !== '' && r.x.p != null ? +r.x.p : 1e9), last = (r) => ['pass', 'gone'].includes(r.x.s), fit = (a, b) => (a.c.off ?? 1e6) - (b.c.off ?? 1e6), by = { fit, price: (a, b) => price(a) - price(b) || fit(a, b), mi: (a, b) => (a.far ?? 1e6) - (b.far ?? 1e6) || fit(a, b) }[pref.sort] || fit;
       return { ...g, mine, l: l.sort((a, b) => last(a) - last(b) || by(a, b)) };
     }).filter((g) => g.l.length);
     const sel = (attr, label, on, l) => `<select class="fsel ${on && on !== 'all' && on !== 'fit' ? 'on' : ''}" ${attr} aria-label="${label}">${l.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(on) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
-    $('.buy-chips').innerHTML = `<div class="buy-tiers" role="group" aria-label="How close in size">${TIERKEYS.map(([k, name]) => `<button type="button" class="chip-btn ${pref.show.includes(k) ? 'on' : ''}" data-tier="${k}" aria-pressed="${pref.show.includes(k)}">${name} · ${n[k]}</button>`).join('')}<button type="button" class="chip-btn ${pref.mine ? 'on' : ''}" data-showmine aria-pressed="${!!pref.mine}">Things I have</button></div><div class="buy-sels">${sel('data-pref="mi"', 'Miles from 14 Harrison', pref.mi, [[0, 'Any distance'], ...[2, 5, 10, 15, 25].map((v) => [v, `Within ${v} miles`])])}${sel('data-pref="cat"', 'Which thing', pref.cat, [['', 'All furniture'], ...gs.map((g) => [g.cat, `${g.name} · ${g.l.length}`]).sort((a, b) => a[1].localeCompare(b[1]))])}${sel('data-step', 'Status', step, [['all', `Any status · ${total}`], ...STEPS.map(([v, l]) => [v, `${l} · ${steps[v] || 0}`])])}${sel('data-pref="sort"', 'Sort', pref.sort, [['fit', 'Best size first'], ['price', 'Cheapest first'], ['mi', 'Closest first']])}</div>`;
+    $('.buy-chips').innerHTML = `<div class="buy-tiers" role="group" aria-label="Saved and starred">${TAGS.map(([k, , name, d]) => `<button type="button" class="chip-btn buy-tag ${tag === k ? 'on' : ''}" data-tagonly="${k}" aria-pressed="${tag === k}"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">${d}</svg>${name} · ${tagN[k]}</button>`).join('')}</div><div class="buy-tiers" role="group" aria-label="How close in size">${TIERKEYS.map(([k, name]) => `<button type="button" class="chip-btn ${pref.show.includes(k) ? 'on' : ''}" data-tier="${k}" aria-pressed="${pref.show.includes(k)}">${name} · ${n[k]}</button>`).join('')}<button type="button" class="chip-btn ${pref.mine ? 'on' : ''}" data-showmine aria-pressed="${!!pref.mine}">Things I have</button></div><div class="buy-sels">${sel('data-pref="mi"', 'Miles from 14 Harrison', pref.mi, [[0, 'Any distance'], ...[2, 5, 10, 15, 25].map((v) => [v, `Within ${v} miles`])])}${sel('data-pref="cat"', 'Which thing', pref.cat, [['', 'All furniture'], ...gs.map((g) => [g.cat, `${g.name} · ${g.l.length}`]).sort((a, b) => a[1].localeCompare(b[1]))])}${sel('data-step', 'Status', step, [['all', `Any status · ${total}`], ...STEPS.map(([v, l]) => [v, `${l} · ${steps[v] || 0}`])])}${sel('data-pref="sort"', 'Sort', pref.sort, [['fit', 'Best size first'], ['price', 'Cheapest first'], ['mi', 'Closest first']])}</div>`;
     body.innerHTML = rows.map((g) => {
       const max = lim.get(g.cat) || PAGE, left = g.l.length - max;
       return section('inq-' + g.cat, g.name, g.l.length, `${g.mine.length ? `<div class="buy-mine">${g.mine.map((t) => `<p><span>Yours: ${esc(t.n)}, ${esc(size(t))}${t.max ? `, up to ${money(t.max)}` : ''}</span><button type="button" class="chip-btn ${t.st === 'have' ? 'on' : ''}" data-mine data-id="${esc(t.id)}" aria-pressed="${t.st === 'have'}" aria-label="I have this: ${esc(t.n)}">I have this</button></p>`).join('')}</div>` : ''}${g.l.slice(0, max).map((r) => lrow(r, g.mine.length)).join('')}${g.l.length > PAGE ? `<div class="buy-pages"><button type="button" class="btn buy-hid" data-more="${esc(g.cat)}" data-n="${left > 0 ? max + 24 : PAGE}">${left > 0 ? `Show ${Math.min(24, left)} more of ${left}` : 'Show fewer'}</button></div>` : ''}`);
@@ -186,11 +188,11 @@ export function mount(root, api) {
   /* Shortlist: the objects you gave a P1 to P4, most wanted first, each with the best listings for it. */
   const BAD = /\b(broken|non.?functional|as.is|cracked|for parts|parts only|repairs?|not working|damaged|wanted|iso|looking for|rental|rent|cushions? only|covers? only|slipcover|dollhouse|barbie|toy|doll|kids?|toddler|cover for|mattress only)\b/i;
   function best(t, l) {
-    const sane = l.filter((x) => (!x.g || t.ids.includes(x.g)) && !['pass', 'gone', 'bought'].includes(x.s) && !BAD.test(x.n || '') && !(t.s === 'bed' && /mattress/i.test(x.n) && !/frame/i.test(x.n))), cost = (x) => (Number.isFinite(+x.p) && +x.p > 1 && !/^(\d)\1{3,}$|^1234/.test(String(x.p)) ? +x.p : null), ps = sane.map(cost).filter((p) => p !== null).sort((a, b) => a - b), mid = ps[ps.length >> 1] || 100;
+    const sane = l.filter((x) => (!x.g || t.ids.includes(x.g)) && !['pass', 'gone', 'bought'].includes(x.s) && (x.sv || x.star || !BAD.test(x.n || '')) && !(t.s === 'bed' && /mattress/i.test(x.n) && !/frame/i.test(x.n))), cost = (x) => (Number.isFinite(+x.p) && +x.p > 1 && !/^(\d)\1{3,}$|^1234/.test(String(x.p)) ? +x.p : null), ps = sane.map(cost).filter((p) => p !== null).sort((a, b) => a - b), mid = ps[ps.length >> 1] || 100;
     return sane.map((x) => {
       if (+x.w && t.w && Math.max(+x.w, +x.d || 0) < Math.max(t.w, t.d) * 0.4) x = { ...x, w: '', d: '' }; // a date or a price read as a size
-      const c = { t, ...compare(x, t) }, far = +x.mi > 0 ? +x.mi : miles(x.a), p = cost(x), door = theirs(x, t); if (c.off !== null && c.off > t.tol) return null; if (t.max && p !== null && p > t.max) return null;
-      const cheap = p !== null && p < mid * 0.2; return { x, c, far, score: (c.off === null ? 0.7 : c.off / 20) + (p === null ? 1 : cheap ? 0.7 : Math.min(2.5, p / mid)) * 0.7 + (far === null ? 0.8 : far / 25) + (door?.k === 'no' ? 3 : 0) - (x.f ? 0.4 : 0) - (['pick', 'sent', 'reply', 'pickup'].includes(x.s) ? 5 : 0) };
+      const c = { t, ...compare(x, t) }, far = +x.mi > 0 ? +x.mi : miles(x.a), p = cost(x), door = theirs(x, t); if (!x.sv && !x.star && ((c.off !== null && c.off > t.tol) || (t.max && p !== null && p > t.max))) return null;
+      const cheap = p !== null && p < mid * 0.2; return { x, c, far, score: (c.off === null ? 0.7 : c.off / 20) + (p === null ? 1 : cheap ? 0.7 : Math.min(2.5, p / mid)) * 0.7 + (far === null ? 0.8 : far / 25) + (door?.k === 'no' ? 3 : 0) - (x.f ? 0.4 : 0) - (x.star ? 4 : 0) - (x.sv ? 2 : 0) - (['pick', 'sent', 'reply', 'pickup'].includes(x.s) ? 5 : 0) };
     }).filter(Boolean).sort((a, b) => a.score - b.score);
   }
   function drawShort(all) {
@@ -200,7 +202,7 @@ export function mount(root, api) {
     body.innerHTML = mine.map((t) => { const l = best(t, (ls.get(t.cat)?.l || []).map((x) => ({ ...x }))); return section('short-' + t.id, `P${t.pri} · ${t.n}`, l.length, `<article class="buy-row buy-pickrow" data-id="${esc(t.id)}">${head(t)}<button type="button" class="btn" data-go>All listings</button></div></article>${l.slice(0, 3).map((r) => lrow(r, 1)).join('') || '<p class="buy-dim">No listing fits your size and max price yet. The daily search keeps looking.</p>'}`); }).join('')
       + (rest.length ? section('short-rest', 'Not on your shortlist', rest.length, rest.map((t) => `<article class="buy-row buy-pickrow" data-id="${esc(t.id)}">${head(t)}</div></article>`).join('')) : '') || '<p class="empty">Nothing here. Use + Add thing to add something you need.</p>';
   }
-  let step = api.store.get('buy.step', 'all'); const lim = new Map(), pref = { show: ['yes', 'near', 'maybe', 'ask'], mi: 0, cat: '', sort: 'fit', mine: false, ...api.store.get('buy.inq', {}) }; // lim: how many listings a group shows
+  let step = api.store.get('buy.step', 'all'); const lim = new Map(), pref = { show: ['yes', 'near', 'maybe', 'ask'], mi: 0, cat: '', sort: 'fit', mine: false, tag: '', ...api.store.get('buy.inq', {}) }; // lim: how many listings a group shows
   const DRAW = { list: drawList, short: drawShort, inq: drawInq }; if (!DRAW[sub]) sub = 'list';
   function render() {
     const all = things(), need = all.filter((t) => t.st === 'need'), set = need.filter((t) => t.max);
@@ -276,7 +278,9 @@ export function mount(root, api) {
     else if (d.tier) { setPref('show', pref.show.includes(d.tier) ? pref.show.filter((k) => k !== d.tier) : [...pref.show, d.tier]); redraw(); }
     else if ('showmine' in d) { setPref('mine', !pref.mine); redraw(); }
     else if ('mine' in d) { const t = thing(b); if (t) { const on = t.st !== 'have'; setThing(t, { s: on ? 'have' : 'need' }); if (on && !pref.mine && pref.cat && things().every((x) => x.cat !== pref.cat || gotIt(x))) setPref('cat', ''); redraw(); api.toast(on ? `${t.n}: you have it` : `${t.n}: back on the list`, api.undo); } }
-    else if ('go' in d) { const t = thing(b); setStep('all'); goSub('inq'); setPref('cat', t.cat); if (['have', 'bought', 'skip'].includes(t.st)) setPref('mine', true); render(); if (!$('.buy-row')) openAdd('listing', t.id); }
+    else if ('go' in d) { const t = thing(b); setStep('all'); goSub('inq'); setPref('cat', t.cat); setPref('tag', ''); if (['have', 'bought', 'skip'].includes(t.st)) setPref('mine', true); render(); if (!$('.buy-row')) openAdd('listing', t.id); }
+    else if (d.tagonly) { setPref('tag', pref.tag === d.tagonly ? '' : d.tagonly); redraw(); }
+    else if (d.tag) { const l = listing(b); if (l) { setListing(l, { [d.tag]: l[d.tag] ? 0 : 1 }); redraw(); $(`[data-l="${CSS.escape(l.id)}"] [data-tag="${d.tag}"] svg`)?.animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.25)' }, { transform: 'none' }], { duration: 300, easing: EASE }); } }
     else if ('pick' in d) { const l = listing(b); if (l) { setListing(l, { s: l.s === 'pick' ? 'found' : 'pick' }); redraw(); } }
     else if ('del' in d) { const l = listing(b), t = !l && thing(b), id = l ? l.id : t?.own; if (id) { save(id, l && l.no ? { x: 1 } : null); redraw(); api.toast(`${l ? 'Listing' : t.n} deleted`, api.undo); } }
   });

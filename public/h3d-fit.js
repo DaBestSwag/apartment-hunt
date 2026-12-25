@@ -3,7 +3,7 @@
 const DOORS = { entry: ['the front door', 33.9, 79.9], evan: ['Evan’s Room door', 29.5, 78], yard: ['the back door', 29.1, 78], open: ['the opening past the kitchen', 32.7, 82.7], freddy: ['Freddy’s Room door', 30.3, 80], bath: ['the bathroom door', 27.6, 79.5] };
 const ROUTES = { hall: [], living: ['entry'], evan: ['entry', 'evan'], yard: ['entry', 'evan', 'yard'], freddy: ['entry', 'open', 'freddy'], bath: ['entry', 'open', 'bath'] }, HALL = 48, SNUG = 2;
 export const roomAt = (x, z) => (z < -3.9 ? 'yard' : x < 0.95 ? 'hall' : z < -0.19 ? 'evan' : z > 9.57 ? 'freddy' : z > 7.56 && x > 2.1 ? 'bath' : 'living');
-const SEATS = /^(sofa|sectional|patiosofa|patiosectional|armchair|patiochair|lounge)$/, PIECES = /sectional$/;
+const SEATS = /^(sofa|sectional|consolesectional|reclinesectional|patiosofa|patiosectional|armchair|patiochair|lounge)$/, PIECES = /sectional$/;
 const APART = { bed: 'Taken apart', bunk: 'Taken apart', table: 'With its legs off', round: 'With its legs off', desk: 'With its legs off', ldesk: 'Taken apart', deskset: 'Taken apart', foosball: 'With its legs off', pool: 'Taken apart', pingpong: 'Folded', hoop: 'In parts', shed: 'In parts', picnic: 'Taken apart', firepit: '' };
 /* The longest piece t thick that gets around a square corner from a passage a wide into one b wide. */
 export function turn(a, b, t) { let best = 1e9; for (let q = 0.02; q < Math.PI / 2 - 0.01; q += 0.01) { const s = Math.sin(q), c = Math.cos(q); best = Math.min(best, (a * c + b * s - t) / (s * c)); } return Math.max(0, best); }

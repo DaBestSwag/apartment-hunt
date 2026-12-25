@@ -40,3 +40,5 @@
 .buy-row.buy-pickrow { display: block; } .buy-short { display: grid; grid-template-columns: 92px minmax(0, 1fr) 210px auto auto; gap: 10px 18px; align-items: center; } .buy-short .buy-pri { margin: 0; }
 .buy-door { margin-top: 3px; } .buy-door b { font-weight: 700; } .buy-door[data-k="yes"] b { color: var(--yes-t); } .buy-door[data-k="near"] b, .buy-door[data-k="ask"] b { color: var(--maybe-t); } .buy-door[data-k="no"] b { color: var(--no-t); }
 @media (max-width: 860px) { .buy-short { grid-template-columns: 92px minmax(0, 1fr); } .buy-short .buy-pri { grid-column: 1 / -1; } .buy-pri button { height: 44px; } .buy-short > .btn { justify-self: end; min-height: 44px; } }
+/* Save and Star on each listing */
+.buy-tag { display: inline-flex; align-items: center; gap: 6px; } .buy-tag svg { flex: none; fill: transparent; transition: fill .2s; } .buy-tag.on svg { fill: currentColor; }

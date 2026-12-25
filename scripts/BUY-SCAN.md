@@ -34,6 +34,10 @@ What the script and you do together, step by step:
 7. Save with the command it prints, then check that `/api/buy-finds` has the new total.
 8. If the total falls, or more than a quarter of the opened pages look gone, don't save: something is wrong with the reading.
 
+## Evan's Facebook saves
+
+What he saves on Facebook Marketplace shows as saved in 14H Buy (`sv: 1` on the find; a listing no search found is added, in "Other" if its title fits no group). `scan` reads his saved page too, and `merge` marks what is on it and unmarks what isn't. The saves alone are also read every 3 hours on the Mac, between the Messenger syncs, so a new save shows the same day (Evan, 2026-12-25: "should be part of routine"). Only the saves, in about a minute: `node scripts/buy-browse.mjs saved`, then steps 6 to 8 with `.feedback-cache/buy-scan/saved.json`. It goes one way: Save and Star on the site are kept in the site's shared edits and change nothing on Facebook.
+
 ## Searches (name: search words)
 
 sectional: sectional couch · outsectional: outdoor sectional · outsofa: outdoor sofa · coffee: coffee table · outcoffee: outdoor coffee table · plasticside: plastic outdoor side table · console: narrow console table · kitchencart: kitchen island cart · steeltable: stainless steel table · foldtable: folding table · dintable: dining table · dinchair: dining chairs · foldchair: folding chairs · desk: desk 55 inch · queenbed: queen bed frame · dresser: tall dresser · wallshelf: wall shelf floating · tv65: 65 inch tv · foosball: foosball table · arcade: arcade machine · arcade1up: arcade1up · hoop: basketball hoop · grill: gas grill · firepit: fire pit · cooler: large cooler ice chest · minifridge: mini fridge · microwave: microwave · airfryer: air fryer · dishwasher: countertop dishwasher · projector: projector · screen: projector screen 120 · partyspeaker: party speaker · induction: induction cooktop portable · floorlamp: floor lamp · sconce: brass wall sconce · hamper: laundry hamper · dishrack: dish drying rack · trashcan: kitchen trash can · spicerack: spice rack · panrack: hanging pot rack
