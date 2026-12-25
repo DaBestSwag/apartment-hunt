@@ -1,8 +1,8 @@
 // "WIFI" tab: internet plans for 14 Harrison, what each costs a year and a month with its special and after it, and which one is picked.
-// Your pick and plans added by hand are in the site's shared edits as edits.wifi: { pick: plan id ('none' = unstarred, nothing saved yet = Fios 1 Gig), "p:<id>": JSON text of a plan (null = deleted) }.
-// How you look at it (sort, Auto Pay) stays on this device.
+// Your pick and plans added by hand are in the site's shared edits as edits.wifi: { pick: plan id ('none' = unstarred, nothing saved yet = Fios 1 Gig), "p:<id>": JSON text of a plan (null = deleted), "g:<id>": the same for routers and repeaters }.
+// How you look at it (sort, Auto Pay, the router's spot) stays on this device.
 // The built-in prices were read on each company's own site for this address on CHECKED. To update one, change it here.
-const CHECKED = 'December 25, 2026', EXTENDER = 80; // the repeater below, at its regular price
+const CHECKED = 'December 25, 2026', EXTENDER = 80; // the TP-Link RE615X below, at its regular price
 // m: monthly price with Auto Pay. free: free months first. intro: months the special lasts, after: price once it ends. hold: months the company holds the price.
 // ap: extra a month without Auto Pay. wifi: monthly WiFi fee. ext: 1 = a yard extender comes free if their test shows you need it. up / down: Mbps.
 const FIOS = { co: 'Verizon Fios', u: 'https://www.verizon.com/home/internet/fios-fastest-internet/', free: 2, ap: 10 }, SPEC = { co: 'Spectrum', u: 'https://www.spectrum.com/internet', intro: 12, setup: 20, setupN: 'activation' };
@@ -15,12 +15,28 @@ const PLANS = [
   { ...SPEC, id: 'spec-500', n: '500 Mbps', down: 572, up: 23, m: 40, after: 85, wifi: 10 },
   { ...SPEC, id: 'spec-1g', n: '1 Gig', down: 1045, up: 40, m: 60, after: 105 },
 ];
-// Yard reach is an estimate: the 3D scan puts the yard behind Evan's Room's outside wall, 29 ft deep. The company's plan speed doesn't change how far WiFi reaches.
-const REPEATER = { n: 'TP-Link RE615X', u: 'https://www.bhphotovideo.com/c/product/1794034-REG/tp_link_re615x_ax1800_wifi_6.html', t: [
-  'No plan clearly reaches the yard better than another: a faster plan doesn’t make WiFi go farther. Expect any of them to cover part of the yard, and most of it with a repeater.',
-  'Works with any WiFi router. Put it in Evan’s Room, as close to the yard window as you can. The only outlet seen in that room is by the living room door, 12 ft from the window, so an extension cord would help.',
-  'With Fios 1 Gig or faster, try Verizon’s free one before buying this. It’s an indoor repeater, so don’t leave it outside.',
-  'If the far end of the yard is still weak, the next step is a weatherproof outdoor unit, which usually needs a cable run to it.'] };
+// Routers and repeaters for the yard. k: router, rep (plug-in repeater, at the outlet in Evan's Room) or out (weatherproof, on the back wall).
+const KINDS = { router: 'Router', rep: 'Plug-in repeater', out: 'Outdoor unit' };
+const GEAR = [
+  { id: 'own', k: 'router', n: 'Router that comes with the plan', c: 'Included', w: 'Nothing to buy' },
+  { id: 'be63', k: 'router', n: 'TP-Link Deco BE63', c: '$200', w: 'Any plan. Faster indoors, about the same reach outside', u: 'https://shop.tp-link.com/products/deco-be63-1-pack' },
+  { id: 'vz', k: 'rep', n: 'Verizon’s own extender', c: 'Free', w: 'Fios 1 Gig and up, if their test shows you need it or you report weak WiFi' },
+  { id: 're615x', k: 'rep', n: 'TP-Link RE615X', c: '$80', w: 'Any router', u: 'https://www.bhphotovideo.com/c/product/1794034-REG/tp_link_re615x_ax1800_wifi_6.html' },
+  { id: 're715x', k: 'rep', n: 'TP-Link RE715X', c: '$120', w: 'Any router. Faster than the RE615X, same signal strength', u: 'https://www.bhphotovideo.com/c/product/1722314-REG/tp_link_re715x_ax3000_wi_fi_6.html' },
+  { id: 'be25o', k: 'out', n: 'TP-Link Deco BE25-Outdoor', c: '$150', w: 'A cable to your router, or another Deco near the yard window', u: 'https://www.bhphotovideo.com/c/product/1891974-REG/tp_link_deco_be25_outdoor_1_pack_deco_be25_outdoor_be5000_outdoor_indoor.html' },
+  { id: 'eero', k: 'out', n: 'eero Outdoor 7', c: '$400', w: 'An eero inside, by the yard window or joined by a cable. Price includes its power adapter', u: 'https://eero.com/shop/eero-outdoor-7' },
+];
+const OUTLET = 3.7; // metres from the one outlet seen in Evan's Room to the yard window
+// Where the router can go: name, metres to the back wall, inside walls on the way. From the 3D tab's room sizes.
+const SPOTS = { front: ['Freddy’s Room', 15, 3], mid: ['Living room', 7.6, 1], back: ['Evan’s Room', OUTLET, 0] };
+const LEVELS = ['Barely', 'Weak', 'OK', 'Strong'];
+/* Estimated 5 GHz signal so many metres into the yard, as 0 to 3. Typical losses: 4 dB an inside wall, 15 the back wall (brick is 10 to 20), 8 through the window, in line with it. A repeater is only as good as what reaches it. An outdoor unit is assumed to be fed by a cable or a matching unit by the window. */
+export function reach(kind, spot, yard) {
+  const [, m, walls] = SPOTS[spot], at = (power, d, loss) => power - 47 - 22 * Math.log10(d) - loss;
+  const router = at(24, m + yard, walls * 4 + (spot === 'back' ? 8 : 15)), fed = spot === 'back' ? 0 : at(24, m - OUTLET, walls * 4);
+  const v = kind === 'out' ? at(24, yard, 0) : kind === 'router' ? router : Math.max(router, Math.min(at(21, OUTLET + yard, 8), fed)); // your phone uses whichever is stronger
+  return v >= -57 ? 3 : v >= -67 ? 2 : v >= -75 ? 1 : 0;
+}
 const GONE = [['Optimum', 'Its address checker sent 14 Harrison to Spectrum’s site instead of showing plans.']];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -40,7 +56,7 @@ export function firstYear(p, auto) {
 }
 
 export function mount(root, api) {
-  const old = api.store.get('wifi', {}), pref = { auto: old.auto !== false, sort: ['first', 'after', 'down', 'up'].includes(old.sort) ? old.sort : 'first' };
+  const old = api.store.get('wifi', {}), pref = { auto: old.auto !== false, spot: SPOTS[old.spot] ? old.spot : 'mid', sort: ['first', 'after', 'down', 'up'].includes(old.sort) ? old.sort : 'first' };
   const section = (id, title, html) => { const shut = !!api.shut(id); return `<section><div class="section-head"><button class="collapse" type="button" data-collapse="${id}" aria-label="Collapse or expand ${title}" aria-expanded="${!shut}">${CHEVRON}</button><h2>${title} <span class="badge"></span></h2></div><div class="collapsible" data-collapsible="${id}" data-open="${!shut}"><div class="inner">${html}</div></div></section>`; };
   const fld = (label, k, more = 'inputmode="decimal" maxlength="7"') => `<label class="fld"><span>${label}</span><input name="${k}" autocomplete="off" ${more}></label>`;
   root.innerHTML = `<div class="wifi">
@@ -49,13 +65,17 @@ export function mount(root, api) {
       <div class="wifi-ctl"><span id="wifi-l-sort">Sort by</span><select class="fsel" data-sort aria-labelledby="wifi-l-sort"><option value="first">Lowest first year</option><option value="after">Lowest price after the special</option><option value="down">Fastest download</option><option value="up">Fastest upload</option></select></div>
       <div class="wifi-ctl"><span id="wifi-l-sw">Count in the prices</span><div class="chips" role="group" aria-labelledby="wifi-l-sw"><button type="button" class="chip-btn" data-auto>Auto Pay discount</button></div></div></div>
     ${section('wifi-plans', 'Plans at 14 Harrison', '<div class="wifi-cols" aria-hidden="true"><span></span><span>Plan</span><span>Speed</span><span>With the special</span><span>After the special</span><span></span></div><div class="wifi-rows"></div>')}
-    ${section('wifi-rep', 'Repeater for the yard', `<div class="wifi-rows"><article class="wifi-row wifi-no"><h3>${REPEATER.n}, about ${money(EXTENDER)}</h3>${REPEATER.t.map((t) => `<p>${t}</p>`).join('')}<div class="wifi-links"><a class="btn" href="${REPEATER.u}" target="_blank" rel="noopener">See it at B&amp;H</a></div></article></div>`)}
+    ${section('wifi-rep', 'Yard range: routers and repeaters', `<div class="wifi-tools"><div class="wifi-ctl wifi-spot"><span id="wifi-l-spot">Router goes in</span><div class="seg" data-spots style="--n:3" role="group" aria-labelledby="wifi-l-spot"><span class="ind"></span>${Object.entries(SPOTS).map(([k, [n]]) => `<button type="button" data-spot="${k}">${n}</button>`).join('')}</div></div><button type="button" class="btn" data-addgear>+ Add gear</button></div>
+      <div class="wifi-cols wifi-g" aria-hidden="true"><span>Gear</span><span>Price</span><span>Middle of the yard</span><span>Far end, 29 ft</span><span>Needs</span><span></span></div><div class="wifi-rows wifi-gear"></div>
+      <div class="wifi-tips"><p><b>Try this first, it’s free:</b> have the router put in Evan’s Room. Freddy’s Room should still be OK.</p><p><b>If it has to go somewhere else:</b> plug a repeater in there. The only outlet seen in that room is by the living room door, 12 ft from the yard window, and the bars assume you use it. Closer to the window is better.</p><p>Where the router sits matters more than which one you buy. WiFi power is limited by law, so a pricier router barely reaches farther.</p></div>`)}
     ${section('wifi-gone', 'Not at 14 Harrison', `<div class="wifi-rows">${GONE.map(([n, t]) => `<article class="wifi-row wifi-no"><h3>${n}</h3><p>${t}</p></article>`).join('')}</div>`)}
-    <p class="wifi-note">Prices checked ${CHECKED} on Verizon’s and Spectrum’s own sites for this address. Verizon holds the 300 and 500 price for 3 years and the others for 5; after that it doesn’t say. Spectrum can change its price after the first year. “With the special” is what the first 12 months cost, and its monthly price is that cost averaged over the year. Yard reach is an estimate from the room sizes; nobody has tested WiFi there yet. Verizon’s prices need Auto Pay from a bank account or Verizon Visa.</p></div>
+    <p class="wifi-note">Prices checked ${CHECKED} on Verizon’s and Spectrum’s own sites for this address. Verizon holds the 300 and 500 price for 3 years and the others for 5; after that it doesn’t say. Spectrum can change its price after the first year. “With the special” is what the first 12 months cost, and its monthly price is that cost averaged over the year. Yard range is worked out from the room sizes and typical wall losses, not tested there. A thick back wall would make it weaker. Gear prices come from store pages and reviews, some of them months old, so check before buying. Verizon’s prices need Auto Pay from a bank account or Verizon Visa.</p></div>
     <dialog class="edlg" aria-labelledby="wifi-dt"><form novalidate><div class="edit-head"><h2 id="wifi-dt">Add a plan</h2></div><div class="edit-body">${fld('Company and plan', 'n', 'maxlength="60" placeholder="T-Mobile Home Internet"')}
       <div class="trio">${fld('$ a month', 'm')}${fld('Special, months', 'intro', 'inputmode="numeric" maxlength="2" placeholder="None"')}${fld('$ after it', 'after')}</div><div class="trio">${fld('Download Mbps', 'down')}${fld('Upload Mbps', 'up')}${fld('Setup $', 'setup')}</div>${fld('Gift card $', 'gift')}${fld('Link', 'u', 'type="url" maxlength="600" placeholder="https://"')}<p class="err" role="status"></p></div>
+      <div class="edit-foot"><span class="grow"></span><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">Add</button></div></form></dialog>
+    <dialog class="edlg" aria-labelledby="wifi-gt"><form novalidate><div class="edit-head"><h2 id="wifi-gt">Add a router or repeater</h2></div><div class="edit-body">${fld('Name', 'n', 'maxlength="60" placeholder="Netgear EAX15"')}<label class="fld"><span>Kind</span><select class="fsel" name="k">${Object.entries(KINDS).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>${fld('Price $', 'c')}${fld('Link', 'u', 'type="url" maxlength="600" placeholder="https://"')}<p class="err" role="status"></p></div>
       <div class="edit-foot"><span class="grow"></span><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">Add</button></div></form></dialog>`;
-  const $ = (s, r = root) => r.querySelector(s), list = $('.wifi-rows'), dlg = $('dialog'), rows = new Map();
+  const $ = (s, r = root) => r.querySelector(s), list = $('.wifi-rows'), [dlg, gdlg] = root.querySelectorAll('dialog'), rows = new Map(), gears = new Map();
 
   const plans = () => [...PLANS, ...Object.entries(api.get()).filter(([k]) => k.startsWith('p:')).map(([id, v]) => { const o = read(v); return o && { n: String(o.n || 'Plan'), m: num(o.m), intro: num(o.intro), after: num(o.after), down: num(o.down), up: num(o.up), setup: num(o.setup), gift: num(o.gift), u: link(o.u), id, own: 1 }; }).filter(Boolean)];
   const cell = (k, label, big = '', small = '') => `<p class="wifi-cell" data-c="${k}"><span>${label}</span><b>${big}</b><small>${small}</small></p>`;
@@ -70,6 +90,23 @@ export function mount(root, api) {
     return e;
   }
   const picked = () => api.get().pick || 'fios-1g';
+  const signal = (k, label) => `<p class="wifi-cell" data-c="${k}"><span>${label}</span><b class="wifi-sig"><i aria-hidden="true"><em></em><em></em><em></em></i><u></u></b></p>`;
+  /* The yard table. Bars glide when the router's spot changes. */
+  function drawGear(first) {
+    const own = Object.entries(api.get()).filter(([k]) => k.startsWith('g:')).map(([id, v]) => { const o = read(v); return o && { id, own: 1, n: String(o.n || 'Gear'), k: KINDS[o.k] ? o.k : 'rep', c: num(o.c) ? money(o.c) : 'Not listed', w: 'Added by hand', u: link(o.u) }; }).filter(Boolean), all = [...GEAR, ...own], box = $('.wifi-gear');
+    for (const [id, e] of gears) if (!all.some((g) => g.id === id)) { gears.delete(id); e.style.pointerEvents = 'none'; e.animate([{ height: `${e.offsetHeight}px`, opacity: 1 }, { height: 0, paddingBlock: 0, marginBottom: '-8px', opacity: 0 }], { duration: 260, easing: EASE }).onfinish = () => e.remove(); }
+    for (const g of all) {
+      let e = gears.get(g.id);
+      if (!e) {
+        e = document.createElement('article'); e.className = 'wifi-row wifi-g'; e.dataset.gear = g.id; gears.set(g.id, e);
+        e.innerHTML = `<div><h3>${g.u ? `<a href="${esc(g.u)}" target="_blank" rel="noopener">${esc(g.n)}</a>` : esc(g.n)}</h3><small>${KINDS[g.k]}</small></div>${cell('price', 'Price', esc(g.c))}${signal('near', 'Middle of the yard')}${signal('far', 'Far end, 29 ft')}<p class="wifi-cell" data-c="needs"><span>Needs</span><small>${esc(g.w)}</small></p>${g.own ? `<button type="button" class="wifi-pick" data-delgear aria-label="Delete ${esc(g.n)}"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` : ''}`;
+        box.append(e); if (!first) e.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
+      }
+      for (const [k, m] of [['near', 4.5], ['far', 9]]) { const n = reach(g.k, pref.spot, m), b = $(`[data-c="${k}"] b`, e); b.dataset.n = n; $('u', b).textContent = LEVELS[n]; }
+    }
+    $('[data-collapse="wifi-rep"] + h2 .badge').textContent = all.length;
+    $('[data-spots]').style.setProperty('--i', Object.keys(SPOTS).indexOf(pref.spot)); for (const b of root.querySelectorAll('[data-spot]')) { const on = b.dataset.spot === pref.spot; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+  }
   /* Rows stay in place and only their numbers change, so bars and order glide. */
   function draw(first = false) {
     const all = plans(), pick = picked(), first12 = (p) => firstYear(p, pref.auto), later = (p) => after(p) + (pref.auto ? 0 : p.ap || 0), both = (y) => `${money(y)}/yr · ${money(y / 12)}/mo`;
@@ -86,27 +123,36 @@ export function mount(root, api) {
     if (!first) for (const [id, e] of rows) { const y = was.get(id), d = y === undefined ? 0 : y - e.getBoundingClientRect().top; if (y === undefined) e.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE }); else if (Math.abs(d) > 1) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 320, easing: EASE }); }
     const mine = all.find((p) => p.id === pick);
     $('.wifi-sum').innerHTML = mine ? `<b>Picked: ${esc(name(mine))}</b><span>${money(first12(mine))} the first year, then ${money(later(mine) * 12)} a year</span>` : '<b>No plan picked</b><span>Tap a star to pick one</span>';
-    $('[data-collapse="wifi-plans"] + h2 .badge').textContent = all.length; $('[data-collapse="wifi-gone"] + h2 .badge').textContent = GONE.length; $('[data-collapse="wifi-rep"] + h2 .badge').textContent = '';
+    $('[data-collapse="wifi-plans"] + h2 .badge').textContent = all.length; $('[data-collapse="wifi-gone"] + h2 .badge').textContent = GONE.length;
     const auto = $('[data-auto]'); auto.classList.toggle('on', pref.auto); auto.setAttribute('aria-pressed', pref.auto); $('[data-sort]').value = pref.sort;
+    drawGear(first);
   }
   const set = (k, v) => { pref[k] = v; api.store.set('wifi', pref); draw(); };
-  const close = () => { if (!dlg.open || dlg.classList.contains('closing')) return; dlg.classList.add('closing'); setTimeout(() => { dlg.classList.remove('closing'); dlg.close(); }, 200); };
+  const close = (g = dlg.open ? dlg : gdlg) => { if (!g.open || g.classList.contains('closing')) return; g.classList.add('closing'); setTimeout(() => { g.classList.remove('closing'); g.close(); }, 200); };
+  const openForm = (g) => { $('form', g).reset(); $('.err', g).textContent = ''; g.showModal(); };
 
   root.addEventListener('click', (e) => {
-    if (e.target === dlg || e.target.closest('[data-close]')) return close();
-    const b = e.target.closest('button'); if (!b || dlg.contains(b)) return; const d = b.dataset, id = b.closest('[data-id]')?.dataset.id;
+    if (e.target === dlg || e.target === gdlg || e.target.closest('[data-close]')) return close();
+    const b = e.target.closest('button'); if (!b || b.closest('dialog')) return; const d = b.dataset, id = b.closest('[data-id]')?.dataset.id;
     if ('auto' in d) set('auto', !pref.auto);
-    else if ('add' in d) { $('form', dlg).reset(); $('.err', dlg).textContent = ''; dlg.showModal(); }
+    else if ('add' in d) openForm(dlg); else if ('addgear' in d) openForm(gdlg); else if (d.spot) set('spot', d.spot);
+    else if ('delgear' in d) { api.save({ [b.closest('[data-gear]').dataset.gear]: null }); draw(); api.toast('Gear deleted', api.undo); }
     else if ('pick' in d) { api.save({ pick: id === picked() ? 'none' : id }); draw(); $('svg', b).animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.2)' }, { transform: 'none' }], { duration: 300, easing: EASE }); }
     else if ('del' in d) { api.save({ [id]: null }); draw(); api.toast('Plan deleted', api.undo); }
   });
   root.addEventListener('change', (e) => { if ('sort' in e.target.dataset) set('sort', e.target.value); });
-  dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+  for (const g of [dlg, gdlg]) g.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
   $('form', dlg).addEventListener('submit', (e) => {
     e.preventDefault(); const f = new FormData(e.target), v = (k) => String(f.get(k) || '').trim(), n = (k) => num(v(k).replace(/[$,]/g, '')), err = (m, k) => { $('.err', dlg).textContent = m; $(`[name="${k}"]`, dlg).focus(); };
     if (!v('n')) return err('Give it a name.', 'n'); if (!n('m')) return err('Add the monthly price.', 'm'); if (n('intro') && !n('after')) return err('Add the price after the special ends.', 'after'); if (v('u') && !link(v('u'))) return err('That link should start with https://', 'u');
     api.save({ ['p:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)]: JSON.stringify({ n: v('n'), m: n('m'), intro: Math.round(n('intro')), after: n('after'), down: n('down'), up: n('up'), setup: n('setup'), gift: n('gift'), u: v('u') }) });
     close(); draw(); api.toast('Plan added', api.undo);
+  });
+  $('form', gdlg).addEventListener('submit', (e) => {
+    e.preventDefault(); const f = new FormData(e.target), v = (k) => String(f.get(k) || '').trim(), err = (m, k) => { $('.err', gdlg).textContent = m; $(`[name="${k}"]`, gdlg).focus(); };
+    if (!v('n')) return err('Give it a name.', 'n'); if (v('u') && !link(v('u'))) return err('That link should start with https://', 'u');
+    api.save({ ['g:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)]: JSON.stringify({ n: v('n'), k: v('k'), c: num(v('c').replace(/[$,]/g, '')), u: v('u') }) });
+    close(); draw(); api.toast('Gear added', api.undo);
   });
   draw(true);
   return { refresh: () => draw() };

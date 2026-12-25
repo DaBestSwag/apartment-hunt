@@ -20,10 +20,16 @@
 .wifi-more dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 16px; margin-bottom: 0; } .wifi-more dt { color: var(--muted); font-size: 13px; } .wifi-more dd { margin: 0; font-weight: 600; }
 .wifi-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .wifi-no { grid-template-columns: minmax(0, 1fr); } .wifi-no p { max-width: 78ch; margin-top: 6px; } .wifi-no .wifi-links { margin-top: 10px; } .wifi-note { max-width: 78ch; }
+.wifi-g { grid-template-columns: minmax(170px, 1.3fr) minmax(64px, .4fr) minmax(112px, .7fr) minmax(112px, .7fr) minmax(170px, 1.4fr) 44px; } .wifi-g h3 a { color: inherit; text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; } .wifi-g small { color: var(--muted); font-size: 13px; }
+.wifi-gear .wifi-row { min-height: 68px; overflow: clip; } .wifi-spot { flex: 0 1 400px; } .wifi-tools:has(.wifi-spot) { align-items: end; justify-content: space-between; }
+.wifi-cell .wifi-sig { display: flex; align-items: center; gap: 8px; } .wifi-sig u { text-decoration: none; } .wifi-sig i { display: flex; align-items: end; gap: 2px; } .wifi-sig em { width: 5px; border-radius: 2px; background: var(--accent); opacity: .2; transition: opacity .3s var(--ease); } .wifi-sig em:nth-child(1) { height: 7px; } .wifi-sig em:nth-child(2) { height: 11px; } .wifi-sig em:nth-child(3) { height: 15px; }
+.wifi-sig[data-n="3"] em, .wifi-sig[data-n="2"] em:not(:nth-child(3)), .wifi-sig[data-n="1"] em:first-of-type { opacity: 1; }
+.wifi-tips { padding-bottom: 14px; } .wifi-tips p { max-width: 78ch; margin-bottom: 6px; font-size: 14px; }
 @media (max-width: 860px) {
   .wifi-cols { display: none; } .wifi-row:not(.wifi-no) { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 10px 8px; padding: 10px; } .wifi-row:not(.wifi-no) h3 { grid-column: 2; } .wifi-row > .collapse { grid-area: 1 / 3; }
   .wifi-cell { grid-column: 2 / -1; } .wifi-cell[data-c="speed"] { display: flex; gap: 6px; align-items: baseline; margin-top: -10px; } .wifi-cell[data-c="speed"] b { color: var(--muted); font-size: 13px; font-weight: 400; }
   .wifi-cell:not([data-c="speed"]) { align-self: start; } .wifi-cell:not([data-c="speed"]) span { position: static; display: block; width: auto; height: auto; clip-path: none; }
+  .wifi-row.wifi-g { grid-template-columns: repeat(2, minmax(0, 1fr)) 44px; padding: 14px; } .wifi-g > div { grid-column: 1 / 3; } .wifi-g .wifi-cell { grid-column: auto; } .wifi-g .wifi-cell[data-c="price"], .wifi-g .wifi-cell[data-c="needs"] { grid-column: 1 / -1; } .wifi-g .wifi-cell[data-c="far"] { grid-column: 2 / -1; } .wifi-g .wifi-pick { grid-area: 1 / 3; }
 }
-@media (max-width: 560px) { .wifi-ctl, .wifi-ctl .fsel { width: 100%; } }
+@media (max-width: 560px) { .wifi-ctl, .wifi-ctl .fsel { width: 100%; } .wifi-spot { flex-basis: 100%; } }
 @media (max-width: 400px) { #tabs button { font-size: 12px; letter-spacing: -.01em; } }
