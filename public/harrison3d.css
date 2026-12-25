@@ -196,7 +196,7 @@ body.h3dmode.h3walk .histbar, .h3.walking .h3-panel, .h3.walking .h3-fold-tab, .
 .h3-vers { position: absolute; left: 124px; right: 64px; bottom: 62px; padding: 6px 0; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; pointer-events: none; } .h3-vers::-webkit-scrollbar { display: none; }
 .h3-vers button { pointer-events: auto; flex: none; max-width: 200px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: color-mix(in srgb, var(--card) 76%, transparent); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); box-shadow: 0 2px 12px rgba(0,0,0,.14); color: var(--text); font: 600 13px var(--font); cursor: pointer; transition: background-color .2s, color .2s, transform .12s var(--ease); }
 .h3-vers button.on { background: var(--text); color: var(--card); } .h3-vers button:active { transform: scale(.97); }
-.h3.walking .h3-vers, body.viewonly .h3-vers, .h3-stage:has(.h3-sunbox.on) .h3-vers { display: none; }
+.h3.walking:not(.looking) .h3-vers, .h3.looking .h3-vers [data-ver="+"], body.viewonly .h3-vers, .h3-stage:has(.h3-sunbox.on) .h3-vers { display: none; }
 
 /* Holding zone: always at the bottom of the panel, and all of the panel takes what is dragged onto it from the room */
 .h3-hold { flex: none; padding: 4px 16px 8px; border-top: 1px solid var(--line); background: var(--card); transition: background-color .2s var(--ease), box-shadow .2s var(--ease); } .h3-hold.over { background: color-mix(in srgb, var(--accent) 18%, var(--card)); box-shadow: inset 0 0 0 2px var(--accent); }
@@ -212,7 +212,7 @@ body.h3dmode.h3walk .histbar, .h3.walking .h3-panel, .h3.walking .h3-fold-tab, .
 .h3-sunbox { gap: 0; transition: opacity .25s var(--ease), transform .3s var(--ease), width .3s var(--ease), bottom .3s var(--ease), visibility 0s .3s; } .h3-sunbox.on { transition-delay: 0s; } .h3-sunbox .btn.icon { flex: none; } .h3-sunfold svg { transition: transform .3s var(--ease); } .h3-days { transition: opacity .2s var(--ease), visibility 0s; }
 .h3-sunmore { display: grid; grid-template-rows: 1fr; min-width: 0; transition: grid-template-rows .3s var(--ease), opacity .2s var(--ease), visibility 0s; } .h3-sunmore > div { display: grid; gap: 4px; min-width: 0; min-height: 0; overflow: hidden; } .h3-sunmore > div > :first-child { margin-top: 4px; }
 .h3-sunbox.min { width: 212px; } .h3-sunbox.min .h3-sunmore { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition-delay: 0s, 0s, .3s; } .h3-sunbox.min .h3-days { opacity: 0; visibility: hidden; transition-delay: 0s, .2s; } .h3-sunbox.min .h3-sunfold svg { transform: rotate(180deg); }
-.h3:not(.walking) .h3-stage:has(.h3-sunbox.on.min) .h3-vers { display: flex; left: 350px; } body.viewonly .h3 .h3-stage .h3-vers.h3-vers { display: none; }
+.h3.looking .h3-vers { left: 16px; } .h3:is(.looking, :not(.walking)) .h3-stage:has(.h3-sunbox.on.min) .h3-vers { display: flex; left: 350px; } body.viewonly .h3 .h3-stage .h3-vers.h3-vers { display: none; }
 .h3-sw[hidden] { display: none; }
 .h3-dance[hidden] { display: none; } .h3-dance .h3-fits { padding: 10px 2px 2px; }
 /* Drag the line above the holding zone to make it taller or shorter */

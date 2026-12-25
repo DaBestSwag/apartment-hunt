@@ -36,7 +36,7 @@ body.viewonly .h3-top { right: 10px; }
 
 /* Places, and the versions of the place you are looking at */
 .h3-rooms, body.viewonly .h3-rooms { bottom: var(--dock); padding: 8px 10px; } .h3-rooms button { padding: 0 15px; } .h3-rooms [data-room="all"] { order: -1; }
-.h3-vers, .h3:not(.walking) .h3-stage:has(.h3-sunbox.on.min) .h3-vers { left: 0; right: 68px; bottom: calc(var(--dock) + 58px); padding: 4px 10px; } .h3-vers button { min-height: 44px; max-width: 170px; }
+.h3-vers, .h3.looking .h3-vers, .h3:is(.looking, :not(.walking)) .h3-stage:has(.h3-sunbox.on.min) .h3-vers { left: 0; right: 68px; bottom: calc(var(--dock) + 58px); padding: 4px 10px; } .h3-vers button { min-height: 44px; max-width: 170px; }
 .h3-vers [data-ver="+"] { order: 1; } .h3.h3.h3.h3.h3:not(.vers) .h3-stage .h3-vers, .h3.h3 .h3-stage:has(.h3-sunbox.on:not(.min)) .h3-vers { display: none; }
 .h3-peg, body.viewonly .h3-peg, .h3 .h3-stage:has(.h3-sunbox.on) .h3-peg { right: 10px; bottom: calc(var(--dock) + 62px); transition: opacity .2s var(--ease), transform .14s var(--ease); }
 .h3-stage:has(.h3-sunbox.on:not(.min)) .h3-peg { opacity: 0; pointer-events: none; }
@@ -101,7 +101,7 @@ body.h3dmode .toast { bottom: calc(var(--h3-up, 70px) + 12px); transition: botto
   .h3-tools > .h3-tool { height: 47px; padding: 0; flex-direction: row; gap: 8px; font-size: 13px; } .h3-tools > .h3-tool::before { inset: 5px 8px; width: auto; height: auto; margin: 0; } .h3-tools > .h3-tool[aria-pressed="true"] { color: #fff; }
   .h3-top { right: auto; width: min(264px, 35vw); } .h3-modes.seg { flex: 1; }
   .h3-rooms, body.viewonly .h3-rooms { top: 0; bottom: auto; left: calc(min(264px, 35vw) + 10px); right: 106px; padding: 11px 8px; } body.viewonly .h3-rooms { right: 0; } .h3.up .h3-rooms { translate: none; }
-  .h3-vers, .h3:not(.walking) .h3-stage:has(.h3-sunbox.on.min) .h3-vers { bottom: calc(var(--dock) + 4px); } .h3-peg, body.viewonly .h3-peg, .h3 .h3-stage:has(.h3-sunbox.on) .h3-peg { bottom: calc(var(--dock) + 8px); }
+  .h3-vers, .h3.looking .h3-vers, .h3:is(.looking, :not(.walking)) .h3-stage:has(.h3-sunbox.on.min) .h3-vers { bottom: calc(var(--dock) + 4px); } .h3-peg, body.viewonly .h3-peg, .h3 .h3-stage:has(.h3-sunbox.on) .h3-peg { bottom: calc(var(--dock) + 8px); }
   .h3-panel, .h3-opts { left: auto; width: min(46%, 380px); border-radius: 20px 0 0 0; box-shadow: -6px 0 28px rgba(0,0,0,.2); padding-right: env(safe-area-inset-right); }
   .h3-panel { height: calc(100% - var(--dock)); padding-bottom: 0; transform: translateX(100%); border-radius: 0; } .h3-panel.open { transform: none; } .h3-panel.open.tucked { transform: translateX(100%); }
   .h3-opts { transform: translateX(100%); padding-right: calc(16px + env(safe-area-inset-right)); } .h3-opts > button { height: 62px; }
