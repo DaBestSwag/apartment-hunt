@@ -25,7 +25,7 @@ const KINDS = [ // in this order; the first whose shapes hold the object
   ['Outdoor', 'grill firepit hammock cooler umbrella patioheater planterbox hottub kiddiepool torch propane wheelie hosereel'],
   ['Electronics and appliances', 'tvstandup screen laptop keyboard soundbar subwoofer satellite partyspeaker projector projstand microwave airfryer minifridge fridge dishwasher induction griddle washer ac boxfan towerfan standfan heater windowac purifier dehumidifier humidifier watercooler gameconsole gamepad pc router printer powerstrip headphones turntable djdeck micstand guitar guitaramp piano tripod softbox blender standmixer ricecooker multicooker toasteroven deepfryer icemaker'],
   ['Lights and decor', 'lamp sconce globe rug roundrug plant mirror wallmirror roundmirror tablelamp desklamp frame gallery clock alarmclock curtains blinds vase candles whiteboard pegboard neon partylight'],
-  ['Fitness and bikes', 'dumbbells dbrack kettlebell yogaroll weightbench exbike treadmill punchbag bicycle skateboard'],
+  ['Gym and bikes', 'dumbbells dbrack kettlebell yogaroll weightbench flatbench benchpress exbike treadmill walkpad elliptical rower stairclimber punchbag bicycle skateboard barbell ezbar wplate adjdumbbells kbrack platetree barholder powerrack squatstand smith cable latpull legpress powertower pullupbar plyobox medball exball foamroller abwheel jumprope bands aerostep pushupbars battlerope'],
   ['Bathroom and cleaning', 'tproll tpstand plunger toiletbrush towelbar towels brushcup toiletries soappump medcabinet scale showercurtain stickvac robovac broom mopbucket detergent spray ironing stepladder extinguisher toolbox movingbox bin minibin hamper basket airer'],
 ];
 /* What counts as the same kind of thing when looking for listings: one group in Inquiry each. The first test that fits wins; anything else is its own group. */
@@ -92,7 +92,7 @@ export function mount(root, api) {
     for (const [id, v] of Object.entries(saved)) { if (LOCKED.has(id)) continue; if (v === 'x') delete all[id]; else { const o = read(v); if (o) all[id] = o; } }
     for (const [id, o] of Object.entries(all)) {
       if (o.b || LOCKED.has(id) || NOT_BOUGHT.has(o.s) || !(o.w > 0 && o.d > 0 && o.h > 0)) continue;
-      if (o.s === 'onend' && o.vs) Object.assign(o, { s: o.vs, w: o.h, h: o.w }); // stood on one end: still the same couch or table
+      if (o.s === 'onend' && o.vs) Object.assign(o, { s: o.vs, w: o.h, h: o.vs === 'weightbench' ? o.w * 2.4 : o.w }); // stood on one end: still the same couch or table
       const key = [o.n, o.s, o.w, o.d, o.h].join('|'); if (!out.has(key)) out.set(key, { n: String(o.n || 'Object'), s: o.s, w: o.w, d: o.d, h: o.h, ids: [], yard: 0, c: o.c, rooms: new Set() });
       const t = out.get(key); t.ids.push(id); t.rooms.add(roomAt(o.x, o.z)); if (o.z < -3.98) t.yard++;
     }

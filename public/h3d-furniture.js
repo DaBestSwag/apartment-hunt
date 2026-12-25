@@ -709,7 +709,7 @@ export function seats(o, tall = 70) {
     case 'office': put(0, -d * 0.36 + 0.04, Math.min(0.48, h * 0.48) + 0.04); break;
     case 'deskset': { const cd = Math.min(0.62, d * 0.55); put(-w * 0.1, d / 2 - cd / 2 + cd * 0.36 - 0.04, Math.min(0.48, h * 0.48) + 0.04, 180); break; }
     case 'stool': put(0, -0.13, h); break;
-    case 'bench': row(Math.max(1, Math.round(w / 0.6)), w, (x) => put(x, -0.14, h)); break;
+    case 'bench': case 'flatbench': row(Math.max(1, Math.round(w / 0.6)), w, (x) => put(x, -0.14, h)); break;
     case 'ottoman': row(Math.max(1, Math.round(w / 0.7)), w, (x) => put(x, -0.15, h)); break;
     case 'lounge': put(0, edge(-d * 0.4 + 0.07, d * 0.49), h * 0.36 + 0.09); break;
     case 'toilet': put(0, -d / 2 + 0.2, h * 0.48 + 0.03); break;
@@ -747,11 +747,12 @@ export function bulk(o) {
   if (o.s !== 'hoop' || o.m) return null; const w = o.w * INCH, h = o.h * INCH, d = o.d * INCH, rim = h * 0.8, bz = d * 0.02, R = Math.min(0.2286, w * 0.22), pz = -d / 2 + 0.36;
   return [[-w * 0.36, -d / 2, w * 0.36, d * 0.04, 0, 0.18], [-0.045, pz - 0.045, 0.045, pz + 0.045, 0.15, 0.15 + h * 0.86], [-0.03, Math.min(pz, bz), 0.03, Math.max(pz, bz), rim + 0.05, rim + 0.47], [-w / 2, bz - 0.02, w / 2, bz + 0.03, rim - 0.12, h], [-R, bz + 0.02, R, bz + 0.17 + R * 2, rim - 0.4, rim + 0.02]];
 }
-/* Couches and tables that can be stood on one end to store them. Their saved shape is then 'onend', with the real one in `vs` and width and height swapped, so everything else treats them as a plain tall block. */
-export const STANDS = new Set(['sofa', 'sectional', 'patiosofa', 'patiosectional', 'table', 'round', 'plastic', 'poker', 'foldedtable', 'tablestack', 'multigame', 'foosball', 'pool', 'pingpong', 'airhockey', 'beerpong', 'picnic', 'sofatable']);
-export const laidDown = (o) => (o.s === 'onend' && STANDS.has(o.vs) ? { ...o, s: o.vs, vs: '', w: o.h, h: o.w } : o);
+/* Couches, tables, benches and gym gear that can be stood on one end to store them. Their saved shape is then 'onend', with the real one in `vs` and width and height swapped, so everything else treats them as a plain tall block. */
+export const STANDS = new Set(['sofa', 'sectional', 'patiosofa', 'patiosectional', 'table', 'round', 'plastic', 'poker', 'foldedtable', 'tablestack', 'multigame', 'foosball', 'pool', 'pingpong', 'airhockey', 'beerpong', 'picnic', 'sofatable', 'bench', 'weightbench', 'flatbench', 'walkpad', 'rower', 'barbell', 'ezbar', 'wplate', 'aerostep']);
+export const laidDown = (o) => (o.s === 'onend' && STANDS.has(o.vs) ? { ...o, s: o.vs, vs: '', w: o.h, h: o.w * folds(o.vs) } : o);
+export const folds = (s) => (s === 'weightbench' ? 2.4 : 1); // its back folds flat when it is stood up, so it is that much thinner
 export function buildShape(shape, wIn, hIn, dIn, color, flip) {
-  if (shape === 'onend' && STANDS.has(flip?.vs)) return buildShape(flip.vs, hIn, wIn, dIn, color, flip.f).rotateZ(Math.PI / 2).translate((wIn * INCH) / 2, (hIn * INCH) / 2, 0);
+  if (shape === 'onend' && STANDS.has(flip?.vs)) return buildShape(flip.vs === 'weightbench' ? 'flatbench' : flip.vs, hIn, wIn, dIn, color, flip.f).rotateZ(Math.PI / 2).translate((wIn * INCH) / 2, (hIn * INCH) / 2, 0);
   const p = painter();
   (Object.hasOwn(SHAPES, shape) ? SHAPES[shape] : SHAPES.box)(p, wIn * INCH, hIn * INCH, dIn * INCH, color, flip);
   const g = p.done(); if (!Object.hasOwn(MORE.SHAPES, shape) || typeof flip === 'string') return g; // a string: only a part of it
