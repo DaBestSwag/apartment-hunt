@@ -1755,7 +1755,7 @@ export function mount(root, api) {
     for (const [k, v] of Object.entries(d.all)) if (was[k] !== v) api.savePlan(k, v); if (Object.keys(patch).length) api.save(patch); items = readItems(); if (!pref.full) setFull(true); sync(); glide(from, 420); outline(); redrawShadow(); if (part && verRoom() !== part && pref.mode !== 'walk') goRoom(part); results(false); verBar(); return true; // no message: it would sit on the versions while you flip between them
   }
   function usePlan(id) {
-    const p = readPlan(api.plans()[id]); if (!p || VIEW) return; flush(); lookOut(true); const d = { all: { ...api.plans() } }; d.on = inUse(d.all); if (d.on[p.room] === id) return; bank(d, p.room); goVersion(d, whatIn(d, id), p.room);
+    const p = readPlan(api.plans()[id]); if (!p || VIEW) return; flush(); lookOut(true); const d = { all: { ...api.plans() } }; d.on = inUse(d.all); if (d.on[p.room] === id) return; if (Object.keys(d.on).length || Object.values(api.get()).some((v) => v)) bank(d, p.room); /* right after Reset there is nothing to keep */ goVersion(d, whatIn(d, id), p.room);
   }
   function startWith(part, bare) { // a new version: what is here now, or only what is built in, with everything else waiting in the holding zone
     const l = inPlan(part); if (!bare) return l; const mine = Object.keys(l).filter((k) => items[k] && !items[k].b && items[k].s !== 'tarp') /* nothing left to cover */, wait = awayOf(mine); for (const k of Object.keys(l)) if (!items[k]?.b) { if (wait.has(k)) l[k] = pack(wait.get(k)); else if (items[k]) delete l[k]; } return l;
