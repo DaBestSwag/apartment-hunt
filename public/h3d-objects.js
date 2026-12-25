@@ -357,17 +357,17 @@ export const SHAPES = {
   },
   watertube(p, w, h, d, c, how) { // how.cs: what hides the lights. Nothing: black cloth, 1: a wood box, 2: open
     // a clear tube of water hanging under two lights, off a wood bar on two ceiling hooks. The clear tube and the water themselves: h3d-water.js
-    const I = 0.0254, { r, y, hl } = tubePlan({ w: w / I, h: h / I, d: d / I }), k = (h - y) / (25.5 * I), Y = (a) => y + a * k * I, hx = hl * 0.74, lamp = glow(how?.led || WATER_LIGHT, 1.9), bar = Y(15.4), bh = 0.75 * I, box = how?.cs === 1, zo = r + 0.0075, bd = box ? zo * 2 : Math.min(d, 3.5 * I), z1 = box ? zo + 0.003 : Math.min(d / 2 - 0.004, r + 0.004), xe = hl + 0.008;
+    const I = 0.0254, { r, y, hl, up, lh, bar } = tubePlan({ w: w / I, h: h / I, d: d / I }), eye = h - up * 0.178, hx = hl * 0.74, lamp = glow(how?.led || WATER_LIGHT, 1.9), bh = 0.75 * I, box = how?.cs === 1, zo = r + 0.0075, bd = box ? zo * 2 : Math.min(d, 3.5 * I), z1 = box ? zo + 0.003 : Math.min(d / 2 - 0.004, r + 0.004), xe = hl + 0.008;
     if (box) { const t = 0.006; for (const q of [-1, 1]) { p.box(0, y, q * (zo - t / 2), xe * 2 + t * 2, bar - y, t, shade(c, 0.94)); p.box(q * (xe + t / 2), y, 0, t, bar - y, (zo - t) * 2, shade(c, 0.88)); } }
     else if (how?.cs !== 2) cloth(p, xe, bd / 2 - 0.001, r + 0.0008, y, bar);
     p.box(0, bar, 0, w, bh, bd, c);
     for (const s of [-1, 1]) {
-      p.cyl(s * hx, h - 0.006, 0, 0.02, 0.006, METAL, 0.02, 20); rod(p, [s * hx, Y(23.7), 0], [s * hx, h - 0.006, 0], 0.0035, METAL); ring(p, s * hx, Y(23.7) - 0.012, 0, 0.012, 0.0032, METAL);
-      for (const q of [-1, 1]) path(p, [[s * hx, Y(23.7) - 0.022, 0], [s * hx, bar + bh + 0.03, q * bd * 0.4], [s * hx, bar + bh, q * (bd / 2 + 0.003)], [s * hx, bar, q * (bd / 2 + 0.003)], [s * hx, y, q * z1]], 0.0018, METAL, 6);
+      p.cyl(s * hx, h - 0.006, 0, 0.02, 0.006, METAL, 0.02, 20); rod(p, [s * hx, eye, 0], [s * hx, h - 0.006, 0], 0.0035, METAL); ring(p, s * hx, eye - 0.012, 0, 0.012, 0.0032, METAL);
+      for (const q of [-1, 1]) path(p, [[s * hx, eye - 0.022, 0], [s * hx, bar + bh + 0.03, q * bd * 0.4], [s * hx, bar + bh, q * (bd / 2 + 0.003)], [s * hx, bar, q * (bd / 2 + 0.003)], [s * hx, y, q * z1]], 0.0018, METAL, 6);
       p.raw(new THREE.TorusGeometry(z1, 0.0018, 6, 24, PI).rotateZ(PI).rotateY(PI / 2).translate(s * hx, y, 0), METAL); ring(p, s * hl, y, 0, r - 0.002, 0.0028, '#d9f1ee', 'side');
     }
     const px = hl * 0.45, top = bar + bh; p.soft(px, top, 0, 0.1, 0.05, 0.06, WHITE, 0.012); p.cyl(px - 0.025, top + 0.05, 0, 0.011, 0.006, '#43c8c4', 0.011, 16); path(p, [[px - 0.03, top + 0.02, -0.03], [px - 0.05, top + 0.05, -0.05], [px - 0.05, h, -0.05]], 0.003, DARK, 6);
-    const lh = Math.min(0.066, 2.6 * I * k); for (const x of [-hl * 0.4, hl * 0.4]) { p.cyl(x, bar - lh, 0, 0.029, lh, DARK, 0.019, 24); p.cyl(x, bar - lh - 0.003, 0, 0.016, 0.003, lamp, 0.016, 20); } // two lights, side by side along the tube
+    for (const x of [-hl * 0.4, hl * 0.4]) { p.cyl(x, bar - lh, 0, 0.029, lh, DARK, 0.019, 24); p.cyl(x, bar - lh - 0.003, 0, 0.016, 0.003, lamp, 0.016, 20); } // two lights, side by side along the tube
     const ax = hl + (w / 2 - hl) * 0.6, z = bd / 2 + 0.008, sx = hl * 0.84; path(p, [[px + 0.05, top + 0.02, 0.01], [px + 0.07, top + 0.006, z], [ax, top + 0.006, z], [ax, y + r * 0.62, z * 0.6], [hl - 0.01, y + r * 0.55, 0.012], [sx + 0.02, y - r * 0.2, 0.008], [sx, y - r * 0.6, 0]], 0.0032, '#e8664f', 6); p.cyl(sx, y - r * 0.9, 0, 0.009, 0.016, '#7f93a0', 0.009, 14);
     if (!how) { p.raw(new THREE.CylinderGeometry(r * 0.93, r * 0.93, hl * 2 - 0.004, 28, 1, false, -PI * 0.42, PI * 0.84).rotateX(PI / 2).rotateY(PI / 2).translate(0, y, 0), '#7fd3da'); } // small pictures have no see-through water
   },
@@ -426,7 +426,12 @@ export const SHAPES = {
 /* Where the pictures go in wall art, in metres: [middle x, middle y, width, height] per frame. The same places art() draws its own. */
 const FRAMES = [[0, 0.42, 0.36, 0.58, 2], [0, 0, 0.36, 0.42, 0], [0.36, 0.5, 0.36, 0.5, 0], [0.36, 0, 0.36, 0.5, 1], [0.72, 0.36, 0.28, 0.64, 1], [0.72, 0, 0.28, 0.36, 2]], inMat = (W, H, mat) => { const m = mat ? Math.min(W, H) * 0.12 : 0; return [W - m * 2, H - m * 2]; };
 /* The hanging water light, in metres: tube radius, how high its middle is, half its length. The wood bar is 4 inches longer than the tube. */
-export const WATER_LIGHT = '#ffe6ad', tubePlan = (o) => { const w = o.w * 0.0254, h = o.h * 0.0254, r = Math.min(o.d * 0.0254 * 0.445, h * 0.3); return { r, y: r + 0.006, hl: Math.max(w * 0.35, w / 2 - 0.0508) }; };
+export const WATER_LIGHT = '#ffe6ad', tubePlan = (o) => { const w = o.w * 0.0254, h = o.h * 0.0254, r = Math.min(o.d * 0.0254 * 0.445, h * 0.3), y = r + 0.006, up = Math.min(0.2591, (h - y) * 0.58), lh = Math.min(0.066, up * 0.3), bar = h - up; return { r, y, hl: Math.max(w * 0.35, w / 2 - 0.0508), up, lh, bar, gap: bar - lh - y }; }; // the bar and lights stay the same distance below the ceiling, so a taller one hangs its tube lower. gap: from the lights down to the middle of the tube
+/* What that gap does to the ripples, next to the 13 inches it starts with. Light rays traced through the tube onto a table 90 inches below the lights: [inches, how bright]. The lines grow and shrink the way a shadow does. */
+const RISE = [[5, 3.1], [8, 1.55], [13, 1], [16, 0.8], [20, 0.68], [24, 0.6], [32, 0.52], [44, 0.48]];
+export const TUBE_GAP = 13, tubeLook = (gap) => { let i = 1; while (i < RISE.length - 1 && RISE[i][0] < gap) i++; const [a, b] = [RISE[i - 1], RISE[i]], f = Math.max(0, Math.min(1, (gap - a[0]) / (b[0] - a[0]))); return { gain: a[1] + (b[1] - a[1]) * f, lines: TUBE_GAP / gap }; };
+/* Its tube's height off the floor in inches, how low and high it can go, and the size and place that put it at a given height with the lights left where they are. */
+export const tubeAt = (o) => { const I = 0.0254, p = tubePlan(o), top = o.y + o.h, lights = o.y + (p.bar - p.lh) / I, v = o.y + p.y / I; return { v, lo: Math.min(v, Math.max(12, lights - 60)), hi: Math.max(v, lights - 5), to: (q) => { const y = Math.max(0, Math.round((q - p.y / I) * 100) / 100); return { y, h: Math.round((top - y) * 100) / 100 }; } }; };
 /* Black cloth hanging all the way round, from the edge of the bar (half depth za, height b) down to the middle of the tube (half depth zb, height a), in soft folds. */
 function cloth(p, x, za, zb, a, b) {
   const n = Math.max(24, Math.round(x * 90)), side = Array.from({ length: n }, (_, i) => -1 + (2 * i) / n), round = [...side.map((s) => [s, 1]), ...[0, 1, 2, 3].map((i) => [1, 1 - i / 2]), ...side.map((s) => [-s, -1]), ...[0, 1, 2, 3].map((i) => [-1, -1 + i / 2])], rows = 6;

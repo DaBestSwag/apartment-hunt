@@ -48,7 +48,7 @@ export function makeLamps(solids) {
     return { h0, j0, w, l, part };
   }
   function cast(o) { // [cell, red, green, blue, ...] for one lamp; for a fire red is how much of it reaches the cell
-    const [tint, k, R] = KINDS[o.s], dim = o.s === 'watertube' && !o.rb ? 0.9 : 1.4, a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), W = o.w * 0.0254, fz = o.d * 0.0254 * 0.3, n = o.s === 'lights' ? Math.max(1, Math.min(10, Math.round(W / 1.3))) : 1, used = []; col.set(tint === 'led' ? ledFor(o) : tint && tint !== 'party' && tint !== 'fire' ? tint : o.c);
+    const [tint, k, R] = KINDS[o.s], dim = o.s === 'watertube' ? (o.rb ? 1.4 : 0.9) : 1, a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), W = o.w * 0.0254, fz = o.d * 0.0254 * 0.3, n = o.s === 'lights' ? Math.max(1, Math.min(10, Math.round(W / 1.3))) : 1, used = []; col.set(tint === 'led' ? ledFor(o) : tint && tint !== 'party' && tint !== 'fire' ? tint : o.c);
     for (let i = 0; i < n; i++) {
       const u = n > 1 ? -W / 2 + (W * (i + 0.5)) / n : 0, x = o.x + u * c + fz * s, z = o.z - u * s + fz * c, { h0, j0, w, l, part } = reached(x, z, R);
       for (let j = 0; j < l; j++) for (let h = 0; h < w; h++) {

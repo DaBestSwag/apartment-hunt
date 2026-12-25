@@ -1,11 +1,11 @@
 /* The hanging water light for the 14 Harrison 3D tab: what is see-through or moves in it (the clear tube, the water, its small waves, the bubbles), and the ripples of light it throws on whatever is underneath.
    The wood bar, cables, pump and lamp are drawn by `watertube` in h3d-objects.js. The ripples are drawn by the light patch in h3d-sun.js, from uWet* below. */
 import * as THREE from 'three';
-import { INCH, tubePlan, ledFor } from './h3d-furniture.js';
+import { INCH, tubePlan, tubeLook, ledFor } from './h3d-furniture.js';
 import { L, oneColor } from './h3d-lamps.js';
 
 const NEAR = 22, FAR = 4;
-Object.assign(L, { uWet: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uWetWay: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uWetBox: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uWetCol: { value: [new THREE.Color(), new THREE.Color()] }, uWetT: { value: 20 } });
+Object.assign(L, { uWet: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uWetWay: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uWetBox: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uWetCol: { value: [new THREE.Color(), new THREE.Color()] }, uWetGap: { value: [new THREE.Vector3(0.33, 1, 1), new THREE.Vector3(0.33, 1, 1)] }, uWetT: { value: 20 } });
 
 function parts(o) {
   const { r, y, hl } = tubePlan(o), g = new THREE.Group(), ri = r * 0.94, a0 = Math.asin(-0.27), own = [], see = (c, k, more) => { const m = new THREE.MeshPhongMaterial({ color: c, transparent: true, opacity: k, depthWrite: false, shininess: 120, ...more }); own.push(m); return m; };
@@ -38,7 +38,7 @@ export function makeWater({ items, things, seen, blocked, floor, on }) {
       obj.updateWorldMatrix(true, false); at.set(0, tubePlan(o).y, 0).applyMatrix4(obj.matrixWorld); const spot = `${at.x.toFixed(2)},${at.z.toFixed(2)}`; if (A.spot !== spot) { A.spot = spot; A.box = room(at.x, at.z); } if (A.v > 0) lit.push([at.distanceToSquared(cam.position), A, o, at.clone()]);
       ball.center.copy(at); ball.center.y = (at.y + floor(id)) / 2; if (seen(id) && at.distanceTo(cam.position) < NEAR && eye.intersectsSphere(ball)) A.near = live = true; else A.near = false;
     }
-    lit.sort((a, b) => a[0] - b[0]); for (let i = 0; i < 2; i++) { const q = lit[i]; if (!q) { L.uWet.value[i].w = 0; continue; } const [, A, o, p] = q, a = (o.r * Math.PI) / 180; L.uWet.value[i].set(p.x, p.y, p.z, A.v * (1 - A.real * (1 - oneColor(A.c)))); L.uWetWay.value[i].set(Math.cos(a), Math.sin(a), tubePlan(o).hl, A.real); L.uWetBox.value[i].set(...A.box); L.uWetCol.value[i].copy(A.c); }
+    lit.sort((a, b) => a[0] - b[0]); for (let i = 0; i < 2; i++) { const q = lit[i]; if (!q) { L.uWet.value[i].w = 0; continue; } const [, A, o, p] = q, a = (o.r * Math.PI) / 180, gap = tubePlan(o).gap, look = tubeLook(gap / INCH); L.uWetGap.value[i].set(gap, Math.max(0.65, Math.min(1, 1 - (13 - gap / INCH) * 0.043)), look.lines); L.uWet.value[i].set(p.x, p.y, p.z, A.v * look.gain * (1 - A.real * (1 - oneColor(A.c)))); L.uWetWay.value[i].set(Math.cos(a), Math.sin(a), tubePlan(o).hl, A.real); L.uWetBox.value[i].set(...A.box); L.uWetCol.value[i].copy(A.c); }
     if (live && !calm.matches) { t += dt; L.uWetT.value = 20 + (t % 600) * 0.55; for (const A of all.values()) if (A.near) A.p.stir(t); } return easing || (live && !calm.matches);
   }
   return { step, now: () => [...all].map(([id, A]) => ({ id, v: A.v, real: A.real, box: A.box, near: A.near, t: L.uWetT.value })) };
