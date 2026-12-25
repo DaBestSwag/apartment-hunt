@@ -7,7 +7,7 @@ import { bend, via, clear } from './h3d-smoke.js';
 import { danceAt, bendyLegs } from './h3d-dance.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = (x = 0, y = 0, z = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ')), UP = V(0, 1, 0), PI = Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, rnd = (a, b) => a + Math.random() * (b - a), turnTo = (a) => ((((a + PI) % (2 * PI)) + 2 * PI) % (2 * PI)) - PI, near = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-dt * k));
-const STEP = 0.95, FIRE = 2.6, DESKS = new Set(['desk', 'ldesk', 'standing', 'deskset']), FLAT = new Set(['lights', 'tarp', 'rug', 'roundrug', 'hammock', 'hoop', 'umbrella', 'curtains', 'blinds', 'sconce', 'globe', 'ceillight', 'pendant', 'watertube']);
+const STEP = 0.95, FIRE = 2.6, DESKS = new Set(['desk', 'ldesk', 'standing', 'deskset']), FLAT = new Set(['lights', 'tarp', 'rug', 'roundrug', 'hammock', 'hoop', 'umbrella', 'curtains', 'blinds', 'sconce', 'globe', 'ceillight', 'pendant', 'watertube', 'rippler']);
 const NECK = 0.14, BOTTLED = new Set(['beers', 'cooler', 'minifridge']), DRINK = { beers: '#c9a227', cooler: '#c33b2e', sodabox: '#c33b2e', keg: '#d2342f', partycups: '#d2342f', watercase: '#7fb8d6', minifridge: '#3a7f4c' }, EAT = new Set(['chips', 'popcorn', 'cookies', 'pizza', 'snackjar']), HIDES = new Set(['dumbbells', 'gamepad', 'sportsball']);
 const HOOPS = (q) => q.s === 'sportsball' && !/soccer|football|volley|tennis/i.test(q.n), GAME = (q) => (q.bp ? 'beerpong' : q.s);
 const person = (o) => !!o && !o.m && (o.s === 'person' || o.s === 'freddy');
