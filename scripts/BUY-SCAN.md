@@ -36,7 +36,7 @@ What the script and you do together, step by step:
 
 ## Evan's Facebook saves
 
-What he saves on Facebook Marketplace shows as saved in 14H Buy (`sv: 1` on the find; a listing no search found is added, in "Other" if its title fits no group). `scan` reads his saved page too, and `merge` marks what is on it and unmarks what isn't. This is part of the daily run (Evan, 2026-12-25). Only the saves, in about a minute: `node scripts/buy-browse.mjs saved`, then steps 6 to 8 with `.feedback-cache/buy-scan/saved.json`. It goes one way: Save and Star on the site are kept in the site's shared edits and change nothing on Facebook.
+What he saves on Facebook Marketplace shows as saved in 14H Buy (`sv: 1` on the find; a listing no search found is added, in "Other" if its title fits no group). `scan` reads his saved page too, and `merge` marks what is on it and unmarks what isn't. This is part of the daily run (Evan, 2026-12-25). The saves are also read on their own every 3 hours, by `scripts/buy-saves.mjs` (Mac, launchd `com.evan.apartment-hunt-saves`, no AI, log `~/Library/Logs/apartment-hunt-saves.log`): it skips its turn while the Messenger sync or the daily scan is busy, and pauses itself at a login page, a CAPTCHA or a "too fast" notice until `.feedback-cache/buy-scan/saves-paused` is deleted. Only the saves, in about a minute: `node scripts/buy-browse.mjs saved`, then steps 6 to 8 with `.feedback-cache/buy-scan/saved.json`. It goes one way: Save and Star on the site are kept in the site's shared edits and change nothing on Facebook.
 
 ## Searches (name: search words)
 
