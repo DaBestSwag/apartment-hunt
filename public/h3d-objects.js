@@ -355,7 +355,7 @@ export const SHAPES = {
     const r = Math.min(w, d) / 2, s = Math.min(h * 0.45, r * 1.1); p.cyl(0, h - 0.025, 0, Math.min(0.06, r), 0.025, c, Math.min(0.06, r), 24); p.cyl(0, s, 0, 0.004, h - s - 0.02, DARK, 0.004, 8); p.cyl(0, s * 0.92, 0, r * 0.2, s * 0.14, c, r * 0.14, 20);
     p.raw(new THREE.LatheGeometry([[1, 0], [0.97, 0.12], [0.72, 0.62], [0.2, 0.95], [0.18, 0.93], [0.69, 0.58], [0.94, 0.1], [1, 0]].map(([a, b]) => new THREE.Vector2(a * r, b * s)), 40), c); p.ball(0, s * 0.42, 0, r * 0.24, glow('#ffe3b0', 2)); p.cyl(0, s * 0.55, 0, r * 0.1, s * 0.4, METAL, r * 0.1, 12);
   },
-  watertube(p, w, h, d, c, how) { // a clear tube of water hanging under a lamp, off a wood bar on two ceiling hooks. The clear tube and the water themselves: h3d-water.js
+  watertube(p, w, h, d, c, how) { // a clear tube of water hanging under two lights, off a wood bar on two ceiling hooks. The clear tube and the water themselves: h3d-water.js
     const I = 0.0254, { r, y, hl } = tubePlan({ w: w / I, h: h / I, d: d / I }), k = (h - y) / (25.5 * I), Y = (a) => y + a * k * I, hx = hl * 0.74, lamp = glow(how?.led || WATER_LIGHT, 1.9), bar = Y(15.4), bh = 0.75 * I, bd = Math.min(d, 3.5 * I), z1 = Math.min(d / 2 - 0.004, r + 0.004);
     p.box(0, bar, 0, w, bh, bd, c);
     for (const s of [-1, 1]) {
@@ -364,7 +364,7 @@ export const SHAPES = {
       p.raw(new THREE.TorusGeometry(z1, 0.0018, 6, 24, PI).rotateZ(PI).rotateY(PI / 2).translate(s * hx, y, 0), METAL); ring(p, s * hl, y, 0, r - 0.002, 0.0028, '#d9f1ee', 'side');
     }
     const px = hl * 0.45, top = bar + bh; p.soft(px, top, 0, 0.1, 0.05, 0.06, WHITE, 0.012); p.cyl(px - 0.025, top + 0.05, 0, 0.011, 0.006, '#43c8c4', 0.011, 16); path(p, [[px - 0.03, top + 0.02, -0.03], [px - 0.05, top + 0.05, -0.05], [px - 0.05, h, -0.05]], 0.003, DARK, 6);
-    const lh = Math.min(0.066, 2.6 * I * k); p.cyl(0, bar - lh, 0, 0.029, lh, DARK, 0.019, 24); p.cyl(0, bar - lh - 0.003, 0, 0.016, 0.003, lamp, 0.016, 20);
+    const lh = Math.min(0.066, 2.6 * I * k); for (const x of [-hl * 0.4, hl * 0.4]) { p.cyl(x, bar - lh, 0, 0.029, lh, DARK, 0.019, 24); p.cyl(x, bar - lh - 0.003, 0, 0.016, 0.003, lamp, 0.016, 20); } // two lights, side by side along the tube
     const ax = hl + (w / 2 - hl) * 0.6, z = bd / 2 + 0.008, sx = hl * 0.84; path(p, [[px + 0.05, top + 0.02, 0.01], [px + 0.07, top + 0.006, z], [ax, top + 0.006, z], [ax, y + r * 0.62, z * 0.6], [hl - 0.01, y + r * 0.55, 0.012], [sx + 0.02, y - r * 0.2, 0.008], [sx, y - r * 0.6, 0]], 0.0032, '#e8664f', 6); p.cyl(sx, y - r * 0.9, 0, 0.009, 0.016, '#7f93a0', 0.009, 14);
     if (!how) { p.raw(new THREE.CylinderGeometry(r * 0.93, r * 0.93, hl * 2 - 0.004, 28, 1, false, -PI * 0.42, PI * 0.84).rotateX(PI / 2).rotateY(PI / 2).translate(0, y, 0), '#7fd3da'); } // small pictures have no see-through water
   },
