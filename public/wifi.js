@@ -54,7 +54,7 @@ export function mount(root, api) {
     <div class="wifi-tools">${seg('years', 'Cost over', [[1, '1 yr'], [2, '2 yr'], [3, '3 yr'], [5, '5 yr']])}
       <div class="wifi-ctl"><span id="wifi-l-sort">Sort by</span><select class="fsel" data-sort aria-labelledby="wifi-l-sort"><option value="total">Lowest total cost</option><option value="first">Lowest first year</option><option value="after">Lowest price after the special</option><option value="down">Fastest download</option><option value="up">Fastest upload</option></select></div>
       <div class="wifi-ctl wifi-count"><span id="wifi-l-sw">Count in the total</span><div class="chips" role="group" aria-labelledby="wifi-l-sw">${sw('auto', 'Auto Pay discount')}${sw('gift', 'Gift card')}${sw('ext', 'Yard extender')}</div></div></div>
-    ${section('wifi-plans', 'Plans at 14 Harrison', '<div class="wifi-cols" aria-hidden="true"><span></span><span>Plan</span><span>Speed</span><span>Special price</span><span>Special length</span><span>After the special</span><span>Total</span><span></span></div><div class="wifi-rows"></div>')}
+    ${section('wifi-plans', 'Plans at 14 Harrison', '<div class="wifi-cols" aria-hidden="true"><span></span><span>Plan</span><span>Speed</span><span>Special</span><span>First year</span><span>After the special</span><span data-total></span><span></span></div><div class="wifi-rows"></div>')}
     ${section('wifi-gone', 'Not at 14 Harrison', `<div class="wifi-rows">${GONE.map(([n, t]) => `<article class="wifi-row wifi-no"><h3>${n}</h3><p>${t}</p></article>`).join('')}</div>`)}
     <p class="wifi-note">Prices checked ${CHECKED} on Verizon’s and Spectrum’s own sites for this address. Verizon holds the 300 and 500 price for 3 years and the others for 5; after that it doesn’t say, so 5-year totals for 300 and 500 assume no change. Spectrum can change its price after the first year. The extender counts as ${money(EXTENDER)} (a typical indoor one) where it isn’t included. Verizon’s prices need Auto Pay from a bank account or Verizon Visa.</p></div>
     <dialog class="edlg" aria-labelledby="wifi-dt"><form novalidate><div class="edit-head"><h2 id="wifi-dt">Add a plan</h2></div><div class="edit-body">${fld('Company and plan', 'n', 'maxlength="60" placeholder="T-Mobile Home Internet"')}
@@ -69,7 +69,7 @@ export function mount(root, api) {
     const facts = [...(p.free ? [['Free months', 'Claim them in My Verizon within 30 days of install']] : []), ['Price held', p.hold ? years(p.hold / 12) : p.own ? 'Not listed' : 'No, it can change'], ['Upload 100 GB', upload(p.up)], ['Yard extender', p.ext ? 'Free if their test shows you need it, or if you report weak WiFi' : `${p.own ? 'Not listed, counted as' : 'Not included,'} about ${money(EXTENDER)}`], ['Setup', p.setup ? `${money(p.setup)} ${p.setupN || 'setup'}` : p.own ? 'Not listed' : 'Free'], ...(p.ap ? [['Auto Pay', `Needs a bank account or Verizon Visa. Any other card adds ${money(p.ap)} a month`]] : []), ...(p.wifi ? [['WiFi fee', `${money(p.wifi)} a month, counted in every price here`]] : [])];
     e.innerHTML = `<button type="button" class="wifi-pick" data-pick aria-label="Pick ${esc(name(p))}"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/></svg></button>
       <h3>${esc(name(p))}</h3>
-      ${cell('speed', 'Speed', p.down ? `${p.down.toLocaleString('en-US')} down` : 'Speed not listed', p.up ? `${p.up.toLocaleString('en-US')} up` : '')}${cell('special', 'Special price')}${cell('length', 'Special length', p.free || p.intro ? `${p.free || p.intro} months` : 'None')}${cell('after', 'After the special')}${cell('total', 'Total')}
+      ${cell('speed', 'Speed', p.down ? `${p.down.toLocaleString('en-US')} down` : 'Speed not listed', p.up ? `${p.up.toLocaleString('en-US')} up` : '')}${cell('special', 'Special')}${cell('first', 'First year')}${cell('after', 'After the special')}${cell('total', 'Total')}
       <button class="collapse" type="button" data-collapse="${esc(d)}" aria-label="Details of ${esc(name(p))}" aria-expanded="${open}">${CHEVRON}</button>
       <div class="collapsible wifi-more" data-collapsible="${esc(d)}" data-open="${open}"><div class="inner"><p class="wifi-math"></p><dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${p.note ? `<p>${p.note}</p>` : ''}<div class="wifi-links">${p.u ? `<a class="btn" href="${esc(p.u)}" target="_blank" rel="noopener">See the plan</a>` : ''}${p.own ? '<button type="button" class="btn danger" data-del>Delete</button>' : ''}</div></div></div>`;
     return e;
@@ -79,6 +79,7 @@ export function mount(root, api) {
   function draw(first = false) {
     const all = plans(), pick = picked(), c = new Map(all.map((p) => [p.id, cost(p, pref)])), of = (p) => c.get(p.id).t;
     const by = { total: (a, b) => of(a) - of(b), first: (a, b) => firstYear(a, pref.auto) - firstYear(b, pref.auto), after: (a, b) => after(a) - after(b), down: (a, b) => b.down - a.down, up: (a, b) => b.up - a.up }[pref.sort] || (() => 0), order = [...all].sort((a, b) => by(a, b) || of(a) - of(b));
+    const over = `Total over ${years(pref.years)}`; $('[data-total]').textContent = over;
     const was = new Map([...rows].map(([id, e]) => [id, e.getBoundingClientRect().top]));
     for (const [id, e] of rows) if (!c.has(id)) { e.remove(); rows.delete(id); }
     order.forEach((p, i) => {
@@ -86,9 +87,9 @@ export function mount(root, api) {
       if (list.children[i] !== e) list.insertBefore(e, list.children[i] || null);
       const { t, text } = c.get(p.id), off = pref.auto ? 0 : p.ap || 0, on = p.id === pick;
       e.classList.toggle('on', on); $('[data-pick]', e).setAttribute('aria-pressed', on);
-      const put = (k, big, small) => { $(`[data-c="${k}"] b`, e).textContent = big; $(`[data-c="${k}"] small`, e).textContent = small; }, later = after(p) + off;
-      put('special', p.free ? '$0/mo' : p.intro ? `${money(p.m + (p.wifi || 0) + off)}/mo` : 'None', `${money(firstYear(p, pref.auto))} first year`);
-      put('after', `${money(later)}/mo`, `${money(later * 12)}/yr`); put('total', money(t), `over ${years(pref.years)}`);
+      const put = (k, big, small) => { $(`[data-c="${k}"] b`, e).textContent = big; $(`[data-c="${k}"] small`, e).textContent = small; }, later = after(p) + off, year = firstYear(p, pref.auto);
+      put('special', p.free ? 'Free' : p.intro ? `${money(p.m + (p.wifi || 0) + off)}/mo` : 'None', p.free || p.intro ? `for ${p.free || p.intro} months` : ''); put('first', money(year), `${money(year / 12)}/mo average`);
+      put('after', `${money(later)}/mo`, `${money(later * 12)}/yr`); put('total', money(t), `${money(t / pref.years / 12)}/mo average`); $('[data-c="total"] span', e).textContent = over;
       $('.wifi-math', e).textContent = `${text} = ${money(t)} over ${years(pref.years)}`;
     });
     if (!first) for (const [id, e] of rows) { const y = was.get(id), d = y === undefined ? 0 : y - e.getBoundingClientRect().top; if (y === undefined) e.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE }); else if (Math.abs(d) > 1) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 320, easing: EASE }); }
