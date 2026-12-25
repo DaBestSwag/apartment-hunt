@@ -45,6 +45,7 @@ const PIN = I('<path d="M12 17v5"/><path d="M8 3h8l-1 7 3 4H6l3-4z"/>', 16);
 
 /* Saved form of an object: a JSON string in the site's shared edits (one per object, so two devices editing different things never clash). 'x' = deleted. */
 const ROD = { dr: 9, x: 0.6, y: 1.6, z: -3.87, len: 1.96, at: [-3.6, -3.45, -3.36, -3.1, -2.72, -2.6] }; // the rod in Evan's Room closet, with the hangers on it. dr 9: hanging there
+const RODS = [{ ...ROD, turn: 0, half: 0.3, gap: 0.055 }, { dr: 10, x: 3.635, y: 1.695, z: 9.84, len: 1.08, at: [], turn: 50, half: 0.22, gap: 0.09 }], rodOf = (dr) => RODS.find((q) => q.dr === dr); // and the one in Freddy's: that closet is only 13 inches deep, so clothes hang at a slant there. turn: that slant, gap: how close two things can hang
 const HOOKED = new Set(['jacket', 'hoodie']); // clothes that can also hang on a door
 function unpack(s) {
   let o; try { o = JSON.parse(s); } catch { return null; }
@@ -54,7 +55,7 @@ function unpack(s) {
   return { n: str(o.n, 60) || 'Object', s: Object.hasOwn(SHAPES, o.s) ? o.s : 'box', x: num(o.x, -30, 30, 2), z: num(o.z, -30, 30, 2), y: num(o.y, 0, 200, 0), r: num(o.r, 0, 360, 0) % 360,
     w: num(o.w, 0.1, 400, 24), d: num(o.d, 0.1, 400, 24), h: num(o.h, 0.1, 400, 24), c: /^#[0-9a-f]{6}$/i.test(o.c) ? o.c : '#b9a078', b: o.b ? 1 : 0, k: o.p ? 1 : 0, f: o.s === 'person' || o.s === 'freddy' ? Math.round(num(o.f, 0, 4, 0)) : o.f ? 1 : 0, t: num(o.t, 0, 95, 0), a: o.s === 'freddy' ? Math.round(num(o.a, 0, OUTFITS.length - 1, 0)) : '', ha: o.s === 'freddy' ? Math.round(num(o.ha, 0, HATS.length - 1, 0)) : '', ve: o.s === 'freddy' && o.ve ? 1 : '', tp: o.s === 'freddy' && TOPS[o.tp] ? +o.tp : '', bt: o.s === 'freddy' && BOTTOMS[o.bt] ? +o.bt : '', bc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.bc) ? o.bc : '', lo: o.lo ? 1 : '', da: (o.s === 'person' || o.s === 'freddy') && o.da >= 1 && o.da <= DANCES.length ? Math.round(o.da) : '', lk: o.s === 'lights' && o.lk === 2 ? 2 : '', bp: o.s === 'plastic' && o.bp ? 1 : '', bb: (o.s === 'person' || o.s === 'freddy') && (o.bb === 1 || o.bb === 2) ? o.bb : '', vs: o.s === 'onend' && STANDS.has(o.vs) ? o.vs : '', fc: SITS.has(o.s) && o.fc ? 1 : '', sc: SITS.has(o.s) && o.sc ? 1 : '', ft: typeof o.ft === 'string' ? str(o.ft, 40) : '', av: o.av ? 1 : '' /* the same one in every version */, ln: typeof o.ln === 'string' ? str(o.ln, 24) : '' /* linked: everything with the same id moves together */, hz: typeof o.hz === 'string' ? str(o.hz, 40) : '' /* in the holding zone: '1', or the id of what it goes with */, un: o.un ? 1 : '', pj: plays(o) && o.pj ? 1 : '', yt: plays(o) && typeof o.yt === 'string' && /^[\w-]{11}$/.test(o.yt) ? o.yt : '', br: isLamp(o) && Number.isFinite(o.br) && o.br >= 5 && o.br < 100 ? Math.round(o.br) : '', dw: drawersIn(o) && Number.isInteger(o.dw) && o.dw > 0 && o.dw < 2 ** 30 ? o.dw : '', jo: holds(o) && OWN[o.jo] ? +o.jo : '', jc: ((holds(o) && OWN[o.jo]) || LEDDED(o)) && /^#[0-9a-f]{6}$/i.test(o.jc) ? o.jc : '', hc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.hc) ? o.hc : '', i: photosOf(o.i).join(' '), pic: isArt(o) ? picsOf(o).join(' ') : '',
     di: typeof o.di === 'string' ? str(o.di, 40) : '', dn: o.di && Number.isInteger(o.dn) && o.dn >= 0 && o.dn < 30 ? o.dn : '', ku: o.di ? num(o.ku, -5, 5, 0) : '', kv: o.di ? num(o.kv, 0, 5, 0.1) : '', ka: o.di ? num(o.ka, 0, 360, 0) : '', // in a drawer: whose, which one, and where in it
-    dr: HOOKED.has(o.s) && Number.isInteger(o.dr) && o.dr && (Math.abs(o.dr) <= 5 || o.dr === ROD.dr) ? o.dr : '', du: HOOKED.has(o.s) && o.dr ? num(o.du, 0, 1, 0.4) : '',
+    dr: HOOKED.has(o.s) && Number.isInteger(o.dr) && o.dr && (Math.abs(o.dr) <= 5 || rodOf(o.dr)) ? o.dr : '', du: HOOKED.has(o.s) && o.dr ? num(o.du, 0, 1, 0.4) : '',
     u: /^https:\/\//.test(o.u) ? str(o.u, 600) : '', m: /^[a-f0-9]{24}$/.test(o.m) ? o.m : '' };
 }
 const isArt = (o) => !!o && !o.m && Object.hasOwn(ART, o.s), picsOf = (o) => (typeof o.pic === 'string' ? o.pic.split(' ').filter((p) => /^[a-f0-9]{24}$/.test(p)).slice(0, ART[o.s]) : []); // your own pictures in wall art: ids of photos kept on the site
@@ -172,7 +173,7 @@ export function mount(root, api) {
   rod('bark', ROD.x, ROD.y, ROD.z + ROD.len / 2, ROD.len, 0.016, 'z'); for (const z of [-3.87, -1.91]) rod('bulb', 0.6, 1.6, z, 0.02, 0.035, 'z'); put('full', 'bark', 0.59, 1.6, -2.9, 0.61, 1.72, -2.88); // rod, end cups, middle hanger
   for (const z of ROD.at) { rod('brass', 0.6, 1.575, z, 0.07, 0.004); for (const s of [-1, 1]) rod('bark', 0.6 + s * 0.095, 1.5, z, 0.215, 0.007, s * 1.12); rod('bark', 0.6, 1.455, z, 0.38, 0.005, Math.PI / 2); } // empty hangers
   put('full', 'trim', 3.46, 2.36, 9.62, 3.85, 2.4, 11.1); for (const g of ['low', 'full']) put(g, 'trim', 3.51, 0.02, 9.64, 3.84, 0.5, 11.04);
-  put('full', 'trim', 3.51, 1.78, 9.64, 3.84, 1.81, 11.04); put('full', 'dark', 3.62, 1.68, 9.64, 3.65, 1.71, 11.04);
+  put('full', 'trim', 3.51, 1.78, 9.64, 3.84, 1.81, 11.04); put('base', 'dark', 3.62, 1.68, 9.64, 3.65, 1.71, 11.04);
   // thin skins where a room isn't plain white: cream front bedroom, bathroom tile, siding outside, kitchen backsplash
   const skin = { t: 0.008, solid: false };
   for (const a of [['x', 12.945, 0.83, 3.85, [W1, W2]], ['x', 9.625, 0.83, 3.41, [DF]], ['z', 0.835, 9.62, 12.95], ['z', 3.845, 11.15, 12.95], ['z', 3.405, 9.62, 11.15, [[9.78, 10.98, 0, 2.05]], 2.4]]) wall(a[0], a[1], a[2], a[3], (a[4] || []).map((h) => h.slice(0, 4)), { ...skin, mat: 'cream', top: a[5] || TOP });
@@ -320,13 +321,13 @@ export function mount(root, api) {
   }
   /* Clothes on a door: their place always follows from the door, so they swing with it. */
   function hinge(o) {
-    if (o.dr === ROD.dr) { o.x = ROD.x; o.z = ROD.z + ROD.len * clamp(o.du, 0.03, 0.97); o.y = Math.max(0, rnd((ROD.y - 0.055) / INCH - o.h * 0.92, 2)); o.r = o.r === 180 ? 180 : 0; return; }
+    const R = rodOf(o.dr); if (R) { o.x = R.x; o.z = R.z + R.len * clamp(o.du, 0.03, 0.97); o.y = Math.max(0, rnd((R.y - 0.055) / INCH - o.h * 0.92, 2)); const t = (((o.r - R.turn) % 360) + 360) % 360; o.r = R.turn + (t > 90 && t < 270 ? 180 : 0); return; }
     const s = swing[Math.abs(o.dr) - 1], face = Math.sign(o.dr), a = s.o.rotation.y, c = Math.cos(a), n = Math.sin(a), half = (o.w * INCH) / 2 + 0.01, u = s.side * (s.w > 2 * half ? clamp(o.du, half, s.w - half) : s.w / 2), v = face * (0.024 + (o.d * INCH) / 2);
     o.x = s.o.position.x + u * c + v * n; o.z = s.o.position.z - u * n + v * c; o.r = ((((a * 180) / Math.PI + (face > 0 ? 0 : 180)) % 360) + 360) % 360;
   }
-  function onRod(o, z) { // the nearest free hanger there, or a free bit of rod
-    const l = Object.values(items).filter((p) => p !== o && p.dr === ROD.dr).map((p) => p.z), free = (q) => q > ROD.z + 0.05 && q < ROD.z + ROD.len - 0.05 && l.every((p) => Math.abs(p - q) > 0.055), h = ROD.at.filter((q) => free(q) && Math.abs(q - z) < 0.14).sort((a, b) => Math.abs(a - z) - Math.abs(b - z))[0]; let q = h;
-    for (let i = 0; q == null && i < 100; i++) for (const s of [1, -1]) if (q == null && free(z + s * i * 0.02)) q = z + s * i * 0.02; return q == null ? null : (q - ROD.z) / ROD.len;
+  function onRod(o, z, R) { // the nearest free hanger there, or a free bit of rod
+    const l = Object.values(items).filter((p) => p !== o && p.dr === R.dr).map((p) => p.z), free = (q) => q > R.z + 0.05 && q < R.z + R.len - 0.05 && l.every((p) => Math.abs(p - q) > R.gap), h = R.at.filter((q) => free(q) && Math.abs(q - z) < 0.14).sort((a, b) => Math.abs(a - z) - Math.abs(b - z))[0]; let q = h;
+    for (let i = 0; q == null && i < 100; i++) for (const s of [1, -1]) if (q == null && free(z + s * i * 0.02)) q = z + s * i * 0.02; return q == null ? null : (q - R.z) / R.len;
   }
   function wear(s) { const i = swing.indexOf(s) + 1; let mine = false; for (const [id, o] of Object.entries(items)) if (Math.abs(o.dr) === i && things.has(id)) { place(id); mine ||= id === sel || group.has(id); } if (mine) outline(); }
   function doorAt(o) { // the door under the pointer, and which side of it; once something hangs there the whole height of the door counts, also where the overview cuts it off
@@ -334,13 +335,13 @@ export function mount(root, api) {
       const m = new THREE.Matrix4().makeRotationY(s.o.rotation.y).setPosition(s.o.position).invert(), r = ray.ray.clone().applyMatrix4(m), at = r.intersectBox(new THREE.Box3(new THREE.Vector3(Math.min(0, s.side * s.w), 0, -0.023), new THREE.Vector3(Math.max(0, s.side * s.w), s.h * (Math.abs(o.dr) === i + 1 ? 1 : s.o.scale.y), 0.023)), new THREE.Vector3());
       if (at) { const far = at.distanceTo(r.origin); if (!best || far < best.far) best = { far, dr: (r.origin.z > 0 ? 1 : -1) * (i + 1), du: Math.abs(at.x), s }; }
     });
-    { const at = ray.ray.intersectBox(new THREE.Box3(new THREE.Vector3(ROD.x - 0.3, 0.75, ROD.z), new THREE.Vector3(ROD.x + 0.3, 1.72, ROD.z + ROD.len)), new THREE.Vector3()), far = at ? at.distanceTo(ray.ray.origin) : Infinity, du = at && (!best || far < best.far) ? onRod(o, at.z) : null; if (du != null) best = { far, dr: ROD.dr, du }; }
+    for (const R of RODS) { const at = ray.ray.intersectBox(new THREE.Box3(new THREE.Vector3(R.x - R.half, R.y - 0.85, R.z), new THREE.Vector3(R.x + R.half, R.y + 0.12, R.z + R.len)), new THREE.Vector3()), far = at ? at.distanceTo(ray.ray.origin) : Infinity, du = at && (!best || far < best.far) ? onRod(o, at.z, R) : null; if (du != null) best = { far, dr: R.dr, du }; }
     const leaf = new Set(swing.map((s) => s.o.children[0])), w = best && ray.intersectObjects(wallsNow().filter((m) => !leaf.has(m)), false)[0]; return w && w.distance < best.far - 0.03 ? null : best;
   }
   const hookY = (o, s) => Math.max(0, rnd(s.h / INCH - o.h - 4, 4)), hookOn = (o, q) => { if (q.s && o.dr !== q.dr) o.y = hookY(o, q.s); o.dr = q.dr; o.du = q.du; hinge(o); };
   function unhook(o) { if (o.dr) { o.r = (Math.round(o.r / 90) * 90) % 360; o.dr = o.du = ''; } }
   const PERSON = (o) => (o.s === 'person' || o.s === 'freddy') && !o.m, tallOf = (o) => (PERSON(o) ? stature(o) : o.h);
-  const pulled = (o) => Array.from({ length: drawersIn(o) }, (_, i) => ((o.dw || 0) >> i) & 1), howOf = (o, f = o.f) => (LEDDED(o) ? { led: o.jc } : o.dr === ROD.dr ? { rod: 1 } : o.bp ? { cups: 1 } : o.s === 'onend' ? { vs: o.vs, f } : o.dw ? [f, pulled(o)] : f); // which drawers are out
+  const pulled = (o) => Array.from({ length: drawersIn(o) }, (_, i) => ((o.dw || 0) >> i) & 1), howOf = (o, f = o.f) => (LEDDED(o) ? { led: o.jc } : rodOf(o.dr) ? { rod: 1 } : o.bp ? { cups: 1 } : o.s === 'onend' ? { vs: o.vs, f } : o.dw ? [f, pulled(o)] : f); // which drawers are out
   const shapeKey = (o) => [o.m || (o.vs ? 'onend/' + o.vs : o.bp ? 'plastic/cups' : o.s), o.w, o.h, o.d, o.c, o.dw ? o.f + 'w' + o.dw : o.f, o.lo ? 'off' : o.br || '', LEDDED(o) ? o.jc : '', o.pic || '', PERSON(o) && o.f === 1 ? o.y : '', o.s === 'freddy' ? 'a' + [o.a || 0, o.ha || 0, o.ve || 0, o.tp ?? '', o.bt ?? '', o.bc || '', o.hc || ''].join('.') : '', o.dr ? 'd' + Math.abs(o.dr) + '/' + o.y : ''].join();
   function place(id) { const o = items[id], t = things.get(id); if (o.di && !tuckIn(o) && !chestOf(o) && items[o.di] === undefined) leaveDrawer(o); if (o.dw) for (const k of inDrawersOf(id)) if (things.has(k)) place(k); if (o.dr) { hinge(o); tweens.delete('face' + id); } t.obj.position.set(o.x, baseOf(o) + o.y * INCH, o.z); if (!tweens.has('face' + id)) t.obj.rotation.y = (o.r * Math.PI) / 180; }
   function sync() { // make the scene match `items`
@@ -410,7 +411,7 @@ export function mount(root, api) {
     let g = geoCache.get(key);
     if (!g || o.m) { g = buildShape(o.m ? 'box' : o.s, o.w, o.h, o.d, o.c, PERSON(o) ? [o.f, o.y, o] : howOf(o)); if ((o.lo || o.br) && isLamp(o)) { const q = o.lo ? unlit(g) : dimmed(g, o.br / 100); g.dispose(); g = q; } if (!o.m) { geoCache.set(key, g); if (geoCache.size > 300) { const k = geoCache.keys().next().value; geoCache.delete(k); } } }
     const mesh = new THREE.Mesh(g, itemMat); mesh.castShadow = o.h > 1; mesh.receiveShadow = true; t.obj.clear(); t.obj.add(mesh); t.glass?.free(); t.glass = null; if (t.art) { for (const m of t.art) { m.geometry.dispose(); m.material.dispose(); } t.art = null; } if (isArt(o) && o.pic) { t.art = hung(o); t.obj.add(...t.art); } if (!o.m && /mirror$/.test(o.s)) t.obj.add((t.glass = mirrorOf(o)));
-    t.hook = null; if (o.dr && o.dr !== ROD.dr) { // a flat steel hook over the top of the door
+    t.hook = null; if (o.dr && !rodOf(o.dr)) { // a flat steel hook over the top of the door
       const s = swing[Math.abs(o.dr) - 1], y0 = (o.y + o.h * 0.96) * INCH, up = Math.max(0.01, s.h - y0 + 0.012), z = (-o.d * INCH) / 2, g = new THREE.Group(), bar = (w, h, d, y, q) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(0, y, q), mats.pale); g.add(m); };
       bar(0.03, up, 0.004, up / 2, z + 0.002); bar(0.03, 0.004, 0.056, up, z - 0.024); bar(0.03, 0.05, 0.004, up - 0.025, z - 0.05); bar(0.03, 0.004, 0.05, 0.004, z + 0.025); g.position.y = o.h * 0.96 * INCH; g.visible = swing[0].o.scale.y > 0.95; t.obj.add(g); t.hook = g;
     }
@@ -451,7 +452,7 @@ export function mount(root, api) {
     const bottom = baseOf(o) + yOf(o) * INCH, y0 = bottom + 0.03, y1 = y0 + hOf(o) * INCH - 0.06, A = corners(o), L = areas(o);
     if (o.s !== 'hammock' && !o.dr) for (const s of solids) if (s.y1 > y0 && s.y0 < y1 && touch(L, [[[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]]])) return 'a wall';
     for (const [k, p] of Object.entries(items)) {
-      if (k === id || !shown(p) || p.di || p.h <= 1 || OVER(p) || (o.dr === ROD.dr && p.dr === o.dr) || pairs(o, p) || pairs(p, o) || (!shed && (p.s === 'shed' || o.s === 'shed')) || (p.s === 'shed' && o.h + o.y < p.h * 0.84 && A.every(([x, z]) => over(p, x, z))) || (TUCK.has(o.s) && TBL.has(p.s)) || (TUCK.has(p.s) && TBL.has(o.s)) || (PERSON(o) && o.f && TBL.has(p.s)) || (PERSON(p) && p.f && TBL.has(o.s)) || on(o, p) || on(p, o)) continue;
+      if (k === id || !shown(p) || p.di || p.h <= 1 || OVER(p) || (rodOf(o.dr) && p.dr === o.dr) || pairs(o, p) || pairs(p, o) || (!shed && (p.s === 'shed' || o.s === 'shed')) || (p.s === 'shed' && o.h + o.y < p.h * 0.84 && A.every(([x, z]) => over(p, x, z))) || (TUCK.has(o.s) && TBL.has(p.s)) || (TUCK.has(p.s) && TBL.has(o.s)) || (PERSON(o) && o.f && TBL.has(p.s)) || (PERSON(p) && p.f && TBL.has(o.s)) || on(o, p) || on(p, o)) continue;
       const q = baseOf(p) + yOf(p) * INCH; const flat = WALLED.has(o.s) && WALLED.has(p.s); if (q + hOf(p) * INCH > y0 && q < y1 && touch(flat ? areas(o, 0.004) : bulk(o) ? areas(o, 0.025, q + 0.03 - bottom, q + hOf(p) * INCH - 0.03 - bottom) : L, areas(p, flat ? 0.004 : 0.025, y0 - q, y1 - q))) return p.n; // flat things on one wall are only an inch deep
     }
     return '';
@@ -896,7 +897,7 @@ export function mount(root, api) {
     box.material.opacity = 1; const o = sel && items[sel]; box.visible = !!o && !burns?.on(sel); if (!o) { invalidate(); return; }
     const hit = clash(sel), door = hit ? '' : doorNote(sel);
     frameBox(box, glides.get(sel) || o, 0.02); box.material.color.set(hit || door ? '#ff9f0a' : '#0a84ff');
-    const s = body.querySelector('.h3-fit'); if (s) { s.textContent = hit ? `Overlaps ${hit}` : door || (o.dr === ROD.dr ? 'Hanging in the closet' : o.dr ? `Hanging on ${theDoor(swing[Math.abs(o.dr) - 1])}` : 'Fits here'); s.classList.toggle('bad', !!(hit || door)); extras(); }
+    const s = body.querySelector('.h3-fit'); if (s) { s.textContent = hit ? `Overlaps ${hit}` : door || (rodOf(o.dr) ? 'Hanging in the closet' : o.dr ? `Hanging on ${theDoor(swing[Math.abs(o.dr) - 1])}` : 'Fits here'); s.classList.toggle('bad', !!(hit || door)); extras(); }
     invalidate();
   }
   /* Saving: the screen changes at once; repeated nudges are saved as one step half a second later. */
@@ -908,7 +909,7 @@ export function mount(root, api) {
     return settleAt(q, p, o.dn, u * Math.cos(a) - v * Math.sin(a), u * Math.sin(a) + v * Math.cos(a)) ? { ku: q.ku, kv: q.kv, ka: q.ka, ...rest } : rest;
   }
   function onDoor(o, { x = o.x, z = o.z, r, ...rest }) { // nudging slides it along the door, turning puts it on the other side
-    if (o.dr === ROD.dr) { if (z !== o.z) rest.du = clamp(o.du + (z - o.z) / ROD.len, 0.03, 0.97); if (r != null && r !== o.r) rest.r = o.r ? 0 : 180; return rest; }
+    { const R = rodOf(o.dr); if (R) { if (z !== o.z) rest.du = clamp(o.du + (z - o.z) / R.len, 0.03, 0.97); if (r != null && r !== o.r) rest.r = (o.r + 180) % 360; return rest; } }
     const s = swing[Math.abs(o.dr) - 1], a = s.o.rotation.y, half = (o.w * INCH) / 2, by = ((x - o.x) * Math.cos(a) - (z - o.z) * Math.sin(a)) * s.side; if (by) rest.du = clamp(o.du + by, Math.min(half, s.w / 2), Math.max(s.w - half, s.w / 2)); if (r != null && r !== o.r) rest.dr = -o.dr; return rest;
   }
   /* Anything changed from a button, a key, a typed number or Undo slides to its new place: `items` has the final values at once, only the picture eases over. */
@@ -952,7 +953,7 @@ export function mount(root, api) {
       else { delete items[id]; api.toast(q.h > tallest(p) ? tooTall(q, tallest(p)).replace('that shelf has', `the shelves in ${p.n} have`) : `No free spot for ${q.n} in ${p.n}`); return null; }
     }
     if (o.dr) { // a copy goes on the other side of the same door, or on a wall if something hangs there already
-      const q = items[id], du = o.dr === ROD.dr ? onRod(q, o.z + 0.1) : null; if (du != null) { q.du = du; hinge(q); sync(); later(id); flush(); placed(id); return id; } if (o.dr !== ROD.dr && !Object.entries(items).some(([k, p]) => k !== id && p.dr === -o.dr)) { q.dr = -o.dr; hinge(q); sync(); later(id); flush(); placed(id); return id; } hinge(q); unhook(q); o = { ...o, dr: '', du: '' }; delete o.r; q.r = 0; q.y = 38;
+      const q = items[id], R = rodOf(o.dr), du = R ? onRod(q, o.z + 0.1, R) : null; if (du != null) { q.du = du; hinge(q); sync(); later(id); flush(); placed(id); return id; } if (!R && !Object.entries(items).some(([k, p]) => k !== id && p.dr === -o.dr)) { q.dr = -o.dr; hinge(q); sync(); later(id); flush(); placed(id); return id; } hinge(q); unhook(q); o = { ...o, dr: '', du: '' }; delete o.r; q.r = 0; q.y = 38;
     }
     if (o.s === 'overtoilet' && !('r' in o)) { // around the toilet, back to the same wall
       const q = items[id], t = Object.values(items).find((p) => p.s === 'toilet' && shown(p)); if (t && !Object.values(items).some((p) => p !== q && p.s === 'overtoilet' && Math.hypot(p.x - t.x, p.z - t.z) < 0.6)) { const a = (t.r * Math.PI) / 180, g = ((q.d - t.d) / 2) * INCH; q.r = t.r; q.x = t.x + Math.sin(a) * g; q.z = t.z + Math.cos(a) * g; stayIn(q, true); sync(); later(id); flush(); placed(id); return id; }
