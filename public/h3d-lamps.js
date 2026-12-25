@@ -1,11 +1,11 @@
 /* Lamps for the 14 Harrison 3D tab: which objects give light, how they look switched off, and the soft glow they cast.
    The glow is one small picture of the floor plan that every surface reads, so forty lamps cost the same as one. Walls block it. */
 import * as THREE from 'three';
-import { LED } from './h3d-furniture.js';
+import { ledFor } from './h3d-furniture.js';
 
 const WARM = '#ffc27a', S = 0.1, NX = 84, NZ = 268, X0 = -4.2, Z0 = -13.4, N = NX * NZ;
 /* shape: [colour (0 = the object's own), strength, reach in metres] */
-const KINDS = { lights: [0, 0.55, 2.3], sconce: [WARM, 0.8, 2.6], globe: ['#ffd694', 0.8, 2.6], lamp: [WARM, 1, 3.2], tablelamp: [WARM, 0.85, 2.6], desklamp: ['#ffe0a8', 0.75, 1.8], candles: ['#ff9f4a', 0.45, 1.2], neon: [0, 0.6, 1.9], partylight: ['party', 0.9, 3], softbox: ['#fff0d8', 1.1, 3.4], torch: ['#ff9a3c', 0.7, 2.3], ceillight: ['#ffe0b0', 1.25, 4], pendant: ['#ffd9a0', 1.1, 3.2], firepit: ['fire', 1, 4.6], hoop: ['led', 0.7, 2.6], tv: ['led', 0.6, 2.2] };
+const KINDS = { lights: [0, 0.55, 2.3], sconce: [WARM, 0.8, 2.6], globe: ['#ffd694', 0.8, 2.6], lamp: [WARM, 1, 3.2], tablelamp: [WARM, 0.85, 2.6], desklamp: ['#ffe0a8', 0.75, 1.8], candles: ['#ff9f4a', 0.45, 1.2], neon: [0, 0.6, 1.9], partylight: ['party', 0.9, 3], softbox: ['#fff0d8', 1.1, 3.4], torch: ['#ff9a3c', 0.7, 2.3], ceillight: ['#ffe0b0', 1.25, 4], pendant: ['#ffd9a0', 1.1, 3.2], firepit: ['fire', 1, 4.6], hoop: ['led', 0.7, 2.6], tv: ['led', 0.6, 2.2], watertube: ['led', 0.45, 2.6] };
 const PARTY = ['#ff3d6a', '#ffd23d', '#4dff7a', '#35c4ff', '#b45dff'].map((c) => new THREE.Color(c));
 export const isLamp = (o) => !o.m && Object.hasOwn(KINDS, o.s);
 
@@ -46,7 +46,7 @@ export function makeLamps(solids) {
     return { h0, j0, w, l, part };
   }
   function cast(o) { // [cell, red, green, blue, ...] for one lamp; for a fire red is how much of it reaches the cell
-    const [tint, k, R] = KINDS[o.s], a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), W = o.w * 0.0254, fz = o.d * 0.0254 * 0.3, n = o.s === 'lights' ? Math.max(1, Math.min(10, Math.round(W / 1.3))) : 1, used = []; col.set(tint === 'led' ? o.jc || LED : tint && tint !== 'party' && tint !== 'fire' ? tint : o.c);
+    const [tint, k, R] = KINDS[o.s], a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), W = o.w * 0.0254, fz = o.d * 0.0254 * 0.3, n = o.s === 'lights' ? Math.max(1, Math.min(10, Math.round(W / 1.3))) : 1, used = []; col.set(tint === 'led' ? ledFor(o) : tint && tint !== 'party' && tint !== 'fire' ? tint : o.c);
     for (let i = 0; i < n; i++) {
       const u = n > 1 ? -W / 2 + (W * (i + 0.5)) / n : 0, x = o.x + u * c + fz * s, z = o.z - u * s + fz * c, { h0, j0, w, l, part } = reached(x, z, R);
       for (let j = 0; j < l; j++) for (let h = 0; h < w; h++) {

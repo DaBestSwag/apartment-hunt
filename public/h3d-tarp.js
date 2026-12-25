@@ -4,7 +4,7 @@ import { INCH, footprint } from './h3d-furniture.js';
 
 const words = (s) => new Set(s.split(' '));
 const NEVER = words('tarp person freddy shed lights'), // never holds a tarp up
-  BARE = words('hoop screen umbrella hammock plant tree planterbox bin wheelie hottub kiddiepool torch rug roundrug curtains blinds sconce globe ceillight pendant sportsball hosereel windowac'); // fine in the rain, or not something you throw a tarp over
+  BARE = words('hoop screen umbrella hammock plant tree planterbox bin wheelie hottub kiddiepool torch rug roundrug curtains blinds sconce globe ceillight pendant watertube sportsball hosereel windowac'); // fine in the rain, or not something you throw a tarp over
 export const TARP = { n: 'Clear tarp', s: 'tarp', c: '#dcecf5', t: 70 };
 const turn = (o, u, v) => { const a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a); return [o.x + u * c + v * s, o.z - u * s + v * c]; };
 const local = (o, x, z) => { const a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), u = x - o.x, v = z - o.z; return [u * c - v * s, u * s + v * c]; };
