@@ -355,8 +355,11 @@ export const SHAPES = {
     const r = Math.min(w, d) / 2, s = Math.min(h * 0.45, r * 1.1); p.cyl(0, h - 0.025, 0, Math.min(0.06, r), 0.025, c, Math.min(0.06, r), 24); p.cyl(0, s, 0, 0.004, h - s - 0.02, DARK, 0.004, 8); p.cyl(0, s * 0.92, 0, r * 0.2, s * 0.14, c, r * 0.14, 20);
     p.raw(new THREE.LatheGeometry([[1, 0], [0.97, 0.12], [0.72, 0.62], [0.2, 0.95], [0.18, 0.93], [0.69, 0.58], [0.94, 0.1], [1, 0]].map(([a, b]) => new THREE.Vector2(a * r, b * s)), 40), c); p.ball(0, s * 0.42, 0, r * 0.24, glow('#ffe3b0', 2)); p.cyl(0, s * 0.55, 0, r * 0.1, s * 0.4, METAL, r * 0.1, 12);
   },
-  watertube(p, w, h, d, c, how) { // a clear tube of water hanging under two lights, off a wood bar on two ceiling hooks. The clear tube and the water themselves: h3d-water.js
-    const I = 0.0254, { r, y, hl } = tubePlan({ w: w / I, h: h / I, d: d / I }), k = (h - y) / (25.5 * I), Y = (a) => y + a * k * I, hx = hl * 0.74, lamp = glow(how?.led || WATER_LIGHT, 1.9), bar = Y(15.4), bh = 0.75 * I, bd = Math.min(d, 3.5 * I), z1 = Math.min(d / 2 - 0.004, r + 0.004);
+  watertube(p, w, h, d, c, how) { // how.cs: what hides the lights. Nothing: black cloth, 1: a wood box, 2: open
+    // a clear tube of water hanging under two lights, off a wood bar on two ceiling hooks. The clear tube and the water themselves: h3d-water.js
+    const I = 0.0254, { r, y, hl } = tubePlan({ w: w / I, h: h / I, d: d / I }), k = (h - y) / (25.5 * I), Y = (a) => y + a * k * I, hx = hl * 0.74, lamp = glow(how?.led || WATER_LIGHT, 1.9), bar = Y(15.4), bh = 0.75 * I, box = how?.cs === 1, zo = r + 0.0075, bd = box ? zo * 2 : Math.min(d, 3.5 * I), z1 = box ? zo + 0.003 : Math.min(d / 2 - 0.004, r + 0.004), xe = hl + 0.008;
+    if (box) { const t = 0.006; for (const q of [-1, 1]) { p.box(0, y, q * (zo - t / 2), xe * 2 + t * 2, bar - y, t, shade(c, 0.94)); p.box(q * (xe + t / 2), y, 0, t, bar - y, (zo - t) * 2, shade(c, 0.88)); } }
+    else if (how?.cs !== 2) cloth(p, xe, bd / 2 - 0.001, r + 0.0008, y, bar);
     p.box(0, bar, 0, w, bh, bd, c);
     for (const s of [-1, 1]) {
       p.cyl(s * hx, h - 0.006, 0, 0.02, 0.006, METAL, 0.02, 20); rod(p, [s * hx, Y(23.7), 0], [s * hx, h - 0.006, 0], 0.0035, METAL); ring(p, s * hx, Y(23.7) - 0.012, 0, 0.012, 0.0032, METAL);
@@ -424,6 +427,15 @@ export const SHAPES = {
 const FRAMES = [[0, 0.42, 0.36, 0.58, 2], [0, 0, 0.36, 0.42, 0], [0.36, 0.5, 0.36, 0.5, 0], [0.36, 0, 0.36, 0.5, 1], [0.72, 0.36, 0.28, 0.64, 1], [0.72, 0, 0.28, 0.36, 2]], inMat = (W, H, mat) => { const m = mat ? Math.min(W, H) * 0.12 : 0; return [W - m * 2, H - m * 2]; };
 /* The hanging water light, in metres: tube radius, how high its middle is, half its length. The wood bar is 4 inches longer than the tube. */
 export const WATER_LIGHT = '#ffe6ad', tubePlan = (o) => { const w = o.w * 0.0254, h = o.h * 0.0254, r = Math.min(o.d * 0.0254 * 0.445, h * 0.3); return { r, y: r + 0.006, hl: Math.max(w * 0.35, w / 2 - 0.0508) }; };
+/* Black cloth hanging all the way round, from the edge of the bar (half depth za, height b) down to the middle of the tube (half depth zb, height a), in soft folds. */
+function cloth(p, x, za, zb, a, b) {
+  const n = Math.max(24, Math.round(x * 90)), side = Array.from({ length: n }, (_, i) => -1 + (2 * i) / n), round = [...side.map((s) => [s, 1]), ...[0, 1, 2, 3].map((i) => [1, 1 - i / 2]), ...side.map((s) => [-s, -1]), ...[0, 1, 2, 3].map((i) => [-1, -1 + i / 2])], rows = 6;
+  for (const back of [0, 1]) {
+    const at = [], ix = []; round.forEach(([u, v], i) => { for (let j = 0; j <= rows; j++) { const t = j / rows, z = zb + (za - zb) * t, f = (0.0045 * Math.sin(i * 1.7) ** 2 + back * 0.0015) * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.1)); at.push(u * (x - (Math.abs(u) === 1 ? f : 0)), a + (b - a) * t, v * (z - (Math.abs(v) === 1 ? f + back * 0.0015 : 0))); } });
+    const m = round.length, k = rows + 1; for (let i = 0; i < m; i++) for (let j = 0; j < rows; j++) { const q = i * k + j, r = ((i + 1) % m) * k + j; ix.push(...(back ? [q, q + 1, r, r, q + 1, r + 1] : [q, r, q + 1, r, r + 1, q + 1])); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(ix); g.computeVertexNormals(); p.raw(g, back ? '#0d0d0f' : '#232327');
+  }
+}
 export const ART = { frame: 1, gallery: FRAMES.length };
 export function artSpots(s, w, h) {
   if (s === 'frame') { const f = Math.min(0.025, w * 0.06); return [[0, h / 2, ...inMat(w - f * 2, h - f * 2, w < 0.5)]]; }
