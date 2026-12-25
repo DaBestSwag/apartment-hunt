@@ -46,14 +46,25 @@ export function makeTarps({ items, things, seen, base, phone }) {
     for (let j = nz; j >= 0; j--) for (let i = nx; i >= 0; i--) { const k = at(i, j); let h = y[k]; if (i < nx) h = Math.max(h, y[k + 1] - sx); if (j < nz) { h = Math.max(h, y[k + nx + 1] - sz); if (i < nx) h = Math.max(h, y[k + nx + 2] - sd); if (i) h = Math.max(h, y[k + nx] - sd); } y[k] = h; }
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) if (edge(i, j)) y[at(i, j)] = top[at(i, j)]; // ...is tied down along its edge...
     for (let n = 0; n < 46; n++) for (let j = 1; j < nz; j++) for (let i = 1; i < nx; i++) { const k = at(i, j); y[k] = Math.max(top[k], (y[k - 1] + y[k + 1] + y[k - nx - 1] + y[k + nx + 1]) / 4 - 0.0008); } // ...and pulls almost flat between the high points
-    const pos = new Float32Array(N * 3), col = new Float32Array(N * 4), idx = [];
+    m.goal = y; m.grid = { W, D, nx, nz, dx, dz }; if (m.now?.length !== N || !m.shown) { m.now = y.slice(); lay(m); } // a new sheet, or a new size: there at once
+  }
+  function lay(m) { // the cloth as it hangs right now
+    const y = m.now, { W, D, nx, nz, dx, dz } = m.grid, N = y.length, at = (i, j) => j * (nx + 1) + i, edge = (i, j) => !i || !j || i === nx || j === nz, pos = new Float32Array(N * 3), col = new Float32Array(N * 4), idx = [];
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
       const k = at(i, j), x = i * dx - W / 2, z = j * dz - D / 2, e = edge(i, j), hem = Math.min(i, j, nx - i, nz - j) < 1, wave = e ? 0 : 0.007 * (1 + Math.sin(x * 9 + Math.sin(z * 5) * 2)) * (1 + Math.sin(z * 8 + Math.sin(x * 6) * 2)) * 0.5;
       const slope = e ? 1 : Math.min(1, Math.hypot((y[k + 1] - y[k - 1]) / (2 * dx), (y[k + nx + 1] - y[k - nx - 1]) / (2 * dz)) / 1.6); pos.set([x, y[k] + wave, z], k * 3); const a = hem ? 2.2 : 0.62 + slope * 0.75; col.set([1, 1, 1, a], k * 4); // folds and the hem are thicker, so they show more
       if (i < nx && j < nz) idx.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2);
     }
-    m.geometry.dispose(); const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(pos, 3)); G.setAttribute('color', new THREE.BufferAttribute(col, 4)); G.setIndex(idx); G.computeVertexNormals(); m.geometry = G; m.peak = Math.max(...y); m.low = Math.min(...y);
+    m.geometry.dispose(); const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(pos, 3)); G.setAttribute('color', new THREE.BufferAttribute(col, 4)); G.setIndex(idx); G.computeVertexNormals(); m.geometry = G; m.shown = true;
   }
-  function step() { for (const [id, o] of Object.entries(items())) { const m = o.s === 'tarp' && !o.m && things.get(id)?.cloth; if (!m || !seen(id)) continue; const l = under(id, o), sig = [o.x, o.z, o.r, o.w, o.d, o.h, ...l.flatMap((p) => [p.s, p.x, p.z, p.r, p.w, p.d, p.h, p.y, p.f])].join(); if (sig !== m.sig) { m.sig = sig; drape(m, o, l); } } }
+  let was = 0;
+  function step(now) { // true while some cloth is still settling. Moved or resized, it is worked out again a few times a second and eases into its new folds in between
+    let busy = false; const dt = Math.min(60, now - was); was = now;
+    for (const [id, o] of Object.entries(items())) {
+      const m = o.s === 'tarp' && !o.m && things.get(id)?.cloth; if (!m || !seen(id)) continue; const l = under(id, o), sig = [o.x, o.z, o.r, o.w, o.d, o.h, ...l.flatMap((p) => [p.s, p.x, p.z, p.r, p.w, p.d, p.h, p.y, p.f])].join();
+      if (sig !== m.sig) { if (m.shown && now - m.at < 70) busy = true; else { m.sig = sig; m.at = now; drape(m, o, l); } }
+      if (m.goal) { const k = 1 - Math.exp(-dt / 75); let far = 0; for (let i = 0; i < m.goal.length; i++) { const d = m.goal[i] - m.now[i]; if (Math.abs(d) > far) far = Math.abs(d); m.now[i] += d * k; } if (far > 0.002) busy = true; else { m.now.set(m.goal); m.goal = null; } if (far > 0) lay(m); }
+    } return busy;
+  }
   return { sheet, tone, step, under };
 }

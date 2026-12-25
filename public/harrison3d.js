@@ -46,6 +46,7 @@ const PIN = I('<path d="M12 17v5"/><path d="M8 3h8l-1 7 3 4H6l3-4z"/>', 16);
 /* Saved form of an object: a JSON string in the site's shared edits (one per object, so two devices editing different things never clash). 'x' = deleted. */
 const ROD = { dr: 9, x: 0.6, y: 1.6, z: -3.87, len: 1.96, at: [-3.6, -3.45, -3.36, -3.1, -2.72, -2.6] }; // the rod in Evan's Room closet, with the hangers on it. dr 9: hanging there
 const RODS = [{ ...ROD, turn: 0, half: 0.3, gap: 0.055 }, { dr: 10, x: 3.635, y: 1.695, z: 9.84, len: 1.08, at: [], turn: 50, half: 0.22, gap: 0.09 }], rodOf = (dr) => RODS.find((q) => q.dr === dr); // and the one in Freddy's: that closet is only 13 inches deep, so clothes hang at a slant there. turn: that slant, gap: how close two things can hang
+const SHADES = new Set(['curtains', 'blinds']), onGlass = (o) => SHADES.has(o.s) && !o.m && Math.abs(o.dr) === 1; // a curtain or blind on the yard door's window swings with the door
 const HOOKED = new Set(['jacket', 'hoodie']); // clothes that can also hang on a door
 function unpack(s) {
   let o; try { o = JSON.parse(s); } catch { return null; }
@@ -55,7 +56,7 @@ function unpack(s) {
   return { n: str(o.n, 60) || 'Object', s: Object.hasOwn(SHAPES, o.s) ? o.s : 'box', x: num(o.x, -30, 30, 2), z: num(o.z, -30, 30, 2), y: num(o.y, 0, 200, 0), r: num(o.r, 0, 360, 0) % 360,
     w: num(o.w, 0.1, 400, 24), d: num(o.d, 0.1, 400, 24), h: num(o.h, 0.1, 400, 24), c: /^#[0-9a-f]{6}$/i.test(o.c) ? o.c : '#b9a078', b: o.b ? 1 : 0, k: o.p ? 1 : 0, f: o.s === 'person' || o.s === 'freddy' ? Math.round(num(o.f, 0, 4, 0)) : o.f ? 1 : 0, t: num(o.t, 0, 95, 0), a: o.s === 'freddy' ? Math.round(num(o.a, 0, OUTFITS.length - 1, 0)) : '', ha: o.s === 'freddy' ? Math.round(num(o.ha, 0, HATS.length - 1, 0)) : '', ve: o.s === 'freddy' && o.ve ? 1 : '', tp: o.s === 'freddy' && TOPS[o.tp] ? +o.tp : '', bt: o.s === 'freddy' && BOTTOMS[o.bt] ? +o.bt : '', bc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.bc) ? o.bc : '', lo: o.lo ? 1 : '', da: (o.s === 'person' || o.s === 'freddy') && o.da >= 1 && o.da <= DANCES.length ? Math.round(o.da) : '', lk: o.s === 'lights' && o.lk === 2 ? 2 : '', bp: o.s === 'plastic' && o.bp ? 1 : '', bb: (o.s === 'person' || o.s === 'freddy') && (o.bb === 1 || o.bb === 2) ? o.bb : '', vs: o.s === 'onend' && STANDS.has(o.vs) ? o.vs : '', fc: SITS.has(o.s) && o.fc ? 1 : '', sc: SITS.has(o.s) && o.sc ? 1 : '', ft: typeof o.ft === 'string' ? str(o.ft, 40) : '', av: o.av ? 1 : '' /* the same one in every version */, ln: typeof o.ln === 'string' ? str(o.ln, 24) : '' /* linked: everything with the same id moves together */, hz: typeof o.hz === 'string' ? str(o.hz, 40) : '' /* in the holding zone: '1', or the id of what it goes with */, un: o.un ? 1 : '', pj: plays(o) && o.pj ? 1 : '', yt: plays(o) && typeof o.yt === 'string' && /^[\w-]{11}$/.test(o.yt) ? o.yt : '', br: isLamp(o) && Number.isFinite(o.br) && o.br >= 5 && o.br < 100 ? Math.round(o.br) : '', dw: drawersIn(o) && Number.isInteger(o.dw) && o.dw > 0 && o.dw < 2 ** 30 ? o.dw : '', jo: holds(o) && OWN[o.jo] ? +o.jo : '', jc: ((holds(o) && OWN[o.jo]) || LEDDED(o)) && /^#[0-9a-f]{6}$/i.test(o.jc) ? o.jc : '', hc: o.s === 'freddy' && /^#[0-9a-f]{6}$/i.test(o.hc) ? o.hc : '', i: photosOf(o.i).join(' '), pic: isArt(o) ? picsOf(o).join(' ') : '',
     di: typeof o.di === 'string' ? str(o.di, 40) : '', dn: o.di && Number.isInteger(o.dn) && o.dn >= 0 && o.dn < 30 ? o.dn : '', ku: o.di ? num(o.ku, -5, 5, 0) : '', kv: o.di ? num(o.kv, 0, 5, 0.1) : '', ka: o.di ? num(o.ka, 0, 360, 0) : '', // in a drawer: whose, which one, and where in it
-    dr: HOOKED.has(o.s) && Number.isInteger(o.dr) && o.dr && (Math.abs(o.dr) <= 5 || rodOf(o.dr)) ? o.dr : '', du: HOOKED.has(o.s) && o.dr ? num(o.du, 0, 1, 0.4) : '',
+    dr: (HOOKED.has(o.s) && Number.isInteger(o.dr) && o.dr && (Math.abs(o.dr) <= 5 || rodOf(o.dr))) || onGlass(o) ? o.dr : '', du: (HOOKED.has(o.s) && o.dr) || onGlass(o) ? num(o.du, 0, 1, 0.4) : '',
     u: /^https:\/\//.test(o.u) ? str(o.u, 600) : '', m: /^[a-f0-9]{24}$/.test(o.m) ? o.m : '' };
 }
 const isArt = (o) => !!o && !o.m && Object.hasOwn(ART, o.s), picsOf = (o) => (typeof o.pic === 'string' ? o.pic.split(' ').filter((p) => /^[a-f0-9]{24}$/.test(p)).slice(0, ART[o.s]) : []); // your own pictures in wall art: ids of photos kept on the site
@@ -329,7 +330,7 @@ export function mount(root, api) {
     const l = Object.values(items).filter((p) => p !== o && p.dr === R.dr).map((p) => p.z), free = (q) => q > R.z + 0.05 && q < R.z + R.len - 0.05 && l.every((p) => Math.abs(p - q) > R.gap), h = R.at.filter((q) => free(q) && Math.abs(q - z) < 0.14).sort((a, b) => Math.abs(a - z) - Math.abs(b - z))[0]; let q = h;
     for (let i = 0; q == null && i < 100; i++) for (const s of [1, -1]) if (q == null && free(z + s * i * 0.02)) q = z + s * i * 0.02; return q == null ? null : (q - R.z) / R.len;
   }
-  function wear(s) { const i = swing.indexOf(s) + 1; let mine = false; for (const [id, o] of Object.entries(items)) if (Math.abs(o.dr) === i && things.has(id)) { place(id); mine ||= id === sel || group.has(id); } if (mine) outline(); }
+  function wear(s) { const i = swing.indexOf(s) + 1; let mine = false; for (const [id, o] of Object.entries(items)) if (Math.abs(o.dr) === i && things.has(id)) { place(id); mine ||= id === sel || group.has(id); } if (mine || (pane?.door && i === 1)) outline(); }
   function doorAt(o) { // the door under the pointer, and which side of it; once something hangs there the whole height of the door counts, also where the overview cuts it off
     let best = null; swing.forEach((s, i) => {
       const m = new THREE.Matrix4().makeRotationY(s.o.rotation.y).setPosition(s.o.position).invert(), r = ray.ray.clone().applyMatrix4(m), at = r.intersectBox(new THREE.Box3(new THREE.Vector3(Math.min(0, s.side * s.w), 0, -0.023), new THREE.Vector3(Math.max(0, s.side * s.w), s.h * (Math.abs(o.dr) === i + 1 ? 1 : s.o.scale.y), 0.023)), new THREE.Vector3());
@@ -339,7 +340,7 @@ export function mount(root, api) {
     const leaf = new Set(swing.map((s) => s.o.children[0])), w = best && ray.intersectObjects(wallsNow().filter((m) => !leaf.has(m)), false)[0]; return w && w.distance < best.far - 0.03 ? null : best;
   }
   const hookY = (o, s) => Math.max(0, rnd(s.h / INCH - o.h - 4, 4)), hookOn = (o, q) => { if (q.s && o.dr !== q.dr) o.y = hookY(o, q.s); o.dr = q.dr; o.du = q.du; hinge(o); };
-  function unhook(o) { if (o.dr) { o.r = (Math.round(o.r / 90) * 90) % 360; o.dr = o.du = ''; } }
+  function unhook(o) { if (onGlass(o)) [o.w, o.h, o.d] = o.s === 'blinds' ? [34, 50, 2] : [60, 84, 4]; if (o.dr) { o.r = (Math.round(o.r / 90) * 90) % 360; o.dr = o.du = ''; } }
   const PERSON = (o) => (o.s === 'person' || o.s === 'freddy') && !o.m, tallOf = (o) => (PERSON(o) ? stature(o) : o.h);
   const pulled = (o) => Array.from({ length: drawersIn(o) }, (_, i) => ((o.dw || 0) >> i) & 1), howOf = (o, f = o.f) => (LEDDED(o) ? { led: o.jc } : rodOf(o.dr) ? { rod: 1 } : o.bp ? { cups: 1 } : o.s === 'onend' ? { vs: o.vs, f } : o.dw ? [f, pulled(o)] : f); // which drawers are out
   const shapeKey = (o) => [o.m || (o.vs ? 'onend/' + o.vs : o.bp ? 'plastic/cups' : o.s), o.w, o.h, o.d, o.c, o.dw ? o.f + 'w' + o.dw : o.f, o.lo ? 'off' : o.br || '', LEDDED(o) ? o.jc : '', o.pic || '', PERSON(o) && o.f === 1 ? o.y : '', o.s === 'freddy' ? 'a' + [o.a || 0, o.ha || 0, o.ve || 0, o.tp ?? '', o.bt ?? '', o.bc || '', o.hc || ''].join('.') : '', o.dr ? 'd' + Math.abs(o.dr) + '/' + o.y : ''].join();
@@ -411,7 +412,7 @@ export function mount(root, api) {
     let g = geoCache.get(key);
     if (!g || o.m) { g = buildShape(o.m ? 'box' : o.s, o.w, o.h, o.d, o.c, PERSON(o) ? [o.f, o.y, o] : howOf(o)); if ((o.lo || o.br) && isLamp(o)) { const q = o.lo ? unlit(g) : dimmed(g, o.br / 100); g.dispose(); g = q; } if (!o.m) { geoCache.set(key, g); if (geoCache.size > 300) { const k = geoCache.keys().next().value; geoCache.delete(k); } } }
     const mesh = new THREE.Mesh(g, itemMat); mesh.castShadow = o.h > 1; mesh.receiveShadow = true; t.obj.clear(); t.obj.add(mesh); t.glass?.free(); t.glass = null; if (t.art) { for (const m of t.art) { m.geometry.dispose(); m.material.dispose(); } t.art = null; } if (isArt(o) && o.pic) { t.art = hung(o); t.obj.add(...t.art); } if (!o.m && /mirror$/.test(o.s)) t.obj.add((t.glass = mirrorOf(o)));
-    t.hook = null; if (o.dr && !rodOf(o.dr)) { // a flat steel hook over the top of the door
+    t.hook = null; if (o.dr && !rodOf(o.dr) && !onGlass(o)) { // a flat steel hook over the top of the door
       const s = swing[Math.abs(o.dr) - 1], y0 = (o.y + o.h * 0.96) * INCH, up = Math.max(0.01, s.h - y0 + 0.012), z = (-o.d * INCH) / 2, g = new THREE.Group(), bar = (w, h, d, y, q) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(0, y, q), mats.pale); g.add(m); };
       bar(0.03, up, 0.004, up / 2, z + 0.002); bar(0.03, 0.004, 0.056, up, z - 0.024); bar(0.03, 0.05, 0.004, up - 0.025, z - 0.05); bar(0.03, 0.004, 0.05, 0.004, z + 0.025); g.position.y = o.h * 0.96 * INCH; g.visible = swing[0].o.scale.y > 0.95; t.obj.add(g); t.hook = g;
     }
@@ -448,11 +449,11 @@ export function mount(root, api) {
   const rolled = (o) => o.s === 'screen' && o.f && !o.m, yOf = (o) => (rolled(o) ? o.y + o.h - 4 : o.y), hOf = (o) => (rolled(o) ? 4 : o.h);
   const pairs = (a, b) => (a.s === 'umbrella' && TBL.has(b.s)) || (a.s === 'overtoilet' && b.s === 'toilet') || (a.s === 'showercurtain' && b.s === 'tub') || (a.s === 'windowac' && covers(b)); // made to go through or around each other
   function clash(id, shed) { // shed: its walls count too (only for finding a free place); being in or through the shed is never an overlap
-    const o = items[id]; if (!o || o.h <= 1 || OVER(o) || o.di) return ''; // lights are only a cable: nothing bumps into them
+    const o = items[id]; if (!o || o.h <= 1 || OVER(o) || o.di || onGlass(o)) return ''; // lights are only a cable: nothing bumps into them
     const bottom = baseOf(o) + yOf(o) * INCH, y0 = bottom + 0.03, y1 = y0 + hOf(o) * INCH - 0.06, A = corners(o), L = areas(o);
     if (o.s !== 'hammock' && !o.dr) for (const s of solids) if (s.y1 > y0 && s.y0 < y1 && touch(L, [[[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]]])) return 'a wall';
     for (const [k, p] of Object.entries(items)) {
-      if (k === id || !shown(p) || p.di || p.h <= 1 || OVER(p) || (rodOf(o.dr) && p.dr === o.dr) || pairs(o, p) || pairs(p, o) || (!shed && (p.s === 'shed' || o.s === 'shed')) || (p.s === 'shed' && o.h + o.y < p.h * 0.84 && A.every(([x, z]) => over(p, x, z))) || (TUCK.has(o.s) && TBL.has(p.s)) || (TUCK.has(p.s) && TBL.has(o.s)) || (PERSON(o) && o.f && TBL.has(p.s)) || (PERSON(p) && p.f && TBL.has(o.s)) || on(o, p) || on(p, o)) continue;
+      if (k === id || !shown(p) || p.di || onGlass(p) || p.h <= 1 || OVER(p) || (rodOf(o.dr) && p.dr === o.dr) || pairs(o, p) || pairs(p, o) || (!shed && (p.s === 'shed' || o.s === 'shed')) || (p.s === 'shed' && o.h + o.y < p.h * 0.84 && A.every(([x, z]) => over(p, x, z))) || (TUCK.has(o.s) && TBL.has(p.s)) || (TUCK.has(p.s) && TBL.has(o.s)) || (PERSON(o) && o.f && TBL.has(p.s)) || (PERSON(p) && p.f && TBL.has(o.s)) || on(o, p) || on(p, o)) continue;
       const q = baseOf(p) + yOf(p) * INCH; const flat = WALLED.has(o.s) && WALLED.has(p.s); if (q + hOf(p) * INCH > y0 && q < y1 && touch(flat ? areas(o, 0.004) : bulk(o) ? areas(o, 0.025, q + 0.03 - bottom, q + hOf(p) * INCH - 0.03 - bottom) : L, areas(p, flat ? 0.004 : 0.025, y0 - q, y1 - q))) return p.n; // flat things on one wall are only an inch deep
     }
     return '';
@@ -546,6 +547,7 @@ export function mount(root, api) {
     if (PERSON(o)) { // over a seat or bed: take the nearest free spot on it; anywhere else: stand
       snug = null; const g = onPlane(floor + grab), x = g && g.x + dx, z = g && g.z + dz, q = (!grab && seatUnder(o)) || (g && perch(o, x, z)); if (q) { takeSeat(o, q); return true; } if (!g || g.distanceTo(cam.position) > 60) return false; rise(o); Object.assign(o, onSite(x, z)); return true;
     }
+    if (forWindow(o)) { const q = holeAt(phone ? 48 : 36, false, covers(o)); if (q) { snug = null; fitHole(o, q); return true; } if (covers(o)) unhook(o); } // near a window is on it, whatever wall or floor is behind the pointer
     let best = null, tight = null; snug = null; loose = false; const low = onPlane(floor + grab), lowFar = low ? low.distanceTo(cam.position) : Infinity;
     for (const p of holders(o)) { const s = stows(o) && places(p).some((l) => l.inside) ? openingAt(p, on(o, p)) : null, mine = s && (on(o, p) || lowFar >= s.far - 0.02); for (const l of places(p)) {
       if (mine) { // pointing at one of its shelves, from any height: that one, not whichever surface comes first
@@ -564,7 +566,7 @@ export function mount(root, api) {
     if (tight?.hold && tight.far < (best ? best.far : Infinity)) { snug = tight; return true; } // too tall for that shelf: it waits where it was
     const g = onPlane(floor + grab), gFar = g ? g.distanceTo(cam.position) : Infinity; if (tight && tight.far < Math.min(gFar, best ? best.far : Infinity)) snug = tight;
     if (HOOKED.has(o.s)) { const q = doorAt(o); if (q && q.far < Math.min(gFar + 0.05, best ? best.far : Infinity)) { hookOn(o, q); return true; } unhook(o); }
-    if (HANGS.has(o.s)) { if (alongWall(o)) return true; let w = wallAt(); if (forWindow(o)) { const q = paneAt(); if (q && (!w || q.far < w.far)) w = q; } if (w && w.far < Math.min(gFar, best ? best.far : Infinity)) { hang(o, w); return true; } if (o.s === 'projector') o.f = 0; }
+    if (HANGS.has(o.s)) { if (!forWindow(o) && alongWall(o)) return true; const w = wallAt(); if (w && w.far < Math.min(gFar, best ? best.far : Infinity)) { hang(o, w); return true; } if (forWindow(o) && alongWall(o)) return true; /* from wall to wall to get to a window, but never onto the floor */ if (o.s === 'projector') o.f = 0; }
     if (!best && isSmall(o)) for (const p of holders(o)) { // pointing at the front of a counter, stove or shelf means on it, not on the floor behind it
       const h = bodyHit(p, dx, dz, grab); if (!h || h.far >= Math.min(gFar, best ? best.far : Infinity)) continue; const l = places(p).filter((q) => o.h <= q.gap).sort((a, b) => a.y - b.y), pick = l.filter((q) => q.inside && q.y <= p.y + h.y).at(-1) || (h.y > p.h * 0.3 ? l.find((q) => !q.inside) : null); if (pick) best = { far: h.far, y: pick.y, ...within(p, o, h) };
     }
@@ -617,8 +619,8 @@ export function mount(root, api) {
   const nearest = (l, x, z) => { let b = null, q = Infinity; for (const t of l) { const g = Math.hypot(Math.max(t[0] - x, 0, x - t[2]), Math.max(t[1] - z, 0, z - t[3])); if (g < q) { q = g; b = t; } } return b; };
   const halves = (o) => { const c = corners(o, 0), f = (i) => (Math.max(...c.map((q) => q[i])) - Math.min(...c.map((q) => q[i]))) / 2; return o.h <= 1 || o.s === 'lights' || o.s === 'hammock' ? [0, 0] : [f(0), f(1)]; };
   function stayIn(o, roam) { if (o.dr || o.di || inWindow(o)) return true; // walls are solid: slide it clear of them, and say whether all of it fits there. roam (a drop): too big for this room, so the nearest one it fits in
-    const yard = o.z < BACK, [hx, hz] = halves(o), G = 0.004, l = [...ROOMS.filter((q) => q.id !== 'kitchen' && (q.id === 'yard') === yard).map((q) => q.r), ...(yard ? [] : HALLS)], big = roam && l.filter((q) => q[2] - q[0] > 2 * (hx + G) && q[3] - q[1] > 2 * (hz + G)), t = nearest(big?.length ? big : l, o.x, o.z);
-    const fit = (v, a, b, h) => (b - a > 2 * h + 2 * G ? clamp(v, a + h + G, b - h - G) : clamp(v, a, b)), inRect = () => o.x - hx > t[0] - 0.02 && o.x + hx < t[2] + 0.02 && o.z - hz > t[1] - 0.02 && o.z + hz < t[3] + 0.02; o.x = fit(o.x, t[0], t[2], hx); o.z = fit(o.z, t[1], t[3], hz); if (!hx) return true;
+    const cloth = o.s === 'tarp' && !o.m, yard = cloth || o.z < BACK, [hx, hz] = halves(o), G = 0.004, l = [...ROOMS.filter((q) => q.id !== 'kitchen' && (q.id === 'yard') === yard).map((q) => q.r), ...(yard ? [] : HALLS)], big = roam && l.filter((q) => q[2] - q[0] > 2 * (hx + G) && q[3] - q[1] > 2 * (hz + G)), t = nearest(big?.length ? big : l, o.x, o.z);
+    const fit = (v, a, b, h) => (b - a > 2 * h + 2 * G ? clamp(v, a + h + G, b - h - G) : clamp(v, a, b)), inRect = () => o.x - hx > t[0] - 0.02 && o.x + hx < t[2] + 0.02 && o.z - hz > t[1] - 0.02 && o.z + hz < t[3] + 0.02; o.x = fit(o.x, t[0], t[2], hx); o.z = fit(o.z, t[1], t[3], hz); if (!hx) return true; if (cloth) return inRect(); // it lies over the steps and the hatch, so only the fences stop it
     const y0 = baseOf(o) + yOf(o) * INCH + 0.03, y1 = y0 + hOf(o) * INCH - 0.06, near = solids.filter((s) => s.y1 > y0 && s.y0 < y1), hit = () => { const A = areas(o); return near.find((s) => touch(A, [[[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]]])); };
     for (let i = 0; i < 4; i++) { const s = hit(); if (!s) break; const l = [[s.x0 - hx - G, o.z], [s.x1 + hx + G, o.z], [o.x, s.z0 - hz - G], [o.x, s.z1 + hz + G]].filter(([x, z]) => x > t[0] && x < t[2] && z > t[1] && z < t[3]).sort((a, b) => Math.hypot(a[0] - o.x, a[1] - o.z) - Math.hypot(b[0] - o.x, b[1] - o.z))[0]; if (!l) break; [o.x, o.z] = l; }
     return inRect() && !hit();
@@ -686,14 +688,49 @@ export function mount(root, api) {
   /* Curtains and blinds take the size of the window they are put on. A window AC keeps its size and sits on the sill, half in and half out. */
   const COVERS = { curtains: 0.1, blinds: 0.02 }, PANES = [[W1, 12.95, -1], [W2, 12.95, -1], [WB, BACK + 0.05, 1]].map(([[a, b, y0, y1], z, n]) => ({ a, b, y0, y1, z, n })), covers = (o) => !o.m && Object.hasOwn(COVERS, o.s), forWindow = (o) => covers(o) || (o.s === 'windowac' && !o.m), midPane = (q) => (q.a + q.b) / 2;
   const paneBy = (x, ok) => PANES.filter((q) => x > q.a - 0.45 && x < q.b + 0.45 && ok(q)).sort((a, b) => Math.abs(x - midPane(a)) - Math.abs(x - midPane(b)))[0]; // the closest window along a wall, from a foot and a half away
-  const inWindow = (o) => o.s === 'windowac' && !o.m && PANES.some((q) => o.r === (q.n > 0 ? 0 : 180) && Math.abs(o.z - q.z) < 0.03 && o.x - (o.w * INCH) / 2 > q.a - 0.01 && o.x + (o.w * INCH) / 2 < q.b + 0.01 && o.y * INCH > q.y0 - 0.01 && (o.y + o.h) * INCH < q.y1 + 0.01);
+  const inWindow = (o) => (covers(o) && !o.dr && PANES.some((q) => o.r === (q.n > 0 ? 0 : 180) && Math.abs(o.z - q.z) < 0.2 && Math.abs(o.x - midPane(q)) < 0.02)) || o.s === 'windowac' && !o.m && PANES.some((q) => o.r === (q.n > 0 ? 0 : 180) && Math.abs(o.z - q.z) < 0.03 && o.x - (o.w * INCH) / 2 > q.a - 0.01 && o.x + (o.w * INCH) / 2 < q.b + 0.01 && o.y * INCH > q.y0 - 0.01 && (o.y + o.h) * INCH < q.y1 + 0.01);
   function fitWindow(o, q) { // q: this window; otherwise the one it is hanging in front of
-    if (!forWindow(o)) return false; q ||= paneBy(o.x, (p) => o.r === (p.n > 0 ? 0 : 180) && Math.abs(o.z - p.z) < 0.35); if (!q) return false; const m = q.n > 0 ? Math.min(0.05, COVERS[o.s]) : COVERS[o.s]; /* the closet is right next to Evan's Room's window */
+    if (!forWindow(o)) return false; if (o.dr) return true; q ||= paneBy(o.x, (p) => o.r === (p.n > 0 ? 0 : 180) && Math.abs(o.z - p.z) < 0.35); if (!q) return false; const m = q.n > 0 ? Math.min(0.05, COVERS[o.s]) : COVERS[o.s]; /* the closet is right next to Evan's Room's window */
     if (!covers(o)) { Object.assign(o, { x: midPane(q), z: q.z, y: Math.ceil((q.y0 / INCH) * 10) / 10, r: q.n > 0 ? 0 : 180 }); return true; }
     Object.assign(o, { w: rnd((q.b - q.a + 2 * m) / INCH, 10), h: rnd((q.y1 - q.y0 + 2 * m) / INCH, 10), y: rnd((q.y0 - m) / INCH, 10), x: (q.a + q.b) / 2, z: q.z + q.n * ((o.d * INCH) / 2 + 0.004), r: q.n > 0 ? 0 : 180 }); return true;
   }
-  function paneAt() { // the window under the pointer, from inside or out: the wall has a hole there
-    let best = null; for (const q of PANES) { const d = ray.ray.direction, k = (q.z - ray.ray.origin.z) / d.z, x = ray.ray.origin.x + d.x * k, y = ray.ray.origin.y + d.y * k; if (k > 0 && x > q.a && x < q.b && y > q.y0 && y < q.y1 && (!best || k < best.far)) best = { far: k, x, y, z: q.z, nx: 0, nz: q.n }; } return best;
+  /* The windows as something to point at: the four in the walls, and the one in the yard door, which turns with it. */
+  const DOORPANE = { door: 1, t: 'Backyard door window', u: 0.255, y0: 1, y1: 1.78 }; ['Freddy’s Room, right window', 'Freddy’s Room, left window', 'Evan’s Room window'].forEach((t, i) => { PANES[i].t = t; });
+  let pane = null; const probe = new THREE.Raycaster(); // pane: the window whose panel is open
+  function holeAt(pad, seen, door) { // the window closest to the pointer, from pad pixels away. seen: only the part the overview leaves standing
+    let best = null; const mx = ((v2.x + 1) / 2) * lastW, my = ((1 - v2.y) / 2) * lastH, s = swing[0], a = s.o.rotation.y;
+    for (const q of door ? [...PANES, DOORPANE] : PANES) {
+      const top = seen && !tall() ? Math.min(q.y1, LOW) : q.y1; if (q.door && seen && !tall()) continue;
+      const at = q.door ? (e, y) => { const u = -s.w / 2 + e * q.u; return new THREE.Vector3(s.o.position.x + u * Math.cos(a), y, s.o.position.z - u * Math.sin(a)); } : (e, y) => new THREE.Vector3(e < 0 ? q.a : e > 0 ? q.b : midPane(q), y, q.z);
+      const l = [[-1, q.y0], [1, q.y0], [1, top], [-1, top]].map(([e, y]) => at(e, y).project(cam)); if (l.some((p) => p.z > 1)) continue; const P = l.map(px); let d = Infinity, inn = false;
+      P.forEach(([x, y], i) => { const [X, Y] = P[(i + 3) % 4], k = clamp(((mx - X) * (x - X) + (my - Y) * (y - Y)) / ((x - X) ** 2 + (y - Y) ** 2 || 1), 0, 1); d = Math.min(d, Math.hypot(X + (x - X) * k - mx, Y + (y - Y) * k - my)); if (y > my !== Y > my && mx < ((X - x) * (my - y)) / (Y - y) + x) inn = !inn; });
+      if (inn) d = 0; if (d > pad) continue; const m = at(0, (q.y0 + (tall() ? q.y1 : Math.max(q.y0, Math.min(q.y1, LOW)))) / 2), v = m.clone().sub(cam.position), far = v.length(); probe.set(cam.position, v.normalize()); const w = probe.intersectObjects(wallsNow(), false)[0]; if (w && w.distance < far - 0.25) continue; // behind another wall
+      if (!best || d < best.d - 0.5 || (Math.abs(d - best.d) <= 0.5 && far < best.far)) best = { d, far, q };
+    }
+    return best?.q || null;
+  }
+  function fitHole(o, q) { // puts a cover on this window, at its size
+    if (!q.door) { o.dr = o.du = ''; o.d = covers(o) ? (o.s === 'blinds' ? 2 : 4) : o.d; return fitWindow(o, q); }
+    Object.assign(o, { w: rnd((2 * q.u + 0.08) / INCH, 10), h: rnd((q.y1 - q.y0 + 0.1) / INCH, 10), d: o.s === 'blinds' ? 1 : 2, y: rnd((q.y0 - 0.05) / INCH, 10), dr: Math.abs(o.dr) === 1 ? o.dr : 1, du: swing[0].w / 2 }); hinge(o); return true; // on the room side
+  }
+  const onHole = (q) => Object.keys(items).find((id) => { const o = items[id]; return covers(o) && (q.door ? !!o.dr : !o.dr && Math.abs(o.z - q.z) < 0.35 && Math.abs(o.x - midPane(q)) < 0.1); });
+  const CHOICES = [['', 'No cover'], ['Curtains', 'Curtains'], ['Dark curtains', 'Dark curtains'], ['Window blinds', 'Blinds']], coverNow = () => { const o = items[onHole(pane)]; return !o ? '' : o.s === 'blinds' ? 'Window blinds' : o.c === '#3b4252' ? 'Dark curtains' : 'Curtains'; };
+  const paneMarks = () => { const k = coverNow(); body.querySelectorAll('[data-cover]').forEach((b) => { b.classList.toggle('on', b.dataset.cover === k); b.setAttribute('aria-pressed', b.dataset.cover === k); }); };
+  function showPane(q) {
+    if (sel || group.size) select(null); if (pref.gone) $('.h3-fold-tab').click(); pane = q; panel.dataset.view = 'window'; held();
+    swap(`<div class="h3-head"><button type="button" class="btn icon" data-act="done" aria-label="Back to all objects">${I('<path d="m15 18-6-6 6-6"/>')}</button><h2>${q.t}</h2></div><div class="h3-cats" role="group" aria-label="Window cover">${CHOICES.map(([k, t]) => `<button type="button" data-cover="${k}">${t}</button>`).join('')}</div>`, 1);
+    paneMarks(); if (small.matches) { sheet(true); reveal(paneBox(q)); } outline();
+  }
+  const paneBox = (q) => { const o = { s: 'curtains', x: 0, z: 0, y: 0, r: 0, w: 1, h: 1, d: 4, dr: '', du: '' }; fitHole(o, q); return o; };
+  function setCover(name) {
+    const q = pane, id = q && onHole(q), t = name && ALL.find((p) => p.n === name); if (!q || name === coverNow()) return; flush(); if (!pref.full) setFull(true);
+    if (!t) putAway([id], '', true); // like Delete: it waits in the holding zone
+    else {
+      const spare = !id && Object.keys(kept).find((k) => kept[k].hz === '1' && kept[k].s === t.s && kept[k].c === t.c); let k = id; if (spare) { if (!wake([spare])) return; k = spare; } // one of these is waiting in the holding zone: use that
+      if (!k) { if (Object.keys(items).length >= 250) { api.toast('That is the most objects this can hold (250)'); return; } k = newId(); items[k] = unpack(JSON.stringify(tpl(t))); }
+      Object.assign(items[k], { n: t.n, s: t.s, c: t.c }); fitHole(items[k], q); sync(); later(k); flush(); redrawShadow();
+    }
+    paneMarks(); outline();
   }
   function hang(o, w) { o.r = (Math.round((Math.atan2(w.nx, w.nz) * 180) / Math.PI) + 360) % 360; o.x = w.x + w.nx * ((o.d * INCH) / 2 + 0.004); o.z = w.z + w.nz * ((o.d * INCH) / 2 + 0.004); o.y = Math.max(0, Math.round((w.y - baseOf(o)) / INCH - o.h / 2)); if (o.s === 'projector') o.f = 1; fitWindow(o); }
   /* Something already hanging on a wall slides along that wall and never drops off it. Pointing past the end of the wall, at another one, moves it over there. */
@@ -891,10 +928,10 @@ export function mount(root, api) {
   const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)), new THREE.LineBasicMaterial({ color: '#0a84ff', depthTest: false, transparent: true })); box.renderOrder = 10; box.visible = false; scene.add(box);
   const boxes = []; // one outline per grouped object
   function outline() {
-    checkDoors(); swingDoors();
+    checkDoors(); swingDoors(); if (pane && panel.dataset.view !== 'window') { pane = null; held(); }
     [...group].forEach((id, i) => { const o = items[id], b = (boxes[i] ||= scene.add(new THREE.LineSegments(box.geometry, box.material.clone())) && scene.children.at(-1)); b.renderOrder = 10; b.visible = true; frameBox(b, glides.get(id) || o, 0.02); b.material.color.set('#0a84ff'); }); boxes.slice(group.size).forEach((b) => { b.visible = false; });
     const all = group.size > 1 && (grip?.whole || bigBox()); if (all) { box.visible = true; box.material.opacity = 0.45; box.position.set(all.x, baseOf(all) + all.y * INCH, all.z); box.rotation.y = (all.r * Math.PI) / 180; box.scale.set(all.w * INCH + 0.05, all.h * INCH + 0.05, all.d * INCH + 0.05); box.material.color.set('#0a84ff'); invalidate(); return; }
-    box.material.opacity = 1; const o = sel && items[sel]; box.visible = !!o && !burns?.on(sel); if (!o) { invalidate(); return; }
+    box.material.opacity = 1; const o = sel && items[sel]; box.visible = !!o && !burns?.on(sel); if (!o) { if (pane) { box.visible = true; box.material.color.set('#0a84ff'); frameBox(box, paneBox(pane), 0.02); } invalidate(); return; }
     const hit = clash(sel), door = hit ? '' : doorNote(sel);
     frameBox(box, glides.get(sel) || o, 0.02); box.material.color.set(hit || door ? '#ff9f0a' : '#0a84ff');
     const s = body.querySelector('.h3-fit'); if (s) { s.textContent = hit ? `Overlaps ${hit}` : door || (rodOf(o.dr) ? 'Hanging in the closet' : o.dr ? `Hanging on ${theDoor(swing[Math.abs(o.dr) - 1])}` : 'Fits here'); s.classList.toggle('bad', !!(hit || door)); extras(); }
@@ -933,9 +970,10 @@ export function mount(root, api) {
   function setTarp(v) { // the backyard under tarps. The first time a layout gets a guess at which ones it needs; after that they are yours to move, resize, copy and delete
     if (!!pref.tarp === v) return; if (v && into) lookOut(true); pref.tarp = v; savePref(); $('.h3-tarp').setAttribute('aria-checked', v); if (v && !pref.full) setFull(true); sync(); checkDoors(); if (panel.dataset.view === 'list') results(false);
   }
+  const tarpsFor = (l, n) => guessTarps(l.filter((o) => o.z < BACK), ROOMS.find((r) => r.id === 'yard').r).slice(0, Math.max(0, 250 - n)); // the best guess for these objects
   function guess() {
     if (Object.values(items).some((o) => o.s === 'tarp' && o.z < BACK)) return; if (VIEW || trial) { api.toast('No tarps are saved in this layout'); return; }
-    const l = guessTarps(Object.values(items).filter((o) => o.z < BACK && shown(o)), ROOMS.find((r) => r.id === 'yard').r).slice(0, 250 - Object.keys(items).length); if (!l.length) { api.toast('Nothing in the backyard needs a tarp'); return; }
+    const l = tarpsFor(Object.values(items).filter(shown), Object.keys(items).length); if (!l.length) { api.toast('Nothing in the backyard needs a tarp'); return; }
     flush(); const made = {}; for (const o of l) { const id = newId(); items[id] = unpack(JSON.stringify(o)); made[id] = pack(items[id]); } api.save(made); sync(); if (panel.dataset.view === 'list') results(false); api.toast(`${l.length} tarp${l.length === 1 ? '' : 's'} added. Pick one to move or resize it`, api.undo);
   }
   function setFull(v) { pref.full = v; savePref(); $('.h3-full').setAttribute('aria-checked', v); sync(); if (panel.dataset.view === 'list') marks(); }
@@ -1011,7 +1049,7 @@ export function mount(root, api) {
   for (const k of ['touchend', 'touchcancel']) stage.addEventListener(k, () => { two = null; ctl.enableZoom = true; }, { passive: true });
   canvas.addEventListener('pointerdown', onDown); // before OrbitControls, so dragging the selected object never turns the view
   const ctl = new OrbitControls(cam, canvas); Object.assign(ctl, { enableDamping: true, dampingFactor: 0.12, minDistance: 1.5, maxDistance: 100, maxPolarAngle: 1.45, zoomToCursor: true, screenSpacePanning: false, rotateSpeed: 0.8 });
-  ctl.addEventListener('change', () => invalidate());
+  ctl.addEventListener('change', () => { invalidate(); strayT ||= setTimeout(stray, 120); });
   const look = { yaw: 0, pitch: 0, vy: 0, vp: 0 }, keys = new Set(); let goal = null;
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0)), v2 = new THREE.Vector2(), v3 = new THREE.Vector3();
   const aim = (e) => { const b = canvas.getBoundingClientRect(); ray.setFromCamera(v2.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), cam); };
@@ -1023,7 +1061,7 @@ export function mount(root, api) {
     const w = b && ray.intersectObjects(wallsNow(), false)[0]; return b && !(w && w.distance < b.far - 0.03) ? b : null;
   }
   const looking = () => VIEW || pref.mode === 'walk' || !!trial; // Walk is for looking around: nothing can be picked, moved or changed there
-  function hitItem(e) { if (trial && pref.mode !== 'walk' && !ruler) { const h = hitAny(e); return h?.id === 'try' ? h : null; } return looking() ? null : hitAny(e); }
+  function hitItem(e) { if (trial && pref.mode !== 'walk' && !ruler) { const h = hitAny(e); return h?.id === 'try' ? h : null; } if (looking()) return null; const h = hitAny(e), q = h?.at && holeAt(0, true, true), z = q && (q.door ? BACK : q.z); return q && (h.at.z - z) * (cam.position.z - z) < 0 && Math.abs(h.at.z - z) > 0.1 ? null : h; } // through a window: the window, not what is out there
   function strungAt(e, before) { // the string lights nearest to the pointer, unless something is in front of them
     const b = canvas.getBoundingClientRect(), mx = e.clientX - b.left, my = e.clientY - b.top; let best = null, far = e.pointerType === 'touch' ? 20 : 11; const p = new THREE.Vector3(), at = new THREE.Vector3();
     for (const [id, o] of Object.entries(items)) { const m = STRUNG(o) && things.get(id)?.obj; if (!m?.visible) continue; const w = o.w * INCH, h = o.h * INCH, n = Math.max(1, Math.round(w / 1.5)), top = h - 0.02, sag = Math.max(0.02, h - 0.12), k = n * 10; for (let i = 0; i <= k; i++) { const t = (i / 10) % 1; p.set((i / k - 0.5) * w, top - sag * 4 * t * (1 - t) - 0.03, 0); m.localToWorld(p); at.copy(p).project(cam); if (at.z > 1) continue; const d = Math.hypot(((at.x + 1) / 2) * b.width - mx, ((1 - at.y) / 2) * b.height - my); if (d < far) { far = d; best = { id, y: p.y, at: p.clone() }; } } }
@@ -1062,7 +1100,7 @@ export function mount(root, api) {
   function lastView() { // puts the camera back; false when there is nothing usable to go back to
     const v = api.store.get('h3dcam', null), ok = (a, n) => Array.isArray(a) && a.length === n && a.every((x) => Number.isFinite(x) && Math.abs(x) < 80); if (!v || v.m !== pref.mode || !ok(v.p, 3) || !(v.m === 'walk' ? ok(v.a, 2) : ok(v.t, 3))) return false;
     cam.position.set(...v.p); if (v.m === 'walk') { [look.yaw, look.pitch] = v.a; cam.rotation.set(look.pitch, look.yaw, 0); } else { ctl.target.set(...v.t); ctl.update(); }
-    room = ROOMS.find((q) => q.id === v.r) || null; root.querySelectorAll('[data-room]').forEach((b) => b.classList.toggle('on', b.dataset.room === (room?.id || 'all'))); labels.visible = pref.mode !== 'walk' && !room; return true;
+    markRoom(ROOMS.find((q) => q.id === v.r) || null); return true;
   }
   const spot = (r) => { const y = r.id === 'yard' ? YARD : 0, dx = r.look[0] - r.at[0], dz = r.look[1] - r.at[1]; return { p: new THREE.Vector3(r.at[0], y + EYE, r.at[1]), yaw: Math.atan2(-dx, -dz), pitch: -0.12 }; };
   let room = null;
@@ -1112,10 +1150,17 @@ export function mount(root, api) {
     else { const s = overview(m, room); if (was === 'walk' && !first) ctl.target.set(...ahead(2).flatMap((q, i) => (i ? [0, q] : [q]))); if (first) { cam.position.copy(s.p); ctl.target.copy(s.t); ctl.update(); } else fly(s); }
     invalidate();
   }
+  function markRoom(r) { room = r; root.querySelectorAll('[data-room]').forEach((b) => b.classList.toggle('on', b.dataset.room === (room?.id || 'all'))); labels.visible = pref.mode !== 'walk' && !room; }
+  /* The room buttons (and the versions above them) follow the view: the room in the middle of the picture, or All from far away. */
+  let strayT = 0, strayed = false; // strayed: moved by hand since the last room button
+  function stray() {
+    strayT = 0; if (!ready || into || tweens.has('cam') || drag || carry) return; const walk = pref.mode === 'walk', c = cam.position; if (!walk && !strayed) return; let { x, z } = walk ? c : ctl.target; if (!walk) { const v = ctl.target.clone().sub(c); if (v.y < -0.01) { const k = -c.y / v.y; if (k < 80) { x = c.x + v.x * k; z = c.z + v.z * k; } } }
+    let r = null; if (walk || c.distanceTo(ctl.target) < home() * (room ? 0.66 : 0.6)) { const l = ROOMS.filter((q) => q.id !== 'hall').map((q) => q.r), n = nearest(l, x, z), off = Math.hypot(Math.max(n[0] - x, 0, x - n[2]), Math.max(n[1] - z, 0, z - n[3])); r = roomAt(x, z, -0.2); if (!r || r.id === 'hall') { const [p, s, q, t] = room?.r || [9, 9, 9, 9]; r = off < 2.5 ? (x > p - 0.3 && x < q + 0.3 && z > s - 0.3 && z < t + 0.3 ? room : ROOMS.find((g) => g.r === n)) : walk ? room : null; } } // a little way in before it changes, so it doesn't flicker on a doorstep
+    if (r === room) return; markRoom(r); verBar(); chip(); invalidate();
+  }
   function goRoom(id) {
     lookOut(true);
-    const r = ROOMS.find((q) => q.id === id), off = !r || (pref.mode !== 'walk' && room === r); room = off ? null : r;
-    root.querySelectorAll('[data-room]').forEach((b) => b.classList.toggle('on', b.dataset.room === (room?.id || 'all'))); labels.visible = pref.mode !== 'walk' && !room;
+    const r = ROOMS.find((q) => q.id === id), off = !r || (pref.mode !== 'walk' && room === r && !strayed); strayed = false; markRoom(off ? null : r);
     if (!r && pref.mode === 'walk') setMode('over'); if (pref.mode === 'walk') fly(spot(r), 750); else fly(overview(room ? pref.mode : 'top', room)); verBar(); chip(); invalidate(); // All: straight from above, like a floor plan
   }
   /* The little person: dragged onto the floor, Walk starts right there. The ring shows where, the arrow which way you will look. */
@@ -1235,7 +1280,7 @@ export function mount(root, api) {
     stick(p); const d = ['x', 'y', 'z'].map((k) => Math.abs(p[k] - a[k])), big = Math.max(...d); ['x', 'y', 'z'].forEach((k, i) => { if (d[i] < big * 0.1) p[k] = a[k]; });
     rule.b = p;
   }
-  const held = () => { if (ready && panel.dataset.view === 'list') queueMicrotask(picked); return root.classList.toggle('editing', !!carry || !!into || !!sel || group.size > 0 || ruler || rules.length > 0); }; // .editing tells sync.js not to reload while something is selected or measured
+  const held = () => { if (ready && panel.dataset.view === 'list') queueMicrotask(picked); return root.classList.toggle('editing', !!carry || !!into || !!sel || !!pane || group.size > 0 || ruler || rules.length > 0); }; // .editing tells sync.js not to reload while something is selected or measured
   function tools() {
     for (const [k, on] of [['select', !ruler && !pref.hand], ['hand', !ruler && pref.hand], ['ruler', ruler], ['dims', pref.dims], ['sun', pref.sun.on]]) root.querySelector(`[data-tool="${k}"]`).setAttribute('aria-pressed', !!on); lampButton();
     const c = $('.h3-clear'), on = rules.length > 0, hand = !ruler && pref.hand; c.classList.toggle('on', on); c.tabIndex = on ? 0 : -1; stage.classList.toggle('ruling', ruler); stage.classList.toggle('hand', hand); stage.classList.remove('over');
@@ -1425,7 +1470,7 @@ export function mount(root, api) {
     const now = Math.atan2(cam.position.x - ctl.target.x, cam.position.z - ctl.target.z), was = az; az = now; if (was == null || !hub) return; const a = Math.atan2(Math.sin(now - was), Math.cos(now - was)); if (Math.abs(a) < 1e-6) return;
     const c = Math.cos(a), n = Math.sin(a), u = hub[0] - ctl.target.x, v = hub[1] - ctl.target.z, dx = u - (u * c + v * n), dz = v - (v * c - u * n); for (const p of [cam.position, ctl.target]) { p.x += dx; p.z += dz; }
   }
-  ctl.addEventListener('start', () => { hub = findHub(); });
+  ctl.addEventListener('start', () => { strayed = true; hub = findHub(); });
   let doorT = 0; // clicking a selected cupboard or oven works its doors; a double-click looks inside instead
   canvas.addEventListener('dblclick', (e) => {
     if (ruler || pref.hand) return; clearTimeout(doorT); const h = hitItem(e); if (!h) return; const o = items[h.id], id = roomy(o) ? h.id : Object.keys(items).find((k) => roomy(items[k]) && shown(items[k]) && on(o, items[k])); if (id && id !== into) lookInto(id); else if (!id) zoomTo(o);
@@ -1459,7 +1504,7 @@ export function mount(root, api) {
   }, true);
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerId === dead) { e.stopImmediatePropagation(); return; }
-    if (pd.id === null && e.pointerType === 'mouse' && !ruler && !pref.hand && !e.shiftKey && !carry) stage.classList.toggle('over', !!hitItem(e) || !!hitDoor(e));
+    if (pd.id === null && e.pointerType === 'mouse' && !ruler && !pref.hand && !e.shiftKey && !carry) stage.classList.toggle('over', !!hitItem(e) || !!hitDoor(e) || (!looking() && (aim(e), !!holeAt(5, true, true))));
     if (e.pointerId !== pd.id) return;
     if (!pd.moved && Math.hypot(e.clientX - pd.x, e.clientY - pd.y) < (e.pointerType === 'mouse' ? 4 : 9)) return;
     const first = !pd.moved; pd.moved = true; if (first && drag && !drag.all && !drag.alt && !e.altKey && linkedTo(drag.id).length) { const id = drag.id; selectMany([id, ...linkedTo(id)], true); drag.all = new Map([...group, ...goWith([...group]).keys()].map((k) => [k, { x: items[k].x, z: items[k].z }])); drag.load = new Map(); drag.drops = false; }
@@ -1471,7 +1516,7 @@ export function mount(root, api) {
       showAll(); const now = new Map([...(drag.all?.keys() || [drag.id])].map((id) => [id, { ...items[id] }])), twin = (id) => { const n = newId(); const q = now.get(id); items[n] = { ...q, ...asNew(q), ft: '', b: 0, k: 0 }; return n; }; back(); drag.twin = true;
       if (drag.all) { const to = new Map([...drag.all].map(([id, at]) => [id, [twin(id), at]])); for (const [n] of to.values()) if (items[n].di) { const h = to.get(items[n].di); if (h) items[n].di = h[0]; else leaveDrawer(items[n]); } relink([...to.values()].map(([n]) => n)); drag.id = to.get(drag.id)[0]; drag.all = new Map(to.values()); sync(); selectMany(drag.all.keys()); } else { drag.id = twin(drag.id); items[drag.id].ln = ''; leaveDrawer(items[drag.id]); drag.load = new Map(); drag.mates = null; sync(); } drag.alt = false;
     }
-    if (drag) { if (!drag.all && drag.id !== sel) select(drag.id, true); drag.in = !drag.twin && drag.id !== 'try' && !items[drag.id]?.b && !LOCKED.has(drag.id) && (inBox(panel, e) || (small.matches && inBox(dock, e))); taking(drag.in); if (drag.in) return; aim(e); const o = items[drag.id], p = onPlane(drag.y) || ((into || drag.drops) && o ? new THREE.Vector3(o.x, 0, o.z) : null); if (!p || !o || (!drag.drops && p.distanceTo(cam.position) > 45)) return; if (drag.drops) { if (!land(o, baseOf(o), drag.grab, drag.dx, drag.dz)) return; } else { Object.assign(o, onSite(p.x + drag.dx, p.z + drag.dz)); } if (shapeKey(o) !== things.get(drag.id)?.key) sync(); if (!drag.all && !o.dr && !o.di && !(PERSON(o) && o.f)) { if (!freed(o)) { settle(drag.id, drag); if (holders(o).some((p) => on(o, p))) lineUp(o, null); else if (HANGS.has(o.s) && o.y > 0.4) lineUp(o, null, o.r % 180 !== 0, o.r % 180 === 0); else snap(o, drag); } keepIn(o); fitWindow(o); lastFit(o, drag); if (!tweens.has('face' + drag.id)) things.get(drag.id).obj.rotation.y = (o.r * Math.PI) / 180; } place(drag.id); if (drag.mates) mirror(drag.id, drag.mates); if (drag.load.size) follow(drag.from, o, drag.load); if (drag.all) { const at = drag.all.get(drag.id), dx = o.x - at.x, dz = o.z - at.z; for (const [id, a] of drag.all) Object.assign(items[id], { x: a.x + dx, z: a.z + dz }); const ids = [...drag.all.keys()]; drag.bad ??= ids.filter((id) => !fits({ ...items[id], ...drag.all.get(id) })).length; if (stayAll(ids) > drag.bad) for (const id of ids) Object.assign(items[id], drag.good?.get(id) || drag.all.get(id)); else drag.good = new Map(ids.map((id) => [id, { x: items[id].x, z: items[id].z }])); ids.forEach((id) => place(id)); } if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); }
+    if (drag) { if (!drag.all && drag.id !== sel) select(drag.id, true); drag.in = !drag.twin && drag.id !== 'try' && !items[drag.id]?.b && !LOCKED.has(drag.id) && (inBox(panel, e) || (small.matches && inBox(dock, e))); taking(drag.in); if (drag.in) return; aim(e); const o = items[drag.id], p = onPlane(drag.y) || ((into || drag.drops) && o ? new THREE.Vector3(o.x, 0, o.z) : null); if (!p || !o || (!drag.drops && p.distanceTo(cam.position) > 45)) return; if (drag.drops) { if (!land(o, baseOf(o), drag.grab, drag.dx, drag.dz)) return; } else { Object.assign(o, onSite(p.x + drag.dx, p.z + drag.dz)); } if (shapeKey(o) !== things.get(drag.id)?.key) sync(); if (!drag.all && o.s === 'tarp' && !o.m) stayIn(o, true); else if (!drag.all && !o.dr && !o.di && !(PERSON(o) && o.f)) { if (!freed(o)) { settle(drag.id, drag); if (holders(o).some((p) => on(o, p))) lineUp(o, null); else if (HANGS.has(o.s) && o.y > 0.4) lineUp(o, null, o.r % 180 !== 0, o.r % 180 === 0); else snap(o, drag); } keepIn(o); fitWindow(o); lastFit(o, drag); if (!tweens.has('face' + drag.id)) things.get(drag.id).obj.rotation.y = (o.r * Math.PI) / 180; } place(drag.id); if (drag.mates) mirror(drag.id, drag.mates); if (drag.load.size) follow(drag.from, o, drag.load); if (drag.all) { const at = drag.all.get(drag.id), dx = o.x - at.x, dz = o.z - at.z; for (const [id, a] of drag.all) Object.assign(items[id], { x: a.x + dx, z: a.z + dz }); const ids = [...drag.all.keys()]; drag.bad ??= ids.filter((id) => !fits({ ...items[id], ...drag.all.get(id) })).length; if (stayAll(ids) > drag.bad) for (const id of ids) Object.assign(items[id], drag.good?.get(id) || drag.all.get(id)); else drag.good = new Map(ids.map((id) => [id, { x: items[id].x, z: items[id].z }])); ids.forEach((id) => place(id)); } if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); }
     else if (two) look.vy = look.vp = 0;
     else if (pref.mode === 'walk') { const k = 0.0042 * (cam.fov / 68); look.vy = (e.clientX - pd.lx) * k; look.vp = (e.clientY - pd.ly) * k; look.yaw += look.vy; look.pitch = clamp(look.pitch + look.vp, -1.3, 1.3); invalidate(); }
     pd.lx = e.clientX; pd.ly = e.clientY; pd.t = performance.now();
@@ -1495,6 +1540,7 @@ export function mount(root, api) {
     if (pd.moved || e.type === 'pointercancel' || ruler) { invalidate(); return; }
     if (e.shiftKey && !pref.hand) { more(e); return; }
     const h = pd.look ? null : hitItem(e); if (pull(h)) return; if (h) { select(h.id); return; }
+    const wp = !pd.look && !looking() && (aim(e), holeAt(e.pointerType === 'touch' ? 14 : 5, true, true)); if (wp) { showPane(wp); invalidate(); return; }
     const dr = !pd.look && hitDoor(e); if (dr) { clickDoor(dr); invalidate(); return; }
     if (pref.mode === 'walk') { const p = onPlane(baseY(cam.position.z)); if (p && ray.ray.direction.y < -0.05) goal = { x: p.x, z: p.z }; }
     select(null); invalidate();
@@ -1543,7 +1589,7 @@ export function mount(root, api) {
       let mx = 0, mz = 0; for (const k of keys) { const m = MOVE[k]; if (m) { mx += m[0]; mz += m[1]; } }
       if (mx || mz) { const l = (2.1 * dt) / Math.hypot(mx, mz), s = Math.sin(look.yaw), c = Math.cos(look.yaw); step((mx * c - mz * s) * l, (-mx * s - mz * c) * l); busy = true; }
       else if (goal) { const dx = goal.x - p.x, dz = goal.z - p.z, d = Math.hypot(dx, dz), l = Math.min(d, Math.min(3, 0.6 + d * 2.2) * dt); if (d < 0.06 || !step((dx / d) * l, (dz / d) * l)) goal = null; else busy = true; }
-      doorsNear(p);
+      doorsNear(p); strayT ||= setTimeout(stray, 200);
       if (!tweens.has('cam')) { const y = baseY(p.z) + EYE; if (Math.abs(y - p.y) > 0.002) { p.y += (y - p.y) * Math.min(1, dt * 12); busy = true; } cam.rotation.set(look.pitch, look.yaw, 0); }
     } else if (tweens.has('cam')) az = null; else { if (ctl.update()) busy = true; swivel(); backedOff(); }
     if (drag || pd.id !== null) busy = true;
@@ -1551,7 +1597,7 @@ export function mount(root, api) {
     if (Q.run) { const ms = now - Q.now; if (ms < 200) { Q.slow += ms; Q.n++; } if (Q.n >= 18) { const avg = Q.slow / Q.n; if (avg > 24 && maxDpr * Q.level > Q.floor) Q.level = Math.max(Q.floor / maxDpr, Q.level * 0.8); else if (avg < 18.5 && Q.level < 1 && Q.tries < 4) { Q.level = Math.min(1, Q.level * 1.25); Q.tries++; } Q.slow = Q.n = 0; } }
     Q.now = now; Q.run = busy; if (!busy) Q.slow = Q.n = 0;
     clearTimeout(sharpT); setRes(busy ? maxDpr * Q.level : liveT ? maxDpr : renderer.getPixelRatio()); clearTimeout(liveT); liveT = 0;
-    if (lampStep(dt)) busy = true; if (aroundStep(dt)) busy = true; if (showStep(dt)) busy = true; seeThrough(); fadeNames(); cam.updateMatrixWorld(); const burning = ready && fireStep(dt), live = (ready && smokeStep(dt)) || burning; if (live && !busy && ++liveN % (phone ? 10 : 4) === 0) changes++; /* mirrors keep up at an easier pace */ const wait = reflect(); if (pref.tarp) tarps?.step(); draw(); drawGrips(); drawMarks(); stats.frames++;
+    if (lampStep(dt)) busy = true; if (aroundStep(dt)) busy = true; if (showStep(dt)) busy = true; seeThrough(); fadeNames(); cam.updateMatrixWorld(); const burning = ready && fireStep(dt), live = (ready && smokeStep(dt)) || burning; if (live && !busy && ++liveN % (phone ? 10 : 4) === 0) changes++; /* mirrors keep up at an easier pace */ const wait = reflect(); if (pref.tarp && tarps?.step(now)) invalidate(); draw(); drawGrips(); drawMarks(); stats.frames++;
     if (!busy && !viewT) viewT = setTimeout(keepView, 300);
     if (busy) invalidate(); else if (live) liveT = setTimeout(() => { if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); }, phone ? 26 : 22); // about 30 pictures a second, never more than it needs
     else if (wait) { if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); } else if (renderer.getPixelRatio() < maxDpr) sharpT = setTimeout(() => { if (!raf && active) { setRes(maxDpr); draw(); } }, 160);
@@ -1689,6 +1735,9 @@ export function mount(root, api) {
   function goVersion(d, { items: want, on }, part) { // puts a version's objects here, and saves all of it as one step to undo
     const all = { ...kept, ...items }; want = Object.fromEntries(Object.entries(want).filter(([k]) => !all[k] || !stays(all[k]))); const there = new Set(Object.entries(all).filter(([k, o]) => !LOCKED.has(k) && !stays(o) && partOf(part, o)).map(([k]) => k)), patch = Object.fromEntries([...there].map((k) => [k, START[k] ? 'x' : null])), as = Object.fromEntries(Object.keys(want).map((k) => [k, all[k] && !there.has(k) ? newId() : k])); // it lives in another room now: this one gets a copy
     for (const [k, v] of Object.entries(want)) { const o = !LOCKED.has(k) && linked(v, as); if (o) patch[as[k]] = o; } if (Object.keys(items).filter((k) => !there.has(k)).length + Object.values(patch).filter((v) => v !== 'x' && isPlaced(v)).length > 250) { api.toast('That would be more than 250 objects'); return false; }
+    if (pref.tarp && (!part || part === 'yard')) { // each version has its own tarps: one that never had any gets a guess that fits its furniture
+      const l = [...Object.entries(items).filter(([k]) => !there.has(k)).map(([, o]) => o), ...Object.values(patch).filter((v) => v && v !== 'x' && isPlaced(v)).map(unpack)].filter(Boolean); if (!l.some((o) => o.s === 'tarp' && o.z < BACK)) for (const o of tarpsFor(l.filter((o) => !o.di), l.length)) patch[newId()] = pack(unpack(JSON.stringify(o)));
+    }
     d.all[USE] = JSON.stringify({ on }); if (Object.values(d.all).reduce((n, v) => n + (typeof v === 'string' ? v.length : 0), 0) > 300000) { api.toast('Versions are full. Delete one first'); return false; }
     for (const k of Object.keys(patch)) if (patch[k] && patch[k] !== 'x' && all[k] && pack(all[k]) === patch[k]) delete patch[k]; const was = api.plans(), from = poses(); if (sel || group.size) select(null);
     for (const [k, v] of Object.entries(d.all)) if (was[k] !== v) api.savePlan(k, v); if (Object.keys(patch).length) api.save(patch); items = readItems(); if (!pref.full) setFull(true); sync(); glide(from, 420); outline(); redrawShadow(); if (part && verRoom() !== part && pref.mode !== 'walk') goRoom(part); results(false); verBar(); return true; // no message: it would sit on the versions while you flip between them
@@ -1697,7 +1746,7 @@ export function mount(root, api) {
     const p = readPlan(api.plans()[id]); if (!p || VIEW) return; flush(); lookOut(true); const d = { all: { ...api.plans() } }; d.on = inUse(d.all); if (d.on[p.room] === id) return; bank(d, p.room); goVersion(d, whatIn(d, id), p.room);
   }
   function startWith(part, bare) { // a new version: what is here now, or only what is built in, with everything else waiting in the holding zone
-    const l = inPlan(part); if (!bare) return l; const mine = Object.keys(l).filter((k) => items[k] && !items[k].b), wait = awayOf(mine); for (const k of Object.keys(l)) if (!items[k]?.b) { if (wait.has(k)) l[k] = pack(wait.get(k)); else if (items[k]) delete l[k]; } return l;
+    const l = inPlan(part); if (!bare) return l; const mine = Object.keys(l).filter((k) => items[k] && !items[k].b && items[k].s !== 'tarp') /* nothing left to cover */, wait = awayOf(mine); for (const k of Object.keys(l)) if (!items[k]?.b) { if (wait.has(k)) l[k] = pack(wait.get(k)); else if (items[k]) delete l[k]; } return l;
   }
   function newPlan(n, part, bare) {
     flush(); lookOut(true); const d = { all: { ...api.plans() } }, id = 'p' + newId().slice(1), l = startWith(part, bare); d.on = inUse(d.all); bank(d, part); d.all[id] = JSON.stringify({ n, room: part, at: Date.now(), items: l, ...(part ? {} : { on: {} }) }); return goVersion(d, { items: l, on: part ? { ...d.on, [part]: id } : { '': id } }, part);
@@ -1870,6 +1919,7 @@ export function mount(root, api) {
     body.querySelector('[data-act="lamp"]')?.setAttribute('aria-checked', !o.lo); for (const k of ['fc', 'sc']) body.querySelector(`[data-act="${k}"]`)?.setAttribute('aria-checked', !!o[k]); body.querySelector('[data-act="un"]')?.setAttribute('aria-checked', !!items[seatOf(sel)]?.un); if (holds(o)) { body.querySelectorAll('[data-hold]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.hold === +(o.jo || 0))); const f = body.querySelector('.h3-paint'); if (f) { if (o.jo && f.dataset.kind !== String(o.jo)) { f.firstElementChild.innerHTML = holdColors(o); f.dataset.kind = o.jo; } f.classList.toggle('on', !!o.jo); f.inert = !o.jo; } const i = body.querySelector('.h3-any [data-key="jc"]'); if (i && o.jo && i !== document.activeElement) i.value = o.jc || OWN[o.jo].c; } if (o.s === 'hoop') { const i = body.querySelector('.h3-any [data-key="jc"]'); if (i && i !== document.activeElement) i.value = o.jc || LED; } if (PERSON(o)) body.querySelectorAll('[data-pose]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.pose === poseOf(o))); if (o.s === 'freddy') { const now = wearing(o); for (const [k, v] of [['fit', now.fit], ['top', now.top], ['bottom', now.bottom], ['hat', o.ha || 0]]) body.querySelectorAll(`[data-${k}]`).forEach((b) => b.setAttribute('aria-pressed', +b.dataset[k] === v)); body.querySelector('[data-act="vest"]')?.setAttribute('aria-checked', !!o.ve); for (const [k, v] of [['c', o.c], ['bc', now.pants], ['hc', o.hc || HAIR]]) { const i = body.querySelector(`.h3-any [data-key="${k}"]`); if (i && i !== document.activeElement) i.value = v; } } for (const [k, v] of [['sold', inch(soldAs(o))], ['w', inch(o.w)], ['d', inch(o.d)], ['h', inch(tallOf(o))], ['x', posX(o)], ['y', inch(o.y)], ['z', posZ(o)], ['r', Math.round(o.r) % 360 + '°']]) { const i = body.querySelector(`[data-f="${k}"]`); if (i && k === 'r') i.disabled = !!o.dr; if (i && i !== document.activeElement) i.value = v; } }
   function select(id, quiet) { // quiet: placed or dragged, so it is selected without opening its panel
     { const o = id && items[id]; if (o?.di && shutIn(o) && !looking()) slide(o.di, (items[o.di].dw || 0) | (1 << o.dn)); }
+    if (pane) { pane = null; held(); if (id === null && !sel && !group.size) { showList(); if (small.matches) sheet(false); outline(); return; } }
     const view = panel.dataset.view; if (!group.size && id === sel && (quiet || (id === null) === (view !== 'edit'))) return; const was = sel || group.size; group.clear(); sel = id; held();
     if (id && quiet && view !== 'edit') { if (view !== 'list') showList(); if (small.matches) sheet(false); } else if (id) { showEdit(); if (small.matches) { sheet(true); reveal(items[id]); } } else if (was && ['edit', 'many'].includes(panel.dataset.view)) { showList(); if (small.matches) sheet(false); } outline(); }
   function selectMany(ids, quiet) {
@@ -2040,7 +2090,7 @@ export function mount(root, api) {
     else if (d.m) setMode(d.m); else if (d.room) goRoom(d.room);
     else if (b.classList.contains('h3-around')) { pref.around = !pref.around; b.setAttribute('aria-checked', pref.around); savePref(); surround(); }
     else if (b.classList.contains('h3-tall')) { pref.tall = !pref.tall; b.setAttribute('aria-checked', pref.tall); savePref(); walls(); }
-    else if (b.classList.contains('h3-tarp')) { flush(); setTarp(!pref.tarp); if (pref.tarp) { guess(); if (room !== 'yard' && pref.mode !== 'walk') goRoom('yard'); } }
+    else if (b.classList.contains('h3-tarp')) { flush(); setTarp(!pref.tarp); if (pref.tarp) { guess(); if (room?.id !== 'yard' && pref.mode !== 'walk') goRoom('yard'); } }
     else if (b.classList.contains('h3-full')) { flush(); setFull(!pref.full); }
     else if (d.unpic) { change(sel, { pic: picsOf(items[sel]).filter((_, i) => i !== +d.unpic).join(' ') }, true); showEdit(0); }
     else if (d.unphoto) { const n = +d.unphoto; if (panel.dataset.view === 'own') { got = got.filter((_, i) => i !== n); showGot(); } else { change(sel, { i: photosOf(items[sel].i).filter((_, i) => i !== n).join(' ') }, true); showEdit(0); } }
@@ -2056,6 +2106,7 @@ export function mount(root, api) {
     else if (d.planmenu) planMenu(e, d.planmenu);
     else if (d.ver) { if (d.ver === '+') showPlan('', verRoom()); else usePlan(d.ver); }
     else if (d.bare != null) { saving.bare = d.bare; body.querySelectorAll('[data-bare]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); counted(); }
+    else if (d.cover != null) setCover(d.cover);
     else if (d.part != null) { saving.room = d.part; body.querySelectorAll('[data-part]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); counted(); }
     else if (d.all) turnMany(+d.all);
     else if (d.pose) setPose(d.pose);
@@ -2199,7 +2250,7 @@ export function mount(root, api) {
     tryOn, show() { active = true; show?.awake(true); resize(); invalidate(); },
     hide() { show?.awake(false); flush(); keepView(); active = false; keys.clear(); cancelAnimationFrame(raf); raf = 0; },
     flush,
-    refresh() { endSpin(); if (drag || carry || grip || scrub) return; const from = poses(); items = readItems(); if (sel && !items[sel]) { sel = null; held(); showList(); } sync(); glide(from); verBar(); if (group.size) outline(); if (panel.dataset.view === 'edit') { fields(); const n = body.querySelector('.h3-name'); if (n && n !== document.activeElement) n.value = items[sel].n; } else if (panel.dataset.view === 'list') results(false); }, // undo, redo
-    debug: { outlets: () => bolts.children.filter((s) => s.isSprite).map((s) => ({ ...s.userData.o, on: s.visible, plate: s.userData.plate.visible })), kept: () => kept, px: (p) => { cam.updateMatrixWorld(); const r = canvas.getBoundingClientRect(), q = new THREE.Vector3(...p).project(cam); return [r.left + ((q.x + 1) / 2) * r.width, r.top + ((1 - q.y) / 2) * r.height]; }, seen: (id) => !!things.get(id)?.on, trial: () => trial && { ...trial, n: trial.list.length }, burns: () => burns?.now() ?? [], eye: (p, t) => { tweens.delete('cam'); cam.position.set(...p); ctl.target.set(...t); ctl.update(); invalidate(); }, smokers: () => smokers?.now() ?? [], show: () => show?.now() ?? [], arcade: () => arcade?.now() ?? [], doers: () => doers?.now() ?? [], shift: (id) => doers?.shift(id), stages: () => doers?.stages() ?? [], frames: () => stats.frames, hostOf: (id) => hostOf(items[id])?.n, sun: () => light, shine: (day, min) => { pref.sun.day = day; pref.sun.min = min; shine(); sunHours(); }, lookInto, fits: (id) => fits(items[id]), into: () => into, sides, ridersOf: (id) => [...ridersOf([id]).keys()], tight: () => tight.map((t) => [t.s.n, items[t.id]?.n, t.deg].join(' | ')), facing: (id) => facing(items[id]), groups, swing, rules: () => rules.map((m) => [m.a.toArray(), m.b.toArray(), ftHalf(m.a.distanceTo(m.b))]), project(x, y, z) { const p = V(x, y, z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; }, clash, select, stats, Q, cam, renderer, items: () => items, pose(x, y, z, yaw, pitch, fov) { tweens.delete('cam'); goal = null; cam.position.set(x, y, z); look.yaw = yaw; look.pitch = pitch; cam.fov = fov; cam.updateProjectionMatrix(); cam.rotation.set(pitch, yaw, 0); invalidate(); }, screen(id) { const o = items[id], p = new THREE.Vector3(o.x, baseOf(o) + (o.y + o.h * 0.6) * INCH, o.z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; } },
+    refresh() { endSpin(); if (drag || carry || grip || scrub) return; const from = poses(); items = readItems(); if (sel && !items[sel]) { sel = null; held(); showList(); } sync(); glide(from); verBar(); if (group.size || pane) outline(); if (pane) paneMarks(); if (panel.dataset.view === 'edit') { fields(); const n = body.querySelector('.h3-name'); if (n && n !== document.activeElement) n.value = items[sel].n; } else if (panel.dataset.view === 'list') results(false); }, // undo, redo
+    debug: { view: () => ({ home: home(), d: cam.position.distanceTo(ctl.target), t: ctl.target.toArray(), room: room?.id, strayed, strayT }), at: ([x, y]) => hitItem({ clientX: x, clientY: y, pointerType: 'mouse' })?.id, outlets: () => bolts.children.filter((s) => s.isSprite).map((s) => ({ ...s.userData.o, on: s.visible, plate: s.userData.plate.visible })), kept: () => kept, px: (p) => { cam.updateMatrixWorld(); const r = canvas.getBoundingClientRect(), q = new THREE.Vector3(...p).project(cam); return [r.left + ((q.x + 1) / 2) * r.width, r.top + ((1 - q.y) / 2) * r.height]; }, seen: (id) => !!things.get(id)?.on, trial: () => trial && { ...trial, n: trial.list.length }, burns: () => burns?.now() ?? [], eye: (p, t) => { tweens.delete('cam'); cam.position.set(...p); ctl.target.set(...t); ctl.update(); invalidate(); }, smokers: () => smokers?.now() ?? [], show: () => show?.now() ?? [], arcade: () => arcade?.now() ?? [], doers: () => doers?.now() ?? [], shift: (id) => doers?.shift(id), stages: () => doers?.stages() ?? [], frames: () => stats.frames, hostOf: (id) => hostOf(items[id])?.n, sun: () => light, shine: (day, min) => { pref.sun.day = day; pref.sun.min = min; shine(); sunHours(); }, lookInto, fits: (id) => fits(items[id]), into: () => into, sides, ridersOf: (id) => [...ridersOf([id]).keys()], tight: () => tight.map((t) => [t.s.n, items[t.id]?.n, t.deg].join(' | ')), facing: (id) => facing(items[id]), groups, swing, rules: () => rules.map((m) => [m.a.toArray(), m.b.toArray(), ftHalf(m.a.distanceTo(m.b))]), project(x, y, z) { const p = V(x, y, z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; }, clash, select, stats, Q, cam, renderer, items: () => items, pose(x, y, z, yaw, pitch, fov) { tweens.delete('cam'); goal = null; cam.position.set(x, y, z); look.yaw = yaw; look.pitch = pitch; cam.fov = fov; cam.updateProjectionMatrix(); cam.rotation.set(pitch, yaw, 0); invalidate(); }, screen(id) { const o = items[id], p = new THREE.Vector3(o.x, baseOf(o) + (o.y + o.h * 0.6) * INCH, o.z).project(cam), b = canvas.getBoundingClientRect(); return [b.left + ((p.x + 1) / 2) * b.width, b.top + ((1 - p.y) / 2) * b.height]; } },
   };
 }
