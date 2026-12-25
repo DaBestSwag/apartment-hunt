@@ -684,11 +684,11 @@ export function mount(root, api) {
     return best;
   }
   /* Chairs at one table copy each other: push one in and they all go in, slide or turn one and the others mirror it. A chair taken away from the table goes alone. */
-  function seatAt(o, only) { // the table it sits at, on which side, how far out and how far along
-    let best = null; for (const [k, p] of Object.entries(items)) {
+  function seatAt(o, only) { // the table it sits at, on which side, how far out and how far along. Between two tables: the one that added it while it still looks at it, and never the one it is stuck under
+    let best = null, bar = 0; for (const [k, p] of Object.entries(items)) {
       if (p === o || (only && k !== only) || p.m || !shown(p) || !TBL.has(p.s) || baseOf(p) !== baseOf(o)) continue;
-      const a = (p.r * Math.PI) / 180, c = Math.cos(a), n = Math.sin(a), dx = o.x - p.x, dz = o.z - p.z, u = dx * c - dz * n, v = dx * n + dz * c, gu = Math.abs(u) - (p.w * INCH) / 2, gv = Math.abs(v) - (p.d * INCH) / 2, out = Math.max(gu, gv); if (out > 0.6 || (best && out >= best.out)) continue;
-      const end = gu > gv, g = end ? Math.sign(u) || 1 : Math.sign(v) || 1; best = { t: k, end, g, out, e: end ? v : u, r: o.r - p.r - (end ? (g > 0 ? 270 : 90) : g > 0 ? 180 : 0) };
+      const a = (p.r * Math.PI) / 180, c = Math.cos(a), n = Math.sin(a), dx = o.x - p.x, dz = o.z - p.z, u = dx * c - dz * n, v = dx * n + dz * c, gu = Math.abs(u) - (p.w * INCH) / 2, gv = Math.abs(v) - (p.d * INCH) / 2, out = Math.max(gu, gv); if (out > 0.6) continue;
+      const end = gu > gv, g = end ? Math.sign(u) || 1 : Math.sign(v) || 1, r = o.r - p.r - (end ? (g > 0 ? 270 : 90) : g > 0 ? 180 : 0), rank = out + (out < -0.05 ? 10 : 0) - (o.ft === k && Math.cos((r * Math.PI) / 180) > 0.7 ? 20 : 0); if (best && rank >= bar) continue; bar = rank; best = { t: k, end, g, out, e: end ? v : u, r };
     } return best;
   }
   const chairsAt = (t) => Object.entries(items).filter(([, q]) => (TUCK.has(q.s) || q.s === 'office') && !q.m && !q.b && shown(q)).map(([k, q]) => ({ k, q, was: { ...q }, half: (q.d * INCH) / 2, at: seatAt(q) })).filter((c) => c.at?.t === t);
