@@ -6,7 +6,7 @@ import { bend } from './h3d-smoke.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), PI = Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (u) => { const k = clamp(u, 0, 1); return k * k * (3 - 2 * k); }, turnTo = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const NEAR_FIRE = 15 * 12 * INCH; // fifteen feet
-const CELL = 0.2, FLAT = new Set(['lights', 'rug', 'roundrug', 'hammock', 'hoop', 'umbrella', 'curtains', 'blinds', 'sconce', 'globe', 'ceillight', 'pendant', 'string']);
+const CELL = 0.2, FLAT = new Set(['lights', 'tarp', 'rug', 'roundrug', 'hammock', 'hoop', 'umbrella', 'curtains', 'blinds', 'sconce', 'globe', 'ceillight', 'pendant', 'string']);
 
 export function makeBurns({ items, things, seen, walled, solid, floor, lit, busy, puff, torch, mat }) {
   const all = new Map(), calm = matchMedia('(prefers-reduced-motion: reduce)'), at = (id) => things.get(id).obj.position, facing = (id) => things.get(id).obj.rotation.y, flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);

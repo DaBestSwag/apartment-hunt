@@ -27,3 +27,4 @@ Full version (spec: `~/.claude/rules/feedback.md`). The site's feedback button i
 - `public/harrison3d.js` (scene, editing), `h3d-furniture.js` (templates), `h3d-size.js` (reads sizes, shared with the Worker). three.js loads from jsDelivr when the tab first opens.
 - Room shapes come from the Polycam scan corrected against the walkthrough video. The listing photos are AI: never use them as truth.
 - Objects are saved in the shared state as `edits.h3d` (object id -> JSON text, `"x"` = deleted). Uploaded models: KV `model:<id>`; daily limits: `model-rate:<date>`, `product-rate:<date>`.
+- `scripts/checkFlicker.mjs` runs before every `wrangler deploy`/`dev` (wrangler.jsonc `build`): it builds every catalog object, open and closed, and stops if two faces of different colors lie in the same place (they flicker). Fix the shape, don't skip the check. New shapes that open need their open state in the catalog or as `f: 1`.

@@ -2,6 +2,7 @@
   "name": "apartment-hunt",
   "compatibility_date": "2026-12-07",
   "main": "src/worker.js",
+  "build": { "command": "node scripts/checkFlicker.mjs" }, // runs before every deploy: a 3D object with a flickering surface stops it
   "vars": {
     "HELPER_HASHES": "f134a87560905c6f82e8a831fb5e2379b5b4701e589466780e0cad2051581171"
   },

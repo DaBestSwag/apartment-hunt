@@ -15,6 +15,7 @@ import { makeArcade } from './h3d-arcade.js';
 import { DANCES } from './h3d-dance.js';
 import { makeSmokers, OWN, holds } from './h3d-smoke.js';
 import { makeDoers } from './h3d-doing.js';
+import { makeTarps, guessTarps } from './h3d-tarp.js';
 import { makeBurns } from './h3d-burn.js';
 import { makeShow, videoId, plays } from './h3d-show.js';
 import { makeSun, moment, now as clock, dayEnds, plain } from './h3d-sun.js';
@@ -78,7 +79,7 @@ export function mount(root, api) {
       <div class="h3-grips">${[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => `<i class="h3-grip" data-x="${x}" data-z="${z}" title="Drag to resize · Shift keeps the proportions"></i>`).join('')}<i class="h3-grip h3-tallgrip" title="Drag to make it taller or shorter"></i><i class="h3-grip h3-lift" title="Drag up or down to raise or lower it · Shift stops it catching on what is under it"><b></b>${I('<path d="M12 4v16"/><path d="m7 9 5-5 5 5"/><path d="m7 15 5 5 5-5"/>', 15)}</i><i class="h3-grip h3-spin" title="Drag to turn · Shift for any angle"><b></b>${I('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>', 15)}</i>${[[-1, 0], [1, 0], [0, -1], [0, 1]].map(([x, z]) => `<i class="h3-grip h3-side" data-x="${x}" data-z="${z}" title="Drag to change only the ${x ? 'width' : 'depth'}"></i>`).join('')}</div>
       <div class="h3-top">
         <nav class="seg h3-modes" role="tablist" aria-label="3D view" style="--n:3"><span class="ind"></span><button type="button" role="tab" data-m="over">Overview</button><button type="button" role="tab" data-m="top">Top</button><button type="button" role="tab" data-m="walk">Walk</button></nav>
-        <div class="h3-sws"><button type="button" class="h3-sw h3-tall" role="switch" aria-checked="${!!pref.tall}" aria-label="Full walls" title="Show the walls at their real height">${I('<path d="M4 21V3h16v18"/><path d="M4 21h16"/><path d="M12 17V7"/><path d="m9 10 3-3 3 3"/><path d="m9 14 3 3 3-3"/>')}<span>Full walls</span><i></i></button><button type="button" class="h3-sw h3-tall h3-around" role="switch" aria-checked="${!!pref.around}" aria-label="Surround" title="Show the street, the parking lot, the empty lot and the buildings around">${I('<path d="M3 21h18"/><path d="M5 21V8l5-3v16"/><path d="M10 21V11h5v10"/><path d="M15 21V4h4v17"/>')}<span>Surround</span><i></i></button><button type="button" class="h3-sw h3-full" role="switch" aria-checked="false" aria-label="Furnished" title="Show or hide all the furniture">${I('<path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3"/><path d="M3 11.5a2 2 0 0 1 4 0V14h10v-2.5a2 2 0 0 1 4 0V18H3z"/><path d="M6 18v2"/><path d="M18 18v2"/>')}<span>Furnished</span><i></i></button></div>
+        <div class="h3-sws"><button type="button" class="h3-sw h3-tarp" role="switch" aria-checked="${!!pref.tarp}" aria-label="Tarp backyard" title="Cover the backyard furniture with clear tarps and take the people away">${I('<path d="M12 4 3 10v9"/><path d="m12 4 9 6v9"/><path d="M3 10c3 2 6 2 9 0 3 2 6 2 9 0"/><path d="M1.5 19h3M19.5 19h3"/>')}<span>Tarp backyard</span><i></i></button><button type="button" class="h3-sw h3-tall" role="switch" aria-checked="${!!pref.tall}" aria-label="Full walls" title="Show the walls at their real height">${I('<path d="M4 21V3h16v18"/><path d="M4 21h16"/><path d="M12 17V7"/><path d="m9 10 3-3 3 3"/><path d="m9 14 3 3 3-3"/>')}<span>Full walls</span><i></i></button><button type="button" class="h3-sw h3-tall h3-around" role="switch" aria-checked="${!!pref.around}" aria-label="Surround" title="Show the street, the parking lot, the empty lot and the buildings around">${I('<path d="M3 21h18"/><path d="M5 21V8l5-3v16"/><path d="M10 21V11h5v10"/><path d="M15 21V4h4v17"/>')}<span>Surround</span><i></i></button><button type="button" class="h3-sw h3-full" role="switch" aria-checked="false" aria-label="Furnished" title="Show or hide all the furniture">${I('<path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3"/><path d="M3 11.5a2 2 0 0 1 4 0V14h10v-2.5a2 2 0 0 1 4 0V18H3z"/><path d="M6 18v2"/><path d="M18 18v2"/>')}<span>Furnished</span><i></i></button></div>
       </div>
       <div class="h3-tools" role="group" aria-label="Tools">${[...(VIEW ? [] : [['here', 'Objects', '<path d="M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3"/><path d="M3 11.5a2 2 0 0 1 4 0V14h10v-2.5a2 2 0 0 1 4 0V18H3z"/><path d="M6 18v2"/><path d="M18 18v2"/>'], ['add', 'Add', '<path d="M12 5v14"/><path d="M5 12h14"/>']]), ['show', 'Show', '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>']].map(([k, n, d]) => `<button type="button" class="h3-tool h3-dockb" data-dock="${k}" aria-pressed="false">${I(d)}<span>${n}</span></button>`).join('')}${[['select', 'Select', 'V', 'Click an object to edit it, drag it to move it', '<path d="m5 3 14 8-6.5 1.5L9 19z"/>'], ['hand', 'Hand', 'H', 'Drag to slide the view (or hold Shift)', '<path d="M12 3v18"/><path d="M3 12h18"/><path d="m9 6 3-3 3 3"/><path d="m9 18 3 3 3-3"/><path d="m6 9-3 3 3 3"/><path d="m18 9 3 3-3 3"/>'], ['ruler', 'Ruler', 'M', 'Drag between two points to measure', '<path d="M2.5 15.5 15.5 2.5l6 6-13 13z"/><path d="m7 11 2 2"/><path d="m10 8 3 3"/><path d="m13 5 2 2"/>'], ['dims', 'Sizes', '', 'Show room, door and object sizes', '<path d="M3 5v14"/><path d="M21 5v14"/><path d="M3 12h18"/><path d="m7 8-4 4 4 4"/><path d="m17 8 4 4-4 4"/>'], ['sun', 'Sun', '', 'See where sunlight falls through the day', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/>'], ...(VIEW ? [] : [['lamps', 'Lights', 'L', 'Turn all the lights on or off', '<path d="M9 18h6"/><path d="M10 21.5h4"/><path d="M12 2.5a6.5 6.5 0 0 0-4 11.6c.7.6 1 1.2 1 1.9h6c0-.7.3-1.3 1-1.9a6.5 6.5 0 0 0-4-11.6z"/>']]), ['clear', 'Clear', '', 'Clear the measurements', '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>']].map(([k, n, key, tip, d]) => `<button type="button" class="h3-tool h3-${k}" data-tool="${k}" aria-label="${n}: ${tip}" title="${tip}">${I(d)}<span>${n}</span>${key ? `<kbd>${key}</kbd>` : ''}</button>`).join('')}</div>
       <button type="button" class="h3-peg" aria-label="Walk: drag this person onto the floor to look around from there" title="Drag me onto the floor to look around from there"><b>${I('<circle cx="12" cy="4.6" r="2.6" fill="currentColor"/><path d="M8.4 9.2h7.2l.9 6h-2l-.7 6.3h-3.6l-.7-6.3h-2z" fill="currentColor"/>', 26)}</b></button>
@@ -288,7 +289,7 @@ export function mount(root, api) {
   scene.add(objects);
   let kept = {}; // the holding zone: things that are yours but not placed in this version. They are not in `items`, so nothing in the room sees them
   let items = {}, sel = null, drag = null, carry = null, grip = null, group = new Set(); // group: two or more selected with Ctrl
-  const baseOf = (o) => (!o.dr && o.z < BACK - 0.06 ? YARD : 0), shown = (o) => !!(o.b || o.k || pref.full) && !(o.di && shutIn(o));
+  const baseOf = (o) => (!o.dr && o.z < BACK - 0.06 ? YARD : 0), OVER = (o) => o.s === 'lights' || o.s === 'tarp', shown = (o) => !!(o.b || o.k || pref.full) && !(o.di && shutIn(o)) && (o.s === 'tarp' ? !!pref.tarp : !(pref.tarp && PERSON(o) && o.z < BACK - 0.06)); // OVER: only cloth or a cable, so nothing bumps into it. With the yard under tarps nobody is out there
   /* Things in a drawer: their place follows from the drawer, so they slide out with it, move with its furniture and are out of sight when it is shut. */
   const chestOf = (o) => { const p = o.di && items[o.di]; return p && p !== o && drawersOf(p)[o.dn] ? p : null; }, shutIn = (o) => { const p = chestOf(o); return !!p && !((p.dw >> o.dn) & 1); };
   function tuckIn(o, D) {
@@ -359,6 +360,7 @@ export function mount(root, api) {
     redrawShadow(); outline(); lampButton(); tray();
   }
   function clear(t, o) { // see-through objects draw with a material of their own
+    if (t.cloth) { tarps.tone(t.cloth, o); return; }
     const m = t.obj.children[0]; if (t.glass) t.glass.visible = !o.t; if (!m?.isMesh) return; if (!o.t) { m.material = itemMat; return; } t.mat ||= Object.assign(itemMat.clone(), { transparent: true, depthWrite: false }); t.mat.opacity = 1 - o.t / 100; m.material = t.mat;
   }
   /* Mirrors show the room. Kept light: each has a small picture of just what it can see, one mirror redraws per frame, and none while the view is still. */
@@ -402,7 +404,9 @@ export function mount(root, api) {
     const was = renderer.getRenderTarget(); renderer.setRenderTarget(g.shot); renderer.clear(); renderer.render(scene, eye2); renderer.setRenderTarget(was); for (const q of off) q.visible = true;
     g.material.uniforms.map.value = g.shot.texture; g.material.visible = true; return left > 1;
   }
+  let tarps = null;
   function dress(t, o, key) {
+    t.cloth?.free(); t.cloth = null; if (o.s === 'tarp' && !o.m) { tarps ||= makeTarps({ items: () => items, things, seen: (id) => shown(items[id]), base: baseOf, phone }); t.obj.clear(); t.obj.add((t.cloth = tarps.sheet(o))); t.hook = null; return; }
     let g = geoCache.get(key);
     if (!g || o.m) { g = buildShape(o.m ? 'box' : o.s, o.w, o.h, o.d, o.c, PERSON(o) ? [o.f, o.y, o] : howOf(o)); if ((o.lo || o.br) && isLamp(o)) { const q = o.lo ? unlit(g) : dimmed(g, o.br / 100); g.dispose(); g = q; } if (!o.m) { geoCache.set(key, g); if (geoCache.size > 300) { const k = geoCache.keys().next().value; geoCache.delete(k); } } }
     const mesh = new THREE.Mesh(g, itemMat); mesh.castShadow = o.h > 1; mesh.receiveShadow = true; t.obj.clear(); t.obj.add(mesh); t.glass?.free(); t.glass = null; if (t.art) { for (const m of t.art) { m.geometry.dispose(); m.material.dispose(); } t.art = null; } if (isArt(o) && o.pic) { t.art = hung(o); t.obj.add(...t.art); } if (!o.m && /mirror$/.test(o.s)) t.obj.add((t.glass = mirrorOf(o)));
@@ -443,11 +447,11 @@ export function mount(root, api) {
   const rolled = (o) => o.s === 'screen' && o.f && !o.m, yOf = (o) => (rolled(o) ? o.y + o.h - 4 : o.y), hOf = (o) => (rolled(o) ? 4 : o.h);
   const pairs = (a, b) => (a.s === 'umbrella' && TBL.has(b.s)) || (a.s === 'overtoilet' && b.s === 'toilet') || (a.s === 'showercurtain' && b.s === 'tub') || (a.s === 'windowac' && covers(b)); // made to go through or around each other
   function clash(id, shed) { // shed: its walls count too (only for finding a free place); being in or through the shed is never an overlap
-    const o = items[id]; if (!o || o.h <= 1 || o.s === 'lights' || o.di) return ''; // lights are only a cable: nothing bumps into them
+    const o = items[id]; if (!o || o.h <= 1 || OVER(o) || o.di) return ''; // lights are only a cable: nothing bumps into them
     const bottom = baseOf(o) + yOf(o) * INCH, y0 = bottom + 0.03, y1 = y0 + hOf(o) * INCH - 0.06, A = corners(o), L = areas(o);
     if (o.s !== 'hammock' && !o.dr) for (const s of solids) if (s.y1 > y0 && s.y0 < y1 && touch(L, [[[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]]])) return 'a wall';
     for (const [k, p] of Object.entries(items)) {
-      if (k === id || !shown(p) || p.di || p.h <= 1 || p.s === 'lights' || (o.dr === ROD.dr && p.dr === o.dr) || pairs(o, p) || pairs(p, o) || (!shed && (p.s === 'shed' || o.s === 'shed')) || (p.s === 'shed' && o.h + o.y < p.h * 0.84 && A.every(([x, z]) => over(p, x, z))) || (TUCK.has(o.s) && TBL.has(p.s)) || (TUCK.has(p.s) && TBL.has(o.s)) || (PERSON(o) && o.f && TBL.has(p.s)) || (PERSON(p) && p.f && TBL.has(o.s)) || on(o, p) || on(p, o)) continue;
+      if (k === id || !shown(p) || p.di || p.h <= 1 || OVER(p) || (o.dr === ROD.dr && p.dr === o.dr) || pairs(o, p) || pairs(p, o) || (!shed && (p.s === 'shed' || o.s === 'shed')) || (p.s === 'shed' && o.h + o.y < p.h * 0.84 && A.every(([x, z]) => over(p, x, z))) || (TUCK.has(o.s) && TBL.has(p.s)) || (TUCK.has(p.s) && TBL.has(o.s)) || (PERSON(o) && o.f && TBL.has(p.s)) || (PERSON(p) && p.f && TBL.has(o.s)) || on(o, p) || on(p, o)) continue;
       const q = baseOf(p) + yOf(p) * INCH; const flat = WALLED.has(o.s) && WALLED.has(p.s); if (q + hOf(p) * INCH > y0 && q < y1 && touch(flat ? areas(o, 0.004) : bulk(o) ? areas(o, 0.025, q + 0.03 - bottom, q + hOf(p) * INCH - 0.03 - bottom) : L, areas(p, flat ? 0.004 : 0.025, y0 - q, y1 - q))) return p.n; // flat things on one wall are only an inch deep
     }
     return '';
@@ -458,7 +462,7 @@ export function mount(root, api) {
     for (const s of swing) {
       let hit = null;
       for (const [id, o] of Object.entries(items)) {
-        const y = baseOf(o) + yOf(o) * INCH; if (o.b || o.dr || !shown(o) || o.h <= 1 || y > s.h || y + hOf(o) * INCH < 0.03 || Math.hypot(o.x - s.o.position.x, o.z - s.o.position.z) > s.w + (Math.hypot(o.w, o.d) * INCH) / 2) continue;
+        const y = baseOf(o) + yOf(o) * INCH; if (o.b || o.dr || !shown(o) || OVER(o) || o.h <= 1 || y > s.h || y + hOf(o) * INCH < 0.03 || Math.hypot(o.x - s.o.position.x, o.z - s.o.position.z) > s.w + (Math.hypot(o.w, o.d) * INCH) / 2) continue;
         const A = areas(o, 0.01, -y, s.h - y); for (let deg = 0; deg <= 85 && deg < (hit?.deg ?? 99); deg += 5) if (touch(A, [[leafAt(s, deg, 0.05, -0.02), leafAt(s, deg, s.w, -0.02), leafAt(s, deg, s.w, 0.02), leafAt(s, deg, 0.05, 0.02)]])) { hit = { s, id, deg }; break; }
       }
       if (hit) tight.push(hit);
@@ -475,7 +479,7 @@ export function mount(root, api) {
   const holders = (o) => Object.values(items).filter((p) => p !== o && shown(p) && !p.m && !riding.has(p) && (stows(o) ? HOLDS.has(p.s) : STACKS.has(o.s) && STACKS.has(p.s) && p.h > 3 && o.w * o.d <= p.w * p.d * 1.15));
   const places = (p, all) => (p.s === 'cooler' && p.f ? [] : levels(p)).filter((l) => all || !l[2] || !DOORED.has(p.s) || p.f).map(([y, gap, inside]) => ({ y: p.y + y, gap, inside })); // behind shut doors there is nowhere to put anything
   const DOORED = new Set(['cooler', 'fridge', 'minifridge', 'utensildrawer', 'wardrobe', 'counter', 'sinkcounter', 'vanity', 'upper', 'stove']);
-  const on = (o, p) => o.dr ? false : o.di ? items[o.di] === p : PERSON(o) ? !!o.f && o.y > 0.4 && hosts(p, o) : o.y > 0.4 && o !== p && !p.m && p.s !== 'rug' && baseOf(o) === baseOf(p) && over(p, o.x, o.z) && places(p, true).some((l) => Math.abs(l.y - o.y) < 0.6 && o.h <= l.gap + 0.6);
+  const on = (o, p) => o.dr ? false : o.di ? items[o.di] === p : PERSON(o) ? !!o.f && o.y > 0.4 && hosts(p, o) : o.y > 0.4 && o !== p && !p.m && p.s !== 'rug' && p.s !== 'tarp' && baseOf(o) === baseOf(p) && over(p, o.x, o.z) && places(p, true).some((l) => Math.abs(l.y - o.y) < 0.6 && o.h <= l.gap + 0.6);
   /* People sit, lie down or stand by themselves, depending on what they are put on. */
   const near = (p, x, z, g = 0) => { const a = (p.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), u = x - p.x, v = z - p.z, lx = u * c - v * s, lz = u * s + v * c; return tops(p).some(([x0, z0, x1, z1]) => lx >= x0 - g && lx <= x1 + g && lz >= z0 - g && lz <= z1 + g); };
   const hosts = (p, o) => p !== o && baseOf(p) === baseOf(o) && near(p, o.x, o.z, 0.12) && seats(p, stature(o)).some((q) => Math.abs(p.y + q.y - o.y) < 1);
@@ -852,7 +856,7 @@ export function mount(root, api) {
   /* Lines a dragged object up with its neighbours: sides click together when they nearly touch, and edges or middles line up when it stands beside, in front of or under another one. */
   const core = (p) => { const b = bulk(p)?.[0]; if (!b) return p; const [x, z] = spun(p, 0, (b[1] + b[3]) / 2); return { ...p, x, z, w: (b[2] - b[0]) / INCH, d: (b[3] - b[1]) / INCH, h: b[5] / INCH }; }; // things line up with the foot of a hoop, not with the air under its rim
   function lineUp(o, st, wx, wz) {
-    const near = Object.values(items).filter((p) => p !== o && shown(p) && !riding.has(p) && p.s !== 'lights' && baseOf(p) === baseOf(o) && Math.hypot(p.x - o.x, p.z - o.z) < ((Math.hypot(p.w, p.d) + Math.hypot(o.w, o.d)) / 2) * INCH + 0.6).map(core), up = o.y > 0.4 && holders(o).some((p) => on(o, p));
+    const near = Object.values(items).filter((p) => p !== o && shown(p) && !riding.has(p) && !OVER(p) && o.s !== 'tarp' && baseOf(p) === baseOf(o) && Math.hypot(p.x - o.x, p.z - o.z) < ((Math.hypot(p.w, p.d) + Math.hypot(o.w, o.d)) / 2) * INCH + 0.6).map(core), up = o.y > 0.4 && holders(o).some((p) => on(o, p));
     const slant = (p) => { const m = (((p.r - o.r) % 90) + 90) % 90; return m > 45 ? m - 90 : m; };
     if (st && !up && !wx && !wz) { // almost parallel to the one it touches: turn the last few degrees
       if (st.lean != null && !near.some((p) => Math.abs(slant(p)) < 0.01 && p.r % 90 && !apart(corners(o, -0.12), corners(p)))) { o.r = st.lean; st.lean = null; }
@@ -925,10 +929,18 @@ export function mount(root, api) {
   function endGlides() { for (const id of [...glides.keys()]) { const t = tweens.get('glide' + id); tweens.delete('glide' + id); t?.fn(1); t?.done(); } } // grabbed on the way: it is where it was going
   function change(id, patch, now) { if (tied(id) && ['x', 'y', 'z', 'r', 'w', 'd', 'h'].some((k) => k in patch)) return; const o = items[id], was = { ...o }, from = poses(); if (o.dr) patch = onDoor(o, patch); if (o.di) patch = inDrawer(o, patch); const l = ['x', 'y', 'z', 'r', 'h'].some((k) => k in patch) ? goWith([id, ...group]) : new Map(), own = o.ln ? ridersOf([id]) : null; const m = matesOf(id); const solid = ['x', 'y', 'z', 'r', 'w', 'd', 'h', 's'].some((k) => k in patch) || ('f' in patch && ['sectional', 'patiosectional', 'ldesk'].includes(o.s)), ok = !solid || o.m ? true : fits(o); Object.assign(o, patch); if (PERSON(o) && ('x' in patch || 'z' in patch)) { const on0 = hostOf(was); if (!on0 || !near(on0, o.x, o.z, 0.02)) { const q = (!o.f || on0) && perch(o, o.x, o.z); if (q) takeSeat(o, q); else if (on0) rise(o); } } if (solid && !stayIn(o) && ok) { Object.assign(o, was); api.toast(`No room for that: ${o.n} would go through a wall`); if (sel === id) fields(); return; } mirror(id, m); keepMates(m); follow(was, o, l); if (dragsOut(o, l)) { Object.assign(o, was); for (const [k, q] of l) { Object.assign(items[k], q); place(k); } api.toast('No room: something linked to it would go through a wall'); if (sel === id) fields(); outline(); return; } relevel(was, o, own || l); l.forEach((_, k) => later(k)); sync(); glide(from); if (now) { later(id); flush(); } else later(id); }
   const newId = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  function setTarp(v) { // the backyard under tarps. The first time a layout gets a guess at which ones it needs; after that they are yours to move, resize, copy and delete
+    if (!!pref.tarp === v) return; if (v && into) lookOut(true); pref.tarp = v; savePref(); $('.h3-tarp').setAttribute('aria-checked', v); if (v && !pref.full) setFull(true); sync(); checkDoors(); if (panel.dataset.view === 'list') results(false);
+  }
+  function guess() {
+    if (Object.values(items).some((o) => o.s === 'tarp' && o.z < BACK)) return; if (VIEW || trial) { api.toast('No tarps are saved in this layout'); return; }
+    const l = guessTarps(Object.values(items).filter((o) => o.z < BACK && shown(o)), ROOMS.find((r) => r.id === 'yard').r).slice(0, 250 - Object.keys(items).length); if (!l.length) { api.toast('Nothing in the backyard needs a tarp'); return; }
+    flush(); const made = {}; for (const o of l) { const id = newId(); items[id] = unpack(JSON.stringify(o)); made[id] = pack(items[id]); } api.save(made); sync(); if (panel.dataset.view === 'list') results(false); api.toast(`${l.length} tarp${l.length === 1 ? '' : 's'} added. Pick one to move or resize it`, api.undo);
+  }
   function setFull(v) { pref.full = v; savePref(); $('.h3-full').setAttribute('aria-checked', v); sync(); if (panel.dataset.view === 'list') marks(); }
-  const showAll = () => { if (!pref.full) setFull(true); }; // adding or dragging in something new: don't let it vanish
+  const showAll = (o) => { if (!pref.full) setFull(true); if (o?.s === 'tarp') setTarp(true); else if (o && PERSON(o)) setTarp(false); }; // adding or dragging in something new: don't let it vanish
   function add(o) {
-    showAll();
+    showAll(o);
     if (Object.keys(items).length >= 250) { api.toast('That is the most objects this can hold (250)'); return null; }
     const id = newId(), look0 = pref.mode === 'walk' ? ahead(1.8) : [ctl.target.x, ctl.target.z], t = nearest(ROOMS.map((q) => q.r), ...look0), at = [clamp(look0[0], t[0] + 0.01, t[2] - 0.01), clamp(look0[1], t[1] + 0.01, t[3] - 0.01)]; // looking past a wall: the room just inside it
     let r = ROOMS.find((q) => inRoom(q, at[0], at[1])) || ROOMS.find((q) => q.id === (at[1] < BACK ? 'yard' : 'living'));
@@ -977,7 +989,7 @@ export function mount(root, api) {
     return { ids, left: spots.length - ids.length };
   }
   function withSeats(id, n) { if (canSeat(items[id])) { items[id].fc = 1; sync(); later(id); flush(); arrange(id, 'fill'); placed(id); return; } /* its chairs come from the switch, so the switch says so and takes them away again */ const { ids, left } = seat(id, n); sync(); for (const k of [id, ...ids]) later(k); flush(); if (ids.length) selectMany([id, ...ids], true); else placed(id); if (left) api.toast(`${left} of ${ids.length + left} chairs didn’t fit there`); }
-  function remove(id) { if (id === into) lookOut(); if (LOCKED.has(id)) { api.toast(`${items[id].n} is locked in place`); return; } if (!items[id].b && !trial) { putAway([id], '', true); return; } const n = items[id].n; flush(); const l = ridersOf([id]), un = unfill([id]); nudge(id); delete items[id]; delete pend[id]; for (const k of l.keys()) sink(k); api.save({ ...un, [id]: START[id] ? 'x' : null, ...Object.fromEntries([...l.keys()].map((k) => [k, pack(items[k])])) }); sync(); if (sel === id) select(null); api.toast(`${n} deleted`, api.undo); }
+  function remove(id) { if (id === into) lookOut(); if (LOCKED.has(id)) { api.toast(`${items[id].n} is locked in place`); return; } if (!items[id].b && !trial && items[id].s !== 'tarp') { putAway([id], '', true); return; } const n = items[id].n; flush(); const l = ridersOf([id]), un = unfill([id]); nudge(id); delete items[id]; delete pend[id]; for (const k of l.keys()) sink(k); api.save({ ...un, [id]: START[id] ? 'x' : null, ...Object.fromEntries([...l.keys()].map((k) => [k, pack(items[k])])) }); sync(); if (sel === id) select(null); api.toast(`${n} deleted`, api.undo); }
 
   /* ---------- Camera ---------- */
   const pd = { id: null, x: 0, y: 0, moved: false };
@@ -1017,7 +1029,7 @@ export function mount(root, api) {
     if (!best) return null; const v = best.at.clone().sub(cam.position), l = v.length(); if (before < l - 0.05) return null; ray.set(cam.position, v.normalize()); const w = ray.intersectObjects(wallsNow(), false)[0]; return w && w.distance < l - 0.2 ? null : best;
   }
   function hitAny(e) {
-    aim(e); const all = ray.intersectObjects(objects.children.filter((o) => o.visible), true), h = all.find((q) => !q.object.material.transparent) || all[0]; { const g = strungAt(e, h ? h.distance : Infinity); if (g) return g; aim(e); } if (!h) return bodyAt(); // what you can see through an object comes first
+    aim(e); const all = ray.intersectObjects(objects.children.filter((o) => o.visible), true), h = all.find((q) => q.object.sig !== undefined || !q.object.material.transparent) || all[0]; { const g = strungAt(e, h ? h.distance : Infinity); if (g) return g; aim(e); } if (!h) return bodyAt(); // what you can see through an object comes first
     const w = ray.intersectObjects(wallsNow(), false)[0]; if (w && w.distance < h.distance - 0.03) return null;
     let o = h.object; while (o && !o.userData.id) o = o.parent; return o?.userData.id && items[o.userData.id] ? { id: o.userData.id, y: h.point.y, at: h.point.clone() } : null;
   }
@@ -1107,7 +1119,7 @@ export function mount(root, api) {
   }
   /* The little person: dragged onto the floor, Walk starts right there. The ring shows where, the arrow which way you will look. */
   const roomAt = (x, z, g = 0) => ROOMS.find(({ r }) => x > r[0] - g && x < r[2] + g && z > r[1] - g && z < r[3] + g);
-  const tallAt = (x, z) => Object.values(items).some((o) => { if (!shown(o) || ['lights', 'ceillight', 'pendant', 'umbrella'].includes(o.s) || (yOf(o) + hOf(o)) * INCH < 1.45 || yOf(o) * INCH > 1.75) return false; const a = (o.r * Math.PI) / 180, dx = x - o.x, dz = z - o.z; return Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) < (o.w * INCH) / 2 + 0.12 && Math.abs(dx * Math.sin(a) + dz * Math.cos(a)) < (o.d * INCH) / 2 + 0.12; });
+  const tallAt = (x, z) => Object.values(items).some((o) => { if (!shown(o) || ['lights', 'tarp', 'ceillight', 'pendant', 'umbrella'].includes(o.s) || (yOf(o) + hOf(o)) * INCH < 1.45 || yOf(o) * INCH > 1.75) return false; const a = (o.r * Math.PI) / 180, dx = x - o.x, dz = z - o.z; return Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) < (o.w * INCH) / 2 + 0.12 && Math.abs(dx * Math.sin(a) + dz * Math.cos(a)) < (o.d * INCH) / 2 + 0.12; });
   function standAt(x, z) { // the nearest open floor to there, looking the longest way
     if (!roomAt(x, z, 0.35)) return null; let at = null; for (const good of [(a, b) => !tallAt(a, b), () => true]) { for (let d = 0; d < 0.85 && !at; d += 0.12) for (let i = 0; i < (d ? 16 : 1) && !at; i++) { const a = x + Math.cos((i * Math.PI) / 8) * d, b = z + Math.sin((i * Math.PI) / 8) * d; if (roomAt(a, b) && !blocked(a, b) && good(a, b)) at = [a, b]; } if (at) break; } if (!at) return null;
     let far = -1, yaw = 0; for (let i = 0; i < 24; i++) { const a = (i * Math.PI) / 12, sx = -Math.sin(a), sz = -Math.cos(a); let d = 0.3; for (; d < 7 && !blocked(at[0] + sx * d, at[1] + sz * d) && !tallAt(at[0] + sx * d, at[1] + sz * d); d += 0.3); if (d > far + 0.2) { far = d; yaw = a; } }
@@ -1152,7 +1164,7 @@ export function mount(root, api) {
   function gapLines() {
     const id = carry?.id || drag?.id || sel, many = group.size > 1, o = many ? bigBox() : glides.get(id) || items[id]; if (!o || o.dr) return [];
     const rect = (q) => { const l = corners(q, 0), x = l.map((p) => p[0]), z = l.map((p) => p[1]); return { x0: Math.min(...x), x1: Math.max(...x), z0: Math.min(...z), z1: Math.max(...z), l }; }, me = rect(o), y0 = baseOf(o) + yOf(o) * INCH, y1 = y0 + hOf(o) * INCH, square = o.r % 90 === 0, all = [...solids], list = [];
-    for (const [k, p] of Object.entries(items)) { if (k === id || group.has(k) || !shown(p) || p.dr || p.s === 'lights' || p.h <= 2 || Math.abs(p.x - o.x) > 9 || Math.abs(p.z - o.z) > 9 || (!many && on(p, o))) continue; const y = baseOf(p) + yOf(p) * INCH; all.push({ ...rect(p), y0: y, y1: y + hOf(p) * INCH }); }
+    for (const [k, p] of Object.entries(items)) { if (k === id || group.has(k) || !shown(p) || p.dr || OVER(p) || p.h <= 2 || Math.abs(p.x - o.x) > 9 || Math.abs(p.z - o.z) > 9 || (!many && on(p, o))) continue; const y = baseOf(p) + yOf(p) * INCH; all.push({ ...rect(p), y0: y, y1: y + hOf(p) * INCH }); }
     for (const [key, u, v, way] of [['gapl', 'x', 'z', -1], ['gapr', 'x', 'z', 1], ['gapb', 'z', 'x', -1], ['gapf', 'z', 'x', 1]]) {
       const edge = me[u + (way > 0 ? 1 : 0)], i = u === 'x' ? 0 : 1, tip = me.l.find((p) => p[i] === edge), lo = square ? me[v + 0] + 0.02 : tip[1 - i] - 0.01, hi = square ? me[v + 1] - 0.02 : tip[1 - i] + 0.01; let best = 7, at = 0;
       for (const s of all) { if (s.y1 < y0 + 0.03 || s.y0 > y1 - 0.03) continue; const g = way > 0 ? s[u + 0] - edge : edge - s[u + 1], a = Math.max(lo, s[v + 0]), b = Math.min(hi, s[v + 1]); if (b > a && g > -0.02 && g < best) { best = g; at = (a + b) / 2; } }
@@ -1229,7 +1241,7 @@ export function mount(root, api) {
     ctl.mouseButtons.LEFT = hand ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; ctl.touches.ONE = hand ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; held(); invalidate();
   }
   /* ---------- Lights: on unless switched off, each on its own or all at once ---------- */
-  let glowing = null; const lampIds = () => Object.keys(items).filter((id) => isLamp(items[id]) && items[id].s !== 'firepit') /* a fire has its own switch */, lampOn = (id) => !items[id].lo;
+  let glowing = null; const lampIds = () => Object.keys(items).filter((id) => isLamp(items[id]) && items[id].s !== 'firepit') /* a fire has its own switch */, lampOn = (id) => !items[id].lo && !(pref.tarp && items[id].s === 'firepit' && baseOf(items[id]) === YARD); // no fire under a tarp
   function lampButton() { const b = root.querySelector('[data-tool="lamps"]'); if (!b) return; const l = lampIds(), on = l.some(lampOn); b.classList.toggle('none', !l.length); b.disabled = !l.length; b.setAttribute('aria-pressed', on); }
   function fadeBulb(id, was) { // the bulb eases between its two looks, along with its glow
     const m = things.get(id)?.obj.children[0]; if (!m?.isMesh || !was || was.attributes.color.count !== m.geometry.attributes.color.count) return; const end = m.geometry, a = was.attributes.color.array.slice(), b = end.attributes.color.array, g = end.clone(), v = g.attributes.color; m.geometry = g;
@@ -1368,7 +1380,7 @@ export function mount(root, api) {
       const o = items[grip.id], t = things.get(grip.id); aim(e); const at = ray.ray.intersectPlane(grip.sheet, new THREE.Vector3()); if (!o || !t || !at) return; const was = grip.was, by = (at.y - grip.y0) / INCH;
       if (grip.el === tallEl) { o.h = clamp(Math.round((was.h + by) * 2) / 2, 0.5, 400); t.obj.scale.set(1, o.h / was.h, 1); follow(was, o, grip.load); relevel(was, o, grip.load); }
       else { // catches on the floor and on whatever is under it
-        const y = clamp(Math.round((was.y + by) * 2) / 2, 0, 200), stops = e.shiftKey ? [] : [0, ...Object.values(items).filter((p) => p !== o && shown(p) && !riding.has(p) && !p.m && baseOf(p) === baseOf(o) && over(p, o.x, o.z)).flatMap((p) => places(p)).filter((l) => o.h <= l.gap).map((l) => l.y)], near = stops.find((v) => Math.abs(v - y) < 1.6);
+        const y = clamp(Math.round((was.y + by) * 2) / 2, 0, 200), stops = e.shiftKey ? [] : [0, ...Object.values(items).filter((p) => p !== o && shown(p) && p.s !== 'tarp' && !riding.has(p) && !p.m && baseOf(p) === baseOf(o) && over(p, o.x, o.z)).flatMap((p) => places(p)).filter((l) => o.h <= l.gap).map((l) => l.y)], near = stops.find((v) => Math.abs(v - y) < 1.6);
         o.y = near ?? y; if (o.s === 'projector' && !o.y) o.f = 0; liftEl.firstElementChild.textContent = ft(o.y); follow(was, o, grip.load);
       }
       place(grip.id); mirror(grip.id, grip.mates); if (!phone) renderer.shadowMap.needsUpdate = true; outline(); fields(); return;
@@ -1538,7 +1550,7 @@ export function mount(root, api) {
     if (Q.run) { const ms = now - Q.now; if (ms < 200) { Q.slow += ms; Q.n++; } if (Q.n >= 18) { const avg = Q.slow / Q.n; if (avg > 24 && maxDpr * Q.level > Q.floor) Q.level = Math.max(Q.floor / maxDpr, Q.level * 0.8); else if (avg < 18.5 && Q.level < 1 && Q.tries < 4) { Q.level = Math.min(1, Q.level * 1.25); Q.tries++; } Q.slow = Q.n = 0; } }
     Q.now = now; Q.run = busy; if (!busy) Q.slow = Q.n = 0;
     clearTimeout(sharpT); setRes(busy ? maxDpr * Q.level : liveT ? maxDpr : renderer.getPixelRatio()); clearTimeout(liveT); liveT = 0;
-    if (lampStep(dt)) busy = true; if (aroundStep(dt)) busy = true; if (showStep(dt)) busy = true; seeThrough(); fadeNames(); cam.updateMatrixWorld(); const burning = ready && fireStep(dt), live = (ready && smokeStep(dt)) || burning; if (live && !busy && ++liveN % (phone ? 10 : 4) === 0) changes++; /* mirrors keep up at an easier pace */ const wait = reflect(); draw(); drawGrips(); drawMarks(); stats.frames++;
+    if (lampStep(dt)) busy = true; if (aroundStep(dt)) busy = true; if (showStep(dt)) busy = true; seeThrough(); fadeNames(); cam.updateMatrixWorld(); const burning = ready && fireStep(dt), live = (ready && smokeStep(dt)) || burning; if (live && !busy && ++liveN % (phone ? 10 : 4) === 0) changes++; /* mirrors keep up at an easier pace */ const wait = reflect(); if (pref.tarp) tarps?.step(); draw(); drawGrips(); drawMarks(); stats.frames++;
     if (!busy && !viewT) viewT = setTimeout(keepView, 300);
     if (busy) invalidate(); else if (live) liveT = setTimeout(() => { if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); }, phone ? 26 : 22); // about 30 pictures a second, never more than it needs
     else if (wait) { if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); } else if (renderer.getPixelRatio() < maxDpr) sharpT = setTimeout(() => { if (!raf && active) { setRes(maxDpr); draw(); } }, 160);
@@ -1597,8 +1609,8 @@ export function mount(root, api) {
   function chip() { if (!small.matches) return; const b = chips.querySelector('.on'); if (b) chips.scrollTo({ left: b.offsetLeft - (chips.clientWidth - b.offsetWidth) / 2, behavior: ready ? 'smooth' : 'auto' }); }
   function fold() { // the same buttons, put where a thumb finds them: everything that changes what you see goes into Show
     const p = small.matches, one = (c) => $('.h3-' + c), sws = $('.h3-sws'); one('hand').querySelector('span').textContent = p ? 'Slide view' : 'Hand'; one('ruler').querySelector('span').textContent = p ? 'Measure' : 'Ruler'; if (p) pref.side = pref.side === 'add' ? 'add' : 'here';
-    if (p) { opts.prepend(...['full', 'tall:not(.h3-around)', 'around', 'dims', 'lamps', 'hand'].map(one).filter(Boolean)); stage.append(one('clear')); if (['Here now', 'To add'].includes(pref.cat)) pref.cat = 'All'; }
-    else { sws.append(one('tall:not(.h3-around)'), one('around'), one('full')); one('select').after(one('hand')); one('ruler').after(one('dims')); if (one('lamps')) one('sun').after(one('lamps')); dock.append(one('clear')); stop = 0; optsOn = false; opts.classList.remove('on'); panel.classList.remove('open', 'peek'); }
+    if (p) { opts.prepend(...['full', 'tall:not(.h3-around)', 'around', 'tarp', 'dims', 'lamps', 'hand'].map(one).filter(Boolean)); stage.append(one('clear')); if (['Here now', 'To add'].includes(pref.cat)) pref.cat = 'All'; }
+    else { sws.append(one('tarp'), one('tall:not(.h3-around)'), one('around'), one('full')); one('select').after(one('hand')); one('ruler').after(one('dims')); if (one('lamps')) one('sun').after(one('lamps')); dock.append(one('clear')); stop = 0; optsOn = false; opts.classList.remove('on'); panel.classList.remove('open', 'peek'); }
   }
   small.addEventListener('change', () => { fold(); if (!small.matches) $('.h3-dropin').before(holdBox); tray(); panelSize(); if (panel.dataset.view === 'list') showList(0); else again(); if (small.matches && (sel || group.size)) goStop(1); ui(true); invalidate(); }); flat.addEventListener('change', () => { if (stop) goStop(stop); else ui(); });
   const roomOf = (o) => (ROOMS.find((r) => r.id !== 'kitchen' && inRoom(r, o.x, o.z)) || { n: o.z < BACK ? 'Backyard' : 'Hall + closets' }).n;
@@ -1609,7 +1621,7 @@ export function mount(root, api) {
   const found = (q, ...words) => q.toLowerCase().replace(/\bscones?\b/g, 'sconce').replace(/minifridge/g, 'mini fridge').replace(/foose?ball/g, 'foosball').replace(/table tennis/g, 'ping pong').replace(/billiards?/g, 'pool').split(/\s+/).every((w) => words.join(' ').toLowerCase().includes(w));
   function rows() {
     const by = { name: ([, a], [, b]) => a.n.localeCompare(b.n), size: ([, a], [, b]) => b.w * b.d - a.w * a.d, room: ([, a], [, b]) => roomOf(a).localeCompare(roomOf(b)) || a.n.localeCompare(b.n) };
-    return Object.entries(items).filter(([, o]) => wanted(catOf(o), o.n, roomOf(o), catOf(o))).sort(by[pref.sort] || by.room).map(([id, o]) => `<div class="h3-row${shown(o) ? '' : ' off'}"><button type="button" class="h3-pick" data-id="${esc(id)}"><i style="background:${esc(o.c)}"></i><span><b>${esc(o.n)}</b><small>${esc(roomOf(o))} · ${o.w}″ × ${/mirror$/.test(o.s) ? o.h : o.d}″</small></span></button>`
+    return Object.entries(items).filter(([, o]) => (o.s !== 'tarp' || pref.tarp) && wanted(catOf(o), o.n, roomOf(o), catOf(o))).sort(by[pref.sort] || by.room).map(([id, o]) => `<div class="h3-row${shown(o) ? '' : ' off'}"><button type="button" class="h3-pick" data-id="${esc(id)}"><i style="background:${esc(o.c)}"></i><span><b>${esc(o.n)}</b><small>${esc(roomOf(o))} · ${o.w}″ × ${/mirror$/.test(o.s) ? o.h : o.d}″</small></span></button>`
       + (o.b ? '' : `<button type="button" class="h3-keep${o.k ? ' on' : ''}" data-keep="${esc(id)}" aria-pressed="${!!o.k}" aria-label="Keep ${esc(o.n)} when empty" title="Keep when empty">${PIN}</button>`) + '</div>');
   }
   let soldI = -1; // a TV or projector screen typed by its advertised size, like "65 in tv"
@@ -1633,7 +1645,7 @@ export function mount(root, api) {
   const roomName = (id) => ({ living: 'Living room + kitchen' })[id] || ROOMS.find((r) => r.id === id)?.n || 'Whole place';
   const partOf = (id, o) => { if (!id) return true; const [a, b, c, d] = ROOMS.find((r) => r.id === id).r; return o.x > (id === 'back' && o.z < -1.85 ? 0.2 : a - 0.06) && o.x < c + 0.06 && o.z > b - 0.06 && o.z < d + 0.06; };
   function planPic(p) { // seen from above, front of the building on the right
-    const [a, b, c, d] = p.room ? ROOMS.find((r) => r.id === p.room).r : [-3.94, -13.05, 3.95, 13.05], m = 0.12, l = Object.values(p.items).map(unpack).filter((o) => o && !o.hz && o.s !== 'lights').sort((u, v) => u.y + u.h - v.y - v.h);
+    const [a, b, c, d] = p.room ? ROOMS.find((r) => r.id === p.room).r : [-3.94, -13.05, 3.95, 13.05], m = 0.12, l = Object.values(p.items).map(unpack).filter((o) => o && !o.hz && !OVER(o)).sort((u, v) => u.y + u.h - v.y - v.h);
     return `<svg viewBox="${b - m} ${a - m} ${d - b + 2 * m} ${c - a + 2 * m}" aria-hidden="true">${(p.room ? [ROOMS.find((r) => r.id === p.room)] : ROOMS.filter((r) => r.id !== 'kitchen')).map(({ r }) => `<rect class="rm" x="${r[1]}" y="${r[0]}" width="${r[3] - r[1]}" height="${r[2] - r[0]}"/>`).join('')}${l.map((o) => `<rect x="${rnd((-o.d * INCH) / 2)}" y="${rnd((-o.w * INCH) / 2)}" width="${rnd(o.d * INCH)}" height="${rnd(o.w * INCH)}" rx=".05" fill="${esc(o.c)}" transform="translate(${rnd(o.z)} ${rnd(o.x)}) rotate(${-o.r})"/>`).join('')}</svg>`;
   }
   function planRows() {
@@ -1648,7 +1660,7 @@ export function mount(root, api) {
     const a = el.querySelector('.on'); if (a) el.scrollLeft = a.offsetLeft - el.clientWidth / 2 + a.offsetWidth / 2;
   }
   const asLive = (all, on) => ({ on, all: { ...all, ...Object.fromEntries(Object.entries(on).map(([r, id]) => [id, JSON.stringify({ ...readPlan(all[id]), items: inPlan(r) })])) } }); // the versions in use, as they are right now
-  const planCount = (p, now) => { const l = Object.values(p.items).filter(isPlaced).map(unpack).filter(Boolean), n = l.filter(PERSON).length, m = l.length - n; return `${now ? 'In use' : `${m} object${m === 1 ? '' : 's'}`}${n ? ` · ${n} ${n === 1 ? 'person' : 'people'}` : ''}`; }; // people are counted on their own, not as objects
+  const planCount = (p, now) => { const l = Object.values(p.items).filter(isPlaced).map(unpack).filter((o) => o && o.s !== 'tarp'), n = l.filter(PERSON).length, m = l.length - n; return `${now ? 'In use' : `${m} object${m === 1 ? '' : 's'}`}${n ? ` · ${n} ${n === 1 ? 'person' : 'people'}` : ''}`; }; // people are counted on their own, not as objects
   const isPlaced = (v) => typeof v === 'string' && !v.includes('"hz":');
   const inPlan = (where) => Object.fromEntries([...Object.entries(items), ...Object.entries(kept)].filter(([id, o]) => !LOCKED.has(id) && !stays(o) && partOf(where, o)).map(([id, o]) => [id, pack(o)]));
   /* Locked for all versions: it is in no version but in all of them, so switching leaves it alone. Its own chairs, what is in its drawers and what is held with it go along. */
@@ -1717,7 +1729,7 @@ export function mount(root, api) {
     api.save({ ...un, ...Object.fromEntries(left.filter((k) => items[k]).map((k) => [k, pack(items[k])])), ...Object.fromEntries([...l].map(([k, o]) => [k, pack(o)])) }); if (pref.shut.hold && !alone) { delete pref.shut.hold; savePref(); } sync(); api.toast(top.length === 1 ? `${top[0][1].n} is in the holding zone` : `${l.size} objects are in the holding zone`, api.undo);
   }
   function wake(ids) { // out of the holding zone and back into the room, where they were
-    const l = ids.flatMap((id) => [id, ...kidsOf(id)]); if (Object.keys(items).length + l.length > 250) { api.toast('That is the most objects this can hold (250)'); return null; } flush(); showAll();
+    const l = ids.flatMap((id) => [id, ...kidsOf(id)]); if (Object.keys(items).length + l.length > 250) { api.toast('That is the most objects this can hold (250)'); return null; } flush(); showAll(l.map((k) => kept[k]).find((o) => o.s === 'tarp' || PERSON(o)));
     for (const k of l) { items[k] = { ...kept[k], hz: '' }; delete kept[k]; } for (const k of l) { const o = items[k]; if (o.ft && !items[o.ft]) o.ft = ''; if (o.di && !chestOf(o)) { leaveDrawer(o); rest(o); } } return l;
   }
   function takeOut(id) { // a tap: where it was, or the middle of the room you are looking at
@@ -1810,7 +1822,7 @@ export function mount(root, api) {
       <h3>Position</h3><div class="h3-grid">${field('x', 'X · across', posX(o))}${field('y', 'Y · off floor', inch(o.y))}${field('z', 'Z · along', posZ(o))}</div>
       <h3>Turn</h3><div class="h3-turn">${`<span class="h3-grid h3-deg"><input data-f="r" inputmode="text" autocomplete="off" value="${Math.round(o.r)}°" aria-label="Angle in degrees" title="Drag sideways to turn, or click to type"${o.dr ? ' disabled' : ''}></span>`}<button type="button" class="btn" data-turn="-15" aria-label="Turn left 15 degrees">${I('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/>')}</button><button type="button" class="btn" data-turn="90">90°</button><button type="button" class="btn" data-turn="15" aria-label="Turn right 15 degrees">${I('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>')}</button>${(o.s === 'sectional' || o.s === 'patiosectional' || o.s === 'ldesk') && !o.m ? '<button type="button" class="btn" data-act="flip">Flip</button>' : ''}</div>`}
       ${STRUNG(o) ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${tied(sel)}" data-act="lk" title="Off: they can be moved and resized"><span>Locked in place</span><i></i></button>` : ''}
-      ${o.s === 'shed' ? `<h3>Transparency</h3><label class="h3-range"><input type="range" min="0" max="95" step="5" value="${o.t || 0}" aria-label="Transparency"><output>${o.t || 0}%</output></label>` : ''}
+      ${o.s === 'shed' || o.s === 'tarp' ? `<h3>Transparency</h3><label class="h3-range"><input type="range" min="0" max="95" step="5" value="${o.t || 0}" aria-label="Transparency"><output>${o.t || 0}%</output></label>` : ''}
       ${o.m || o.s === 'freddy' ? '' : `<h3>Color</h3>${colorRow('c', o.c, 'Color', o.s === 'joint' || o.s === 'joints' ? JOINTS : COLORS)}`}
       ${holds(o) ? `<h3>Holding</h3><div class="h3-turn h3-pose h3-hold">${OWN.map((q, i) => `<button type="button" class="btn" data-hold="${i}" aria-pressed="${i === +(o.jo || 0)}">${q ? q.n : 'Nothing'}</button>`).join('')}</div><div class="h3-paint${o.jo ? ' on' : ''}" data-kind="${o.jo || 0}"><div>${holdColors(o)}</div></div>` : ''}
       ${isLamp(o) ? `<button type="button" class="h3-sw h3-kept" role="switch" aria-checked="${!o.lo}" data-act="lamp"><span>${o.s === 'firepit' ? 'Fire lit' : o.s === 'hoop' ? 'LED strip on' : o.s === 'tv' ? 'Backlight on' : 'Light on'}</span><i></i></button>${o.s === 'firepit' ? '' : `<h3>Brightness</h3><label class="h3-range"><input type="range" data-dim min="5" max="100" step="5" value="${o.br || 100}" aria-label="Brightness"><output>${o.br || 100}%</output></label>${LEDDED(o) ? `<h3>${o.s === 'tv' ? 'Backlight color' : 'LED color'}</h3>${colorRow('jc', o.jc || LED, 'LED color', LEDS)}` : ''}`}` : ''}
@@ -1849,7 +1861,7 @@ export function mount(root, api) {
   const dancers = () => [...group].filter((id) => PERSON(items[id]) && !items[id].f);
   function extras() { hoopSwitch(); danceBits(); // how it gets in, and what is in its drawers
     const o = sel && items[sel]; if (!o) return;
-    { const p = body.querySelector('.h3-getin'), q = LOCKED.has(sel) || o.b || o.m || PERSON(o) ? null : intoRoom(laidDown(o), whichRoom(o.x, o.z)); if (p) { p.textContent = q ? 'Getting it in: ' + q.text : ''; p.dataset.k = q?.k || ''; } }
+    { const p = body.querySelector('.h3-getin'), q = LOCKED.has(sel) || o.b || o.m || PERSON(o) || o.s === 'tarp' ? null : intoRoom(laidDown(o), whichRoom(o.x, o.z)); if (p) { p.textContent = q ? 'Getting it in: ' + q.text : ''; p.dataset.k = q?.k || ''; } }
     { const p = body.querySelector('.h3-stored'), l = p && inDrawersOf(sel).map((k) => items[k].n); if (p) p.textContent = l.length ? 'In the drawers: ' + l.join(', ') : o.dw ? 'Drag small things into an open drawer' : 'Click a drawer to open it'; }
   }
   function fields() { const o = sel && items[sel]; if (!o || panel.dataset.view !== 'edit') return; showFields(); showScale();
@@ -2027,6 +2039,7 @@ export function mount(root, api) {
     else if (d.m) setMode(d.m); else if (d.room) goRoom(d.room);
     else if (b.classList.contains('h3-around')) { pref.around = !pref.around; b.setAttribute('aria-checked', pref.around); savePref(); surround(); }
     else if (b.classList.contains('h3-tall')) { pref.tall = !pref.tall; b.setAttribute('aria-checked', pref.tall); savePref(); walls(); }
+    else if (b.classList.contains('h3-tarp')) { flush(); setTarp(!pref.tarp); if (pref.tarp) { guess(); if (room !== 'yard' && pref.mode !== 'walk') goRoom('yard'); } }
     else if (b.classList.contains('h3-full')) { flush(); setFull(!pref.full); }
     else if (d.unpic) { change(sel, { pic: picsOf(items[sel]).filter((_, i) => i !== +d.unpic).join(' ') }, true); showEdit(0); }
     else if (d.unphoto) { const n = +d.unphoto; if (panel.dataset.view === 'own') { got = got.filter((_, i) => i !== n); showGot(); } else { change(sel, { i: photosOf(items[sel].i).filter((_, i) => i !== n).join(' ') }, true); showEdit(0); } }
@@ -2070,7 +2083,7 @@ export function mount(root, api) {
     else if (d.act) ({ zoom: () => { if (small.matches) focusOn(items[sel]); else zoomTo(items[sel]); }, fc: () => { tableSwitch(sel, 'fc'); b.setAttribute('aria-checked', !!items[sel]?.fc); }, sc: () => { tableSwitch(sel, 'sc'); b.setAttribute('aria-checked', !!items[sel]?.sc); }, drawers: () => slide(sel, items[sel].dw ? 0 : 2 ** drawersIn(items[sel]) - 1), savePlan: () => showPlan('', small.matches ? verRoom() : ''), more: () => goStop(stop === 1 ? 2 : 1), feedback: () => document.getElementById('fb-open')?.click(), done: () => (sel || group.size ? select(null) : showList()), back: () => showList(), own: () => showOwn(), file: () => file.click(), photo: () => { photoFile.dataset.art = ''; photoFile.click(); }, pic: () => { photoFile.dataset.art = 1; photoFile.click(); }, plink: () => linkPic(b), lookup: () => lookup(b), flip: () => change(sel, { f: items[sel].f ? 0 : 1 }), lineup: () => { const t = tableOf(sel); if (t) lineChairs(t); }, flag: () => flag(b), copy, copyMany: () => pasteMany([...group].map((id) => items[id])), delMany: removeMany, del: () => remove(sel), hold: () => putAway([sel]), holdMany: () => putAway(group), holdAll: () => putAway(Object.keys(items).filter((k) => partOf(verRoom(), items[k])), room ? roomName(verRoom()) : 'the whole place'), backAll, reset,
       into: () => lookInto(sel), out: () => lookOut(), un: () => { const t = seatOf(sel); if (t) { unlockChairs(t); b.setAttribute('aria-checked', !!items[t].un); } }, keep: () => { const v = items[sel].k ? 0 : 1; b.setAttribute('aria-checked', !!v); if (!v && !pref.full) { pref.full = true; savePref(); $('.h3-full').setAttribute('aria-checked', true); } change(sel, { k: v }, true); } })[d.act]?.();
   });
-  const tpl = ({ n, s, w, d, h, c, y }) => ({ n, s, w, d, h, c, y });
+  const tpl = ({ n, s, w, d, h, c, y, f, t }) => ({ n, s, w, d, h, c, y, ...(f ? { f } : {}), ...(t ? { t } : {}) }); // f: starts open, t: see-through
   const chosen = () => (group.size ? [...group] : sel ? [sel] : []);
   function picked() { const l = new Set(chosen()); body.querySelectorAll('.h3-row > .h3-pick[data-id]').forEach((b) => { b.classList.toggle('on', l.has(b.dataset.id)); b.setAttribute('aria-pressed', l.has(b.dataset.id)); }); }
   function marks() { body.querySelectorAll('.h3-row').forEach((r) => { const id = r.querySelector('.h3-pick').dataset.id, o = items[id], k = r.querySelector('.h3-keep'); if (!o) return; r.classList.toggle('off', !shown(o)); k?.classList.toggle('on', !!o.k); k?.setAttribute('aria-pressed', !!o.k); }); }
