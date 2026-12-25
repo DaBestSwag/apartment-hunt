@@ -8,7 +8,7 @@ Public apartment listings site. The original list is in `public/data/listings.cs
 
 - Never commit `scratch-aerial/`.
 - The daily bot scan (`scripts/BOT-SCAN.md`) writes to Cloudflare KV.
-- 14H Buy tab: the furniture finds come from `scripts/BUY-SCAN.md` (daily 7:30 AM on the Mac, KV `buy.finds`). It messages nobody.
+- 14H Buy tab: the furniture finds come from `scripts/BUY-SCAN.md` (daily 7:30 AM on the Mac, KV `buy.finds`). `scripts/buy-saves.mjs` writes the same key every 3 hours (1:15, 4:15, 7:15, 10:15 AM and PM, Evan's Facebook saves). Both message nobody.
 - "Send tours": follow `scripts/TOURS.md` (P1/P2 tour requests, StreetEasy then Zillow; nothing is sent before Evan's yes to the list).
 
 ## Automatic feedback

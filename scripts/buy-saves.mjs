@@ -2,7 +2,7 @@
 // It only runs the steps in scripts/BUY-SCAN.md, "Evan's Facebook saves": buy-browse.mjs saved -> merge --dry -> merge -> save -> check the site.
 //   node scripts/buy-saves.mjs            one turn
 //   node scripts/buy-saves.mjs --dry      reads and compares, saves nothing (a login page or CAPTCHA still pauses the job)
-// Skips its turn while the Messenger sync or the furniture scan is busy. Saves nothing if the saved page looks half read or the total would fall.
+// Skips its turn while the Messenger sync or the furniture scan is busy. Saves nothing if the saved page looks half read (under 80% of last time's saves) or the total would fall.
 // Login page, CAPTCHA or "too fast": it tells Evan and pauses itself. To start it again: delete .feedback-cache/buy-scan/saves-paused
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), CACHE = join(ROOT, '.feedback-cache'), DIR = join(CACHE, 'buy-scan'), WORK = join(DIR, 'saves-job'); // WORK: the merges write their .buy-finds.json here, not over the daily scan's
-const SITE = 'https://apartment-hunt.evanhaacke.workers.dev', PAUSED = join(DIR, 'saves-paused'), PAGE = join(DIR, 'saved.json'), OUT = join(WORK, '.buy-finds.json'), dry = process.argv.includes('--dry');
+const SITE = 'https://apartment-hunt.evanhaacke.workers.dev', PAUSED = join(DIR, 'saves-paused'), PAGE = join(DIR, 'saved.json'), OUT = join(WORK, '.buy-finds.json'), COUNT = join(WORK, 'page-count'), dry = process.argv.includes('--dry');
 const log = (s) => console.log(new Date().toLocaleString('sv'), s), nap = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const alert = (text) => { const s = text.replace(/\x1b\[[\d;]*m/g, ''); log(s); fs.appendFileSync(join(CACHE, 'home-inbox.md'), `\n## ${new Date().toISOString().slice(0, 19)} Facebook saves, 3-hour job\n${s}\n`); spawnSync('osascript', ['-e', 'on run argv', '-e', 'display notification (item 1 of argv) with title "Facebook saves"', '-e', 'end run', s]); };
 const running = (re) => (spawnSync('pgrep', ['-f', re], { encoding: 'utf8' }).stdout || '').split('\n').some((p) => p && +p !== process.pid), age = (f) => { try { return Date.now() - fs.statSync(f).mtimeMs; } catch { return Infinity; } };
@@ -40,6 +40,8 @@ async function turn() {
   if (b.code === 3) { const s = b.out.match(/STOPPED.*/)?.[0] || 'Facebook needs Evan'; fs.writeFileSync(PAUSED, `${new Date().toLocaleString('sv')} ${s}\n`); alert(`${s}. Nothing was saved and the 3-hour job is paused.`); return 3; }
   if (b.code || !fs.existsSync(PAGE)) throw new Error(`the saves could not be read: ${b.out.trim().split('\n').at(-1)}`);
   const page = JSON.parse(fs.readFileSync(PAGE, 'utf8')).saved.length, was = (await live()).length, wrong = (m) => (/SAVES LEFT ALONE/.test(m.out) ? 'more than half of the earlier saves are missing from the page' : m.list.length < was ? `the total would fall from ${was} to ${m.list.length}` : '');
+  const last = fs.existsSync(COUNT) ? +fs.readFileSync(COUNT, 'utf8') : 0; // saves on the page the last time it was read in full
+  if (page < last * 0.8) throw new Error(`not saved: only ${page} saves on the page, ${last} last time, so it was probably not read to the end (if Evan really unsaved that many, delete ${COUNT})`);
   const test = merge('--dry'); if (wrong(test)) throw new Error(`not saved: ${wrong(test)}`);
   const counts = (m) => `${m.out.split('\n').find((l) => l.startsWith('{ new:'))?.split(' with a size')[0]}, ${page} on the page, ${m.list.filter((f) => f.sv).length} marked saved`;
   if (dry) { log(`dry: ${counts(test)}`); return 0; }
@@ -47,7 +49,7 @@ async function turn() {
   const m = merge(); if (wrong(m)) throw new Error(`not saved: ${wrong(m)}`);
   const put = run('npx', ['--yes', 'wrangler', 'kv', 'key', 'put', 'buy.finds', '--path', OUT, '--binding', 'STATE', '--remote']); if (put.code) throw new Error(`the site did not take the list: ${put.out.slice(-300)}`);
   const want = JSON.parse(fs.readFileSync(OUT, 'utf8')).t;
-  for (let i = 0; i < 12; i++) { await nap(15_000); const r = await fetch(SITE + '/api/buy-finds', { signal: AbortSignal.timeout(30_000) }).then((x) => x.json()).catch(() => null); if (r?.t >= want && r.list.length >= m.list.length) { log(`ok: ${counts(m)}, live on the site`); return 0; } }
+  for (let i = 0; i < 12; i++) { await nap(15_000); const r = await fetch(SITE + '/api/buy-finds', { signal: AbortSignal.timeout(30_000) }).then((x) => x.json()).catch(() => null); if (r?.t >= want && r.list.length >= m.list.length) { fs.writeFileSync(COUNT, String(page)); log(`ok: ${counts(m)}, live on the site`); return 0; } }
   throw new Error('saved, but the site still shows the old list after 3 minutes');
 }
 try { process.exitCode = await turn(); } catch (e) { (dry ? log : alert)(`This turn failed: ${e.message}. ${dry ? 'Nothing was saved' : 'It tries again in 3 hours'}.`); process.exitCode = 1; }
