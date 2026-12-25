@@ -584,7 +584,7 @@ export function mount(root, api) {
   const roomy = (o) => !!o && !o.m && levels(o).some((l) => l[2]), tallest = (p) => Math.max(...levels(p).filter((l) => l[2]).map((l) => l[1]));
   const front = (p, back) => { const a = (p.r * Math.PI) / 180 + (back ? Math.PI : 0); return new THREE.Vector3(Math.sin(a), 0, Math.cos(a)); };
   function lookInto(id) {
-    const o = items[id]; if (!roomy(o)) return; if (!into) before = pref.mode === 'walk' ? null : { p: cam.position.clone(), t: ctl.target.clone() }; if (pref.mode !== 'top') setMode('top');
+    const o = items[id]; if (!roomy(o)) return; if (!into) before = pref.mode === 'walk' ? null : { p: cam.position.clone(), t: ctl.target.clone(), s: offMid }; if (pref.mode !== 'top') setMode('top');
     if (DOORED.has(o.s)) openUp(id, 1); into = id; veil = new Set(); showAll(); query = ''; pref.cat = 'All'; if (sel || group.size) select(null); else showList(1); $('.h3-hint').classList.remove('on');
     const l = levels(o).filter((q) => q[2]), lo = l[0][0] * INCH, hi = Math.min(o.h, Math.max(...l.map((q) => q[0] + q[1]))) * INCH, t = new THREE.Vector3(o.x, baseOf(o) + o.y * INCH + (lo + hi) / 2, o.z), k = Math.tan((cam.fov * Math.PI) / 360), far = clamp((Math.max(hi - lo, (o.w * INCH) / cam.aspect) / (2 * k)) * (phone ? 1.8 : hi > o.h * INCH * 0.8 ? 1.75 : 1.35) + (o.d * INCH) / 2, 0.9, phone ? 4.2 : 3.4), kin = new Set([id, ...ridersOf([id]).keys()]);
     const open = (back) => { const v = front(o, back); for (let q = (o.d * INCH) / 2 + 0.05; q < 4; q += 0.05) { const x = o.x + v.x * q, z = o.z + v.z * q; if (!inside(x, z) || solids.some((s) => s.y1 > t.y && s.y0 < t.y && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1)) return q; } return 99; }; // how far you can step back before a wall or fence
@@ -1104,18 +1104,18 @@ export function mount(root, api) {
     return shot(top ? (wide ? [-0.02, 1, 0] : [0, 1, 0.02]) : r ? (wide ? [-0.17, 1, 0] : [0, 1, 0.17]) /* one room: from above, almost a floor plan */ : wide ? [-1, 1.1, -0.1] : small.matches ? [-0.17, 1.45, 1] /* nearly end on, so the long side runs up the screen */ : [-0.42, 1.25, 1], (R[0] + R[2]) / 2, (R[1] + R[3]) / 2, rect(R, r?.id === 'yard' ? YARD : 0));
   }
   function fly(to, ms = 650) { // { p, t } or { p, yaw, pitch }
-    const p0 = cam.position.clone(), t0 = ctl.target.clone(), y0 = look.yaw, a0 = look.pitch, dy = to.yaw == null ? 0 : ((to.yaw - y0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI; goal = null; bound = to;
+    const p0 = cam.position.clone(), t0 = ctl.target.clone(), y0 = look.yaw, a0 = look.pitch, dy = to.yaw == null ? 0 : ((to.yaw - y0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI; goal = null; bound = to; steady = 0; if (offMid !== (to.s || 0)) { offMid = to.s || 0; ui(); } /* going somewhere: back to the middle */
     tween('cam', ms, (k) => { cam.position.lerpVectors(p0, to.p, k); if (to.t) { ctl.target.lerpVectors(t0, to.t, k); cam.lookAt(ctl.target); } else { look.yaw = y0 + dy * k; look.pitch = a0 + (to.pitch - a0) * k; cam.rotation.set(look.pitch, look.yaw, 0); } });
   }
   /* The view is remembered on this device, so a reload opens right where you were. */
   let bound = null, viewT = 0, viewWas = '';
   function keepView() { // mid-flight it keeps where the camera is headed; looking inside a cupboard isn't kept
-    clearTimeout(viewT); viewT = 0; if (into || !ready) return; const go = tweens.has('cam') && bound, p = go ? go.p : cam.position, n = (q) => q.toArray() /* exact: straight down, a hair's width decides which way is up */, v = { m: pref.mode, r: room?.id || '', p: n(p), ...(pref.mode === 'walk' ? { a: [go?.yaw ?? look.yaw, go?.pitch ?? look.pitch].map((x) => +x.toFixed(4)) } : { t: n(go?.t || ctl.target) }) }, k = JSON.stringify(v);
+    clearTimeout(viewT); viewT = 0; if (into || !ready) return; const go = tweens.has('cam') && bound, p = go ? go.p : cam.position, n = (q) => q.toArray() /* exact: straight down, a hair's width decides which way is up */, v = { m: pref.mode, r: room?.id || '', p: n(p), s: Math.round(offMid), ...(pref.mode === 'walk' ? { a: [go?.yaw ?? look.yaw, go?.pitch ?? look.pitch].map((x) => +x.toFixed(4)) } : { t: n(go?.t || ctl.target) }) }, k = JSON.stringify(v);
     if (k !== viewWas) { viewWas = k; api.store.set('h3dcam', v); }
   }
   function lastView() { // puts the camera back; false when there is nothing usable to go back to
     const v = api.store.get('h3dcam', null), ok = (a, n) => Array.isArray(a) && a.length === n && a.every((x) => Number.isFinite(x) && Math.abs(x) < 80); if (!v || v.m !== pref.mode || !ok(v.p, 3) || !(v.m === 'walk' ? ok(v.a, 2) : ok(v.t, 3))) return false;
-    cam.position.set(...v.p); if (v.m === 'walk') { [look.yaw, look.pitch] = v.a; cam.rotation.set(look.pitch, look.yaw, 0); } else { ctl.target.set(...v.t); ctl.update(); }
+    cam.position.set(...v.p); if (v.m === 'walk') { [look.yaw, look.pitch] = v.a; cam.rotation.set(look.pitch, look.yaw, 0); } else { ctl.target.set(...v.t); ctl.update(); offMid = Number.isFinite(v.s) ? clamp(v.s, -320, 320) : 0; setLift(...liftGoal()); }
     markRoom(ROOMS.find((q) => q.id === v.r) || null); return true;
   }
   const spot = (r) => { const y = r.id === 'yard' ? YARD : 0, dx = r.look[0] - r.at[0], dz = r.look[1] - r.at[1]; return { p: new THREE.Vector3(r.at[0], y + EYE, r.at[1]), yaw: Math.atan2(-dx, -dz), pitch: -0.12 }; };
@@ -1156,14 +1156,14 @@ export function mount(root, api) {
     const k = e.target.closest('button')?.dataset.try; if (!k || !trial) return; if (k === 'off') tryOff(); else if (k === 'turn') { const o = items.try, r = o.r; o.r = (o.r + 90) % 360; trial.fits = stayIn(o); if (!trial.fits) { o.r = r; trial.fits = stayIn(o); api.toast('No room to turn it here'); } sync(); tryNote(); redrawShadow(); invalidate(); } else tryStep(k === 'next' ? 1 : -1);
   });
   function setMode(m, first, to) {
-    lookOut(true);
+    lookOut(m !== 'top'); /* Edit pressed while looking inside something: back out to where you were */
     const was = pref.mode; pref.mode = m; savePref();
     const seg = $('.h3-modes'); [...seg.querySelectorAll('button')].forEach((b, i) => { const on = b.dataset.m === m; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); if (on) seg.style.setProperty('--i', i); });
     const walk = m === 'walk', look0 = !VIEW && m === 'over'; if ((walk || look0) && !first) select(null); if ((walk || look0) && small.matches && stop) goStop(0); if (look0 && pref.hand) { pref.hand = false; savePref(); tools(); } lockUi(); ctl.enabled = !walk; paintBg(); labels.visible = !walk && !room; hint();
     cam.fov = walk ? 68 : 42; cam.updateProjectionMatrix();
-    walls(first); ui(first);
+    if (!first && !walk && was !== 'walk') steady = performance.now() + 1500; walls(first); ui(first);
     if (walk) { look.vy = look.vp = 0; const s = to || spot(room || ROOMS.find((r) => r.id === 'living')); if (first) { cam.position.copy(s.p); look.yaw = s.yaw; look.pitch = s.pitch; cam.rotation.set(s.pitch, s.yaw, 0); } else { cam.rotation.setFromQuaternion(cam.quaternion, 'YXZ'); look.yaw = cam.rotation.y; look.pitch = cam.rotation.x; fly(s, 750); } }
-    else if (!look0 || first || was === 'walk') { /* View leaves the camera where it is */ const s = overview(m, room); if (was === 'walk' && !first) ctl.target.set(...ahead(2).flatMap((q, i) => (i ? [0, q] : [q]))); if (first) { cam.position.copy(s.p); ctl.target.copy(s.t); ctl.update(); } else fly(s); }
+    else if (VIEW || first || was === 'walk') { /* going between View and Edit leaves the camera where it is */ const s = overview(m, room); if (was === 'walk' && !first) ctl.target.set(...ahead(2).flatMap((q, i) => (i ? [0, q] : [q]))); if (first) { cam.position.copy(s.p); ctl.target.copy(s.t); ctl.update(); } else fly(s); }
     invalidate();
   }
   function markRoom(r) { room = r; root.querySelectorAll('[data-room]').forEach((b) => b.classList.toggle('on', b.dataset.room === (room?.id || 'all'))); labels.visible = pref.mode !== 'walk' && !room; }
@@ -1625,13 +1625,13 @@ export function mount(root, api) {
   const stats = { frames: 0 };
   function resize() {
     const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h || (w === lastW && h === lastH)) return;
-    const turned = lastW && (w > h) !== (lastW > lastH); lastW = w; lastH = h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); homeKey = ''; if (stop && ready) goStop(stop, true); tweens.delete('lift'); setLift(...liftGoal());
+    const turned = lastW && (w > h) !== (lastW > lastH); if (performance.now() < steady && !small.matches) /* whatever is on screen stays at the same spot */ offMid = lift[0] + (w - lastW) / 2; lastW = w; lastH = h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); homeKey = ''; if (stop && ready) goStop(stop, true); tweens.delete('lift'); setLift(...liftGoal());
     if (turned && pref.mode !== 'walk') fly(overview(pref.mode, room), 400);
     if (ready) { cancelAnimationFrame(raf); raf = 0; frame(performance.now()); } // same frame as the resize: no flash
   }
 
   /* ---------- Panel: list, edit, add ---------- */
-  let lift = [0, 0], stop = 0, kind = '', optsOn = false; // phone. stop: how far up the sheet is. 0 away, 1 just the name and the quick buttons, 2 half, 3 all the way
+  let steady = 0, offMid = 0 /* computer: how far the picture sits off the middle, so it holds still when the panel opens or closes with View and Edit */, lift = [0, 0], stop = 0, kind = '', optsOn = false; // phone. stop: how far up the sheet is. 0 away, 1 just the name and the quick buttons, 2 half, 3 all the way
   const shell = $('.h3'), wide = (v) => clamp(Math.round(v), 260, Math.max(260, Math.min(620, innerWidth * 0.55)));
   function panelSize() { shell.style.setProperty('--pw', wide(pref.pw || 320) + 'px'); shell.classList.toggle('gone', !!pref.gone); panel.inert = pref.mode === 'walk' || (small.matches ? !stop : !!pref.gone); }
   { const edge = $('.h3-edge'); let from = null; // computer: drag the panel's edge, double-click for the normal width
@@ -1652,7 +1652,7 @@ export function mount(root, api) {
     const el = stop ? panel : optsOn ? opts : pref.sun.on && !pref.sunShut ? sunBox : null; if (!el) return [t, b, 0]; if (flat.matches) return [t, b, el.offsetWidth];
     return [t, Math.max(b, d + (el === panel ? stopH(Math.min(stop, 2)) : el.offsetHeight + (el === sunBox ? 8 : 0))), 0];
   }
-  const liftGoal = () => { const [t, b, x] = cover(); return [x / 2, (b - t) / 2]; };
+  const liftGoal = () => { const [t, b, x] = cover(); return [small.matches ? x / 2 : offMid, (b - t) / 2]; };
   const setLift = (x, y) => { lift = [x, y]; if (Math.abs(x) + Math.abs(y) > 0.5) cam.setViewOffset(lastW, lastH, x, y, lastW, lastH); else cam.clearViewOffset(); };
   function ui(now) { // after anything opens, closes or changes size
     const [a, b] = lift, [x, y] = liftGoal(); if (now || !ready) { tweens.delete('lift'); setLift(x, y); } else if (Math.abs(a - x) + Math.abs(b - y) > 0.5) tween('lift', 340, (k) => setLift(a + (x - a) * k, b + (y - b) * k)); else tweens.delete('lift');
