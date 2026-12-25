@@ -20,7 +20,7 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
 
   /* ---------- Where someone would stand ---------- */
   function standsIn(p, skip) { // is this spot on the floor taken by something?
-    const l = items(); for (const id in l) { const o = l[id]; if (id === skip || person(o) || FLAT.has(o.s) || !things.has(id) || !seen(id) || o.h * INCH < 0.2 || (o.y || 0) * INCH > 1.2 || (o.y || 0) > 2) continue; const q = within(id, p); if (Math.abs(q.x) < (o.w * INCH) / 2 + 0.06 && Math.abs(q.z) < (o.d * INCH) / 2 + 0.06) return true; } return false;
+    const l = items(); for (const id in l) { const o = l[id]; if (id === skip || person(o) || o.s === 'shed' || FLAT.has(o.s) || !things.has(id) || !seen(id) || o.h * INCH < 0.2 || (o.y || 0) * INCH > 1.2 || (o.y || 0) > 2) continue; const q = within(id, p); if (Math.abs(q.x) < (o.w * INCH) / 2 + 0.06 && Math.abs(q.z) < (o.d * INCH) / 2 + 0.06) return true; } return false;
   }
   function outFrom(id, x, side, first = 0.22) { // in front of it (side 1) or behind it (-1), past whatever it stands on
     const o = items()[id], y = floor(id); for (let g = first; g < 0.85; g += 0.06) { const p = world(id, V(x, 0, side * ((o.d * INCH) / 2 + g))); p.y = y; if (!standsIn(p)) return p; } return null;
@@ -39,9 +39,9 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
     pingpong: atEnds, beerpong: (id, o) => atEnds(id, o).flatMap((e) => [0, 0.5, -0.5].map((z) => { if (!e.p) return e; const p = e.p.clone().add(V(0, 0, z).applyAxisAngle(UP, facing(id))); return { ...e, z, p: z && standsIn(p) ? null : p, look: world(id, V(0, 0, z * 0.5)), step: 2.6 }; })), piano: (id) => [{ p: outFrom(id, 0, 1, 0.24), look: at(id), solo: true }], arcade: (id) => [{ p: outFrom(id, 0, 1, 0.2), look: at(id), solo: true, step: 2.6 }], // whoever is within 3 ft of it, on any side
     multigame: (id, o) => SPOTS.foosball(id, o), foosball: (id, o) => [1, -1].flatMap((s) => [0, -0.24, 0.24].map((k) => ({ p: outFrom(id, k * o.w * INCH, s, 0.2), look: world(id, V(k * o.w * INCH, 0, 0)), side: s }))),
     djdeck: (id, o) => { const h = at(id).y - floor(id); return h > 0.4 && h < 1.35 ? [{ p: outFrom(id, 0, 1, 0.2), look: world(id, V(0, o.h * INCH, 0)), solo: true, step: 1.3 }] : []; }, // on a table, from the side with the controls
-    grill: (id) => [{ p: outFrom(id, 0, 1), look: at(id), solo: true }], griddle: (id) => [{ p: outFrom(id, 0, 1), look: at(id), solo: true }],
+    grill: (id) => [{ p: outFrom(id, 0, 1), look: at(id), solo: true }], griddle: (id) => [{ p: outFrom(id, 0, 1), look: at(id), solo: true }], stove: (id, o) => (o.f ? [] : [{ p: outFrom(id, 0, 1), look: at(id), solo: true }]), // not with the oven door down
   };
-  const PLAY = { foosball: 'foos', multigame: 'foos', grill: 'cook', griddle: 'cook', pingpong: 'pong', beerpong: 'toss', piano: 'type', arcade: 'arcade', djdeck: 'dj' };
+  const PLAY = { foosball: 'foos', multigame: 'foos', grill: 'cook', griddle: 'cook', stove: 'cook', pingpong: 'pong', beerpong: 'toss', piano: 'type', arcade: 'arcade', djdeck: 'dj' };
 
   /* Sitting by the fire: half the time warming hands, half the time a beer, and not everyone at once */
   let clock = 0; const TURN = 15, beerTurn = (id) => Math.floor(clock / TURN + ([...id].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) * 377 % 997) / 498.5) % 2 === 1;
@@ -76,9 +76,9 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
     }
     return best;
   }
-  /* Someone given a joint puts it away for a game, cooking and so on; at a fire they take turns, and it stays with drinks and snacks. */
+  /* Someone given a joint, bong or pipe keeps it in hand. Only their own Dance and Play basketball switches come first. */
   const looked = new Map(), look = (id) => { const l = looked.get(id), t = performance.now(); if (l && t - l.t < 350) return l.a; const a = find(id); looked.set(id, { t, a }); return a; };
-  function wants(id) { if (calm.matches || !person(items()[id]) || !things.has(id) || !seen(id) || still(id)) return false; const D = all.get(id), a = D && !D.ending ? D : look(id); return !!a && (a.k !== 'sip' || !!a.beer) && a.k !== 'eat' && ((a.k !== 'warm' && !a.beer) || clock % 38 < 17); }
+  function wants(id) { if (calm.matches || !person(items()[id]) || !things.has(id) || !seen(id) || still(id)) return false; const D = all.get(id), a = D && !D.ending ? D : look(id); const o = items()[id]; return !!a && (!o.jo || a.k === 'dance' || (o.bb === 1 && (a.k === 'hoop' || a.k === 'ball'))) && (a.k !== 'sip' || !!a.beer) && a.k !== 'eat' && ((a.k !== 'warm' && !a.beer) || clock % 38 < 17); }
   function desk(id, o, sit, c) { // can this one reach the keys at c?
     const P = at(id), d = flat(P, c), h = c.y - P.y; if (blocked(P.x, P.z, c.x, c.z)) return null; const a = Math.abs(turnTo(Math.atan2(c.x - P.x, c.z - P.z) - facing(id)));
     if (sit) { if (h < 0.05 || h > 0.75) return null; const near = d < 1.05 && a < 0.8 ? {} : null; if (near && d > 0.26) return near; const f = V(Math.sin(facing(id)), 0, Math.cos(facing(id))), to = c.clone().sub(P), s = 0.4 - to.dot(f); if (s < 0 || s > 0.62 || Math.abs(to.x * f.z - to.z * f.x) > 0.35) return near; // pushed in under the desk: the chair rolls back a little
@@ -89,6 +89,14 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
     const w = (q.w * INCH) / 2, d = (q.d * INCH) / 2, deep = q.s === 'deskset' ? Math.min(0.75, d * 1.2) : q.s === 'ldesk' ? 0.6 : d * 2, y = q.s === 'deskset' ? Math.min(q.h * INCH, 0.74) : q.h * INCH, f = V(Math.sin(facing(id)), 0, Math.cos(facing(id))); for (let g = 0.24; g < 0.9; g += 0.05) { const p = within(k, at(id).clone().addScaledVector(f, g)); if (Math.abs(p.x) < w - 0.17 && p.z > -d + 0.1 && p.z < -d + deep - 0.13) return world(k, V(p.x, y + 0.03, p.z)); } return null;
   }
 
+  /* The pan someone cooks in: the one standing on the stove, or else one that appears on a free front burner. */
+  const onStove = (id) => { const l = items(), o = l[id], top = Math.min(36, o.h) * INCH, r = []; for (const k in l) { const q = l[k]; if (k === id || q.m || !things.has(k) || !seen(k)) continue; const p = within(id, at(k)); if (Math.abs(p.y - top) < 0.06 && Math.abs(p.x) < (o.w * INCH) / 2 && Math.abs(p.z) < (o.d * INCH) / 2) r.push({ k, q, p }); } return r; };
+  function hob(id) { // where the middle of the pan is, on the stove
+    const o = items()[id], on = onStove(id), own = on.filter((s) => s.q.s === 'pan').sort((a, b) => b.p.z - a.p.z)[0]; if (own) { const { q, k } = own, R = Math.min(q.d, q.w * 0.6) * INCH * 0.5; return { own: k, p: within(id, V(-(q.w * INCH) / 2 + R, q.h * INCH, 0).applyAxisAngle(UP, facing(k)).add(at(k))) }; }
+    const y = Math.min(36, o.h) * INCH + 0.022, l = [[0.24, 0.22], [-0.24, 0.22], [0.24, -0.2], [-0.24, -0.2]].map(([x, z]) => V(x * o.w * INCH, y, z * o.d * INCH)); return { p: (l.find((p) => !on.some((s) => Math.hypot(s.p.x - p.x, s.p.z - p.z) < 0.09 + Math.min(s.q.w, s.q.d) * INCH * 0.5)) || l[0]).add(V(0, PAN[2] * INCH, 0)) };
+  }
+  const PAN = [18, 10.5, 1.8], PANCAKE = [new THREE.Color('#f3e2b3'), new THREE.Color('#b5712c')];
+
   /* ---------- Things in use: a table being played on, a grill with its hood up ---------- */
   function stage(id) {
     const o = items()[id], t = things.get(id); if (stages.has(id)) return stages.get(id); const g = new THREE.Group(), st = { id, key: t.key, base: t.obj.children[0], g, users: new Set(), open: 0, t: 0 }; t.obj.add(g); const part = (how) => { const m = mesh(buildShape(o.s, o.w, o.h, o.d, o.c, how), st.base.material); g.add(m); return m; };
@@ -98,6 +106,9 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
     else if (o.s === 'beerpong') st.t = 0;
     else if (o.s === 'foosball' || o.s === 'multigame') {
       const F = st.F = foosPlan(o); part('bare'); st.rods = F.rods.map((r, i) => { const m = part({ rod: i }); m.position.set(r.x, r.y, 0); return { ...r, m, z: 0, a: 0, spin: 0, to: 0 }; }); st.ball = mesh(new THREE.SphereGeometry(0.017, 14, 10), paint('#f6f4ea')); st.ball.position.set(0, F.y + 0.017, 0); g.add(st.ball); st.v = V(rnd(-0.5, 0.5), 0, rnd(-0.4, 0.4)); st.wait = 0.8; st.base.visible = false;
+    } else if (o.s === 'stove') {
+      const c = hob(id), R = Math.min(PAN[1], PAN[0] * 0.6) * INCH * 0.5; st.hob = c; if (!c.own) { st.pan = mesh(buildShape('pan', PAN[0], PAN[1], PAN[2], '#2c2d30').translate((PAN[0] * INCH) / 2 - R, 0, 0)); st.pan.position.copy(c.p).y -= PAN[2] * INCH; st.pan.rotation.y = -PI / 2 + (c.p.x > 0 ? -0.35 : 0.35); st.pan.scale.setScalar(1e-3); g.add(st.pan); }
+      const m = new THREE.Group(), top = paint('#f3e2b3'), low = paint('#f3e2b3'); for (const [k, y] of [[low, 0.003], [top, 0.009]]) m.add(mesh(new THREE.CylinderGeometry(0.068, 0.07, 0.006, 26).translate(0, y - 0.006, 0), k)); g.add(m); m.scale.setScalar(1e-3); st.tints = PANCAKE; st.food = [{ m, p: V(), up: 0, done: [rnd(0, 0.3), rnd(0.2, 0.7)], sides: [low, top], grow: 0, wait: 0.5, air: null }];
     } else {
       const w = o.w * INCH, h = o.h * INCH, d = o.d * INCH, grill = o.s === 'grill'; if (grill) { part('open'); st.lid = new THREE.Group(); const m = part('lid'); g.remove(m); st.lid.position.set(0, h * 0.74, -d * 0.42); m.position.set(0, -h * 0.74, d * 0.42); st.lid.add(m); g.add(st.lid); st.base.visible = false; }
       const lip = d * 0.13, W = grill ? w * 0.52 * 0.72 : w * 0.74, D = grill ? d * 0.4 : (d - lip) * 0.5, nx = Math.max(1, Math.min(3, Math.floor(W / 0.12))), nz = D > 0.13 ? 2 : 1; st.y = grill ? h * 0.74 + 0.014 : h * 0.7; st.mid = grill ? -d * 0.03 : -lip / 2; st.food = [];
@@ -114,10 +125,11 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
       if (st.pair) { st.u += dt / 0.82; const far = (s) => s * (st.w + 0.1), u = st.u, a = far(st.from.s), b = -st.from.s * st.w * 0.45, c = far(st.to.s), zb = st.from.z + (st.to.z - st.from.z) * 0.6; const k = u < 0.6 ? u / 0.6 : Math.min(1, (u - 0.6) / 0.4), to = u < 0.6 ? V(a + (b - a) * k, st.h + 0.2 - 0.18 * k + 0.95 * k * (1 - k), st.from.z + (zb - st.from.z) * k) : V(b + (c - b) * k, st.h + 0.02 + 0.18 * k + 0.5 * k * (1 - k), zb + (st.to.z - zb) * k); p.lerp(to, 1 - Math.exp(-dt * 45)); if (u >= 1) { st.u = 0; st.hit[st.to.s] = 1; st.from = st.to; st.to = { s: -st.from.s, z: rnd(-0.27, 0.27) * st.d }; } }
       else { const D = [...st.users][0]; if (D) { const k = Math.abs(Math.sin(st.t * 4.2)), s = D.spot.side; st.hit[s] = k < 0.2 ? 0.25 : st.hit[s]; p.lerp(V(s * (st.w + 0.02), st.h + 0.24 + 0.3 * k, 0), 1 - Math.exp(-dt * 25)); st.from = { s, z: 0 }; st.to = { s: -s, z: 0 }; st.u = 0; } }
     }
+    if (st.hob) { if (st.hob.own) { const c = hob(st.id); if (c.own) st.hob = c; } const p = st.hob.p; st.x = p.x; st.y = p.y; st.mid = p.z; const b = st.food[0]; b.p.set(p.x, p.y + 0.008, p.z); if (!b.held && !b.air) b.m.position.copy(b.p); st.pan?.scale.setScalar(Math.max(1e-3, st.open)); }
     if (st.lid) st.lid.rotation.x = -1.35 * ease(st.open);
     for (const b of st.food || []) {
       b.grow = near(b.grow, on && st.t > 0.5 + b.wait ? 1 : 0, 9, dt); b.m.scale.setScalar(Math.max(1e-3, b.grow)); if (!b.held && !b.air) { b.done[b.up] = Math.min(1, b.done[b.up] + dt * 0.07); if (on && b.grow > 0.9 && Math.random() < dt * 0.55) puff(world(st.id, b.p).add(V(0, 0.02, 0)), V(rnd(-0.03, 0.03), rnd(0.1, 0.18), rnd(-0.03, 0.03)), 0.02, 1.5, 0.22); }
-      b.sides.forEach((m, i) => m.color.copy(RAW).lerp(DONE, b.done[i]));
+      b.sides.forEach((m, i) => m.color.copy(st.tints?.[0] || RAW).lerp(st.tints?.[1] || DONE, b.done[i]));
       if (b.air) { b.air.t += dt / 0.62; const u = Math.min(1, b.air.t); b.m.position.lerpVectors(b.air.from, b.p, u); b.m.position.y += Math.sin(PI * u) * 0.2; b.m.rotation.x = b.air.a + PI * ease(u); if (u >= 1) { b.up = 1 - b.up; b.m.rotation.x = b.up ? PI : 0; b.m.position.copy(b.p); b.air = null; for (let i = 0; i < 3; i++) puff(world(st.id, b.p), V(rnd(-0.12, 0.12), rnd(0.12, 0.25), rnd(-0.12, 0.12)), 0.025, 1.3, 0.3); if (b.done[0] > 0.95 && b.done[1] > 0.95) b.gone = 1.5; } }
       if (b.gone) { b.gone -= dt; if (b.gone < 0.4) { b.grow = near(b.grow, 0, 18, dt); b.m.scale.setScalar(Math.max(1e-3, b.grow)); } if (b.gone <= 0) { b.gone = 0; b.done = [0, 0]; } } // done: served, and a fresh one goes on
     }
@@ -152,7 +164,7 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
     },
     cook(D, dt) {
       const st = stages.get(D.item); if (!st) return { h: [] }; const hand = D.F.side[0] < 0 ? 0 : 1; D.beat = (D.beat ?? -0.9) + dt; let b = D.b; if (D.beat > 0 && !b) { const l = st.food.filter((q) => q.grow > 0.9 && !q.gone && !q.air); if (l.length) { b = D.b = l.sort((p, q) => q.done[q.up] - p.done[p.up])[0]; D.beat = 0; D.tossed = 0; } }
-      const t = D.beat, me = within(D.item, D.rig.getWorldPosition(V())), front = V(me.x * 0.4, st.y + 0.17, st.mid + 0.1); let tip = front.clone().add(V(0.02 * Math.sin(t * 2), 0.012 * Math.sin(t * 3), 0)), roll = 0;
+      const t = D.beat, me = within(D.item, D.rig.getWorldPosition(V())), front = V(st.x ?? me.x * 0.4, st.y + 0.17, st.mid + 0.1); let tip = front.clone().add(V(0.02 * Math.sin(t * 2), 0.012 * Math.sin(t * 3), 0)), roll = 0;
       if (b) { const p = b.p; if (t < 0.55) tip = p.clone().add(V(0, 0.02, 0.085)); else if (t < 0.85) tip = p.clone().add(V(0, -0.004, 0.02)); else if (t < 1.25) { tip = p.clone().add(V(0, 0.09 * ease((t - 0.85) / 0.4), 0.02)); } else if (t < 1.5) { tip = p.clone().add(V(0, 0.13, 0.03)); roll = ease((t - 1.25) / 0.2) * 1.3; } else if (t > 2.7 && t < 3.5) tip = p.clone().add(V(0, 0.02 + 0.03 * Math.abs(Math.cos((t - 2.7) * 4)), 0.03)); // a pat to finish
         b.held = t > 0.85 && t < 1.25; if (t >= 1.25 && !D.tossed) { D.tossed = 1; b.held = false; b.air = { t: 0, from: b.m.position.clone(), a: b.up ? PI : 0 }; } if (t > 3.6) { D.b = null; D.beat = -rnd(0.5, 1.8); } }
       const toMe = me.clone().sub(tip).setY(0).normalize(), u = toMe.multiplyScalar(0.76).add(V(0, 0.65, 0)).normalize(); D.u = u; D.roll = near(D.roll || 0, roll, 16, dt); const h = [null, null]; h[hand] = world(D.item, tip.clone().addScaledVector(u, 0.3)); return { h, lean: 0.08, look: world(D.item, b ? b.p : front), fast: 15, after: (ends) => {

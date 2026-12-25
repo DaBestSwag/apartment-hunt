@@ -47,8 +47,8 @@ body.h3-carry, body.h3-carry * { cursor: grabbing !important; user-select: none;
 .h3-head { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 10px; }
 .h3-head h2 { flex: 1; font-size: 20px; letter-spacing: -.02em; }
 .h3-body h3 { margin: 16px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
-.h3-body input:not([type="color"]):not([type="file"]), .h3-body select { width: 100%; min-width: 0; min-height: 38px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--fill); color: var(--text); font: 500 15px var(--font); outline: 2px solid transparent; transition: outline-color .15s; }
-.h3-body input:focus, .h3-body select:focus { outline-color: var(--accent); }
+.h3-body input:not([type="color"]):not([type="file"]), .h3-body select, .h3-holdfind { width: 100%; min-width: 0; min-height: 38px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--fill); color: var(--text); font: 500 15px var(--font); outline: 2px solid transparent; transition: outline-color .15s; }
+.h3-body input:focus, .h3-body select:focus, .h3-holdfind:focus { outline-color: var(--accent); }
 .h3-body .h3-name { flex: 1; font-size: 17px; font-weight: 700; }
 .h3-fit { min-height: 32px; display: flex; align-items: center; padding: 0 12px; border-radius: 10px; font-weight: 600; font-size: 13px; background: color-mix(in srgb, var(--yes) 16%, transparent); color: var(--yes-t); transition: background-color .2s, color .2s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .h3-fit.bad { background: color-mix(in srgb, #ff9f0a 20%, transparent); color: light-dark(#8f5200, #ffb340); }
@@ -167,6 +167,7 @@ body.viewonly .h3 { grid-template-columns: minmax(0, 1fr); height: calc(100vh - 
 .h3-show { position: absolute; inset: 0; isolation: isolate; /* keeps the players under the picture, whatever order they have among themselves */ overflow: hidden; pointer-events: none; background: #000; }
 .h3-show iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; visibility: hidden; background: #000; }
 .h3-shownote { margin: 6px 2px 10px; font-size: 13px; color: var(--muted); }
+.h3-plink { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; margin-top: 12px; } .h3-plink .btn { min-width: 76px; min-height: 44px; } .h3-plink .btn:disabled { opacity: 0.55; }
 .h3-yt { display: block; } .h3-yt span { display: block; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
 .h3-yt input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 12px; font-size: 16px; }
 .h3-turn[hidden] { display: none; } .h3-pose + .h3-turn { margin-top: 8px; }
@@ -199,7 +200,7 @@ body.h3dmode.h3walk .histbar, .h3.walking .h3-panel, .h3.walking .h3-fold-tab, .
 
 /* Holding zone: always at the bottom of the panel, and all of the panel takes what is dragged onto it from the room */
 .h3-hold { flex: none; padding: 4px 16px 8px; border-top: 1px solid var(--line); background: var(--card); transition: background-color .2s var(--ease), box-shadow .2s var(--ease); } .h3-hold.over { background: color-mix(in srgb, var(--accent) 18%, var(--card)); box-shadow: inset 0 0 0 2px var(--accent); }
-.h3-holdacts { display: flex; gap: 8px; padding: 2px 0 8px; } .h3-holdacts .btn { flex: 1; min-width: 0; min-height: 36px; padding: 0 8px; } .h3-holdacts .btn:disabled { opacity: .4; cursor: default; } .h3-holdlist { max-height: min(30vh, 260px); overflow-y: auto; overscroll-behavior: contain; position: relative; } .h3-holdlist .h3-tip { margin: 0 0 6px; }
+.h3-holdacts { display: flex; gap: 8px; padding: 2px 0 8px; } .h3-holdacts .btn { flex: 1; min-width: 0; min-height: 36px; padding: 0 8px; } .h3-holdacts .btn:disabled { opacity: .4; cursor: default; } .h3-holdfind { margin-bottom: 8px; } .h3-hold.none .h3-holdfind { display: none; } .h3-holdlist { max-height: min(30vh, 260px); overflow-y: auto; overscroll-behavior: contain; position: relative; } .h3-holdlist .h3-tip { margin: 0 0 6px; }
 .h3-holdgrip { display: none; flex: none; width: 36px; height: 44px; place-items: center; color: var(--muted); touch-action: none; cursor: grab; } @media (pointer: coarse) { .h3-holdgrip { display: grid; } }
 .h3-dropin { position: absolute; z-index: 5; inset: 0; display: grid; place-items: center; border-radius: inherit; background: color-mix(in srgb, var(--accent) 88%, transparent); color: #fff; font: 700 17px var(--font); opacity: 0; pointer-events: none; transition: opacity .18s var(--ease); } .h3-panel.taking .h3-dropin { opacity: 1; }
 /* The right-click menu */

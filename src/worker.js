@@ -142,6 +142,28 @@ function pagePhotos(html, data, base) {
   const out = []; for (const v of raw) { let u; try { u = new URL(String(v).replace(/&amp;/g, '&'), base); } catch { continue; } if (u.protocol === 'http:') u.protocol = 'https:'; if (publicHost(u) && u.href.length <= 400 && !/\.svg(?:$|\?)|logo|placeholder|\/(?:undefined|null)$/i.test(u.href) && !out.some((o) => o.split('?')[0] === u.href.split('?')[0])) out.push(u.href); if (out.length === 4) break; }
   return out;
 }
+const PICTURE = /^image\/(?:jpeg|png|webp|gif|avif)$/, typeOf = (r) => (r.headers.get('content-type') || '').split(';')[0].toLowerCase();
+async function capped(r, max) { // the body, or null when it is over max bytes
+  if (+(r.headers.get('content-length') || 0) > max) return null; const b = await readBytes(r, max + 1); return b.byteLength > max ? null : b;
+}
+/* A picture from a link, for wall art: the link is the picture itself, or a page that offers one for link previews. The browser shrinks it and saves its own copy. */
+const PICTURE_MAX = 10_000_000;
+async function picture(req, env) {
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+  if (!hasJson(req)) return json({ error: 'Send JSON.' }, 415);
+  let u; try { u = new URL(String((await req.json())?.url).slice(0, 2000)); if (/(^|\.)google\.[a-z.]+$/i.test(u.hostname) && u.searchParams.get('imgurl')) u = new URL(u.searchParams.get('imgurl')); } catch { return json({ error: "That link won't open" }, 400); }
+  if (!publicHost(u)) return json({ error: "That link won't open" }, 400);
+  const rate = 'product-rate:' + new Date().toISOString().slice(0, 10), n = +(await env.STATE.get(rate)) || 0;
+  if (n >= LINKS_PER_DAY) return json({ error: 'Too many links today. Use + Photo instead' }, 429);
+  await env.STATE.put(rate, String(n + 1), { expirationTtl: 2 * 86400 });
+  const get = async (u) => { for (let hop = 0; hop < 5; hop++) { if (!publicHost(u)) return null; const r = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(9000), headers: { accept: 'image/jpeg,image/png,image/webp,text/html;q=0.8,*/*;q=0.5', 'user-agent': 'Mozilla/5.0 (compatible; LinkPreview/1.0)' } }), to = r.status >= 300 && r.status < 400 && r.headers.get('location'); if (!to) return r.ok && r.body ? { r, u } : null; u = new URL(to, u); } return null; };
+  const send = async (r) => { const b = await capped(r, PICTURE_MAX); return b ? new Response(b, { headers: { 'content-type': typeOf(r), 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } }) : json({ error: 'That picture is over 10 MB' }, 413); };
+  try {
+    const a = await get(u); if (a && PICTURE.test(typeOf(a.r))) return await send(a.r);
+    if (a && /html/.test(typeOf(a.r))) for (const p of pagePhotos(await readCapped(a.r, 1_500_000), '', a.u)) { const q = await get(new URL(p)).catch(() => null); if (q && PICTURE.test(typeOf(q.r))) return await send(q.r); }
+  } catch { /* blocked or slow */ }
+  return json({ error: "That site won't share its picture. Save it and use + Photo" }, 422);
+}
 async function photoData(link) { // the first photo itself, so the browser can read its color
   try {
     let u = new URL(link);
@@ -275,6 +297,9 @@ export default {
     }
     if (url.pathname === '/api/lookup' || url.pathname === '/api/lookup-queue' || url.pathname.startsWith('/api/lookup/')) {
       try { return await lookups(req, env, url); } catch { return json({ error: 'storage' }, 503); }
+    }
+    if (url.pathname === '/api/picture') {
+      try { return await picture(req, env); } catch { return json({ error: "That link won't open" }, 400); }
     }
     if (url.pathname === '/api/product') {
       try { return await product(req, env); } catch { return json({ error: 'Could not look that up right now. Paste the size instead.' }, 503); }

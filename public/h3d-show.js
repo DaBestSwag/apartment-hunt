@@ -4,13 +4,15 @@
 import * as THREE from 'three';
 import { INCH } from './h3d-furniture.js';
 
+const sizeOf = (o) => [o.w, o.h, o.d].join(); // a new size needs a new player, a new color doesn't
+export const plays = (o) => !!o && !o.m && (o.s === 'projector' || o.s === 'tv');
 export const TRAILER = 'WREMg-KM4C8'; // The Room, on Tommy Wiseau's own channel
 export function videoId(text) { // the 11 characters that name a video, out of any kind of YouTube link
   const t = String(text ?? '').trim(); if (/^[\w-]{11}$/.test(t)) return t; let u; try { u = new URL(/^https?:/i.test(t) ? t : 'https://' + t); } catch { return ''; }
   const h = u.hostname.toLowerCase().replace(/^(www|m|music)\./, ''), p = u.pathname.split('/').filter(Boolean), id = h === 'youtu.be' ? p[0] : h === 'youtube.com' || h === 'youtube-nocookie.com' ? (['embed', 'shorts', 'live', 'v'].includes(p[0]) ? p[1] : u.searchParams.get('v')) : ''; return /^[\w-]{11}$/.test(id || '') ? id : '';
 }
 const FAR = 9, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), HOST = 'https://www.youtube-nocookie.com';
-const picture = (o) => { const h = o.h * INCH, H = Math.min(0.1, h * 0.3), len = h - H, m = Math.min(0.05, len / 3); return { w: o.w * INCH - 0.16, h: len - m, y: m + (len - m) / 2, z: -o.d * INCH * 0.1 + 0.0115 }; }; // the white part of a screen that is down
+const picture = (o) => { if (o.s === 'tv') return { w: o.w * INCH - 0.02, h: o.h * INCH - 0.024, y: (o.h * INCH) / 2, z: o.d * INCH * 0.36 + 0.0025 }; const h = o.h * INCH, H = Math.min(0.1, h * 0.3), len = h - H, m = Math.min(0.05, len / 3); return { w: o.w * INCH - 0.16, h: len - m, y: m + (len - m) / 2, z: -o.d * INCH * 0.1 + 0.0115 }; }; // the white part of a screen that is down
 
 export function makeShow({ stage, canvas, scene, items, things, seen, blocked, phone, kick }) {
   const back = document.createElement('div'); back.className = 'h3-show'; stage.insertBefore(back, canvas); const all = new Map(), m4 = new THREE.Matrix4(), fit = new THREE.Matrix4(); let loud = false, on = true;
@@ -22,8 +24,8 @@ export function makeShow({ stage, canvas, scene, items, things, seen, blocked, p
   }
   const tell = (S, func) => S.frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: [] }), HOST);
   function start(k, by, id) {
-    const o = items()[k], pic = picture(o), W = phone ? 640 : 960, H = Math.round((W * pic.h) / pic.w), f = document.createElement('iframe'), S = { k, by, id, pic, W, H, frame: f, up: 0, ready: false, key: things.get(k).key };
-    f.width = W; f.height = H; f.title = 'Video on the projector screen'; f.tabIndex = -1; f.allow = 'autoplay; encrypted-media'; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.style.width = W + 'px'; f.style.height = H + 'px';
+    const o = items()[k], pic = picture(o), W = phone ? 640 : 960, H = Math.round((W * pic.h) / pic.w), f = document.createElement('iframe'), S = { k, by, id, pic, W, H, frame: f, up: 0, ready: false, key: sizeOf(o) };
+    f.width = W; f.height = H; f.title = o.s === 'tv' ? 'Video on the TV' : 'Video on the projector screen'; f.tabIndex = -1; f.allow = 'autoplay; encrypted-media'; f.referrerPolicy = 'strict-origin-when-cross-origin'; f.style.width = W + 'px'; f.style.height = H + 'px';
     f.src = `${HOST}/embed/${id}?autoplay=1&mute=1&controls=0&loop=1&playlist=${id}&playsinline=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
     f.addEventListener('load', () => setTimeout(() => { S.ready = true; if (loud) tell(S, 'unMute'); if (!on) tell(S, 'pauseVideo'); kick(); }, 500), { once: true }); back.append(f);
     S.hole = new THREE.Mesh(new THREE.PlaneGeometry(pic.w, pic.h), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); S.hole.matrixAutoUpdate = false;
@@ -33,8 +35,8 @@ export function makeShow({ stage, canvas, scene, items, things, seen, blocked, p
   function drop(S) { S.frame.remove(); for (const m of [S.hole, S.beam]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } all.delete(S.k); }
   /* Once a frame. True while a picture is still fading in or out. */
   function step(dt) {
-    const l = items(), want = new Map(); let busy = false; for (const id in l) if (l[id].s === 'projector' && l[id].pj && !l[id].m && things.has(id) && seen(id)) { const k = faces(id); if (k && !l[k].f && !want.has(k)) want.set(k, id); }
-    for (const S of [...all.values()]) { const by = want.get(S.k), t = things.get(S.k); if (!t || !l[S.k] || t.key !== S.key) { drop(S); continue; } if (by) S.by = by; const live = by && (l[by].yt || TRAILER) === S.id, goal = live && S.ready ? 1 : 0; if (S.up !== goal) { S.up = calm.matches ? goal : goal > S.up ? Math.min(1, S.up + dt / 0.6) : Math.max(0, S.up - dt / 0.35); busy = true; } if (!live && S.up <= 0) drop(S); }
+    const l = items(), want = new Map(); let busy = false; for (const id in l) if (l[id].pj && plays(l[id]) && things.has(id) && seen(id)) { if (l[id].s === 'tv') { want.set(id, id); continue; } const k = faces(id); if (k && !l[k].f && !want.has(k)) want.set(k, id); }
+    for (const S of [...all.values()]) { const by = want.get(S.k), t = things.get(S.k); if (!t || !l[S.k] || sizeOf(l[S.k]) !== S.key) { drop(S); continue; } if (by) S.by = by; const live = by && (l[by].yt || TRAILER) === S.id, goal = live && S.ready ? 1 : 0; if (S.up !== goal) { S.up = calm.matches ? goal : goal > S.up ? Math.min(1, S.up + dt / 0.6) : Math.max(0, S.up - dt / 0.35); busy = true; } if (!live && S.up <= 0) drop(S); }
     for (const [k, by] of want) if (!all.has(k)) start(k, by, l[by].yt || TRAILER); return busy;
   }
   /* Bends the players into place and opens the holes; call right before drawing, and done() right after. */
@@ -43,7 +45,7 @@ export function makeShow({ stage, canvas, scene, items, things, seen, blocked, p
       const t = things.get(S.k), p = things.get(S.by); if (!t) continue; t.obj.updateWorldMatrix(true, false); S.hole.matrix.copy(t.obj.matrixWorld).multiply(m4.makeTranslation(0, S.pic.y, S.pic.z)); S.hole.matrixWorldNeedsUpdate = true; S.hole.material.opacity = S.up; S.hole.visible = S.up > 0;
       fit.set(w / 2, 0, 0, w / 2, 0, -h / 2, 0, h / 2, 0, 0, 1, 0, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse).multiply(S.hole.matrix).multiply(m4.set(S.pic.w / S.W, 0, 0, -S.pic.w / 2, 0, -S.pic.h / S.H, 0, S.pic.h / 2, 0, 0, 1, 0, 0, 0, 0, 1));
       const front = V().setFromMatrixPosition(cam.matrixWorld).applyMatrix4(m4.copy(S.hole.matrix).invert()).z > 0; S.frame.style.zIndex = String(9999 - Math.round(Math.min(90, V().setFromMatrixPosition(S.hole.matrix).distanceTo(cam.position)) * 100)); S.frame.style.visibility = front && S.up > 0 ? 'visible' : 'hidden'; const n = fit.elements, k = 1 / (Math.max(...n.map(Math.abs)) || 1) > 1e-9 ? 1 / (n[15] || 1e-6) : 1; S.frame.style.transform = `matrix3d(${n.map((v) => (v * k).toFixed(9)).join()})`;
-      if (p && S.up > 0) { const o = items()[S.by], a = S.beam.geometry.attributes.position, put = (i, v) => a.setXYZ(i, v.x, v.y, v.z); p.obj.updateWorldMatrix(true, false); put(0, V(o.w * INCH * 0.2, o.h * INCH * 0.52, (o.d * INCH) / 2).applyMatrix4(p.obj.matrixWorld)); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([x, y], i) => put(i + 1, V((x * S.pic.w) / 2, (y * S.pic.h) / 2, 0.004).applyMatrix4(S.hole.matrix))); a.needsUpdate = true; } S.beam.visible = !!p && S.up > 0; S.beam.material.opacity = 0.085 * S.up;
+      if (p && S.by !== S.k && S.up > 0) { const o = items()[S.by], a = S.beam.geometry.attributes.position, put = (i, v) => a.setXYZ(i, v.x, v.y, v.z); p.obj.updateWorldMatrix(true, false); put(0, V(o.w * INCH * 0.2, o.h * INCH * 0.52, (o.d * INCH) / 2).applyMatrix4(p.obj.matrixWorld)); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([x, y], i) => put(i + 1, V((x * S.pic.w) / 2, (y * S.pic.h) / 2, 0.004).applyMatrix4(S.hole.matrix))); a.needsUpdate = true; } S.beam.visible = !!p && S.by !== S.k && S.up > 0; S.beam.material.opacity = 0.085 * S.up;
     }
   }
   const done = () => { for (const S of all.values()) S.hole.visible = false; }; // a mirror must not get the hole

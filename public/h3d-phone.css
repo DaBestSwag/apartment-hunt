@@ -70,7 +70,7 @@ body.viewonly .h3-top { right: 10px; }
 /* Holding zone: the next row of the Objects list, under Here. Tap a thing to put it back, or drag it out by its dots */
 .h3-hold { padding: 0; border: 0; background: none; } .h3-here, section.h3-hold { margin-top: 6px; } .h3-hold .h3-sh { min-height: 44px; }
 .h3-holdacts { position: absolute; right: 0; top: 0; padding: 0; } .h3-holdacts .btn { flex: none; min-height: 44px; padding: 0 14px; font-size: 13px; white-space: nowrap; }
-.h3-holdlist { max-height: none; overflow: visible; } .h3-hold.none .h3-holdlist, .h3-holdlist .h3-sort { display: none; }
+.h3-holdfind { display: none; } .h3-holdlist { max-height: none; overflow: visible; } .h3-hold.none .h3-holdlist, .h3-holdlist .h3-sort { display: none; }
 .h3-holdlist .h3-holdgrip { order: 1; width: 44px; -webkit-touch-callout: none; } .h3-holdlist .h3-keep { order: 2; }
 
 /* Show: a tile for everything that changes what you see */
