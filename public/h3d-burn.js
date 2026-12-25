@@ -75,7 +75,7 @@ export function makeBurns({ items, things, seen, walled, solid, floor, lit, busy
   }
   /* Once a frame. True while somebody is on the way, burning or still smoking. */
   function step(dt, cam) {
-    let live = false; for (const B of [...all.values()]) { const t = things.get(B.id), o = items()[B.id]; if (!t || !o || (B.rig && (t.key !== B.key || B.base.parent !== t.obj || place(B) !== B.was))) { drop(B); live = true; continue; }
+    let live = false; for (const B of [...all.values()]) { const t = things.get(B.id), o = items()[B.id]; if (!t || !o || !seen(B.id) || (!B.rig && (!things.has(B.k) || !items()[B.k])) || (B.rig && (t.key !== B.key || B.base.parent !== t.obj || place(B) !== B.was))) { drop(B); live = true; continue; }
       if (!B.rig) { B.t += dt; live = true; if (busy(B.id) && B.t < 5) continue; rise(B); } if (B.stage !== 'dead') { act(B, Math.min(dt, 0.05), cam); live = true; } } return live;
   }
   return { step, start, fireFor, on: (id) => all.has(id), dead: (id) => all.get(id)?.stage === 'dead' || (all.get(id)?.stage === 'fall' && all.get(id).t > 1), back: (id) => { const B = all.get(id); if (B) drop(B); }, now: () => [...all.values()].map((B) => ({ id: B.id, stage: B.stage, t: B.t, pos: B.pos?.toArray(), burn: B.burn, char: B.char, fall: B.fall, way: B.way?.length, C: B.C?.toArray(), stop: B.stop?.toArray() })) };

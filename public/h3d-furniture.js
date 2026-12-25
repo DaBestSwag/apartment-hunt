@@ -43,7 +43,7 @@ function painter() {
     cyl: (x, y, z, r, h, c, r2 = r, seg = 18) => add(new THREE.CylinderGeometry(r2, r, h, seg).translate(x, y + h / 2, z), c),
     ball: (x, y, z, r, c, sy = 1) => add(new THREE.IcosahedronGeometry(r, 1).scale(1, sy, 1).translate(x, y, z), c),
     legs: (w, d, h, t, c, ix = 0.03) => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) p.box(sx * (w / 2 - t / 2 - ix), 0, sz * (d / 2 - t / 2 - ix), t, h, t, c); },
-    done: () => { if (!p.bones) settle(parts); const g = mergeGeometries(parts); parts.forEach((x) => x.dispose()); return g; },
+    done: () => { if (!parts.length) add(new THREE.BoxGeometry(0.002, 0.002, 0.002), '#888888'); /* so thin that nothing was drawn */ if (!p.bones) settle(parts); const g = mergeGeometries(parts); parts.forEach((x) => x.dispose()); return g; },
   };
   return p;
 }
@@ -677,7 +677,7 @@ export const SHAPES = {
    bodySize: height and depth in inches for a person that tall; stature: how tall they are, back from their size in a pose. */
 const POSED = [[1, 12 / 70], [0.53, 0.35], [0.17, 1], [0.5, 0.78], [0.34, 0.95]];
 export const bodySize = (f, tall) => POSED[f].map((k) => k * tall);
-export const stature = (o) => { const f = o.f || 0, by = f > 1 ? 1 : 0; return Math.round(((by ? o.d : o.h) / POSED[f][by]) * 2) / 2; };
+export const stature = (o) => { const f = o.f || 0, by = f > 1 ? 1 : 0; return Math.max(0.5, Math.round(((by ? o.d : o.h) / POSED[f][by]) * 2) / 2); };
 /* The same for a gremlin or a teddy bear: its own drawing cut at the shoulders and elbows, so at rest it looks exactly the same. */
 const LEFTY = new Set(['gremlinfat', 'gremlinparty', 'gremlinwizard']); // the other hand is full
 function toyLimbs(o) {
@@ -756,7 +756,10 @@ export function bulk(o) {
 export const STANDS = new Set(['sofa', 'sectional', 'consolesectional', 'reclinesectional', 'patiosofa', 'patiosectional', 'table', 'round', 'plastic', 'poker', 'foldedtable', 'tablestack', 'multigame', 'foosball', 'pool', 'pingpong', 'airhockey', 'beerpong', 'picnic', 'sofatable', 'bench', 'weightbench', 'flatbench', 'walkpad', 'rower', 'barbell', 'ezbar', 'wplate', 'aerostep']);
 export const laidDown = (o) => (o.s === 'onend' && STANDS.has(o.vs) ? { ...o, s: o.vs, vs: '', w: o.h, h: o.w * folds(o.vs) } : o);
 export const folds = (s) => (s === 'weightbench' ? 2.4 : 1); // its back folds flat when it is stood up, so it is that much thinner
+/* Things made of many small pieces: past this size (inches) they are drawn that big and stretched. A 100 in pile of toilet paper would lock the page. */
+const MOST = { beers: 40, cups: 40, eggs: 40, foodbox: 40, mugs: 40, papertowel: 40, partycups: 40, sauce: 40, spice: 60, spinrack: 40, tproll: 30, watercase: 40, winerack: 72, pegboard: 120, patiosectional: 220 };
 export function buildShape(shape, wIn, hIn, dIn, color, flip) {
+  const most = Object.hasOwn(MOST, shape) ? MOST[shape] : 1e9; if (Math.max(wIn, hIn, dIn) > most) { const s = [wIn, hIn, dIn], m = s.map((v) => Math.min(v, most)); return buildShape(shape, ...m, color, flip).scale(...s.map((v, i) => v / m[i])); }
   if (shape === 'onend' && STANDS.has(flip?.vs)) return buildShape(flip.vs === 'weightbench' ? 'flatbench' : flip.vs, hIn, wIn, dIn, color, flip.f).rotateZ(Math.PI / 2).translate((wIn * INCH) / 2, (hIn * INCH) / 2, 0);
   const p = painter();
   (Object.hasOwn(SHAPES, shape) ? SHAPES[shape] : SHAPES.box)(p, wIn * INCH, hIn * INCH, dIn * INCH, color, flip);

@@ -109,7 +109,7 @@ export function mount(root, api) {
   function listings() { // the search's finds with your changes on top, then the ones added by hand
     const r = recs(), out = [], used = new Set();
     for (const f of finds.list) { const id = 'l:m' + f.no, o = read(r[id]); used.add(id); if (o?.x) continue; out.push({ u: `https://www.facebook.com/marketplace/item/${f.no}/`, ...f, ...(!f.w && COUCHY.has(f.c) ? { w: titled(f.n) } : {}), ...o, id, c: f.c, i: f.i, a: o?.a || f.a, s: f.gone && [undefined, 'found', 'pick'].includes(o?.s) ? 'gone' : o?.s || 'found' }); }
-    for (const [id, v] of Object.entries(r)) if (id.startsWith('l:') && !used.has(id)) { const o = read(v); if (o && !o.x) out.push({ s: 'found', ...o, id }); }
+    for (const [id, v] of Object.entries(r)) if (id.startsWith('l:') && !used.has(id)) { const o = read(v); if (o && !o.x && (o.n || o.u)) out.push({ s: 'found', u: '', ...o, id }); } // without a name or link it is only a mark on a find that hasn't loaded
     return out;
   }
   /* How far off a listing's size is. Sides compare long to long, so "30 x 60" matches a 60 x 30 table. */
