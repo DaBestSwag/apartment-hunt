@@ -2,7 +2,7 @@
    The wood bar, cables, pump and lamp are drawn by `watertube` in h3d-objects.js. The ripples are drawn by the light patch in h3d-sun.js, from uWet* below. */
 import * as THREE from 'three';
 import { INCH, tubePlan, ledFor } from './h3d-furniture.js';
-import { L } from './h3d-lamps.js';
+import { L, oneColor } from './h3d-lamps.js';
 
 const NEAR = 22, FAR = 4;
 Object.assign(L, { uWet: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uWetWay: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uWetBox: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uWetCol: { value: [new THREE.Color(), new THREE.Color()] }, uWetT: { value: 20 } });
@@ -29,17 +29,17 @@ export function makeWater({ items, things, seen, blocked, floor, on }) {
   /* Once a frame. True while water is moving where you can see it, or a light is still easing on or off. */
   function step(dt, cam) {
     const l = items(); let live = false, easing = false;
-    for (const id in l) if (l[id].s === 'watertube' && !l[id].m && !all.has(id) && things.has(id)) all.set(id, { v: 0, key: '', spot: '' });
+    for (const id in l) if (l[id].s === 'watertube' && !l[id].m && !all.has(id) && things.has(id)) all.set(id, { v: 0, real: +!l[id].rb, key: '', spot: '' });
     if (!all.size) return false; eye.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const lit = [];
     for (const [id, A] of all) {
       const o = l[id], obj = things.get(id)?.obj; if (!o || o.s !== 'watertube' || o.m || !obj) { A.p?.free(); all.delete(id); continue; }
       const key = [o.w, o.h, o.d].join(); if (A.key !== key) { A.p?.free(); A.p = parts(o); A.key = key; } if (A.p.g.parent !== obj) obj.add(A.p.g);
-      const to = seen(id) ? on(id) : 0; if (A.v !== to) { A.v = calm.matches ? to : to > A.v ? Math.min(to, A.v + dt * 4) : Math.max(to, A.v - dt * 4); if (A.v !== to) easing = true; } col.set(ledFor(o)); A.p.shine(col, A.v); A.c = (A.c || new THREE.Color()).copy(col);
+      const to = seen(id) ? on(id) : 0; if (A.v !== to) { A.v = calm.matches ? to : to > A.v ? Math.min(to, A.v + dt * 4) : Math.max(to, A.v - dt * 4); if (A.v !== to) easing = true; } const real = +!o.rb; if (A.real !== real) { A.real = calm.matches ? real : real > A.real ? Math.min(1, A.real + dt * 4) : Math.max(0, A.real - dt * 4); if (A.real !== real) easing = true; } col.set(ledFor(o)); A.p.shine(col, A.v); A.c = (A.c || new THREE.Color()).copy(col);
       obj.updateWorldMatrix(true, false); at.set(0, tubePlan(o).y, 0).applyMatrix4(obj.matrixWorld); const spot = `${at.x.toFixed(2)},${at.z.toFixed(2)}`; if (A.spot !== spot) { A.spot = spot; A.box = room(at.x, at.z); } if (A.v > 0) lit.push([at.distanceToSquared(cam.position), A, o, at.clone()]);
       ball.center.copy(at); ball.center.y = (at.y + floor(id)) / 2; if (seen(id) && at.distanceTo(cam.position) < NEAR && eye.intersectsSphere(ball)) A.near = live = true; else A.near = false;
     }
-    lit.sort((a, b) => a[0] - b[0]); for (let i = 0; i < 2; i++) { const q = lit[i]; if (!q) { L.uWet.value[i].w = 0; continue; } const [, A, o, p] = q, a = (o.r * Math.PI) / 180; L.uWet.value[i].set(p.x, p.y, p.z, A.v); L.uWetWay.value[i].set(Math.cos(a), Math.sin(a), tubePlan(o).hl, 0); L.uWetBox.value[i].set(...A.box); L.uWetCol.value[i].copy(A.c); }
+    lit.sort((a, b) => a[0] - b[0]); for (let i = 0; i < 2; i++) { const q = lit[i]; if (!q) { L.uWet.value[i].w = 0; continue; } const [, A, o, p] = q, a = (o.r * Math.PI) / 180; L.uWet.value[i].set(p.x, p.y, p.z, A.v * (1 - A.real * (1 - oneColor(A.c)))); L.uWetWay.value[i].set(Math.cos(a), Math.sin(a), tubePlan(o).hl, A.real); L.uWetBox.value[i].set(...A.box); L.uWetCol.value[i].copy(A.c); }
     if (live && !calm.matches) { t += dt; L.uWetT.value = 20 + (t % 600) * 0.55; for (const A of all.values()) if (A.near) A.p.stir(t); } return easing || (live && !calm.matches);
   }
-  return { step, now: () => [...all].map(([id, A]) => ({ id, v: A.v, box: A.box, near: A.near, t: L.uWetT.value })) };
+  return { step, now: () => [...all].map(([id, A]) => ({ id, v: A.v, real: A.real, box: A.box, near: A.near, t: L.uWetT.value })) };
 }

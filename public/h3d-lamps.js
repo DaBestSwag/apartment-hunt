@@ -7,6 +7,8 @@ const WARM = '#ffc27a', S = 0.1, NX = 84, NZ = 268, X0 = -4.2, Z0 = -13.4, N = N
 /* shape: [colour (0 = the object's own), strength, reach in metres] */
 const KINDS = { lights: [0, 0.55, 2.3], sconce: [WARM, 0.8, 2.6], globe: ['#ffd694', 0.8, 2.6], lamp: [WARM, 1, 3.2], tablelamp: [WARM, 0.85, 2.6], desklamp: ['#ffe0a8', 0.75, 1.8], candles: ['#ff9f4a', 0.45, 1.2], neon: [0, 0.6, 1.9], partylight: ['party', 0.9, 3], softbox: ['#fff0d8', 1.1, 3.4], torch: ['#ff9a3c', 0.7, 2.3], ceillight: ['#ffe0b0', 1.25, 4], pendant: ['#ffd9a0', 1.1, 3.2], firepit: ['fire', 1, 4.6], hoop: ['led', 0.7, 2.6], tv: ['led', 0.6, 2.2], watertube: ['led', 0.45, 2.6] };
 const PARTY = ['#ff3d6a', '#ffd23d', '#4dff7a', '#35c4ff', '#b45dff'].map((c) => new THREE.Color(c));
+/* A colored LED uses one of its four small chips, so a pure color is about a quarter as bright as white. */
+export const oneColor = (c) => { const m = Math.max(c.r, c.g, c.b, 1e-6); return 1 - 0.75 * THREE.MathUtils.smoothstep(1 - Math.min(c.r, c.g, c.b) / m, 0.7, 0.97); };
 export const isLamp = (o) => !o.m && Object.hasOwn(KINDS, o.s);
 
 /* A copy of the lamp with everything that glows gone dull. Glowing parts are the ones coloured brighter than white. */
@@ -46,13 +48,13 @@ export function makeLamps(solids) {
     return { h0, j0, w, l, part };
   }
   function cast(o) { // [cell, red, green, blue, ...] for one lamp; for a fire red is how much of it reaches the cell
-    const [tint, k, R] = KINDS[o.s], a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), W = o.w * 0.0254, fz = o.d * 0.0254 * 0.3, n = o.s === 'lights' ? Math.max(1, Math.min(10, Math.round(W / 1.3))) : 1, used = []; col.set(tint === 'led' ? ledFor(o) : tint && tint !== 'party' && tint !== 'fire' ? tint : o.c);
+    const [tint, k, R] = KINDS[o.s], dim = o.s === 'watertube' && !o.rb ? 0.45 : 1, a = (o.r * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), W = o.w * 0.0254, fz = o.d * 0.0254 * 0.3, n = o.s === 'lights' ? Math.max(1, Math.min(10, Math.round(W / 1.3))) : 1, used = []; col.set(tint === 'led' ? ledFor(o) : tint && tint !== 'party' && tint !== 'fire' ? tint : o.c);
     for (let i = 0; i < n; i++) {
       const u = n > 1 ? -W / 2 + (W * (i + 0.5)) / n : 0, x = o.x + u * c + fz * s, z = o.z - u * s + fz * c, { h0, j0, w, l, part } = reached(x, z, R);
       for (let j = 0; j < l; j++) for (let h = 0; h < w; h++) {
         const px = X0 + (h0 + h + 0.5) * S, pz = Z0 + (j0 + j + 0.5) * S, q = 1 - ((px - x) ** 2 + (pz - z) ** 2) / (R * R), p = part[j * w + h]; if (q <= 0 || !p) continue;
         if (tint === 'party') { const w = ((Math.atan2(pz - z, px - x) + Math.PI) / (2 * Math.PI)) * 5, b = Math.floor(w) % 5; col.copy(PARTY[b]).lerp(PARTY[(b + 1) % 5], w - Math.floor(w)); }
-        const id = (j0 + j) * NX + h0 + h, v = id * 3, g = k * q * q * p; if (!mark[id]) { mark[id] = 1; used.push(id); } if (tint === 'fire') pad[v] = Math.max(pad[v], p); else { pad[v] += col.r * g; pad[v + 1] += col.g * g; pad[v + 2] += col.b * g; }
+        const id = (j0 + j) * NX + h0 + h, v = id * 3, g = k * dim * q * q * p; if (!mark[id]) { mark[id] = 1; used.push(id); } if (tint === 'fire') pad[v] = Math.max(pad[v], p); else { pad[v] += col.r * g; pad[v + 1] += col.g * g; pad[v + 2] += col.b * g; }
       }
     }
     const out = new Float32Array(used.length * 4); used.forEach((id, i) => { out.set([id, pad[id * 3], pad[id * 3 + 1], pad[id * 3 + 2]], i * 4); mark[id] = pad[id * 3] = pad[id * 3 + 1] = pad[id * 3 + 2] = 0; }); return out;
@@ -63,7 +65,7 @@ export function makeLamps(solids) {
     const ease = (l, to) => { if (l.v === to) return; const d = jump ? 1 : dt * 4; l.v = to > l.v ? Math.min(to, l.v + d) : Math.max(to, l.v - d); dirty = true; if (l.v !== to) busy = true; };
     for (const [id, o, on] of list) {
       seen.add(id); let l = all.get(id); if (!l) { if (!on) continue; all.set(id, (l = { v: 0, key: '' })); }
-      const key = [o.s, o.x.toFixed(2), o.z.toFixed(2), Math.round(o.r), o.w, o.d, o.c, o.jc].join(); if (on && l.key !== key) { l.key = key; l.f = cast(o); l.fire = KINDS[o.s][0] === 'fire'; dirty = true; } ease(l, +on);
+      const key = [o.s, o.x.toFixed(2), o.z.toFixed(2), Math.round(o.r), o.w, o.d, o.c, o.jc, o.rb].join(); if (on && l.key !== key) { l.key = key; l.f = cast(o); l.fire = KINDS[o.s][0] === 'fire'; dirty = true; } ease(l, +on);
     }
     for (const [id, l] of all) { if (!seen.has(id)) ease(l, 0); if (!l.v) all.delete(id); }
     if (dirty) {
