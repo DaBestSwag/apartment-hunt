@@ -790,5 +790,5 @@ export const LOOKS = { bed: 'Bed', sofa: 'Couch', sectional: 'Sectional', consol
 export { WHITE };
 Object.assign(SHAPES, MORE.SHAPES); for (const [k, n] of Object.entries(MORE.LOOKS)) LOOKS[k] ??= n;
 { const last = CATALOG.Other; delete CATALOG.Other; for (const [k, l] of Object.entries(MORE.CATALOG)) (CATALOG[k] ||= []).push(...l); CATALOG.Other = last; }
-export const KIND = MORE.KIND, { JOINT, JOINTS, BEASTS, coneAt, ART, artSpots, tubePlan, tubeAt, tubeLook, TUBE_GAP, WATER_LIGHT } = MORE;
+export const KIND = MORE.KIND, { JOINT, JOINTS, BEASTS, coneAt, ART, artSpots, frameScreen, tubePlan, tubeAt, tubeLook, TUBE_GAP, WATER_LIGHT } = MORE;
 export const ledFor = (o) => o.jc || (o.s === 'watertube' ? WATER_LIGHT : o.s === 'rippler' ? '#ffffff' : LED); // the color its light has now
