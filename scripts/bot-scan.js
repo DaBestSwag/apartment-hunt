@@ -20,17 +20,20 @@
   const day = (v) => { if (v == null || v === '') return ''; const d = typeof v === 'number' ? new Date(v).toISOString() : String(v); return /^\d{4}-\d{2}-\d{2}/.test(d) ? d.slice(0, 10) : ''; };
   (async () => {
     const all = {};
-    for (let p = 1; p <= 20; p++) { // Zillow serves at most 20 pages
-      const sqs = { pagination: p > 1 ? { currentPage: p } : {}, isMapVisible: false, mapBounds: bounds, isListVisible: true,
-        filterState: { fsba: { value: false }, fsbo: { value: false }, nc: { value: false }, cmsn: { value: false }, auc: { value: false }, fore: { value: false }, fr: { value: true }, mp: { max: 7000 }, beds: { min: 2 } } };
-      const d = nextData(await (await fetch('https://www.zillow.com/brooklyn-new-york-ny/rentals/' + (p > 1 ? p + '_p/' : '') + '?searchQueryState=' + encodeURIComponent(JSON.stringify(sqs)))).text());
-      const c = d?.props?.pageProps?.searchPageState?.cat1;
-      if (!c) { S.errors.push('search page ' + p + ': no data (blocked or CAPTCHA?)'); break; }
-      const lr = c.searchResults?.listResults || [];
-      lr.forEach((r) => { all[r.zpid || r.detailUrl] = r; });
-      S.searchTotal = Object.keys(all).length;
-      if (!lr.length || (c.searchList?.totalPages && p >= c.searchList.totalPages)) break;
-      await sleep(800);
+    // Both boroughs: a Brooklyn search can leave out Ridgewood and Maspeth, which are Queens.
+    for (const area of ['brooklyn-new-york-ny', 'queens-ny']) {
+      for (let p = 1; p <= 20; p++) { // Zillow serves at most 20 pages
+        const sqs = { pagination: p > 1 ? { currentPage: p } : {}, isMapVisible: false, mapBounds: bounds, isListVisible: true,
+          filterState: { fsba: { value: false }, fsbo: { value: false }, nc: { value: false }, cmsn: { value: false }, auc: { value: false }, fore: { value: false }, fr: { value: true }, mp: { max: 7000 }, beds: { min: 2 } } };
+        const d = nextData(await (await fetch('https://www.zillow.com/' + area + '/rentals/' + (p > 1 ? p + '_p/' : '') + '?searchQueryState=' + encodeURIComponent(JSON.stringify(sqs)))).text());
+        const c = d?.props?.pageProps?.searchPageState?.cat1;
+        if (!c) { S.errors.push(area + ' search page ' + p + ': no data (blocked or CAPTCHA?)'); break; }
+        const lr = c.searchResults?.listResults || [];
+        lr.forEach((r) => { all[r.zpid || r.detailUrl] = r; });
+        S.searchTotal = Object.keys(all).length;
+        if (!lr.length || (c.searchList?.totalPages && p >= c.searchList.totalPages)) break;
+        await sleep(800);
+      }
     }
     // Building cards (several units, no single zpid) are listed separately for a manual look; they can't become one pin.
     const cand = Object.values(all).map((r) => ({ r, lat: r.latLong?.latitude, lng: r.latLong?.longitude }))
