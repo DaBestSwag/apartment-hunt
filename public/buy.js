@@ -20,7 +20,7 @@ const KINDS = [ // in this order; the first whose shapes hold the object
   ['Couches', 'sofa sectional consolesectional reclinesectional armchair ottoman patiosofa patiosectional patiochair lounge'],
   ['Tables and counters', 'table round plastic island desk ldesk deskset standing counter picnic'],
   ['Chairs', 'chair foldchair foldedchair chairstack office stool bench barchair beanbag cushion campchair adirondack'],
-  ['Beds and storage', 'bed bunk dresser wardrobe shelf cubes wire console shoerack rack nightstand cart ledge trunk filecab safe coattree overtoilet suitcase'],
+  ['Beds and storage', 'bed softbed bunk dresser wardrobe shelf cubes wire console shoerack rack nightstand cart ledge trunk filecab safe coattree overtoilet suitcase'],
   ['TV and games', 'tv foosball pool pingpong beerpong poker airhockey multigame arcade darts hoop cornhole blocktower keg'],
   ['Outdoor', 'grill firepit hammock cooler umbrella patioheater planterbox hottub kiddiepool torch propane wheelie hosereel'],
   ['Electronics and appliances', 'tvstandup screen laptop keyboard soundbar subwoofer satellite partyspeaker projector projstand microwave airfryer minifridge fridge dishwasher induction griddle washer ac boxfan towerfan standfan heater windowac purifier dehumidifier humidifier watercooler gameconsole gamepad pc router printer powerstrip headphones turntable djdeck micstand guitar guitaramp piano tripod softbox blender standmixer ricecooker multicooker toasteroven deepfryer icemaker'],
@@ -34,7 +34,7 @@ export const CATS = [
   ['console', 'Narrow tables', (t) => /^(table|island)$/.test(t.s) && t.d <= 12], ['kitchencart', 'Kitchen carts and counters', (t) => t.s === 'island'],
   ['coffee', 'Coffee tables', (t) => t.s === 'table' && /coffee/i.test(t.n)], ['outcoffee', 'Outdoor coffee and side tables', (t) => t.s === 'plastic' && /coffee|side/i.test(t.n)], ['foldtable', 'Plastic and folding tables', (t) => /^(plastic|foldedtable|tablestack)$/.test(t.s)],
   ['dintable', 'Dining tables', (t) => /^(table|round)$/.test(t.s)], ['dinchair', 'Dining chairs', (t) => t.s === 'chair'], ['foldchair', 'Folding chairs', (t) => /^(foldchair|foldedchair|chairstack)$/.test(t.s)], ['deskchair', 'Desk chairs', (t) => t.s === 'office'],
-  ['desk', 'Desks', (t) => /desk/.test(t.s)], ['queenbed', 'Queen beds', (t) => t.s === 'bed'], ['dresser', 'Dressers', (t) => t.s === 'dresser'], ['wallshelf', 'Wall shelves', (t) => t.s === 'ledge'],
+  ['desk', 'Desks', (t) => /desk/.test(t.s)], ['queenbed', 'Queen beds', (t) => t.s === 'bed' || t.s === 'softbed'], ['dresser', 'Dressers', (t) => t.s === 'dresser'], ['wallshelf', 'Wall shelves', (t) => t.s === 'ledge'],
   ['tv65', 'TVs', (t) => t.s === 'tv'], ['foosball', 'Foosball tables', (t) => t.s === 'foosball'], ['arcade', 'Arcade machines', (t) => t.s === 'arcade'], ['hoop', 'Basketball hoops', (t) => t.s === 'hoop'], ['grill', 'Gas grills', (t) => t.s === 'grill'], ['firepit', 'Fire pits', (t) => t.s === 'firepit'], ['cooler', 'Coolers', (t) => t.s === 'cooler'],
   ['minifridge', 'Mini fridges', (t) => /fridge/.test(t.s) && t.h < 50], ['dishwasher', 'Countertop dishwashers', (t) => t.s === 'dishwasher'], ['microwave', 'Microwaves', (t) => t.s === 'microwave'], ['airfryer', 'Air fryers', (t) => t.s === 'airfryer'], ['induction', 'Induction cooktops', (t) => t.s === 'induction'],
   ['projector', 'Projectors', (t) => t.s === 'projector'], ['screen', 'Projector screens', (t) => t.s === 'screen'], ['partyspeaker', 'Party speakers', (t) => t.s === 'partyspeaker'],
@@ -189,7 +189,7 @@ export function mount(root, api) {
   /* Shortlist: the objects you gave a P1 to P4, most wanted first, each with the best listings for it. */
   const BAD = /\b(broken|non.?functional|as.is|cracked|for parts|parts only|repairs?|not working|damaged|wanted|iso|looking for|rental|rent|cushions? only|covers? only|slipcover|dollhouse|barbie|toy|doll|kids?|toddler|cover for|mattress only)\b/i;
   function best(t, l) {
-    const sane = l.filter((x) => (!x.g || t.ids.includes(x.g)) && !['pass', 'gone', 'bought'].includes(x.s) && (x.sv || x.star || !BAD.test(x.n || '')) && !(t.s === 'bed' && /mattress/i.test(x.n) && !/frame/i.test(x.n))), cost = (x) => (Number.isFinite(+x.p) && +x.p > 1 && !/^(\d)\1{3,}$|^1234/.test(String(x.p)) ? +x.p : null), ps = sane.map(cost).filter((p) => p !== null).sort((a, b) => a - b), mid = ps[ps.length >> 1] || 100;
+    const sane = l.filter((x) => (!x.g || t.ids.includes(x.g)) && !['pass', 'gone', 'bought'].includes(x.s) && (x.sv || x.star || !BAD.test(x.n || '')) && !((t.s === 'bed' || t.s === 'softbed') && /mattress/i.test(x.n) && !/frame/i.test(x.n))), cost = (x) => (Number.isFinite(+x.p) && +x.p > 1 && !/^(\d)\1{3,}$|^1234/.test(String(x.p)) ? +x.p : null), ps = sane.map(cost).filter((p) => p !== null).sort((a, b) => a - b), mid = ps[ps.length >> 1] || 100;
     return sane.map((x) => {
       if (+x.w && t.w && Math.max(+x.w, +x.d || 0) < Math.max(t.w, t.d) * 0.4) x = { ...x, w: '', d: '' }; // a date or a price read as a size
       const c = { t, ...compare(x, t) }, far = +x.mi > 0 ? +x.mi : miles(x.a), p = cost(x), door = theirs(x, t); if (!x.sv && !x.star && ((c.off !== null && c.off > t.tol) || (t.max && p !== null && p > t.max))) return null;

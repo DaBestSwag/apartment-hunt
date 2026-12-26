@@ -4,14 +4,14 @@ const DOORS = { entry: ['the front door', 33.9, 79.9], evan: ['Evan’s Room doo
 const ROUTES = { hall: [], living: ['entry'], evan: ['entry', 'evan'], yard: ['entry', 'evan', 'yard'], freddy: ['entry', 'open', 'freddy'], bath: ['entry', 'open', 'bath'] }, HALL = 48, SNUG = 2;
 export const roomAt = (x, z) => (z < -3.9 ? 'yard' : x < 0.95 ? 'hall' : z < -0.19 ? 'evan' : z > 9.57 ? 'freddy' : z > 7.56 && x > 2.1 ? 'bath' : 'living');
 const SEATS = /^(sofa|sectional|consolesectional|reclinesectional|patiosofa|patiosectional|armchair|patiochair|lounge)$/, PIECES = /sectional$/;
-const APART = { bed: 'Taken apart', bunk: 'Taken apart', table: 'With its legs off', round: 'With its legs off', desk: 'With its legs off', ldesk: 'Taken apart', deskset: 'Taken apart', foosball: 'With its legs off', pool: 'Taken apart', pingpong: 'Folded', hoop: 'In parts', shed: 'In parts', picnic: 'Taken apart', firepit: '' };
+const APART = { bed: 'Taken apart', softbed: 'Taken apart', bunk: 'Taken apart', table: 'With its legs off', round: 'With its legs off', desk: 'With its legs off', ldesk: 'Taken apart', deskset: 'Taken apart', foosball: 'With its legs off', pool: 'Taken apart', pingpong: 'Folded', hoop: 'In parts', shed: 'In parts', picnic: 'Taken apart', firepit: '' };
 /* The longest piece t thick that gets around a square corner from a passage a wide into one b wide. */
 export function turn(a, b, t) { let best = 1e9; for (let q = 0.02; q < Math.PI / 2 - 0.01; q += 0.01) { const s = Math.sin(q), c = Math.cos(q); best = Math.min(best, (a * c + b * s - t) / (s * c)); } return Math.max(0, best); }
 /* o: { s, w, d, h }, room: from roomAt. unsure: what was not in a listing and had to be assumed. Gives { k: yes | near | no | ask, text }, or null when it is too small to matter. */
 export function intoRoom(o, room, unsure = []) {
   const doors = (ROUTES[room] || []).map((k) => DOORS[k]); let { w, d, h } = o; if (!doors.length || !(w > 0 && d > 0 && h > 0)) return null;
   let how = APART[o.s] || ''; const whole = [w, d, h].sort((a, b) => a - b); if (whole[0] <= 8 || (whole[0] <= 20 && whole[1] <= 30 && whole[2] <= 72)) return null;
-  if (PIECES.test(o.s)) { how = 'In its pieces'; w = Math.max(w, d) * 0.65; d = Math.min(d, 36); } else if (how) h = /^(bed|bunk|shed|hoop)$/.test(o.s) ? 14 : Math.min(h, 16);
+  if (PIECES.test(o.s)) { how = 'In its pieces'; w = Math.max(w, d) * 0.65; d = Math.min(d, 36); } else if (how) h = /^(bed|softbed|bunk|shed|hoop)$/.test(o.s) ? 14 : Math.min(h, 16);
   const dims = [w, d, h].sort((a, b) => a - b), [thin, mid, long] = dims, soft = SEATS.test(o.s);
   const spare = doors.map(([n, a, b]) => ({ n, by: Math.min(a - thin, b - mid) })).sort((a, b) => a.by - b.by)[0], by = Math.round(Math.abs(spare.by) * 2) / 2;
   const [, W, H] = DOORS.entry, bend = long > HALL && Math.max(turn(HALL, W, thin), turn(HALL, H, mid)) < long;
