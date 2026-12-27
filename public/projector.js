@@ -60,7 +60,7 @@ const LIST = [
     buy: [['eBay $650', 'https://www.ebay.com/itm/920256829275', 1], ['eBay $700, 1,523 hours', 'https://www.ebay.com/itm/377762375755', 1]], src: [['Specs', pc('benq-tk700.htm')]] },
   { id: 'px700', k: 'long', n: 'ViewSonic PX700HDH', y: 2024, p: 600, d: [16.2, 17.9], l: 3700, claim: 1, lt: 'ANSI, maker’s number', col: 'Not found', con: '22,000:1, maker’s number, boosted', note: 'Brand new for the same price as the refurbished Epson 980.',
     buy: [['B&H $600', bh('1890703-REG/viewsonic_px700hdh_3700_lumen_full_hd.html'), 1]], src: [['Specs', pc('viewsonic-px700hdh.htm')]] },
-  { id: 'th575', k: 'long', n: 'BenQ TH575i', y: 2026, p: 599, d: [16.2, 17.9], l: 3800, claim: 1, lt: 'ANSI, maker’s number', col: 'Not found', con: '15,000:1, maker’s number, boosted', note: 'Came out in July 2026. B&H was out of stock.',
+  { id: 'th575', k: 'long', n: 'BenQ TH575i', y: 2026, p: 431, d: [16.2, 17.9], l: 3800, claim: 1, lt: 'ANSI, maker’s number', col: 'Not found', con: '15,000:1, maker’s number, boosted', note: 'Came out in July 2026. B&H was out of stock.',
     buy: [['B&H $599', bh('1991613-REG/benq_9h_jrf77_1ja_th575i_3800_lumen_full_hd.html'), 1]], src: [['Specs', pc('benq-th575i.htm')]] },
   { id: 'tk700sti', k: 'short', n: 'BenQ TK700STi', y: 2021, best: 'Sharpest short throw', p: 875, d: [9.8, 11.8], l: 2584, lt: 'ANSI, tested, brightest mode', col: 'Rec.709 97.3%, P3 72 to 75%, tested', con: '1,011:1, tested. Maker says 10,000:1', note: '4K, but it needs about 10 ft, more than the other short throws. Neither seller takes returns.',
     buy: [['eBay $875', 'https://www.ebay.com/itm/117565026784', 1], ['eBay $895', 'https://www.ebay.com/itm/960351096142', 1]], src: [['Specs', pc('benq-tk700sti.htm')], ['Brightness test', pc('BenQ-TK700STi-Review.htm')], ['Contrast test', 'https://hometheaterhifi.com/reviews/video-display/projectors/benq-tk700sti-gaming-projector-review/']] },
@@ -87,7 +87,7 @@ const SPEC = {
   e2350: { nw: [[1300, 'B&H', 1]], us: [[700, 'eBay', '198092046792', '+ $225 shipping', 'N']], r7: ['About 92%', 'Test not confirmed'], p3: ['About 73%', 'Test not confirmed'], con: ['About 1,500:1', 'Test not confirmed'], res: ['1080p', SHIFT] },
   e3800: { nw: [[1250, 'eBay', 1, 'or more']], us: [[871, 'eBay', '880203928589', '+ $66 shipping', 'N']], r7: ['About 100%', 'Test not confirmed'], p3: ['70 to 78%', 'Test not confirmed'], con: ['1,700 to 2,050:1', 'Tested. One lab: 11,287:1', 1], res: ['1080p', SHIFT] },
   ht2050: { nw: [[449, 'Craigslist', 0, 'unused']], us: 'None found', r7: ['96%', 'Maker'], p3: NONE, con: ['1,310 to 2,090:1', 'Tested', 1], res: ['1080p', ''] },
-  n1s: { nw: [[629, 'Amazon', 0]], us: 'Not checked', r7: NONE, p3: ['151%', 'Maker'], con: ['1,767:1', 'Test not confirmed'], res: ['4K', 'Maker'] },
+  n1s: { nw: [[629, 'Amazon', 0]], us: [[966, 'eBay', '801044113183', '+ $199 shipping', 'Y']], r7: NONE, p3: ['151%', 'Maker'], con: ['1,767:1', 'Test not confirmed'], res: ['4K', 'Maker'] },
   x500: { nw: 'Not sold new', us: [[700, 'eBay', 0, 'pickup only', 'Y'], [945, 'eBay', 1, '+ $171 shipping', 'N']], r7: CLOSE, p3: ['No % found', 'Not made for P3'], con: ['17,724:1', 'Tested. Another test: 40,000:1', 1], res: ['1080p', SHIFT] },
   x70: { nw: 'Not sold new', us: [[900, 'eBay', 0, '+ $44 shipping', 'Y']], r7: NONE, p3: NONE, con: ['80,000:1', 'Maker'], res: ['1080p', ''] },
   vw295: { nw: 'Not sold new', us: [[945, 'eBay', 0, '+ $66 shipping', 'N']], r7: NONE, p3: ['About 90%', 'Tested', 1], con: NONE, res: ['4K', 'True 4K'] },
@@ -98,10 +98,10 @@ const SPEC = {
   uhd38: { nw: [[999, 'B&H', 1, 'out of stock']], us: [[799, 'eBay', 0, 'free returns', 'Y']], r7: NONE, p3: NONE, con: ['1,400:1', 'Tested', 1], res: ['4K', 'Maker'] },
   px701: { nw: [[961, 'B&H', 1]], us: [[700, 'eBay', 0, 'free shipping', 'Y']], r7: ['83%', 'Tested', 1], p3: ['56%', 'Tested', 1], con: ['12,000:1', BOOST], res: ['4K', 'Maker'] },
   tk700: { nw: 'Not sold new', us: [[650, 'eBay', 0, '+ $40 shipping', 'Y'], [700, 'eBay', 1, 'free shipping', 'Y']], r7: NONE, p3: NONE, con: ['10,000:1', BOOST], res: ['4K', 'Maker'] },
-  px700: { nw: [[600, 'B&H', 0]], us: 'Not checked', r7: NONE, p3: NONE, con: ['22,000:1', BOOST], res: ['1080p', ''] },
-  th575: { nw: [[599, 'B&H', 0, 'out of stock']], us: 'Not checked', r7: NONE, p3: NONE, con: ['15,000:1', BOOST], res: ['1080p', ''] },
+  px700: { nw: [[600, 'B&H', 0]], us: 'None found', r7: NONE, p3: NONE, con: ['22,000:1', BOOST], res: ['1080p', ''] },
+  th575: { nw: [[599, 'B&H', 0, 'out of stock']], us: [[431, 'eBay', '168884690119', 'refurbished', 'Y']], r7: NONE, p3: NONE, con: ['15,000:1', BOOST], res: ['1080p', ''] },
   tk700sti: { nw: 'Not sold new', us: [[875, 'eBay', 0, '+ $18 shipping', 'N'], [895, 'eBay', 1, '+ $29 shipping', 'N']], r7: ['97%', 'Tested', 1], p3: ['72 to 75%', 'Tested', 1], con: ['1,011:1', 'Tested', 1], res: ['4K', 'Maker'] },
-  gt2100: { nw: 'Not checked', us: [[475, 'eBay', 0, 'scuffed lens', 'N']], r7: ['About 90%', 'Tested', 1], p3: ['74%', 'Tested', 1], con: ['2,370:1', 'Tested', 1], res: ['1080p', ''] },
+  gt2100: { nw: [[1545, 'eBay', '358474268149', '', '?']], us: [[475, 'eBay', 0, 'scuffed lens', 'N']], r7: ['About 90%', 'Tested', 1], p3: ['74%', 'Tested', 1], con: ['2,370:1', 'Tested', 1], res: ['1080p', ''] },
 };
 const STARRED = ['vw285', 'e980', 'gt1080'];
 /* Over the limit with no price to show it by: last listed above $1,000. */
@@ -121,8 +121,37 @@ const GEAR = [
   { id: 'g-vankyo', k: ['short'], t: 'mount', n: 'Vankyo PT20 low tripod', best: 'My pick, goes low', p: 40, pt: 'New, in stock', low: 1, ret: 'Y', note: 'Goes down to 17 inches, with straps to hold the projector. Holds 22 lb, and the GT1080HDR weighs 8. Not weatherproof: carry it in after.', buy: [['B&H $40', bh('1791563-REG/vankyo_tripods_tripod_projector_stand.html'), 1]] },
 ];
 /* Column titles, which sort on a click. up: the first click puts the smallest first. */
-const COLS = [['name', 'Name', 1], ['new', 'New price', 1], ['used', 'Used price', 1], ['ret', 'Returnable'], ['bright', 'Brightness, ANSI'], ['r7', 'Rec.709'], ['p3', 'P3'], ['con', 'Contrast'], ['res', 'Resolution']];
-const SORTS = [['star', 'Starred first'], ['year', 'Newest'], ['price', 'Lowest price', 1], ['near', 'Closest to the screen', 1], ...COLS], upFirst = (k) => !!SORTS.find((s) => s[0] === k)[2];
+const COLS = [['name', 'Name', 1], ['year', 'Year'], ['new', 'New price', 1], ['used', 'Used price', 1], ['ret', 'Returnable'], ['bright', 'Brightness, ANSI'], ['light', 'Light'], ['r7', 'Rec.709'], ['p3', 'P3'], ['con', 'Contrast'], ['res', 'Resolution']];
+const SORTS = [['star', 'Starred first'], ['price', 'Lowest price', 1], ['near', 'Closest to the screen', 1], ...COLS], upFirst = (k) => !!SORTS.find((s) => s[0] === k)[2];
+/* What makes the light. Rows added later carry it as `bulb`. */
+const LIGHTS = ['Lamp', 'LED', 'Laser + LED', 'Laser', 'RGB laser'];
+const BULB = Object.fromEntries(Object.entries({
+  Lamp: 'm-optomauhd35stx vw285 vw350 e5040 hw45 x35 x500 x70 vw295 hw55 ht3550 gt1080 th671 ht2150 e980 hd30 e2350 e3800 ht2050 g7400 uhd38 px701 px700 th575 tk700 tk700sti m-jvcdlax700r m-sonyvplvw365es m-sonyvplvw675es m-sonyvplhw50es m-sonyvplhw40es m-sonyvplhw30es m-mitsubishihc9000d m-epsonhomecinema5050ube m-epsonhomecinema5030ub m-epsonhomecinema4010 m-panasonicptae8000u m-benqht4050 m-optomauhd60',
+  LED: 'm-xgimielfinflip4k m-benqgp520 m-benqx3000i m-nexigopj40gen3 m-nexigopj40pro m-elephasw1k m-tclc1 m-vopllsg3pro m-onoayoono5pro m-happrunj7pro m-elephasyg561 m-fudonigc888a m-aurzend1rcube m-aurzend1r m-goiaeygo2 m-vopllsk3 m-magcubichy350gt m-lyncastx7 m-goodeeyg600m m-happrunh1 m-zoaybugc357 m-groviewjq818c m-wanbomozart1pro m-samsungthefreestyle m-tclplaycube m-epsonlifestudioflexplus m-ankernebulap1 m-yaberk3 m-aurzeneazzed1max',
+  'Laser + LED': 'm-ankernebulacosmos4kse m-nexigotrivisionultra m-xgimihorizonsmax m-xgimihorizonspro',
+  Laser: 'm-jvcdlanz8 gt2000 gt1090 gt2100 l610 vava m-epsonls800 m-epsonpowerlitel210sf m-epsonqb1000 m-optomauhz50 m-epsonhomecinemals100 m-epsonls500 m-epsonprol1100u m-panasonicptrz570w m-epsonhomecinemals11000 m-samsungthepremierelsp7t m-dells718ql m-lghu85la m-lghu80ka m-dangbeidbox02pro m-dangbeimarspro m-dangbeiatom',
+  'RGB laser': 'n1s m-jmgon11080p m-hisensel9q m-valerionvisionmastermax m-valerionvisionmasterpro2 m-valerionstreammasterplus m-xgimihorizon20 m-xgimihorizon20pro m-xgimihorizon20max m-hisensem2pro m-awolvisionltv3500pro m-hisensec1 m-lgcinebeamqhu710pb m-lgcinebeamspu615u m-nexigoaurorapropj92 m-xgimimogo4laser',
+}).flatMap(([type, ids]) => ids.split(' ').map((id) => [id, type])));
+const lightOf = (p) => (LIGHTS.includes(p.bulb) ? p.bulb : BULB[p.id] || 'Not listed');
+/* Short throws whose color is good enough to also show in the bedroom list. */
+const BED_TOO = ['tk700sti', 'ht2150', 'gt2100', 'vava'];
+const inList = (p, k) => p.k === k || (k === 'bed' && (p.bed || BED_TOO.includes(p.id)));
+const returnsOf = (s) => { const all = [s.nw, s.us].flatMap((v) => (Array.isArray(v) ? v.map((x) => x[4] || RET[x[1]] || '?') : [])); return all.length ? all : ['?']; };
+/* One filter for each column: [key, title, choices as [value, words]]. No choices = type to search. */
+const least = (list, unit = '') => [['', 'Any'], ...list.map((v) => [String(v), `${v.toLocaleString('en-US')}${unit} or more`])];
+const PRICES = [['', 'Any'], ['500', '$500 or less'], ['750', '$750 or less'], ['1000', '$1,000 or less'], ['any', 'Has a price']];
+const FILTERS = [
+  ['name', 'Name'],
+  ['year', 'Year', [['', 'Any'], ...[2025, 2023, 2020, 2017].map((y) => [String(y), `${y} or newer`])]],
+  ['new', 'New price', PRICES], ['used', 'Used price', PRICES],
+  ['ret', 'Returnable', [['', 'Any'], ['Y', 'Yes'], ['N', 'No'], ['?', 'Not sure']]],
+  ['bright', 'Brightness', least([1000, 2000, 3000, 5000], ' lumens')],
+  ['light', 'Light', [['', 'Any'], ['nolamp', 'No lamp to replace'], ['anylaser', 'Any laser'], ...LIGHTS.map((t) => [t, t])]],
+  ['r7', 'Rec.709', least([80, 90, 95], '%')], ['p3', 'P3', least([70, 80, 90], '%')],
+  ['con', 'Contrast', least([1000, 3000, 5000, 15000], ':1')],
+  ['res', 'Resolution', [['', 'Any'], ['4k', '4K'], ['true', 'True 4K'], ['hd', '1080p or 1200p'], ['low', 'Below 1080p']]],
+];
+
 const digits = (t) => { const m = String(t).replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? +m[0] : null; };
 const cheapest = (v) => (Array.isArray(v) && v.some((x) => x[0]) ? Math.min(...v.map((x) => x[0]).filter(Boolean)) : null);
 /* What a row is sorted by. null (nothing known) always goes last, whichever way round. */
@@ -133,12 +162,32 @@ export function sortValue(key, p, s) {
   if (key === 'year') return p.y || null;
   if (key === 'near') return p.d ? p.d[0] : null;
   if (key === 'bright') return p.l || null;
+  if (key === 'light') return LIGHTS.indexOf(lightOf(p)) + 1 || null;
   if (key === 'ret') { const all = [s.nw, s.us].flatMap((v) => (Array.isArray(v) ? v.map((x) => x[4] || RET[x[1]] || '?') : [])).filter((r) => r !== '?'); return all.length ? all.filter((r) => r === 'Y').length / all.length : null; }
   if (key === 'res') { const t = s.res[0], n = /8k/i.test(t) ? 4320 : /4k/i.test(t) ? 2160 : digits(t); return n && n + (s.res[1] === 'True 4K' ? 1 : 0); }
   return digits(s[key][0]);
 }
 const TYPES = { projector: 'Projector', screen: 'Screen', mount: 'Mount or stand' };
 const SIZES = [100, 120, 135, 150, 180, 200], INT = [65, 72, 75, 84, 100], LEVELS = ['Too dim', 'A bit dim', 'Enough', 'Plenty'];
+/* Whether a projector gets past the filters. f: { column key: chosen value, tested: true = a reviewer's numbers only }. */
+export function matches(p, s, f) {
+  const light = lightOf(p);
+  if (f.tested && p.claim) return false;
+  return FILTERS.every(([key]) => {
+    const v = f[key];
+    if (!v) return true;
+    if (key === 'name') return p.n.toLowerCase().includes(v.trim().toLowerCase());
+    if (key === 'year') return p.y >= +v;
+    if (key === 'new' || key === 'used') { const c = cheapest(key === 'new' ? s.nw : s.us); return c !== null && (v === 'any' || c <= +v); }
+    if (key === 'ret') return returnsOf(s).includes(v);
+    if (key === 'bright') return p.l >= +v;
+    if (key === 'light') return v === 'nolamp' ? !['Lamp', 'Not listed'].includes(light) : v === 'anylaser' ? /laser/i.test(light) : light === v;
+    if (key === 'res') { const t = s.res[0]; return v === 'true' ? s.res[1] === 'True 4K' : v === '4k' ? /4k|8k/i.test(t) : v === 'hd' ? /1080p|1200p/.test(t) : !/4k|8k|1080p|1200p|not listed/i.test(t); }
+    const n = digits(s[key][0]);
+    return n !== null && n >= +v && (!f.tested || !!s[key][2]);
+  });
+}
+
 /* Lumens a plain white screen this big needs after dark, least and comfortable. String lights take 1.65 to 2 times as much (an estimate). From projectorscreen.com's outdoor guide: 2,000 at 150″, and it goes by the screen's area. */
 export function need(size, lights) { const dark = 2000 * (size / 150) ** 2; return lights ? [dark * 1.65, dark * 2] : [dark, dark * 1.65]; }
 export function level(lumens, size, lights) { const [least, good] = need(size, lights); return lumens >= good ? 3 : lumens >= least ? 2 : lumens >= least * 0.8 ? 1 : 0; }
@@ -152,8 +201,9 @@ const TICK = '<svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke
 const CHEVRON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
 
 export function mount(root, api) {
-  const old = api.store.get('projector', {}), pref = { size: SIZES.includes(old.size) ? old.size : 150, int: INT.includes(old.int) ? old.int : 75, lights: old.lights !== false, sort: SORTS.some((s) => s[0] === old.sort) ? old.sort : 'star', flip: old.flip === true };
-  const section = (id, title, html) => { const shut = !!api.shut(id); return `<section><div class="section-head"><button class="collapse" type="button" data-collapse="${id}" aria-label="Collapse or expand ${title}" aria-expanded="${!shut}">${CHEVRON}</button><h2>${title} <span class="badge"></span></h2></div><div class="collapsible" data-collapsible="${id}" data-open="${!shut}"><div class="inner">${html}</div></div></section>`; };
+  const old = api.store.get('projector', {}), pref = { size: SIZES.includes(old.size) ? old.size : 150, int: INT.includes(old.int) ? old.int : 75, lights: old.lights !== false, sort: SORTS.some((s) => s[0] === old.sort) ? old.sort : 'star', flip: old.flip === true, f: old.f && typeof old.f === 'object' ? { ...old.f } : {} };
+  for (const [k, , opts] of FILTERS) if (opts && !opts.some(([v]) => v === pref.f[k])) delete pref.f[k];
+  const section = (id, title, html, closed = false) => { const shut = closed ? api.shut(id) !== false : !!api.shut(id); return `<section><div class="section-head"><button class="collapse" type="button" data-collapse="${id}" aria-label="Collapse or expand ${title}" aria-expanded="${!shut}">${CHEVRON}</button><h2>${title} <span class="badge"></span></h2></div><div class="collapsible" data-collapsible="${id}" data-open="${!shut}"><div class="inner">${html}</div></div></section>`; };
   const sizes = (id, label, list, key) => `<div class="wifi-ctl wifi-spot"><span id="${id}">${label}</span><div class="seg" data-sizes="${key}" style="--n:${list.length}" role="group" aria-labelledby="${id}"><span class="ind"></span>${list.map((s) => `<button type="button" data-${key}="${s}">${s}″</button>`).join('')}</div></div>`;
   const fld = (label, k, more = 'inputmode="decimal" maxlength="7"') => `<label class="fld"><span>${label}</span><input name="${k}" autocomplete="off" ${more}></label>`;
   const cols = `<div class="wifi-cols proj-cols"><span></span>${COLS.map(([key, c]) => `<button type="button" data-col="${key}" title="Sort by ${c}"><span>${c}</span>${CHEVRON}</button>`).join('')}<span></span></div>`;
@@ -164,15 +214,16 @@ export function mount(root, api) {
       ${sizes('proj-l-int', 'INT screen size', INT, 'int')}${sizes('proj-l-size', 'EXT screen size', SIZES, 'size')}
       <div class="wifi-ctl"><span id="proj-l-sw">EXT at night</span><div class="chips" role="group" aria-labelledby="proj-l-sw"><button type="button" class="chip-btn" data-lights>String lights on</button></div></div>
       <p class="proj-need" role="status"></p><p class="proj-key"><span><span class="proj-ck" data-on="true" aria-hidden="true">${TICK}</span>Tested by a reviewer</span><span><span class="proj-ck" data-on="false" aria-hidden="true">${TICK}</span>Maker’s own number, or a test I couldn’t confirm</span></p></div>
-    ${Object.entries(KINDS).map(([k, t]) => section('proj-' + k, t, `<p class="proj-for">${FOR[k]}</p>${cols}<div class="wifi-rows" data-list="${k}"></div><h3 class="proj-gh">${k === 'bed' ? 'Screen' : 'Screen and mount'}</h3><div class="wifi-rows" data-gear="${k}"></div>`)).join('')}
+    ${section('proj-filter', 'Filters', `<div class="proj-filters">${FILTERS.map(([k, t, opts]) => `<label class="wifi-ctl"><span>${t}</span>${opts ? `<select class="fsel" data-f="${k}">${opts.map(([v, w]) => `<option value="${v}">${w}</option>`).join('')}</select>` : `<input class="fsel" type="search" data-f="${k}" placeholder="Search" autocomplete="off" maxlength="40">`}</label>`).join('')}<div class="proj-filter-end"><button type="button" class="chip-btn" data-tested>Tested numbers only</button><button type="button" class="chip-btn" data-clear>Clear filters</button></div></div>`, true)}
+    ${Object.entries(KINDS).map(([k, t]) => section('proj-' + k, t, `<p class="proj-for">${FOR[k]}</p>${cols}<div class="wifi-rows" data-list="${k}"></div><p class="proj-for proj-none" data-none="${k}" hidden>Nothing matches these filters.</p><h3 class="proj-gh">${k === 'bed' ? 'Screen' : 'Screen and mount'}</h3><div class="wifi-rows" data-gear="${k}"></div>`)).join('')}
     ${section('proj-gone', 'Ruled out', `<h3 class="proj-gh">Over $1,000</h3>${cols}<div class="wifi-rows" data-list="gone"></div><h3 class="proj-gh">Other reasons</h3><div class="wifi-rows">${GONE.map(([n, t]) => `<article class="wifi-row wifi-no"><h3>${n}</h3><p>${t}</p></article>`).join('')}</div>`)}
-    <p class="wifi-note">From research on ${CHECKED}. Prices on buy links marked “checked” were seen in the store that day. The others, Amazon included, came from search results. Used ones sell fast, so look before you buy. Most eBay, Amazon search and Facebook links open a search, not one item. Distances are worked out from each maker’s specs: use the maker’s own calculator before mounting anything. The bars go by a plain white screen with string lights kept off it, and what string lights add is an estimate. Brightness is in ANSI lumens wherever I found an ANSI number, and in movie mode where a lab tested it. Rows that say “Not ANSI” only have the maker’s ISO number, which isn’t the same thing, so don’t compare them directly. Rec.709 is the color range of normal HD video, and P3 is the wider one movies and HDR use. “Not listed” means I found nothing. “No % found” means a review or the maker talked about it, but nobody gave a percentage. A contrast marked “boosted” is measured with the light dimming between scenes, so it always looks far higher than a tested one. A maker’s number often reads higher than a test. Returnable: Y means the seller or store takes returns, N means no, and ? means I couldn’t find out. You may have to pay return shipping or a fee. For Amazon it’s their usual rule, so check the seller. Rows added from review videos use the reviewer’s measurements where there are any. Many of their prices are older, or are the price said in the video, so check the store. A brighter screen (1.3 gain) adds about 30%. At 200″ with string lights, only the Epson L610U is bright enough, and its color is made for offices.</p></div>
+    <p class="wifi-note">From research on ${CHECKED}. Prices on buy links marked “checked” were seen in the store that day. The others, Amazon included, came from search results. Used ones sell fast, so look before you buy. Prices filled in for projectors that had none came from eBay search results, not opened listings, so read the ad. Those show ? under Returnable unless the result said free returns. A projector with no price anywhere was taken off. Lamps wear out and cost money to replace; laser and LED light doesn’t need swapping. Most eBay, Amazon search and Facebook links open a search, not one item. Distances are worked out from each maker’s specs: use the maker’s own calculator before mounting anything. The bars go by a plain white screen with string lights kept off it, and what string lights add is an estimate. Brightness is in ANSI lumens wherever I found an ANSI number, and in movie mode where a lab tested it. Rows that say “Not ANSI” only have the maker’s ISO number, which isn’t the same thing, so don’t compare them directly. Rec.709 is the color range of normal HD video, and P3 is the wider one movies and HDR use. “Not listed” means I found nothing. “No % found” means a review or the maker talked about it, but nobody gave a percentage. A contrast marked “boosted” is measured with the light dimming between scenes, so it always looks far higher than a tested one. A maker’s number often reads higher than a test. Returnable: Y means the seller or store takes returns, N means no, and ? means I couldn’t find out. You may have to pay return shipping or a fee. For Amazon it’s their usual rule, so check the seller. Rows added from review videos use the reviewer’s measurements where there are any. Many of their prices are older, or are the price said in the video, so check the store. A brighter screen (1.3 gain) adds about 30%. At 200″ with string lights, only the Epson L610U is bright enough, and its color is made for offices.</p></div>
     <dialog class="edlg" aria-labelledby="proj-dt"><form novalidate><div class="edit-head"><h2 id="proj-dt">Add an item</h2></div><div class="edit-body"><label class="fld"><span>What is it?</span><select class="fsel" name="t">${Object.entries(TYPES).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>${fld('Name', 'n', 'maxlength="60" placeholder="Epson Home Cinema 2250"')}${fld('Buy link', 'u', 'type="url" maxlength="600" placeholder="https://"')}
-      <label class="fld"><span>List</span><select class="fsel" name="k">${Object.entries(KINDS).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label><div class="duo">${fld('Price $', 'p')}<label class="fld"><span>New or used</span><select class="fsel" name="c"><option value="new">New</option><option value="used">Used</option></select></label></div><label class="fld"><span>Returnable</span><select class="fsel" name="r"><option value="?">Not sure</option><option value="Y">Yes</option><option value="N">No</option></select></label><div class="proj-only"><div class="inner"><div class="duo">${fld('Year', 'y', 'inputmode="numeric" maxlength="4"')}${fld('Lumens, ANSI', 'l')}</div><div class="duo">${fld('Rec.709 %', 'r7')}${fld('P3 %', 'p3')}</div><div class="duo">${fld('Contrast', 'con', 'maxlength="20" placeholder="5,000:1"')}${fld('Resolution', 'res', 'maxlength="20" placeholder="1080p"')}</div>${fld('Feet back for a 150″ screen', 'd')}</div></div><p class="err" role="status"></p></div>
+      <label class="fld"><span>List</span><select class="fsel" name="k">${Object.entries(KINDS).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label><div class="duo">${fld('Price $', 'p')}<label class="fld"><span>New or used</span><select class="fsel" name="c"><option value="new">New</option><option value="used">Used</option></select></label></div><label class="fld"><span>Returnable</span><select class="fsel" name="r"><option value="?">Not sure</option><option value="Y">Yes</option><option value="N">No</option></select></label><div class="proj-only"><div class="inner"><div class="duo">${fld('Year', 'y', 'inputmode="numeric" maxlength="4"')}${fld('Lumens, ANSI', 'l')}</div><div class="duo">${fld('Rec.709 %', 'r7')}${fld('P3 %', 'p3')}</div><div class="duo">${fld('Contrast', 'con', 'maxlength="20" placeholder="5,000:1"')}${fld('Resolution', 'res', 'maxlength="20" placeholder="1080p"')}</div>${fld('Feet back for a 150″ screen', 'd')}<label class="fld"><span>Light</span><select class="fsel" name="bulb"><option value="">Not sure</option>${LIGHTS.map((t) => `<option>${t}</option>`).join('')}</select></label></div></div><p class="err" role="status"></p></div>
       <div class="edit-foot"><span class="grow"></span><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">Add</button></div></form></dialog>`;
   const $ = (s, r = root) => r.querySelector(s), dlg = $('dialog'), rows = new Map(), gears = new Map();
 
-  const every = () => [...LIST, ...MORE, ...Object.entries(api.get()).filter(([k]) => k.startsWith('p:')).map(([id, v]) => { const o = read(v), r = o && ['Y', 'N'].includes(o.r) ? o.r : '?'; return o && { id, own: 1, ret: r, t: o.t === 'screen' || o.t === 'mount' ? o.t : '', k: KINDS[o.k] ? o.k : 'long', n: String(o.n || 'Projector'), y: num(o.y), p: num(o.p), pt: o.c === 'used' ? 'Used' : 'New', d: num(o.d) ? [num(o.d)] : null, l: num(o.l), claim: 1, lt: 'Added by hand', spec: { nw: o.c === 'used' ? 'Not listed' : [[num(o.p), 'Your link', 0, '', r]], us: o.c === 'used' ? [[num(o.p), 'Your link', 0, '', r]] : 'Not listed', r7: num(o.r7) ? [num(o.r7) + '%', ''] : NONE, p3: num(o.p3) ? [num(o.p3) + '%', ''] : NONE, con: o.con ? [String(o.con), ''] : NONE, res: o.res ? [String(o.res), ''] : NONE }, buy: link(o.u) ? [['See it', link(o.u)]] : [], src: [] }; }).filter(Boolean)];
+  const every = () => [...LIST, ...MORE, ...Object.entries(api.get()).filter(([k]) => k.startsWith('p:')).map(([id, v]) => { const o = read(v), r = o && ['Y', 'N'].includes(o.r) ? o.r : '?'; return o && { id, own: 1, ret: r, t: o.t === 'screen' || o.t === 'mount' ? o.t : '', k: KINDS[o.k] ? o.k : 'long', n: String(o.n || 'Projector'), y: num(o.y), p: num(o.p), pt: o.c === 'used' ? 'Used' : 'New', d: num(o.d) ? [num(o.d)] : null, l: num(o.l), bulb: o.bulb, claim: 1, lt: 'Added by hand', spec: { nw: o.c === 'used' ? 'Not listed' : [[num(o.p), 'Your link', 0, '', r]], us: o.c === 'used' ? [[num(o.p), 'Your link', 0, '', r]] : 'Not listed', r7: num(o.r7) ? [num(o.r7) + '%', ''] : NONE, p3: num(o.p3) ? [num(o.p3) + '%', ''] : NONE, con: o.con ? [String(o.con), ''] : NONE, res: o.res ? [String(o.res), ''] : NONE }, buy: link(o.u) ? [['See it', link(o.u)]] : [], src: [] }; }).filter(Boolean)];
   const all = () => every().filter((p) => !p.t), gear = (k) => [...GEAR.filter((g) => g.k.includes(k)), ...every().filter((g) => g.t && g.k === k)].sort((a, b) => (a.t === 'mount') - (b.t === 'mount'));
   const starred = (p) => { const v = api.get()['s:' + p.id]; return v == null ? STARRED.includes(p.id) : v === '1'; };
   const cell = (k, label, big = '', small = '') => `<p class="wifi-cell" data-c="${k}"><span>${label}</span><b>${big}</b><small>${small}</small></p>`;
@@ -180,13 +231,14 @@ export function mount(root, api) {
   const at = (p, i) => (typeof i === 'string' ? 'https://www.ebay.com/itm/' + i : p.buy[i]?.[1]), yn = (r, t) => `<p class="proj-yn" data-r="${r}"><b>${r}</b><small>${esc(t)}</small></p>`;
   /* One line for New and one for Used, or one per listing when they differ. */
   const returns = (s) => [['New', s.nw], ['Used', s.us]].flatMap(([t, v]) => { if (typeof v === 'string') return []; const all = v.map(([m, store, , more, r]) => [r || RET[store] || '?', v.filter((x) => x[0] === m).length > 1 && more ? more.replace('+ ', '') : money(m)]); return !all.length ? [] : all.every(([r]) => r === all[0][0]) ? [yn(all[0][0], t)] : all.map(([r, m]) => yn(r, m)); }).join('') || yn('?', '');
-  function build(p) {
-    const e = document.createElement('article'), d = 'proj-d-' + p.id, open = api.shut(d) === false, s = p.spec || SPEC[p.id]; e.className = 'wifi-row proj-row'; e.dataset.id = p.id;
+  function build(p, list) {
+    const e = document.createElement('article'), d = 'proj-d-' + (list === 'bed' && p.k !== 'bed' ? 'bed-' : '') + p.id, open = api.shut(d) === false, s = p.spec || SPEC[p.id]; e.className = 'wifi-row proj-row'; e.dataset.id = p.id;
     const facts = p.own ? [] : [['Color', p.col], ['Contrast', p.con]], tick = (on, t) => `<span class="proj-ck" data-on="${!!on}" aria-hidden="true">${TICK}</span>${esc(t)}`, pair = (k, label, [a, b, on]) => cell(k, label, a === NONE[0] || a === CLOSE[0] ? `<em>${a}</em>` : esc(a), b && k !== 'res' && a !== CLOSE[0] ? tick(on, b) : esc(b));
     const prices = (k, label, v) => `<div class="wifi-cell" data-c="${k}"><span>${label}</span>${typeof v === 'string' ? `<b><em>${v}</em></b>` : v.map(([m, store, i, more]) => `<p class="proj-pr"${m > MAX ? ' data-over' : ''}>${link(at(p, i)) ? out(money(m), at(p, i), `aria-label="${esc(`${p.n}, ${money(m)} at ${store}, open the store page`)}"`) : money(m)}<small>${esc(store)}${more ? `, ${esc(more)}` : ''}</small></p>`).join('')}</div>`;
     e.innerHTML = `<button type="button" class="wifi-pick" data-star aria-label="Star ${esc(p.n)}"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/></svg></button>
-      <div class="proj-name"><h3>${esc(p.n)}</h3><small>${[p.y || 'Year not listed', p.best && `<b>${esc(p.best)}</b>`].filter(Boolean).join(' · ')}</small><small class="dist"></small></div>
-      ${prices('new', 'New price', s.nw)}${prices('used', 'Used price', s.us)}<div class="wifi-cell" data-c="ret"><span>Returnable</span>${returns(s)}</div><p class="wifi-cell" data-c="lum"><span>Brightness, ANSI</span><b class="wifi-sig">${p.l ? count(p.l) : '<em class="none">Not listed</em>'}<i aria-hidden="true"><em></em><em></em><em></em></i></b><small class="fit"></small><small>${p.l ? tick(!p.claim, p.lt) : 'No ANSI number found'}</small></p>${pair('r7', 'Rec.709', s.r7)}${pair('p3', 'P3', s.p3)}${pair('con', 'Contrast', s.con)}${pair('res', 'Resolution', s.res)}
+      <div class="proj-name"><h3>${esc(p.n)}</h3>${p.best ? `<small><b>${esc(p.best)}</b></small>` : ''}<small class="dist"></small></div>
+      ${cell('year', 'Year', p.y || '<em>Not listed</em>')}
+      ${prices('new', 'New price', s.nw)}${prices('used', 'Used price', s.us)}<div class="wifi-cell" data-c="ret"><span>Returnable</span>${returns(s)}</div><p class="wifi-cell" data-c="lum"><span>Brightness, ANSI</span><b class="wifi-sig">${p.l ? count(p.l) : '<em class="none">Not listed</em>'}<i aria-hidden="true"><em></em><em></em><em></em></i></b><small class="fit"></small><small>${p.l ? tick(!p.claim, p.lt) : 'No ANSI number found'}</small></p>${cell('light', 'Light', lightOf(p) === 'Not listed' ? '<em>Not listed</em>' : lightOf(p))}${pair('r7', 'Rec.709', s.r7)}${pair('p3', 'P3', s.p3)}${pair('con', 'Contrast', s.con)}${pair('res', 'Resolution', s.res)}
       <button class="collapse" type="button" data-collapse="${esc(d)}" aria-label="Details of ${esc(p.n)}" aria-expanded="${open}">${CHEVRON}</button>
       <div class="collapsible wifi-more" data-collapsible="${esc(d)}" data-open="${open}"><div class="inner">${p.note ? `<p>${esc(p.note)}</p>` : ''}${facts.length ? `<dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
         <div class="wifi-links">${p.buy.map(([t, u, ok]) => out(esc(t) + (ok ? ' <small>checked</small>' : ''), u, 'class="btn"')).join('')}${p.own ? '<button type="button" class="btn danger" data-del>Delete</button>' : ''}</div>${p.src.length ? `<p class="proj-src">Numbers from: ${p.src.map(([t, u]) => out(esc(t), u)).join(', ')}</p>` : ''}</div></div>`;
@@ -217,19 +269,24 @@ export function mount(root, api) {
     const val = (p) => sortValue(sort, p, p.spec || SPEC[p.id]);
     const by = sort === 'star' ? (a, b) => (starred(b) - starred(a)) * (pref.flip ? -1 : 1) : (a, b) => { const x = val(a), y = val(b); if (x === null || y === null) return (x === null) - (y === null); return (x < y ? -1 : x > y ? 1 : 0) * (up ? 1 : -1); };
     const was = new Map([...rows].map(([id, e]) => [id, e.getBoundingClientRect().top]));
-    for (const [id, e] of rows) if (!list.some((p) => p.id === id)) { e.remove(); rows.delete(id); }
+    const f = pref.f, active = Object.values(f).filter(Boolean).length, shown = list.filter((p) => matches(p, p.spec || SPEC[p.id], f)), seen = new Set();
     for (const k of [...Object.keys(KINDS), 'gone']) {
-      const box = $(`[data-list="${k}"]`), mine = list.filter((p) => (k === 'gone' ? over(p) : p.k === k && !over(p))).sort((a, b) => by(a, b) || (a.p || far) - (b.p || far));
+      const box = $(`[data-list="${k}"]`), mine = shown.filter((p) => (k === 'gone' ? over(p) : inList(p, k) && !over(p))).sort((a, b) => by(a, b) || (a.p || far) - (b.p || far));
       mine.forEach((p, i) => {
-        let e = rows.get(p.id); if (!e) { e = build(p); rows.set(p.id, e); }
+        const key = k + '|' + p.id; let e = rows.get(key); if (!e) { e = build(p, k); rows.set(key, e); } seen.add(key);
         if (box.children[i] !== e) box.insertBefore(e, box.children[i] || null);
-        const on = starred(p), bed = p.k === 'bed', wide = bed ? pref.int : size, lit = lights && !bed, n = level(p.l, wide, lit);
+        const on = starred(p), bed = k === 'bed' || (k === 'gone' && p.k === 'bed'), wide = bed ? pref.int : size, lit = lights && !bed, n = level(p.l, wide, lit);
         e.classList.toggle('on', on); $('[data-star]', e).setAttribute('aria-pressed', on);
-        $('.dist', e).textContent = [k === 'gone' && KINDS[p.k], p.d && `${feet(p.d, wide)} back for ${wide}″`].filter(Boolean).join(' · '); $('.wifi-sig', e).dataset.n = p.l ? n : 0;
+        $('.dist', e).textContent = [k === 'gone' && KINDS[p.k], k === 'bed' && p.k === 'short' && 'Short throw', p.d && `${feet(p.d, wide)} back for ${wide}″`].filter(Boolean).join(' · '); $('.wifi-sig', e).dataset.n = p.l ? n : 0;
         $('.fit', e).textContent = !p.l ? '' : lit && n < 2 && level(p.l, wide, false) > 1 ? `Enough for ${wide}″ with lights off` : `${LEVELS[n]} for ${wide}″`;
       });
-      $(`[data-collapse="proj-${k}"] + h2 .badge`).textContent = mine.length + (k === 'gone' ? GONE.length : 0);
+      $(`[data-collapse="proj-${k}"] + h2 .badge`).textContent = mine.length + (k === 'gone' && !active ? GONE.length : 0);
+      const none = $(`[data-none="${k}"]`); if (none) none.hidden = !!mine.length;
     }
+    for (const [key, e] of rows) if (!seen.has(key)) { e.remove(); rows.delete(key); }
+    $('[data-collapse="proj-filter"] + h2 .badge').textContent = active ? `${active} on` : '';
+    for (const el of root.querySelectorAll('[data-f]')) { const v = f[el.dataset.f] || ''; if (el.value !== v && document.activeElement !== el) el.value = v; el.classList.toggle('on', !!v); }
+    const tested = $('[data-tested]'); tested.classList.toggle('on', !!f.tested); tested.setAttribute('aria-pressed', !!f.tested); $('[data-clear]').disabled = !active;
     drawGear();
     if (!first) for (const [id, e] of rows) { const y = was.get(id), d = y === undefined ? 0 : y - e.getBoundingClientRect().top; if (y === undefined) e.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE }); else if (Math.abs(d) > 1) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 320, easing: EASE }); }
     const stars = list.filter(starred), [least, good] = need(size, lights);
@@ -245,17 +302,18 @@ export function mount(root, api) {
   root.addEventListener('click', (e) => {
     if (e.target === dlg || e.target.closest('[data-close]')) return close();
     const b = e.target.closest('button'); if (!b || b.closest('dialog')) return; const d = b.dataset, id = b.closest('[data-id]')?.dataset.id;
-    if (d.col) set('sort', d.col, { flip: d.col === pref.sort && !pref.flip }); else if ('flip' in d) set('flip', !pref.flip); else if ('lights' in d) set('lights', !pref.lights); else if (d.size) set('size', +d.size); else if (d.int) set('int', +d.int);
+    if (d.col) set('sort', d.col, { flip: d.col === pref.sort && !pref.flip }); else if ('tested' in d) set('f', { ...pref.f, tested: !pref.f.tested }); else if ('clear' in d) set('f', {}); else if ('flip' in d) set('flip', !pref.flip); else if ('lights' in d) set('lights', !pref.lights); else if (d.size) set('size', +d.size); else if (d.int) set('int', +d.int);
     else if ('add' in d) { $('form').reset(); $('.proj-only').dataset.shut = false; $('.err').textContent = ''; dlg.showModal(); }
     else if ('star' in d) { const p = all().find((x) => x.id === id); if (!p) return; api.save({ ['s:' + id]: starred(p) ? '0' : '1' }); draw(); $('svg', b).animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.2)' }, { transform: 'none' }], { duration: 300, easing: EASE }); }
     else if ('del' in d) { api.save({ [id]: null }); draw(); api.toast('Deleted', api.undo); }
   });
-  root.addEventListener('change', (e) => { if ('sort' in e.target.dataset) set('sort', e.target.value, { flip: false }); if (e.target.name === 't') $('.proj-only').dataset.shut = e.target.value !== 'projector'; });
+  root.addEventListener('change', (e) => { if (e.target.dataset.f && e.target.tagName === 'SELECT') set('f', { ...pref.f, [e.target.dataset.f]: e.target.value }); if ('sort' in e.target.dataset) set('sort', e.target.value, { flip: false }); if (e.target.name === 't') $('.proj-only').dataset.shut = e.target.value !== 'projector'; });
+  root.addEventListener('input', (e) => { if (e.target.dataset.f === 'name') set('f', { ...pref.f, name: e.target.value }); });
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
   $('form').addEventListener('submit', (e) => {
     e.preventDefault(); const f = new FormData(e.target), v = (k) => String(f.get(k) || '').trim(), n = (k) => num(v(k).replace(/[$,]/g, '')), err = (m, k) => { $('.err').textContent = m; $(`[name="${k}"]`, dlg).focus(); };
     if (!v('n')) return err('Give it a name.', 'n'); if (!link(v('u'))) return err('Add a buy link that starts with https://', 'u'); if (!n('p')) return err('Add the price.', 'p');
-    api.save({ ['p:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)]: JSON.stringify({ n: v('n'), u: v('u'), k: v('k'), p: n('p'), c: v('c'), r: v('r'), ...(v('t') === 'projector' ? { y: n('y'), l: n('l'), d: n('d'), r7: n('r7'), p3: n('p3'), con: v('con'), res: v('res') } : { t: v('t') }) }) });
+    api.save({ ['p:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)]: JSON.stringify({ n: v('n'), u: v('u'), k: v('k'), p: n('p'), c: v('c'), r: v('r'), ...(v('t') === 'projector' ? { y: n('y'), l: n('l'), d: n('d'), r7: n('r7'), p3: n('p3'), con: v('con'), res: v('res'), bulb: v('bulb') } : { t: v('t') }) }) });
     close(); draw(); api.toast('Added', api.undo);
   });
   draw(true);

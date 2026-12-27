@@ -1,6 +1,6 @@
 /* Projector tab. Uses the WIFI tab's look (wifi.css); only what differs is here. */
 @media (min-width: 561px) { #tabs { flex-basis: 750px; } }
-.wifi-row.proj-row, .proj-cols { grid-template-columns: 44px minmax(150px, 1.5fr) minmax(108px, 1.05fr) minmax(108px, 1.05fr) minmax(76px, .6fr) minmax(122px, 1.1fr) minmax(72px, .7fr) minmax(76px, .75fr) minmax(94px, .95fr) minmax(84px, .8fr) 36px; column-gap: 12px; }
+.wifi-row.proj-row, .proj-cols { grid-template-columns: 44px minmax(140px, 1.5fr) minmax(40px, .35fr) minmax(104px, 1.05fr) minmax(108px, 1.05fr) minmax(76px, .6fr) minmax(118px, 1.1fr) minmax(68px, .65fr) minmax(72px, .7fr) minmax(76px, .75fr) minmax(94px, .95fr) minmax(84px, .8fr) 36px; column-gap: 10px; }
 .proj-cols button { display: flex; align-items: center; gap: 3px; min-width: 0; padding: 6px 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .proj-cols button:hover, .proj-cols button.on { color: var(--text); } .proj-cols button:active { opacity: .6; }
 .proj-cols button svg { flex: none; width: 13px; height: 13px; opacity: 0; transition: transform .28s cubic-bezier(.2,.8,.2,1), opacity .2s; } .proj-cols button.on svg { opacity: 1; } .proj-cols button[data-dir="up"] svg { transform: rotate(180deg); }
@@ -18,13 +18,15 @@
 .wifi-row.proj-gear { grid-template-columns: minmax(200px, 1.4fr) minmax(130px, .7fr) 76px minmax(0, 2.4fr); } .proj-gn { display: grid; gap: 8px; } .proj-gn p { margin: 0; font-size: 14px; } .proj-gear .btn small { color: var(--yes-t); font-size: 12px; font-weight: 650; margin-left: 5px; }
 .proj-gear .wifi-links .btn { max-width: 100%; height: auto; min-height: 36px; white-space: normal; text-align: left; }
 #view-projector .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .proj-only { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .28s cubic-bezier(.2,.8,.2,1), opacity .2s, visibility .28s; } .proj-only > .inner { min-height: 0; overflow: hidden; display: grid; gap: 12px; } .proj-only[data-shut="true"] { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
-@media (max-width: 1240px) {
+@media (max-width: 1340px) {
   .proj-cols { display: none; } .wifi-row.proj-row:not(.wifi-no) { grid-template-columns: 44px repeat(4, minmax(0, 1fr)) 44px; gap: 12px 10px; padding: 12px; } .proj-row .proj-name { grid-column: 2 / 6; align-self: center; } .proj-row > .collapse { grid-area: 1 / 6; }
-  .proj-row .wifi-cell { align-self: start; grid-column: auto; } .proj-row .wifi-cell:is([data-c="new"], [data-c="r7"]) { grid-column-start: 2; } .proj .wifi-cell > span { position: static; display: block; width: auto; height: auto; clip-path: none; }
+  .proj-row .wifi-cell { align-self: start; grid-column: auto; } .proj-row .wifi-cell:is([data-c="year"], [data-c="lum"], [data-c="con"]) { grid-column-start: 2; } .proj .wifi-cell > span { position: static; display: block; width: auto; height: auto; clip-path: none; }
 }
 @media (max-width: 860px) { .wifi-row.proj-gear:not(.wifi-no) { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px; } .proj-gear .proj-name, .proj-gear .wifi-cell, .proj-gn { grid-column: 1; } }
-@media (max-width: 640px) { .wifi-row.proj-row:not(.wifi-no) { grid-template-columns: 44px repeat(2, minmax(0, 1fr)) 44px; } .proj-row .proj-name { grid-column: 2 / 4; } .proj-row > .collapse { grid-area: 1 / 4; } .proj-row .wifi-cell:nth-of-type(n) { grid-column: 2; } .proj-row .wifi-cell:is([data-c="used"], [data-c="lum"], [data-c="p3"], [data-c="res"]) { grid-column: 3 / -1; } }
+@media (max-width: 640px) { .wifi-row.proj-row:not(.wifi-no) { grid-template-columns: 44px repeat(2, minmax(0, 1fr)) 44px; } .proj-row .proj-name { grid-column: 2 / 4; } .proj-row > .collapse { grid-area: 1 / 4; } .proj-row .wifi-cell:nth-of-type(n) { grid-column: 2; } .proj-row .wifi-cell:is([data-c="new"], [data-c="ret"], [data-c="light"], [data-c="p3"], [data-c="res"]) { grid-column: 3 / -1; } }
 .proj-row .wifi-links .btn { max-width: 100%; height: auto; min-height: 36px; white-space: normal; text-align: left; }
 .proj-ck { display: inline-grid; place-items: center; width: 14px; height: 14px; margin-right: 5px; border-radius: 4px; vertical-align: -2px; box-shadow: inset 0 0 0 1.5px var(--muted); color: transparent; } .proj-ck[data-on="true"] { background: var(--accent); box-shadow: none; color: #fff; }
 .proj .wifi-cell .proj-ck { position: static; display: inline-grid; width: 14px; height: 14px; clip-path: none; color: transparent; } .proj .wifi-cell .proj-ck[data-on="true"] { color: #fff; }
 .proj-key { display: flex; flex-wrap: wrap; gap: 4px 16px; flex: 1 1 100%; margin: 0; color: var(--muted); font-size: 13px; }
+.proj-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 12px; margin-bottom: 8px; } .proj-filters .wifi-ctl { min-width: 0; } .proj-filters input.fsel { width: 150px; cursor: text; } .proj-filters input.fsel::placeholder { color: var(--muted); } .proj-filter-end { display: flex; flex-wrap: wrap; gap: 8px; } .proj-filter-end [data-clear]:disabled { opacity: .4; pointer-events: none; }
+@media (pointer: coarse) { .proj-filters .fsel { min-height: 44px; font-size: 16px; } }
