@@ -105,7 +105,7 @@ const SPEC = {
 };
 const STARRED = ['vw285', 'e980', 'gt1080'];
 const KINDS = { bed: 'Bedroom INT', long: 'Long throw EXT', short: 'Short throw EXT' };
-const FOR = { bed: 'Picture quality first, for a dark room. All of these are bright enough up to 84″.', long: 'For the backyard, with room to put the projector farther back.', short: 'For the backyard, when the projector has to sit close to the screen.' };
+const FOR = { bed: 'Picture quality first, for a dark room.', long: 'For the backyard, with room to put the projector farther back.', short: 'For the backyard, when the projector has to sit close to the screen.' };
 const GONE = [['Doesn’t fit', 'Formovie Theater. It sits right under the screen, its smallest picture is 80″, and it needs a perfectly flat screen, so it’s wrong for the bedroom and the backyard.']];
 /* Screens and mounts. k: the lists it is in. t: screen or mount. by: price and link for each size it is sold in, so the row follows the backyard screen size. Prices were seen on CHECKED. */
 const PLUS = { 100: [299, '1398904-REG/elite_screens_oms100h2plus_yard_master_plus_100_16_9.html', 'takes 4 to 6 weeks'], 120: [430, '1398905-REG/elite_screens_oms120h2plus_yard_master_plus_120_16_9.html', 'special order'], 135: [551, '1398906-REG/elite_screens_oms135h2plus_yard_master_plus_135_16_9.html', 'ships in 3 to 7 days'], 145: [599, '1398907-REG/elite_screens_oms145h2plus_yard_master_plus_145_16_9.html', 'special order'], 180: [1175, '1446052-REG/elite_screens_oms180h2plus_yard_master_plus_180_16_9.html', 'in stock'], 200: [1528, '1446054-REG/elite_screens_oms200h2plus_yard_master_plus_200_16_9.html', 'ships in 3 to 7 days'] };
