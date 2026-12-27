@@ -134,7 +134,7 @@ const BULB = Object.fromEntries(Object.entries({
 }).flatMap(([type, ids]) => ids.split(' ').map((id) => [id, type])));
 const lightOf = (p) => (LIGHTS.includes(p.bulb) ? p.bulb : BULB[p.id] || 'Not listed');
 /* Short throws whose color is good enough to also show in the bedroom list. */
-const BED_TOO = ['tk700sti', 'ht2150', 'gt2100', 'vava'];
+const BED_TOO = ['tk700sti', 'ht2150', 'gt2100'];
 const inList = (p, k) => p.k === k || (k === 'bed' && (p.bed || BED_TOO.includes(p.id)));
 const returnsOf = (s) => { const all = [s.nw, s.us].flatMap((v) => (Array.isArray(v) ? v.map((x) => x[4] || RET[x[1]] || '?') : [])); return all.length ? all : ['?']; };
 /* One filter for each column: [key, title, choices as [value, words]]. No choices = type to search. */
