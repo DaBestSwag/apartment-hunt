@@ -1,5 +1,5 @@
 /* Projector tab. Uses the WIFI tab's look (wifi.css); only what differs is here. */
-@media (min-width: 561px) { #tabs { flex-basis: 750px; } }
+@media (min-width: 561px) { #tabs { flex-basis: 850px; } }
 .wifi-row.proj-row, .proj-cols { grid-template-columns: 44px minmax(140px, 1.5fr) minmax(40px, .35fr) minmax(104px, 1.05fr) minmax(108px, 1.05fr) minmax(82px, .6fr) minmax(118px, 1.1fr) minmax(68px, .65fr) minmax(72px, .7fr) minmax(76px, .75fr) minmax(94px, .95fr) minmax(84px, .8fr) 36px; column-gap: 8px; }
 .proj-col { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .proj-cols .proj-tk { flex: none; padding: 5px 2px; } .proj-cols .proj-tk .proj-ck { margin: 0; }
@@ -22,7 +22,11 @@
 .proj-gh { margin: 18px 0 8px; font-size: 15px; font-weight: 650; }
 .wifi-row.proj-gear { grid-template-columns: minmax(200px, 1.4fr) minmax(130px, .7fr) 76px minmax(0, 2.4fr); } .proj-gn { display: grid; gap: 8px; } .proj-gn p { margin: 0; font-size: 14px; } .proj-gear .btn small { color: var(--yes-t); font-size: 12px; font-weight: 650; margin-left: 5px; }
 .proj-gear .wifi-links .btn { max-width: 100%; height: auto; min-height: 36px; white-space: normal; text-align: left; }
-#view-projector .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .proj-only { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .28s cubic-bezier(.2,.8,.2,1), opacity .2s, visibility .28s; } .proj-only > .inner { min-height: 0; overflow: hidden; display: grid; gap: 12px; } .proj-only[data-shut="true"] { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
+:is(#view-projector, #view-screens) .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .proj-only { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .28s cubic-bezier(.2,.8,.2,1), opacity .2s, visibility .28s; } .proj-only > .inner { min-height: 0; overflow: hidden; display: grid; gap: 12px; } .proj-only[data-shut="true"] { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
+.proj-manual > .inner > .proj-specs > .inner { padding-bottom: 2px; }
+.proj-hand { justify-self: start; display: inline-flex; align-items: center; gap: 6px; } .proj-hand svg { transition: transform .28s cubic-bezier(.2,.8,.2,1); } .proj-hand[aria-expanded="true"] svg { transform: rotate(180deg); }
+.proj-row.finding .dist { animation: proj-wait 1.1s ease-in-out infinite alternate; color: var(--text); } @keyframes proj-wait { from { opacity: .35; } to { opacity: 1; } }
+.proj-why { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14px; }
 @media (max-width: 1440px) {
   .proj-cols { display: none; } .wifi-row.proj-row:not(.wifi-no) { grid-template-columns: 44px repeat(4, minmax(0, 1fr)) 44px; gap: 12px 10px; padding: 12px; } .proj-row .proj-name { grid-column: 2 / 6; align-self: center; } .proj-row > .collapse { grid-area: 1 / 6; }
   .proj-row .wifi-cell { align-self: start; grid-column: auto; } .proj-row .wifi-cell:is([data-c="year"], [data-c="ret"], [data-c="p3"], [data-c="f24"]) { grid-column-start: 2; } .proj .wifi-cell > span { position: static; display: block; width: auto; height: auto; clip-path: none; }

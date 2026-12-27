@@ -1678,6 +1678,16 @@ function openWifi() {
       save: (patch) => { if (VIEW_ONLY) return; edits.wifi = { ...edits.wifi, ...patch }; store.set('edits', edits); } });
   }).catch((e) => { console.error(e); wifiP = null; el.innerHTML = '<p class="empty">This tab couldn\u2019t load. Check your connection, then open it again.</p>'; });
 }
+/* Screens: projector screens, saved with the projector tab's own list (projector.js). */
+let screens = null, screensP = null;
+function openScreens() {
+  if (screens) { screens.refresh(); return; }
+  const el = $('#view-screens'); el.innerHTML ||= '<p class="empty">Loading…</p>';
+  screensP ||= import('./projector.js').then((m) => {
+    screens = m.mount(el, { store, toast: (msg, un) => toast(msg, un), undo: () => undo(), shut: (k) => collapsed[k], get: () => edits.projector || {},
+      save: (patch) => { if (VIEW_ONLY) return; edits.projector = { ...edits.projector, ...patch }; store.set('edits', edits); } }, { screens: true });
+  }).catch((e) => { console.error(e); screensP = null; el.innerHTML = '<p class="empty">This tab couldn\u2019t load. Check your connection, then open it again.</p>'; });
+}
 /* Projector: projectors under $1,000 compared. Stars and added ones are saved in edits.projector (see projector.js). */
 let projector = null, projectorP = null;
 function openProjector() {
@@ -1702,7 +1712,7 @@ function showView(v, first = false, fromBack = false) {
   setSeg($('#tabs'), 'v', v);
   const next = $('#view-' + v), prev = shownView && shownView !== v ? $('#view-' + shownView) : null;
   const enter = () => {
-    document.body.classList.toggle('mapmode', v === 'map'); document.body.classList.toggle('inqmode', v === 'inq'); document.body.classList.toggle('h3dmode', v === 'h3d'); document.body.classList.toggle('buymode', v === 'buy' || v === 'wifi' || v === 'projector');
+    document.body.classList.toggle('mapmode', v === 'map'); document.body.classList.toggle('inqmode', v === 'inq'); document.body.classList.toggle('h3dmode', v === 'h3d'); document.body.classList.toggle('buymode', v === 'buy' || v === 'wifi' || v === 'projector' || v === 'screens');
     next.hidden = false;
     // Map work first, then the fade, so the fade never starts on a busy frame. Pins are rebuilt only if something changed while the map was hidden
     // (rebuilding all of them on every switch made them pop in again and re-zoomed the map).
@@ -1712,6 +1722,7 @@ function showView(v, first = false, fromBack = false) {
     if (v === 'buy') openBuy();
     if (v === 'wifi') openWifi();
     if (v === 'projector') openProjector();
+    if (v === 'screens') openScreens();
     if (v === 'map') { const fresh = !map; ensureMap(); sheetInit(); if (fresh || mapStale) renderMap(); else { renderMini(); syncMarkers(); } layoutPills(); setTimeout(() => map.invalidateSize(), 0); }
     if (!first) next.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
   };
@@ -2786,7 +2797,7 @@ function reapply() {
     if (was.get(l.id) !== isMine(l)) { markerLayer.removeLayer(m); markers.delete(l.id); } // a find became yours (or back): new pin shape
     else updateMarker(l);
   }
-  renderAll(); renderPlaces(); syncMarkers(); h3d?.refresh(); if (prefs.view === 'buy') buy?.refresh(); if (prefs.view === 'wifi') wifi?.refresh(); if (prefs.view === 'projector') projector?.refresh();
+  renderAll(); renderPlaces(); syncMarkers(); h3d?.refresh(); if (prefs.view === 'buy') buy?.refresh(); if (prefs.view === 'wifi') wifi?.refresh(); if (prefs.view === 'projector') projector?.refresh(); if (prefs.view === 'screens') screens?.refresh();
 }
 // Going back to an older copy must un-set, not delete, what the step added: sync never deletes, so a missing field would come
 // back from the other device. Edits fields go to null, a place to { gone: true }, a board grouping to null.

@@ -1,5 +1,6 @@
 import { addedListing, listingSource } from '../public/listing-source.js';
 import { parseSize, parsePage, guessShape } from '../public/h3d-size.js';
+import { readSpecs } from './specs.js';
 
 // Apt.ai worker: serves the static site, adds sync.js to the page, and stores listings and edits.
 // GET /api/state  -> { data, ts } (anyone with the link can read; the site is public anyway); ?ts=N -> { same, ts } when unchanged
@@ -178,7 +179,7 @@ async function photoData(link) { // the first photo itself, so the browser can r
 async function product(req, env) {
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
   if (!hasJson(req)) return json({ error: 'Send JSON.' }, 415);
-  let u; try { u = new URL(String((await req.json())?.url).slice(0, 2000)); } catch { return json({ error: 'bad link' }, 400); }
+  let u, specs; try { const sent = await req.json(); specs = !!sent?.specs; u = new URL(String(sent?.url).slice(0, 2000)); } catch { return json({ error: 'bad link' }, 400); }
   if (!publicHost(u)) return json({ error: 'bad link' }, 400);
   const rate = 'product-rate:' + new Date().toISOString().slice(0, 10), n = +(await env.STATE.get(rate)) || 0;
   if (n >= LINKS_PER_DAY) return json({ error: 'Too many links today. Paste the size instead.' }, 429);
@@ -200,6 +201,11 @@ async function product(req, env) {
   if (/^(?:access denied|just a moment|robot|attention required|page not found|sorry)/i.test(name)) { name = ''; html = ''; }
   const text = plain(html.replace(/<(script|style|svg)\b(?![^>]*json)[\s\S]*?<\/\1>/gi, ' '));
   const data = [...html.matchAll(/<script[^>]+json[^>]*>([\s\S]{1,400000}?)<\/script>/gi)].map((m) => m[1]).join(' ').slice(0, 600000);
+  if (specs) { // a projector or screen link: the page's own name and figures, nothing more
+    const full = plain(og?.[1] || og?.[2] || title?.[1] || '').replace(/^Amazon\.com\s*:\s*/i, '').split(/\s+[|\u2013\u2014]\s+|\s+:\s+/)[0].slice(0, 120);
+    const meta = /<meta[^>]+(?:product|og):price:amount["'][^>]*content=["']([\d.,]+)/i.exec(html)?.[1];
+    return json({ name: html ? full : '', read: !!html, specs: html ? readSpecs(text, (meta ? `"price":"${meta}" ` : '') + data) : null });
+  }
   const type = guessShape(name), photos = pagePhotos(html, data, u), pic = photos.length ? await photoData(photos[0]) : '';
   return json({ name, photos, pic, size: html ? parseSize(name, type) || parsePage(text, type) || parsePage(data, type) : null });
 }
