@@ -132,7 +132,7 @@ export const columnOrder = (saved) => { const all = COLS.map((c) => c[0]).filter
 const orderCss = (order) => { const P = '#view-projector', tpl = ['44px', ...['name', ...order].map((k) => `minmax(${WIDTHS[k][0]}px, ${WIDTHS[k][1]}fr)`), '36px'].join(' ');
   return `@media (min-width: 1441px) { ${P} .wifi-row.proj-row, ${P} .proj-cols { grid-template-columns: ${tpl}; } ${order.map((k, i) => `${P} .proj-row > [data-c="${k === 'bright' ? 'lum' : k}"], ${P} .proj-cols > [data-col="${k}"] { order: ${i + 1}; }`).join(' ')} ${P} .proj-row > .collapse, ${P} .proj-cols > span:last-child { order: 90; } ${P} .proj-row > .wifi-more { order: 91; } }`; };
 /* Columns whose numbers are either tested or not. Ticking one keeps only rows tested in it (pref.f['t_' + key]). */
-const CHECKABLE = ['bright', 'r7', 'p3', 'con', 'lag', 'f24'], lagOf = (p) => LAG[p.like || p.id] || [0, 0, '?', 0, 0, ''];
+const CHECKABLE = ['bright', 'r7', 'p3', 'con', 'lag', 'f24'], lagOf = (p) => p.lg || LAG[p.like || p.id] || [0, 0, '?', 0, 0, ''];
 const isTested = (key, p, s) => (key === 'bright' ? !p.claim && !!p.l : key === 'lag' ? !!lagOf(p)[1] : key === 'f24' ? !!lagOf(p)[3] : !!s[key]?.[2]);
 const canBed = (p) => p.k === 'bed' || !!p.bed || BED_TOO.includes(p.id);
 /* Short or long throw, from how far back it sits for a 150″ picture (10.9 ft is one screen width). */
@@ -270,13 +270,31 @@ export function mount(root, api, view = {}) {
   const $ = (s, r = root) => r.querySelector(s), dlg = $('dialog'), rows = new Map(), gears = new Map();
 
   const KNOWN = [...LIST, ...MORE];
+  /* What the Mac found in reviews for an added projector. Blanks are filled; a tested figure also beats the page's own claim. */
+  let research = {}, asked = 0;
+  async function reviews() {
+    if (Date.now() - asked < 60000) return; asked = Date.now();
+    try { const r = await fetch('/api/proj-research'); if (!r.ok) return; const next = await r.json(); if (JSON.stringify(next) !== JSON.stringify(research)) { research = next; draw(); } } catch { /* offline: ask again later */ }
+  }
+  function withReviews(own, o, f) {
+    const s = { ...own.spec }, p = { ...own, v: own.v + f.at, spec: s }, label = (tested) => (tested ? 'Tested' : 'Maker');
+    if (f.l && (!o.l || (o.lk && f.lTested))) Object.assign(p, { l: f.l, claim: f.lTested ? 0 : 1, lt: f.lTested ? 'ANSI, tested' : 'ANSI, maker’s number' });
+    if (!p.y && f.y) p.y = f.y; if (!p.d && f.d) p.d = [f.d]; if (!p.bulb && f.bulb) p.bulb = f.bulb;
+    for (const key of ['r7', 'p3']) if (f[key] && (!o[key] || f[key + 'Tested'])) s[key] = [f[key] + '%', label(f[key + 'Tested']), f[key + 'Tested'], link(f[key + 'Url'])];
+    if (f.con && (!o.con || f.conTested)) s.con = [f.con, label(f.conTested), f.conTested];
+    if (f.res && !o.res) s.res = [f.res, ''];
+    if (f.lag || f.f24) p.lg = [f.lag || 0, f.lagTested, f.f24 || '?', f.f24Tested, 0, link(f.lagUrl || f.f24Url)];
+    p.src = (f.src || []).filter(([, u]) => link(u)); p.note = f.note || own.note;
+    p.got = p.src.length || f.l || f.lag || f.r7 || f.con ? 'reviews' : own.got;
+    return p;
+  }
   const added = ([id, v]) => {
     const o = read(v); if (!o) return null; const r = o.r === 'Y' || o.r === 'N' ? o.r : '?', t = o.t === 'screen' || o.t === 'mount' ? o.t : '', price = num(o.p), used = o.c === 'used';
     const base = !t && o.like ? KNOWN.find((x) => x.id === o.like) : null, b = base?.spec || (base && SPEC[base.id]), mine = price ? [[price, 'Your link', 0, '', r]] : null, url = link(o.u);
     const pct = (x) => (num(x) ? [num(x) + '%', ''] : NONE), LT = { ansi: 'ANSI, maker’s number', iso: 'Not ANSI: maker’s ISO number', plain: 'Not stated if ANSI' };
     const own = { id, own: 1, v, w: o.w, got: o.got, like: base?.id, ret: r, t, k: KINDS[o.k] ? o.k : 'long', nk: !KINDS[o.k], n: String(o.n || 'Projector'), y: num(o.y), p: price, pt: used ? 'Used' : 'New', d: num(o.d) ? [num(o.d)] : null, l: num(o.l), bulb: o.bulb, claim: 1, lt: LT[o.lk] || 'Added by hand',
       spec: { nw: !used && mine ? mine : 'Not listed', us: used && mine ? mine : 'Not listed', r7: pct(o.r7), p3: pct(o.p3), con: o.con ? [String(o.con), ''] : NONE, res: o.res ? [String(o.res), ''] : NONE }, buy: url ? [['Your link', url]] : [], src: [] };
-    if (!base) return own;
+    if (!base) return t || !research[id] ? own : withReviews(own, o, research[id]);
     const spec = { ...b, ...(mine && { [used ? 'us' : 'nw']: mine }), ...(r !== '?' && { ret: r }) };
     return { ...base, id, own: 1, v, w: o.w, got: o.got, like: base.id, t: '', k: KINDS[o.k] ? o.k : base.k, n: own.n, p: price || base.p, best: '', note: base.note, buy: [...own.buy, ...base.buy], src: base.src || [], spec };
   };
@@ -346,7 +364,7 @@ export function mount(root, api, view = {}) {
         if (box.children[i] !== e) box.insertBefore(e, box.children[i] || null);
         const on = starred(p), bed = p.k === 'bed' || (f.use === 'bed' && canBed(p)), wide = bed ? pref.int : size, lit = lights && !bed, n = level(p.l, wide, lit);
         e.classList.toggle('on', on); $('[data-star]', e).setAttribute('aria-pressed', on);
-        $('.dist', e).textContent = [p.w ? 'Finding specs…' : p.got === 'like' ? 'Specs from the same model on the list' : p.got === 'page' ? 'Specs read from your link' : p.got === 'no' ? 'That page wouldn’t share its specs' : '', p.d && `${feet(p.d, wide)} back for ${wide}″`].filter(Boolean).join(' · '); e.classList.toggle('finding', !!p.w); $('.wifi-sig', e).dataset.n = p.l ? n : 0;
+        $('.dist', e).textContent = [p.w ? 'Finding specs…' : p.got === 'like' ? 'Specs from the same model on the list' : p.got === 'page' ? 'Specs read from your link' : p.got === 'reviews' ? 'Figures from reviews' : p.got === 'no' ? 'That page wouldn’t share its specs' : '', p.d && `${feet(p.d, wide)} back for ${wide}″`].filter(Boolean).join(' · '); e.classList.toggle('finding', !!p.w); $('.wifi-sig', e).dataset.n = p.l ? n : 0;
         $('.fit', e).textContent = !p.l ? '' : lit && n < 2 && level(p.l, wide, false) > 1 ? `Enough for ${wide}″ with lights off` : `${LEVELS[n]} for ${wide}″`;
       });
       $(`[data-collapse="proj-${k}"] + h2 .badge`).textContent = mine.length + (k === 'gone' && !active ? GONE.length : 0);
@@ -441,6 +459,6 @@ export function mount(root, api, view = {}) {
     if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); card.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: EASE }); } else if (!(row.p > MAX)) api.toast('Added. Your filters are hiding it', api.undo);
     if (url) fill(id);
   });
-  draw(true); resume();
-  return { refresh: () => { draw(); resume(); } };
+  draw(true); resume(); reviews();
+  return { refresh: () => { draw(); resume(); reviews(); } };
 }

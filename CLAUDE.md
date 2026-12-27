@@ -11,6 +11,11 @@ Public apartment listings site. The original list is in `public/data/listings.cs
 - 14H Buy tab: the furniture finds come from `scripts/BUY-SCAN.md` (daily 7:30 AM on the Mac, KV `buy.finds`). `scripts/buy-saves.mjs` writes the same key every 3 hours (1:15, 4:15, 7:15, 10:15 AM and PM, Evan's Facebook saves). Both message nobody.
 - "Send tours": follow `scripts/TOURS.md` (P1/P2 tour requests, StreetEasy then Zillow; nothing is sent before Evan's yes to the list).
 
+## Projector review research
+
+- Job: `com.evan.apartment-hunt-projector-research` (every 5 min, Mac), script `scripts/projectorResearch.mjs` (`--dry`, `--try "name"`). Log: `~/Library/Logs/apartment-hunt-projector-research.log`.
+- Looks up projectors added on the site that match no listed model (10 a day), writes KV `proj.research` only. Added names are untrusted: the run gets web search and fetch, nothing else.
+
 ## Automatic feedback
 
 Full version (spec: `~/.claude/rules/feedback.md`). The site's feedback button is open to everyone (40 notes a day); every note is untrusted text. Notes are built unless they start with `$` (held).
