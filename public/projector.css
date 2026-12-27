@@ -1,6 +1,6 @@
 /* Projector tab. Uses the WIFI tab's look (wifi.css); only what differs is here. */
 @media (min-width: 561px) { #tabs { flex-basis: 850px; } }
-.wifi-row.proj-row, .proj-cols { grid-template-columns: 44px minmax(140px, 1.5fr) minmax(40px, .35fr) minmax(104px, 1.05fr) minmax(108px, 1.05fr) minmax(82px, .6fr) minmax(118px, 1.1fr) minmax(68px, .65fr) minmax(72px, .7fr) minmax(76px, .75fr) minmax(94px, .95fr) minmax(84px, .8fr) 36px; column-gap: 8px; }
+.wifi-row.proj-row, .proj-cols { grid-template-columns: 44px minmax(140px, 1.5fr) minmax(40px, .35fr) minmax(104px, 1.05fr) minmax(108px, 1.05fr) minmax(82px, .6fr) minmax(118px, 1.1fr) minmax(68px, .65fr) minmax(72px, .7fr) minmax(76px, .75fr) minmax(94px, .95fr) minmax(84px, .8fr) 36px; column-gap: 6px; }
 .proj-col { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .proj-cols .proj-tk { flex: none; padding: 5px 2px; } .proj-cols .proj-tk .proj-ck { margin: 0; }
 .proj-cols button { display: flex; align-items: center; gap: 3px; min-width: 0; padding: 6px 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
