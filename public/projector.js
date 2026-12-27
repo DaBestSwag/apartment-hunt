@@ -122,6 +122,12 @@ const GEAR = [
 ];
 /* Column titles, which sort on a click. up: the first click puts the smallest first. */
 const COLS = [['name', 'Name', 1], ['year', 'Year'], ['new', 'New price', 1], ['used', 'Used price', 1], ['ret', 'Returnable'], ['bright', 'Brightness, ANSI'], ['light', 'Light'], ['r7', 'Rec.709'], ['p3', 'P3'], ['con', 'Contrast'], ['res', 'Resolution']];
+/* Table widths by column, so a dragged column keeps its own. [least px, share]. Name stays first. */
+const WIDTHS = { name: [140, 1.5], year: [40, 0.35], new: [104, 1.05], used: [108, 1.05], ret: [76, 0.6], bright: [118, 1.1], light: [68, 0.65], r7: [72, 0.7], p3: [76, 0.75], con: [94, 0.95], res: [84, 0.8] };
+export const columnOrder = (saved) => { const all = COLS.map((c) => c[0]).filter((k) => k !== 'name'), kept = Array.isArray(saved) ? [...new Set(saved)].filter((k) => all.includes(k)) : []; return [...kept, ...all.filter((k) => !kept.includes(k))]; };
+/* Only the wide table moves; the narrow card layout keeps its own places. */
+const orderCss = (order) => { const P = '#view-projector', tpl = ['44px', ...['name', ...order].map((k) => `minmax(${WIDTHS[k][0]}px, ${WIDTHS[k][1]}fr)`), '36px'].join(' ');
+  return `@media (min-width: 1341px) { ${P} .wifi-row.proj-row, ${P} .proj-cols { grid-template-columns: ${tpl}; } ${order.map((k, i) => `${P} .proj-row > [data-c="${k === 'bright' ? 'lum' : k}"], ${P} .proj-cols > [data-col="${k}"] { order: ${i + 1}; }`).join(' ')} ${P} .proj-row > .collapse, ${P} .proj-cols > span:last-child { order: 90; } ${P} .proj-row > .wifi-more { order: 91; } }`; };
 const SORTS = [['star', 'Starred first'], ['price', 'Lowest price', 1], ['near', 'Closest to the screen', 1], ...COLS], upFirst = (k) => !!SORTS.find((s) => s[0] === k)[2];
 /* What makes the light. Rows added later carry it as `bulb`. */
 const LIGHTS = ['Lamp', 'LED', 'Laser + LED', 'Laser', 'RGB laser'];
@@ -201,12 +207,12 @@ const TICK = '<svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke
 const CHEVRON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
 
 export function mount(root, api) {
-  const old = api.store.get('projector', {}), pref = { size: SIZES.includes(old.size) ? old.size : 150, int: INT.includes(old.int) ? old.int : 75, lights: old.lights !== false, sort: SORTS.some((s) => s[0] === old.sort) ? old.sort : 'star', flip: old.flip === true, f: old.f && typeof old.f === 'object' ? { ...old.f } : {} };
+  const old = api.store.get('projector', {}), pref = { size: SIZES.includes(old.size) ? old.size : 150, int: INT.includes(old.int) ? old.int : 75, lights: old.lights !== false, sort: SORTS.some((s) => s[0] === old.sort) ? old.sort : 'star', flip: old.flip === true, order: columnOrder(old.order), f: old.f && typeof old.f === 'object' ? { ...old.f } : {} };
   for (const [k, , opts] of FILTERS) if (opts && !opts.some(([v]) => v === pref.f[k])) delete pref.f[k];
   const section = (id, title, html, closed = false) => { const shut = closed ? api.shut(id) !== false : !!api.shut(id); return `<section><div class="section-head"><button class="collapse" type="button" data-collapse="${id}" aria-label="Collapse or expand ${title}" aria-expanded="${!shut}">${CHEVRON}</button><h2>${title} <span class="badge"></span></h2></div><div class="collapsible" data-collapsible="${id}" data-open="${!shut}"><div class="inner">${html}</div></div></section>`; };
   const sizes = (id, label, list, key) => `<div class="wifi-ctl wifi-spot"><span id="${id}">${label}</span><div class="seg" data-sizes="${key}" style="--n:${list.length}" role="group" aria-labelledby="${id}"><span class="ind"></span>${list.map((s) => `<button type="button" data-${key}="${s}">${s}″</button>`).join('')}</div></div>`;
   const fld = (label, k, more = 'inputmode="decimal" maxlength="7"') => `<label class="fld"><span>${label}</span><input name="${k}" autocomplete="off" ${more}></label>`;
-  const cols = `<div class="wifi-cols proj-cols"><span></span>${COLS.map(([key, c]) => `<button type="button" data-col="${key}" title="Sort by ${c}"><span>${c}</span>${CHEVRON}</button>`).join('')}<span></span></div>`;
+  const cols = `<div class="wifi-cols proj-cols"><span></span>${COLS.map(([key, c]) => `<button type="button" data-col="${key}" title="${key === 'name' ? 'Click to sort' : 'Click to sort, drag to move'}"><span>${c}</span>${CHEVRON}</button>`).join('')}<span></span></div>`;
   root.innerHTML = `<div class="wifi proj">
     <div class="wifi-head"><p class="wifi-sum" role="status"></p><button type="button" class="btn primary" data-add>+ Add item</button></div>
     <div class="wifi-tools">
@@ -296,10 +302,42 @@ export function mount(root, api) {
     for (const b of root.querySelectorAll('[data-col]')) { const on = b.dataset.col === sort; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (on) b.dataset.dir = up ? 'up' : 'down'; }
     for (const [key, list, now] of [['int', INT, pref.int], ['size', SIZES, size]]) { const seg = $(`[data-sizes="${key}"]`); seg.style.setProperty('--i', list.indexOf(now)); for (const b of seg.querySelectorAll('button')) { const on = +b.dataset[key] === now; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
   }
+  const style = document.createElement('style'); root.append(style); style.textContent = orderCss(pref.order);
+  /* Moves one column, and every header and on-screen cell glides to its new place (the held header follows the pointer instead). */
+  function place(key, to, held) {
+    const order = pref.order.filter((k) => k !== key); order.splice(to, 0, key); if (order.join() === pref.order.join()) return;
+    const seen = [...root.querySelectorAll('.proj-cols > [data-col], .proj-row > .wifi-cell')].filter((el) => { const r = el.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight; });
+    const was = seen.map((el) => el.getBoundingClientRect().left);
+    pref.order = order; style.textContent = orderCss(order);
+    seen.forEach((el, i) => { if (el === held) return; el.getAnimations().forEach((a) => a.cancel()); const dx = was[i] - el.getBoundingClientRect().left; if (Math.abs(dx) > 1) el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 280, easing: EASE }); });
+  }
+  let drag = null, dragged = false;
+  root.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('.proj-cols > [data-col]'); if (!b || b.dataset.col === 'name' || e.button || drag) return;
+    dragged = false; drag = { b, key: b.dataset.col, x: e.clientX, grab: e.clientX - b.getBoundingClientRect().left, id: e.pointerId, moving: false };
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return; const { b, key } = drag;
+    if (!drag.moving) { if (Math.abs(e.clientX - drag.x) < 6) return; drag.moving = true; b.setPointerCapture(drag.id); b.classList.add('held'); }
+    const others = [...b.parentElement.querySelectorAll('[data-col]')].filter((x) => x !== b && x.dataset.col !== 'name').sort((x, y) => pref.order.indexOf(x.dataset.col) - pref.order.indexOf(y.dataset.col));
+    b.style.transform = ''; const middle = e.clientX - drag.grab + b.offsetWidth / 2;
+    place(key, others.filter((x) => { const r = x.getBoundingClientRect(); return r.left + r.width / 2 < middle; }).length, b);
+    b.style.transform = `translateX(${e.clientX - drag.grab - b.getBoundingClientRect().left}px)`;
+  });
+  const drop = (e) => {
+    if (!drag || e.pointerId !== drag.id) return; const { b, moving } = drag; drag = null; if (!moving) return;
+    dragged = true; const from = b.style.transform; b.style.transform = ''; b.classList.remove('held'); b.animate([{ transform: from }, { transform: 'none' }], { duration: 240, easing: EASE }); api.store.set('projector', pref);
+  };
+  root.addEventListener('pointerup', drop); root.addEventListener('pointercancel', drop);
+  root.addEventListener('keydown', (e) => {
+    const b = e.target.closest?.('.proj-cols > [data-col]'), step = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!b || !e.altKey || !step || b.dataset.col === 'name') return;
+    e.preventDefault(); place(b.dataset.col, Math.max(0, Math.min(pref.order.length - 1, pref.order.indexOf(b.dataset.col) + step))); api.store.set('projector', pref);
+  });
   const set = (k, v, more) => { Object.assign(pref, { [k]: v }, more); api.store.set('projector', pref); draw(); };
   const close = () => { if (!dlg.open || dlg.classList.contains('closing')) return; dlg.classList.add('closing'); setTimeout(() => { dlg.classList.remove('closing'); dlg.close(); }, 200); };
 
   root.addEventListener('click', (e) => {
+    if (dragged && e.target.closest('[data-col]')) { dragged = false; return; }
     if (e.target === dlg || e.target.closest('[data-close]')) return close();
     const b = e.target.closest('button'); if (!b || b.closest('dialog')) return; const d = b.dataset, id = b.closest('[data-id]')?.dataset.id;
     if (d.col) set('sort', d.col, { flip: d.col === pref.sort && !pref.flip }); else if ('tested' in d) set('f', { ...pref.f, tested: !pref.f.tested }); else if ('clear' in d) set('f', {}); else if ('flip' in d) set('flip', !pref.flip); else if ('lights' in d) set('lights', !pref.lights); else if (d.size) set('size', +d.size); else if (d.int) set('int', +d.int);
