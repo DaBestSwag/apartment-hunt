@@ -927,7 +927,7 @@ button.inq-addr:hover { color: var(--accent); }
 /* Inquiries tab: the same filters as the map, in a drawer under the title (Show / Removed / Dismissed / Inquired don't apply here) */
 #view-inq .section-head h2 { flex: 1; min-width: 0; }
 #view-inq .fbox .inner { display: flex; flex-direction: column; gap: 8px; }
-#view-inq .fbox .lsearch { margin-top: 2px; }
+#view-inq > .lsearch { max-width: 420px; margin-bottom: 12px; } /* always visible, above the Filters drawer */
 #view-inq .filters { display: flex; flex-wrap: wrap; gap: 6px 4px; padding-bottom: 12px; overflow: visible; }
 #view-inq .filters .srcgrp, #view-inq .filters [data-f="rm"], #view-inq .filters [data-f="dm"], #view-inq .filters [data-f="iq"] { display: none; }
 .inq-go { display: inline-flex; align-items: center; gap: 6px; margin: 8px 0 0; min-height: 28px; padding: 0; border: 0; background: none; color: var(--accent); font: 600 13px var(--font); cursor: pointer; }
