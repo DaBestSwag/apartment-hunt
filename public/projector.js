@@ -117,7 +117,23 @@ const GEAR = [
   { id: 'g-box', k: ['long'], t: 'mount', n: 'DeerTV weatherproof projector box', best: 'To leave it outside', p: 499, pt: 'New, bracket not included', ret: 'Y', note: 'Locking, fan-cooled box that keeps rain and dust out. The Epson 980 and Optoma GT1080HDR both fit. It weighs 20 lb and needs an outdoor 100 × 100 mm bracket plus outdoor power. Returns are 30 days, unused, minus a 15% fee.', buy: [['DeerTV $499', 'https://www.deertv.com/products/small-outdoor-projector-enclosure', 1]] },
   { id: 'g-vankyo', k: ['short'], t: 'mount', n: 'Vankyo PT20 low tripod', best: 'My pick, goes low', p: 40, pt: 'New, in stock', low: 1, ret: 'Y', note: 'Goes down to 17 inches, with straps to hold the projector. Holds 22 lb, and the GT1080HDR weighs 8. Not weatherproof: carry it in after.', buy: [['B&H $40', bh('1791563-REG/vankyo_tripods_tripod_projector_stand.html'), 1]] },
 ];
-const COLS = ['Name', 'New price', 'Used price', 'Returnable', 'Brightness, ANSI', 'Rec.709', 'P3', 'Contrast', 'Resolution'];
+/* Column titles, which sort on a click. up: the first click puts the smallest first. */
+const COLS = [['name', 'Name', 1], ['new', 'New price', 1], ['used', 'Used price', 1], ['ret', 'Returnable'], ['bright', 'Brightness, ANSI'], ['r7', 'Rec.709'], ['p3', 'P3'], ['con', 'Contrast'], ['res', 'Resolution']];
+const SORTS = [['star', 'Starred first'], ['year', 'Newest'], ['price', 'Lowest price', 1], ['near', 'Closest to the screen', 1], ...COLS], upFirst = (k) => !!SORTS.find((s) => s[0] === k)[2];
+const digits = (t) => { const m = String(t).replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? +m[0] : null; };
+const cheapest = (v) => (Array.isArray(v) && v.some((x) => x[0]) ? Math.min(...v.map((x) => x[0]).filter(Boolean)) : null);
+/* What a row is sorted by. null (nothing known) always goes last, whichever way round. */
+export function sortValue(key, p, s) {
+  if (key === 'name') return p.n.toLowerCase();
+  if (key === 'new' || key === 'used') return cheapest(key === 'new' ? s.nw : s.us);
+  if (key === 'price') return p.p || null;
+  if (key === 'year') return p.y || null;
+  if (key === 'near') return p.d ? p.d[0] : null;
+  if (key === 'bright') return p.l || null;
+  if (key === 'ret') { const all = [s.nw, s.us].flatMap((v) => (Array.isArray(v) ? v.map((x) => x[4] || RET[x[1]] || '?') : [])).filter((r) => r !== '?'); return all.length ? all.filter((r) => r === 'Y').length / all.length : null; }
+  if (key === 'res') { const t = s.res[0], n = /4k/i.test(t) ? 2160 : digits(t); return n && n + (s.res[1] === 'True 4K' ? 1 : 0); }
+  return digits(s[key][0]);
+}
 const TYPES = { projector: 'Projector', screen: 'Screen', mount: 'Mount or stand' };
 const SIZES = [100, 120, 135, 150, 180, 200], INT = [65, 72, 75, 84, 100], LEVELS = ['Too dim', 'A bit dim', 'Enough', 'Plenty'];
 /* Lumens a plain white screen this big needs after dark, least and comfortable. String lights take 1.65 to 2 times as much (an estimate). From projectorscreen.com's outdoor guide: 2,000 at 150″, and it goes by the screen's area. */
@@ -133,18 +149,18 @@ const TICK = '<svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke
 const CHEVRON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
 
 export function mount(root, api) {
-  const old = api.store.get('projector', {}), pref = { size: SIZES.includes(old.size) ? old.size : 150, int: INT.includes(old.int) ? old.int : 75, lights: old.lights !== false, sort: ['star', 'price', 'bright', 'near'].includes(old.sort) ? old.sort : 'star' };
+  const old = api.store.get('projector', {}), pref = { size: SIZES.includes(old.size) ? old.size : 150, int: INT.includes(old.int) ? old.int : 75, lights: old.lights !== false, sort: SORTS.some((s) => s[0] === old.sort) ? old.sort : 'star', flip: old.flip === true };
   const section = (id, title, html) => { const shut = !!api.shut(id); return `<section><div class="section-head"><button class="collapse" type="button" data-collapse="${id}" aria-label="Collapse or expand ${title}" aria-expanded="${!shut}">${CHEVRON}</button><h2>${title} <span class="badge"></span></h2></div><div class="collapsible" data-collapsible="${id}" data-open="${!shut}"><div class="inner">${html}</div></div></section>`; };
   const sizes = (id, label, list, key) => `<div class="wifi-ctl wifi-spot"><span id="${id}">${label}</span><div class="seg" data-sizes="${key}" style="--n:${list.length}" role="group" aria-labelledby="${id}"><span class="ind"></span>${list.map((s) => `<button type="button" data-${key}="${s}">${s}″</button>`).join('')}</div></div>`;
   const fld = (label, k, more = 'inputmode="decimal" maxlength="7"') => `<label class="fld"><span>${label}</span><input name="${k}" autocomplete="off" ${more}></label>`;
   root.innerHTML = `<div class="wifi proj">
     <div class="wifi-head"><p class="wifi-sum" role="status"></p><button type="button" class="btn primary" data-add>+ Add item</button></div>
     <div class="wifi-tools">
-      <div class="wifi-ctl"><span id="proj-l-sort">Sort by</span><select class="fsel" data-sort aria-labelledby="proj-l-sort"><option value="star">Starred first</option><option value="price">Lowest price</option><option value="bright">Brightest</option><option value="near">Closest to the screen</option></select></div>
+      <div class="wifi-ctl"><span id="proj-l-sort">Sort by</span><div class="proj-sort"><select class="fsel" data-sort aria-labelledby="proj-l-sort">${SORTS.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select><button type="button" class="chip-btn" data-flip aria-label="Reverse the order">${CHEVRON}</button></div></div>
       ${sizes('proj-l-int', 'INT screen size', INT, 'int')}${sizes('proj-l-size', 'EXT screen size', SIZES, 'size')}
       <div class="wifi-ctl"><span id="proj-l-sw">EXT at night</span><div class="chips" role="group" aria-labelledby="proj-l-sw"><button type="button" class="chip-btn" data-lights>String lights on</button></div></div>
       <p class="proj-need" role="status"></p><p class="proj-key"><span><span class="proj-ck" data-on="true" aria-hidden="true">${TICK}</span>Tested by a reviewer</span><span><span class="proj-ck" data-on="false" aria-hidden="true">${TICK}</span>Maker’s own number, or a test I couldn’t confirm</span></p></div>
-    ${Object.entries(KINDS).map(([k, t]) => section('proj-' + k, t, `<p class="proj-for">${FOR[k]}</p><div class="wifi-cols proj-cols" aria-hidden="true"><span></span>${COLS.map((c) => `<span>${c}</span>`).join('')}<span></span></div><div class="wifi-rows" data-list="${k}"></div><h3 class="proj-gh">${k === 'bed' ? 'Screen' : 'Screen and mount'}</h3><div class="wifi-rows" data-gear="${k}"></div>`)).join('')}
+    ${Object.entries(KINDS).map(([k, t]) => section('proj-' + k, t, `<p class="proj-for">${FOR[k]}</p><div class="wifi-cols proj-cols"><span></span>${COLS.map(([key, c]) => `<button type="button" data-col="${key}" title="Sort by ${c}"><span>${c}</span>${CHEVRON}</button>`).join('')}<span></span></div><div class="wifi-rows" data-list="${k}"></div><h3 class="proj-gh">${k === 'bed' ? 'Screen' : 'Screen and mount'}</h3><div class="wifi-rows" data-gear="${k}"></div>`)).join('')}
     ${section('proj-gone', 'Ruled out', `<div class="wifi-rows">${GONE.map(([n, t]) => `<article class="wifi-row wifi-no"><h3>${n}</h3><p>${t}</p></article>`).join('')}</div>`)}
     <p class="wifi-note">From research on ${CHECKED}. Prices on buy links marked “checked” were seen in the store that day. The others, Amazon included, came from search results. Used ones sell fast, so look before you buy. Most eBay, Amazon search and Facebook links open a search, not one item. Distances are worked out from each maker’s specs: use the maker’s own calculator before mounting anything. The bars go by a plain white screen with string lights kept off it, and what string lights add is an estimate. Brightness is in ANSI lumens wherever I found an ANSI number, and in movie mode where a lab tested it. Rows that say “Not ANSI” only have the maker’s ISO number, which isn’t the same thing, so don’t compare them directly. Rec.709 is the color range of normal HD video, and P3 is the wider one movies and HDR use. “Not listed” means I found nothing. “No % found” means a review or the maker talked about it, but nobody gave a percentage. A contrast marked “boosted” is measured with the light dimming between scenes, so it always looks far higher than a tested one. A maker’s number often reads higher than a test. Returnable: Y means the seller or store takes returns, N means no, and ? means I couldn’t find out. You may have to pay return shipping or a fee. For Amazon it’s their usual rule, so check the seller. A brighter screen (1.3 gain) adds about 30%. At 200″ with string lights, only the Epson L610U is bright enough, and its color is made for offices.</p></div>
     <dialog class="edlg" aria-labelledby="proj-dt"><form novalidate><div class="edit-head"><h2 id="proj-dt">Add an item</h2></div><div class="edit-body"><label class="fld"><span>What is it?</span><select class="fsel" name="t">${Object.entries(TYPES).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>${fld('Name', 'n', 'maxlength="60" placeholder="Epson Home Cinema 2250"')}${fld('Buy link', 'u', 'type="url" maxlength="600" placeholder="https://"')}
@@ -193,8 +209,9 @@ export function mount(root, api) {
   }
   /* Rows stay in place and only their numbers change, so bars and order glide. */
   function draw(first = false) {
-    const list = all(), far = 1e9, near = (p) => (p.d ? p.d[0] : far), { size, lights } = pref;
-    const by = { star: (a, b) => starred(b) - starred(a), price: (a, b) => (a.p || far) - (b.p || far), bright: (a, b) => b.l - a.l, near: (a, b) => near(a) - near(b) }[pref.sort];
+    const list = all(), far = 1e9, { size, lights, sort } = pref, up = upFirst(sort) !== pref.flip;
+    const val = (p) => sortValue(sort, p, p.spec || SPEC[p.id]);
+    const by = sort === 'star' ? (a, b) => (starred(b) - starred(a)) * (pref.flip ? -1 : 1) : (a, b) => { const x = val(a), y = val(b); if (x === null || y === null) return (x === null) - (y === null); return (x < y ? -1 : x > y ? 1 : 0) * (up ? 1 : -1); };
     const was = new Map([...rows].map(([id, e]) => [id, e.getBoundingClientRect().top]));
     for (const [id, e] of rows) if (!list.some((p) => p.id === id)) { e.remove(); rows.delete(id); }
     for (const k of Object.keys(KINDS)) {
@@ -215,21 +232,22 @@ export function mount(root, api) {
     $('.wifi-sum').innerHTML = stars.length ? `<b>${stars.length} starred</b><span>${stars.map((p) => esc(p.n)).join(', ')}</span>` : '<b>Nothing starred</b><span>Tap a star to keep one on your list</span>';
     $('.proj-need').textContent = `Outside, a ${size}″ screen ${lights ? 'with string lights on' : 'after dark, no lights,'} needs about ${count(Math.round(least / 10) * 10)}${lights ? ` to ${count(Math.round(good / 10) * 10)}` : ''} lumens.`;
     $('[data-collapse="proj-gone"] + h2 .badge').textContent = 7;
-    const sw = $('[data-lights]'); sw.classList.toggle('on', lights); sw.setAttribute('aria-pressed', lights); $('[data-sort]').value = pref.sort;
+    const sw = $('[data-lights]'); sw.classList.toggle('on', lights); sw.setAttribute('aria-pressed', lights); $('[data-sort]').value = sort; $('[data-flip]').classList.toggle('flipped', pref.flip); $('[data-flip]').setAttribute('aria-pressed', pref.flip);
+    for (const b of root.querySelectorAll('[data-col]')) { const on = b.dataset.col === sort; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (on) b.dataset.dir = up ? 'up' : 'down'; }
     for (const [key, list, now] of [['int', INT, pref.int], ['size', SIZES, size]]) { const seg = $(`[data-sizes="${key}"]`); seg.style.setProperty('--i', list.indexOf(now)); for (const b of seg.querySelectorAll('button')) { const on = +b.dataset[key] === now; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
   }
-  const set = (k, v) => { pref[k] = v; api.store.set('projector', pref); draw(); };
+  const set = (k, v, more) => { Object.assign(pref, { [k]: v }, more); api.store.set('projector', pref); draw(); };
   const close = () => { if (!dlg.open || dlg.classList.contains('closing')) return; dlg.classList.add('closing'); setTimeout(() => { dlg.classList.remove('closing'); dlg.close(); }, 200); };
 
   root.addEventListener('click', (e) => {
     if (e.target === dlg || e.target.closest('[data-close]')) return close();
     const b = e.target.closest('button'); if (!b || b.closest('dialog')) return; const d = b.dataset, id = b.closest('[data-id]')?.dataset.id;
-    if ('lights' in d) set('lights', !pref.lights); else if (d.size) set('size', +d.size); else if (d.int) set('int', +d.int);
+    if (d.col) set('sort', d.col, { flip: d.col === pref.sort && !pref.flip }); else if ('flip' in d) set('flip', !pref.flip); else if ('lights' in d) set('lights', !pref.lights); else if (d.size) set('size', +d.size); else if (d.int) set('int', +d.int);
     else if ('add' in d) { $('form').reset(); $('.proj-only').dataset.shut = false; $('.err').textContent = ''; dlg.showModal(); }
     else if ('star' in d) { const p = all().find((x) => x.id === id); if (!p) return; api.save({ ['s:' + id]: starred(p) ? '0' : '1' }); draw(); $('svg', b).animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.2)' }, { transform: 'none' }], { duration: 300, easing: EASE }); }
     else if ('del' in d) { api.save({ [id]: null }); draw(); api.toast('Deleted', api.undo); }
   });
-  root.addEventListener('change', (e) => { if ('sort' in e.target.dataset) set('sort', e.target.value); if (e.target.name === 't') $('.proj-only').dataset.shut = e.target.value !== 'projector'; });
+  root.addEventListener('change', (e) => { if ('sort' in e.target.dataset) set('sort', e.target.value, { flip: false }); if (e.target.name === 't') $('.proj-only').dataset.shut = e.target.value !== 'projector'; });
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
   $('form').addEventListener('submit', (e) => {
     e.preventDefault(); const f = new FormData(e.target), v = (k) => String(f.get(k) || '').trim(), n = (k) => num(v(k).replace(/[$,]/g, '')), err = (m, k) => { $('.err').textContent = m; $(`[name="${k}"]`, dlg).focus(); };

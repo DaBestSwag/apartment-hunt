@@ -1,6 +1,10 @@
 /* Projector tab. Uses the WIFI tab's look (wifi.css); only what differs is here. */
 @media (min-width: 561px) { #tabs { flex-basis: 750px; } }
 .wifi-row.proj-row, .proj-cols { grid-template-columns: 44px minmax(150px, 1.5fr) minmax(108px, 1.05fr) minmax(108px, 1.05fr) minmax(76px, .6fr) minmax(122px, 1.1fr) minmax(72px, .7fr) minmax(76px, .75fr) minmax(94px, .95fr) minmax(84px, .8fr) 36px; column-gap: 12px; }
+.proj-cols button { display: flex; align-items: center; gap: 3px; min-width: 0; padding: 6px 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.proj-cols button:hover, .proj-cols button.on { color: var(--text); } .proj-cols button:active { opacity: .6; }
+.proj-cols button svg { flex: none; width: 13px; height: 13px; opacity: 0; transition: transform .28s cubic-bezier(.2,.8,.2,1), opacity .2s; } .proj-cols button.on svg { opacity: 1; } .proj-cols button[data-dir="up"] svg { transform: rotate(180deg); }
+.proj-sort { display: flex; gap: 6px; align-items: center; } .proj-sort .fsel { flex: 1; min-width: 0; } .proj-sort svg { display: block; transition: transform .28s cubic-bezier(.2,.8,.2,1); } .proj-sort .flipped svg { transform: rotate(180deg); }
 .proj-name small { display: block; } .proj-row .wifi-cell b { font-size: 15px; } .proj-row b > em:only-child, .proj-row em.none { font-style: normal; font-weight: 500; color: var(--muted); }
 .proj-row .wifi-sig em.none { width: auto; height: auto; background: none; opacity: 1; } .proj-row .fit { color: var(--text); }
 .proj-pr { margin: 0; } .proj-pr + .proj-pr { margin-top: 5px; } .proj-pr a { font-size: 15px; font-weight: 700; } .wifi-cell .proj-pr small { display: block; line-height: 1.25; } .proj-pr[data-over] :is(a, small) { color: var(--no-t); }
