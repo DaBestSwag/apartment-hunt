@@ -123,11 +123,13 @@ const GEAR = [
 /* Column titles, which sort on a click. up: the first click puts the smallest first. */
 const COLS = [['name', 'Name', 1], ['year', 'Year'], ['new', 'New price', 1], ['used', 'Used price', 1], ['ret', 'Returnable'], ['bright', 'Brightness, ANSI'], ['light', 'Light'], ['r7', 'Rec.709'], ['p3', 'P3'], ['con', 'Contrast'], ['res', 'Resolution']];
 /* Table widths by column, so a dragged column keeps its own. [least px, share]. Name stays first. */
-const WIDTHS = { name: [140, 1.5], year: [40, 0.35], new: [104, 1.05], used: [108, 1.05], ret: [76, 0.6], bright: [118, 1.1], light: [68, 0.65], r7: [72, 0.7], p3: [76, 0.75], con: [94, 0.95], res: [84, 0.8] };
+const WIDTHS = { name: [140, 1.5], year: [40, 0.35], new: [104, 1.05], used: [108, 1.05], ret: [82, 0.6], bright: [118, 1.1], light: [68, 0.65], r7: [72, 0.7], p3: [76, 0.75], con: [94, 0.95], res: [84, 0.8] };
 export const columnOrder = (saved) => { const all = COLS.map((c) => c[0]).filter((k) => k !== 'name'), kept = Array.isArray(saved) ? [...new Set(saved)].filter((k) => all.includes(k)) : []; return [...kept, ...all.filter((k) => !kept.includes(k))]; };
 /* Only the wide table moves; the narrow card layout keeps its own places. */
 const orderCss = (order) => { const P = '#view-projector', tpl = ['44px', ...['name', ...order].map((k) => `minmax(${WIDTHS[k][0]}px, ${WIDTHS[k][1]}fr)`), '36px'].join(' ');
   return `@media (min-width: 1341px) { ${P} .wifi-row.proj-row, ${P} .proj-cols { grid-template-columns: ${tpl}; } ${order.map((k, i) => `${P} .proj-row > [data-c="${k === 'bright' ? 'lum' : k}"], ${P} .proj-cols > [data-col="${k}"] { order: ${i + 1}; }`).join(' ')} ${P} .proj-row > .collapse, ${P} .proj-cols > span:last-child { order: 90; } ${P} .proj-row > .wifi-more { order: 91; } }`; };
+/* Columns whose numbers are either tested or not. Ticking one keeps only rows tested in it (pref.f['t_' + key]). */
+const CHECKABLE = ['bright', 'r7', 'p3', 'con'], isTested = (key, p, s) => (key === 'bright' ? !p.claim && !!p.l : !!s[key]?.[2]);
 const SORTS = [['star', 'Starred first'], ['price', 'Lowest price', 1], ['near', 'Closest to the screen', 1], ...COLS], upFirst = (k) => !!SORTS.find((s) => s[0] === k)[2];
 /* What makes the light. Rows added later carry it as `bulb`. */
 const LIGHTS = ['Lamp', 'LED', 'Laser + LED', 'Laser', 'RGB laser'];
@@ -179,6 +181,7 @@ const SIZES = [100, 120, 135, 150, 180, 200], INT = [65, 72, 75, 84, 100], LEVEL
 export function matches(p, s, f) {
   const light = lightOf(p);
   if (f.tested && p.claim) return false;
+  if (CHECKABLE.some((key) => f['t_' + key] && !isTested(key, p, s))) return false;
   return FILTERS.every(([key]) => {
     const v = f[key];
     if (!v) return true;
@@ -212,13 +215,14 @@ export function mount(root, api) {
   const section = (id, title, html, closed = false) => { const shut = closed ? api.shut(id) !== false : !!api.shut(id); return `<section><div class="section-head"><button class="collapse" type="button" data-collapse="${id}" aria-label="Collapse or expand ${title}" aria-expanded="${!shut}">${CHEVRON}</button><h2>${title} <span class="badge"></span></h2></div><div class="collapsible" data-collapsible="${id}" data-open="${!shut}"><div class="inner">${html}</div></div></section>`; };
   const sizes = (id, label, list, key) => `<div class="wifi-ctl wifi-spot"><span id="${id}">${label}</span><div class="seg" data-sizes="${key}" style="--n:${list.length}" role="group" aria-labelledby="${id}"><span class="ind"></span>${list.map((s) => `<button type="button" data-${key}="${s}">${s}″</button>`).join('')}</div></div>`;
   const fld = (label, k, more = 'inputmode="decimal" maxlength="7"') => `<label class="fld"><span>${label}</span><input name="${k}" autocomplete="off" ${more}></label>`;
-  const cols = `<div class="wifi-cols proj-cols"><span></span>${COLS.map(([key, c]) => `<button type="button" data-col="${key}" title="${key === 'name' ? 'Click to sort' : 'Click to sort, drag to move'}"><span>${c}</span>${CHEVRON}</button>`).join('')}<span></span></div>`;
+  const cols = `<div class="wifi-cols proj-cols"><span></span>${COLS.map(([key, c]) => `<div class="proj-col" data-col="${key}"><button type="button" class="proj-sortby" data-by="${key}" title="${key === 'name' ? 'Click to sort' : 'Click to sort, drag to move'}"><span>${c}</span>${CHEVRON}</button>${CHECKABLE.includes(key) ? `<button type="button" class="proj-tk" role="checkbox" aria-checked="false" data-tk="${key}" title="Only tested ${c} numbers" aria-label="Only tested ${c} numbers"><span class="proj-ck" data-on="false" aria-hidden="true">${TICK}</span></button>` : ''}</div>`).join('')}<span></span></div>`;
   root.innerHTML = `<div class="wifi proj">
     <div class="wifi-head"><p class="wifi-sum" role="status"></p><button type="button" class="btn primary" data-add>+ Add item</button></div>
     <div class="wifi-tools">
       <div class="wifi-ctl"><span id="proj-l-sort">Sort by</span><div class="proj-sort"><select class="fsel" data-sort aria-labelledby="proj-l-sort">${SORTS.map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select><button type="button" class="chip-btn" data-flip aria-label="Reverse the order">${CHEVRON}</button></div></div>
       ${sizes('proj-l-int', 'INT screen size', INT, 'int')}${sizes('proj-l-size', 'EXT screen size', SIZES, 'size')}
       <div class="wifi-ctl"><span id="proj-l-sw">EXT at night</span><div class="chips" role="group" aria-labelledby="proj-l-sw"><button type="button" class="chip-btn" data-lights>String lights on</button></div></div>
+      <div class="wifi-ctl"><span id="proj-l-star">Show</span><div class="chips" role="group" aria-labelledby="proj-l-star"><button type="button" class="chip-btn" data-starred>Starred only</button></div></div>
       <p class="proj-need" role="status"></p><p class="proj-key"><span><span class="proj-ck" data-on="true" aria-hidden="true">${TICK}</span>Tested by a reviewer</span><span><span class="proj-ck" data-on="false" aria-hidden="true">${TICK}</span>Maker’s own number, or a test I couldn’t confirm</span></p></div>
     ${section('proj-filter', 'Filters', `<div class="proj-filters">${FILTERS.map(([k, t, opts]) => `<label class="wifi-ctl"><span>${t}</span>${opts ? `<select class="fsel" data-f="${k}">${opts.map(([v, w]) => `<option value="${v}">${w}</option>`).join('')}</select>` : `<input class="fsel" type="search" data-f="${k}" placeholder="Search" autocomplete="off" maxlength="40">`}</label>`).join('')}<div class="proj-filter-end"><button type="button" class="chip-btn" data-tested>Tested numbers only</button><button type="button" class="chip-btn" data-clear>Clear filters</button></div></div>`, true)}
     ${Object.entries(KINDS).map(([k, t]) => section('proj-' + k, t, `<p class="proj-for">${FOR[k]}</p>${cols}<div class="wifi-rows" data-list="${k}"></div><p class="proj-for proj-none" data-none="${k}" hidden>Nothing matches these filters.</p><h3 class="proj-gh">${k === 'bed' ? 'Screen' : 'Screen and mount'}</h3><div class="wifi-rows" data-gear="${k}"></div>`)).join('')}
@@ -275,7 +279,7 @@ export function mount(root, api) {
     const val = (p) => sortValue(sort, p, p.spec || SPEC[p.id]);
     const by = sort === 'star' ? (a, b) => (starred(b) - starred(a)) * (pref.flip ? -1 : 1) : (a, b) => { const x = val(a), y = val(b); if (x === null || y === null) return (x === null) - (y === null); return (x < y ? -1 : x > y ? 1 : 0) * (up ? 1 : -1); };
     const was = new Map([...rows].map(([id, e]) => [id, e.getBoundingClientRect().top]));
-    const f = pref.f, active = Object.values(f).filter(Boolean).length, shown = list.filter((p) => matches(p, p.spec || SPEC[p.id], f)), seen = new Set();
+    const f = pref.f, active = Object.values(f).filter(Boolean).length, shown = list.filter((p) => (!f.star || starred(p)) && matches(p, p.spec || SPEC[p.id], f)), seen = new Set();
     for (const k of [...Object.keys(KINDS), 'gone']) {
       const box = $(`[data-list="${k}"]`), mine = shown.filter((p) => (k === 'gone' ? over(p) : inList(p, k) && !over(p))).sort((a, b) => by(a, b) || (a.p || far) - (b.p || far));
       mine.forEach((p, i) => {
@@ -292,6 +296,8 @@ export function mount(root, api) {
     for (const [key, e] of rows) if (!seen.has(key)) { e.remove(); rows.delete(key); }
     $('[data-collapse="proj-filter"] + h2 .badge').textContent = active ? `${active} on` : '';
     for (const el of root.querySelectorAll('[data-f]')) { const v = f[el.dataset.f] || ''; if (el.value !== v && document.activeElement !== el) el.value = v; el.classList.toggle('on', !!v); }
+    const only = $('[data-starred]'); only.classList.toggle('on', !!f.star); only.setAttribute('aria-pressed', !!f.star);
+    for (const b of root.querySelectorAll('[data-tk]')) { const on = !!f['t_' + b.dataset.tk]; b.setAttribute('aria-checked', on); b.firstElementChild.dataset.on = on; }
     const tested = $('[data-tested]'); tested.classList.toggle('on', !!f.tested); tested.setAttribute('aria-pressed', !!f.tested); $('[data-clear]').disabled = !active;
     drawGear();
     if (!first) for (const [id, e] of rows) { const y = was.get(id), d = y === undefined ? 0 : y - e.getBoundingClientRect().top; if (y === undefined) e.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE }); else if (Math.abs(d) > 1) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 320, easing: EASE }); }
@@ -299,7 +305,7 @@ export function mount(root, api) {
     $('.wifi-sum').innerHTML = stars.length ? `<b>${stars.length} starred</b><span>${stars.map((p) => esc(p.n)).join(', ')}</span>` : '<b>Nothing starred</b><span>Tap a star to keep one on your list</span>';
     $('.proj-need').textContent = `Outside, a ${size}″ screen ${lights ? 'with string lights on' : 'after dark, no lights,'} needs about ${count(Math.round(least / 10) * 10)}${lights ? ` to ${count(Math.round(good / 10) * 10)}` : ''} lumens.`;
     const sw = $('[data-lights]'); sw.classList.toggle('on', lights); sw.setAttribute('aria-pressed', lights); $('[data-sort]').value = sort; $('[data-flip]').classList.toggle('flipped', pref.flip); $('[data-flip]').setAttribute('aria-pressed', pref.flip);
-    for (const b of root.querySelectorAll('[data-col]')) { const on = b.dataset.col === sort; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); if (on) b.dataset.dir = up ? 'up' : 'down'; }
+    for (const b of root.querySelectorAll('[data-col]')) { const on = b.dataset.col === sort; b.classList.toggle('on', on); b.firstElementChild.setAttribute('aria-pressed', on); if (on) b.dataset.dir = up ? 'up' : 'down'; }
     for (const [key, list, now] of [['int', INT, pref.int], ['size', SIZES, size]]) { const seg = $(`[data-sizes="${key}"]`); seg.style.setProperty('--i', list.indexOf(now)); for (const b of seg.querySelectorAll('button')) { const on = +b.dataset[key] === now; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
   }
   const style = document.createElement('style'); root.append(style); style.textContent = orderCss(pref.order);
@@ -340,7 +346,7 @@ export function mount(root, api) {
     if (dragged && e.target.closest('[data-col]')) { dragged = false; return; }
     if (e.target === dlg || e.target.closest('[data-close]')) return close();
     const b = e.target.closest('button'); if (!b || b.closest('dialog')) return; const d = b.dataset, id = b.closest('[data-id]')?.dataset.id;
-    if (d.col) set('sort', d.col, { flip: d.col === pref.sort && !pref.flip }); else if ('tested' in d) set('f', { ...pref.f, tested: !pref.f.tested }); else if ('clear' in d) set('f', {}); else if ('flip' in d) set('flip', !pref.flip); else if ('lights' in d) set('lights', !pref.lights); else if (d.size) set('size', +d.size); else if (d.int) set('int', +d.int);
+    if (d.by) set('sort', d.by, { flip: d.by === pref.sort && !pref.flip }); else if (d.tk) set('f', { ...pref.f, ['t_' + d.tk]: !pref.f['t_' + d.tk] }); else if ('starred' in d) set('f', { ...pref.f, star: !pref.f.star }); else if ('tested' in d) set('f', { ...pref.f, tested: !pref.f.tested }); else if ('clear' in d) set('f', {}); else if ('flip' in d) set('flip', !pref.flip); else if ('lights' in d) set('lights', !pref.lights); else if (d.size) set('size', +d.size); else if (d.int) set('int', +d.int);
     else if ('add' in d) { $('form').reset(); $('.proj-only').dataset.shut = false; $('.err').textContent = ''; dlg.showModal(); }
     else if ('star' in d) { const p = all().find((x) => x.id === id); if (!p) return; api.save({ ['s:' + id]: starred(p) ? '0' : '1' }); draw(); $('svg', b).animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.2)' }, { transform: 'none' }], { duration: 300, easing: EASE }); }
     else if ('del' in d) { api.save({ [id]: null }); draw(); api.toast('Deleted', api.undo); }
