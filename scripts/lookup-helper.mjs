@@ -15,7 +15,16 @@ const auth = { authorization: `Bearer ${TOKEN}` };
 const EVERY = 4000; // ms between checks (each check is one storage read on the site; the free plan allows 100,000 a day)
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 const isOffStatus = (s) => !/^(FOR_RENT|FOR_SALE|UNKNOWN)$/.test(s);
-const STATUS_EVERY = 6 * 3600 * 1000; // re-check every listing's Zillow status this often (off market -> red X on the map)
+// Zillow starts refusing (403) when it's asked too much, and then pasted links fail too. So each listing's status is read about once a day
+// between the PC and the Mac together (off market -> red X on the map), and a round stops at the third refusal in a row.
+const STATUS_EVERY = 3600 * 1000, FRESH = 20 * 3600 * 1000, STOP_AFTER = 3;
+const refused = (r) => /answered (403|429)|robot check/.test(r?.error || '');
+const again = (r) => refused(r) || /Could not reach/.test(r?.error || ''); // worth another try later
+const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+// The listing behind a queue ID: a Zillow ID, or a StreetEasy link looked up on Zillow.
+const readAny = async (id, url) => { try { return /^\d+$/.test(id) ? await readZillow(id) : await readStreetEasy(url); } catch (e) { return { error: `Could not reach Zillow (${e.message})` }; } };
+const save = (id, out) => fetch(`${SITE}/api/lookup/${encodeURIComponent(id)}`, { method: 'PUT', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(out) });
 
 export const readZillow = (zpid) => readZillowUrl(`https://www.zillow.com/homedetails/${zpid}_zpid/`);
 // StreetEasy /building/<number-street-...-borough>/<unit>  ->  Zillow's address search, which jumps straight to that unit's page.
@@ -60,10 +69,10 @@ async function tick() {
   const q = await (await fetch(`${SITE}/api/lookup-queue`, { headers: auth, signal: AbortSignal.timeout(10000) })).json();
   if (!Array.isArray(q)) throw new Error(q?.error || 'bad queue');
   for (const { id, url } of q) {
-    let out;
-    try { out = /^\d+$/.test(id) ? await readZillow(id) : await readStreetEasy(url); } catch (e) { out = { error: `Could not reach Zillow (${e.message})` }; }
+    let out = await readAny(id, url);
+    if (refused(out)) { await pause(8000); out = await readAny(id, url); } // refusals come and go: one more try while the form waits
     log(id, out.error || `${out.address} $${out.price} ${out.beds}bd ${out.baths}ba, ${out.photos.length} photos`);
-    await fetch(`${SITE}/api/lookup/${encodeURIComponent(id)}`, { method: 'PUT', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(out) });
+    await save(id, out);
   }
 }
 
@@ -72,33 +81,46 @@ async function checkStatuses() {
   const get = async (p) => { const r = await fetch(SITE + p, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error(`${p} answered ${r.status}`); return p.endsWith('.csv') ? r.text() : r.json(); };
   const [csv, added, bot, old] = await Promise.all([get('/data/listings.csv'), get('/api/listings'), get('/api/bot'), get('/api/status')]);
   const ids = new Set([...csv.matchAll(/(\d+)_zpid/g)].map((m) => m[1]));
+  let no = 0; // refusals in a row
   for (const r of added) {
-    if (/^\d+$/.test(r.id)) ids.add(r.id);
-    else { try { const lk = await get(`/api/lookup/${encodeURIComponent(r.id)}`); if (lk.zpid) ids.add(lk.zpid); } catch { /* no lookup yet */ } }
+    let lk = {}; try { lk = await get(`/api/lookup/${encodeURIComponent(r.id)}`); } catch { continue; }
+    // Added while Zillow was refusing, so it has no photos or pin yet: read it now.
+    if (!lk.zpid && no < STOP_AFTER && (again(lk) || lk.state === 'none' || (lk.state === 'pending' && Date.now() - lk.t > 300000))) {
+      lk = await readAny(r.id, r.url); no = refused(lk) ? no + 1 : 0; log('late', r.id, lk.error || lk.address);
+      if (!again(lk)) await save(r.id, lk);
+      await pause(1500);
+    }
+    if (/^\d+$/.test(r.id)) ids.add(r.id); else if (lk.zpid) ids.add(lk.zpid);
   }
   for (const b of bot) if (/^\d+$/.test(String(b.zpid))) ids.add(String(b.zpid));
-  const out = {};
+  const out = {}; let read = 0;
   for (const id of ids) {
-    let s = '';
-    try { const r = await readZillow(id); s = r.status || ''; if (r.error) log('status', id, r.error); } catch (e) { log('status', id, e.message); }
+    if (no >= STOP_AFTER || Date.now() - (old[id]?.t || 0) < FRESH) { if (old[id]) out[id] = old[id]; continue; } // read lately, or Zillow is refusing: keep the last answer
+    let s = '', r = {};
+    try { r = await readZillow(id); s = r.status || ''; if (r.error) log('status', id, r.error); } catch (e) { r = { error: `Could not reach Zillow (${e.message})` }; log('status', id, e.message); }
+    no = refused(r) ? no + 1 : 0; read++;
     const prev = old[id] || {}, now = Date.now();
-    if (!s) { out[id] = old[id] || { s: 'UNKNOWN', t: now }; } // a failed read keeps the last answer
+    if (!s) { if (old[id]) out[id] = old[id]; else if (!again(r)) out[id] = { s: 'UNKNOWN', t: now }; } // a failed read keeps the last answer
     else if (isOffStatus(s)) out[id] = { s, t: now, off: prev.off || now, ...(prev.back ? { back: prev.back } : {}) };
     else if (s === 'UNKNOWN') out[id] = { ...prev, s, t: now };
     // off -> for rent again: back = when that off-market spell began (the site restores it once per return if removed). Not "now": the PC and
     // the Mac both run this check, and two different times for one return would restore a re-removed listing a second time.
     else out[id] = { s, t: now, ...(prev.off ? { back: prev.off } : prev.back ? { back: prev.back } : {}) };
-    await new Promise((ok) => setTimeout(ok, 1500)); // gentle: one page every 1.5 s
+    await pause(1500); // gentle: one page every 1.5 s
   }
+  if (!read) return; // everything is fresh
+  if (no >= STOP_AFTER) log('Zillow is refusing: the rest waits for the next round');
+  const last = await get('/api/status'); // the other computer may have saved meanwhile: the newest reading of each listing wins
+  for (const id of ids) if ((last[id]?.t || 0) > (out[id]?.t || 0)) out[id] = last[id];
   const r = await fetch(`${SITE}/api/status`, { method: 'PUT', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(out) });
   const off = Object.entries(out).filter(([, v]) => isOffStatus(v.s)).map(([k]) => k);
   const back = Object.entries(out).filter(([k, v]) => v.back && v.back !== old[k]?.back).map(([k]) => k);
-  log(`status check: ${ids.size} listings, ${off.length} off market${off.length ? ' (' + off.join(', ') + ')' : ''}, ${back.length} back on market${back.length ? ' (' + back.join(', ') + ')' : ''}, saved ${r.status}`);
+  log(`status check: read ${read} of ${ids.size} listings, ${off.length} off market${off.length ? ' (' + off.join(', ') + ')' : ''}, ${back.length} back on market${back.length ? ' (' + back.join(', ') + ')' : ''}, saved ${r.status}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { // run directly (not imported)
   log('lookup helper started for', SITE);
-  let lastStatus = 0;
+  let lastStatus = 0; // the first round starts right away
   for (;;) {
     try { await tick(); } catch (e) { log('check failed:', e.message); }
     if (Date.now() - lastStatus > STATUS_EVERY) { lastStatus = Date.now(); checkStatuses().catch((e) => log('status check failed:', e.message)); }

@@ -1995,6 +1995,7 @@ function renderInq(animate = false) {
     list.innerHTML = INQ_COLS.map(([st, name]) => { const its = items.filter((i) => i.stage === st); return `<section class="inq-col" data-st="${st}" aria-label="${name}"><h3>${name} <span class="badge">${its.length}</span>${newPill(0)}${st === 'visited' && its.length ? `<button type="button" class="inq-all" data-all="visited" aria-expanded="${its.some((i) => !isFolded(i.id))}" aria-label="Fold or open every card here" title="Fold or open every card here">${CHEV}</button>` : ''}</h3>${st === 'replied' && its.length ? inqGroups(its) : st === 'tour' && its.length ? tourDays(its) : `<div class="inq-stack">${its.map(inqRow).join('') || `<p class="inq-none">${INQ_NONE[st] || 'Nothing here.'}</p>`}</div>`}</section>`; }).join('');
     inqFit();
     inqNewTotals();
+    inqAllSync();
   };
   if (animate) flip(list, build); else build();
 }
@@ -2113,17 +2114,32 @@ for (const [b, cmd] of [[$('#vq-bold'), 'bold'], [$('#vq-list'), 'insertUnordere
 }
 document.addEventListener('selectionchange', () => { if (vqDlg.open) vqFmt(); });
 addEventListener('pagehide', vnoteFlush);
-function foldRow(fold) { // fold one card down to its address and price line, or open it again; remembered
-    const row = fold.closest('.inqrow'), from = row.offsetHeight, shut = !row.classList.contains('folded');
-    row.classList.toggle('folded', shut); fold.setAttribute('aria-expanded', !shut);
-    inqFold[fold.dataset.fold] = shut ? 1 : 0;
-    store.set('inqfold', inqFold);
-    if (!shut) inqFit();
-    const to = row.offsetHeight;
-    if (shut) row.classList.remove('folded'); // keep the body drawn while the card closes over it
-    row.style.overflow = 'hidden';
-    row.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: 260, easing: EASE }).onfinish = () => { row.style.overflow = ''; row.classList.toggle('folded', isFolded(fold.dataset.fold)); };
+function foldRows(rows, shut) { // fold cards down to their address and price line, or open them again; remembered
+  const from = rows.map((r) => r.offsetHeight);
+  for (const r of rows) { const f = $('[data-fold]', r); r.classList.toggle('folded', shut); f.setAttribute('aria-expanded', !shut); inqFold[f.dataset.fold] = shut ? 1 : 0; }
+  store.set('inqfold', inqFold);
+  if (!shut) inqFit();
+  const to = rows.map((r) => r.offsetHeight);
+  rows.forEach((r, i) => {
+    if (shut) r.classList.remove('folded'); // keep the body drawn while the card closes over it
+    r.style.overflow = 'hidden';
+    r.animate([{ height: from[i] + 'px' }, { height: to[i] + 'px' }], { duration: 260, easing: EASE }).onfinish = () => { r.style.overflow = ''; r.classList.toggle('folded', isFolded(r.dataset.id)); };
+  });
+  inqAllSync();
 }
+const foldRow = (fold) => { const r = fold.closest('.inqrow'); foldRows([r], !isFolded(r.dataset.id)); };
+// Expand all / Collapse all beside the search: every card shown. Any card open: it collapses; none open: it opens them all, and the shut groups.
+const inqAnyOpen = (box) => $$('.inqrow', box).some((r) => !isFolded(r.dataset.id));
+function inqAllSync() {
+  const b = $('#inq-foldall'), any = !!$('#inq-list .inqrow');
+  b.disabled = !any; b.textContent = !any || inqAnyOpen($('#inq-list')) ? 'Collapse all' : 'Expand all';
+  for (const c of $$('#inq-list [data-all]')) c.setAttribute('aria-expanded', inqAnyOpen(c.closest('.inq-col')));
+}
+$('#inq-foldall').addEventListener('click', () => {
+  const list = $('#inq-list'), shut = inqAnyOpen(list);
+  if (!shut) for (const gh of $$('.inq-grp:not(.open) > .inq-gh', list)) gh.click();
+  foldRows($$('.inqrow', list).filter((r) => isFolded(r.dataset.id) !== shut), shut);
+});
 $('#inq-list').addEventListener('click', (e) => {
   const go = e.target.closest('[data-go]'), more = e.target.closest('.inq-more'), star = e.target.closest('[data-star]');
   const shut0 = e.target.closest('.inqrow.folded'); // a folded card opens on a tap anywhere but its buttons, links and fields
@@ -2150,9 +2166,8 @@ $('#inq-list').addEventListener('click', (e) => {
   if (qh) return openVq(qh.dataset.qs);
   const all = e.target.closest('[data-all]');
   if (all) { // every card in the column: fold them all if any is open, else open them all
-    const rows = [...document.querySelectorAll(`.inq-col[data-st="${all.dataset.all}"] .inqrow`)], open = rows.some((r) => !r.classList.contains('folded'));
-    rows.forEach((r) => { if (r.classList.contains('folded') !== open) foldRow(r.querySelector('[data-fold]')); });
-    all.setAttribute('aria-expanded', !open);
+    const col = all.closest('.inq-col'), open = inqAnyOpen(col);
+    foldRows($$('.inqrow', col).filter((r) => isFolded(r.dataset.id) !== open), open);
     return;
   }
   if (fold) return foldRow(fold);
@@ -3103,7 +3118,7 @@ async function startLookup(source) {
     }
     if (gen !== lookupGen) return;
     if (r.state === 'done' && !r.error) applyLookup(r, source.site);
-    else setStatus(r.error ? `Couldn't read it: ${r.error}. Fill in the details.` : 'Your computers didn\'t answer (PC and Mac off or asleep?). Fill in the details.', 'warn');
+    else setStatus(r.error ? (/answered (403|429)|robot check/.test(r.error) ? 'Zillow is turning away automatic reads right now. Fill in the rent, beds and baths; the photos come in on their own later.' : `Couldn't read it: ${r.error}. Fill in the details.`) : 'Your computers didn\'t answer (PC and Mac off or asleep?). Fill in the details.', 'warn');
   } catch { if (gen === lookupGen) setStatus('Couldn\'t reach the site to look it up. Fill in the details.', 'warn'); }
 }
 const sameSource = (listing, source) => listing.id === source.id
@@ -3308,7 +3323,7 @@ async function load() {
     await Promise.all(withPlan.map((z) => loadPlan(z, extra[z].photos.length, `api/fp/${z}`)));
     next.forEach(refresh); // listings that just borrowed bot photos
     // Back on the market: a removed listing whose Zillow status went off market and then back to for rent (the computer's status
-    // check, every 6 hours) comes back once per return. backSeen remembers that return, so removing it again keeps it removed.
+    // check, about once a day) comes back once per return. backSeen remembers that return, so removing it again keeps it removed.
     backAgain = [];
     for (const l of [...next, ...found]) {
       const z = zstatus[l.zpid];

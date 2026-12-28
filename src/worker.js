@@ -263,11 +263,12 @@ async function lookups(req, env, url) {
     const src = listingSource(body?.url);
     if (!src) return json({ error: 'Only Zillow and StreetEasy links can be looked up.' }, 400);
     const have = await env.STATE.get('lk:' + src.id, 'json');
-    if (have?.state === 'done' && Date.now() - have.t < DAY) return json(have);
+    if (have?.state === 'done' && !have.error && Date.now() - have.t < DAY) return json(have); // a failed read is tried again
     const q = (await queue()).filter((x) => x.id !== src.id);
     q.push({ id: src.id, url: src.url, t: Date.now() });
     await env.STATE.put('lk.queue', JSON.stringify(q.slice(-20)));
-    await env.STATE.put('lk:' + src.id, JSON.stringify({ state: 'pending', t: Date.now() }), { expirationTtl: 30 * 86400 });
+    // Details already read stay under the pending mark: an added listing's photos and pin come from here.
+    await env.STATE.put('lk:' + src.id, JSON.stringify({ ...(have?.zpid ? have : {}), state: 'pending', t: Date.now() }), have?.zpid ? undefined : { expirationTtl: 30 * 86400 });
     return json({ state: 'pending', id: src.id });
   }
   let id = null;
@@ -283,7 +284,9 @@ async function lookups(req, env, url) {
   const out = r?.error ? { state: 'done', error: s(r.error, 200), t: Date.now() } : {
     state: 'done', zpid: /^\d{1,20}$/.test(String(r?.zpid)) ? String(r.zpid) : /^\d+$/.test(m[1]) ? m[1] : '', address: s(r?.address, 240), price: num(r?.price), beds: num(r?.beds), baths: num(r?.baths), desc: s(r?.desc, 6000),
     lat: num(r?.lat), lng: num(r?.lng), status: s(r?.status, 40), photos: Array.isArray(r?.photos) ? r.photos.filter((h) => /^[a-f0-9]{32}$/.test(h)).slice(0, 80) : [], dw: amen(r?.dw), wd: amen(r?.wd), t: Date.now() };
-  await env.STATE.put('lk:' + m[1], JSON.stringify(out), { expirationTtl: 30 * 86400 });
+  const was = out.error ? await env.STATE.get('lk:' + m[1], 'json') : null;
+  // Details that were read are kept for good; a failed read never replaces them (t: 0 = old, so the next paste reads it again).
+  await env.STATE.put('lk:' + m[1], JSON.stringify(was?.zpid ? { ...was, state: 'done', t: 0 } : out), out.error && !was?.zpid ? { expirationTtl: 30 * 86400 } : undefined);
   await env.STATE.put('lk.queue', JSON.stringify((await queue()).filter((x) => x.id !== m[1])));
   return json({ ok: true });
 }
@@ -291,7 +294,7 @@ async function lookups(req, env, url) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    // Zillow status of every listing ({ "<zpid>": { s: "OFF_MARKET", t } }), checked every few hours by the lookup helper: off-market ones get a red X.
+    // Zillow status of every listing ({ "<zpid>": { s: "OFF_MARKET", t } }), checked about once a day by the lookup helper: off-market ones get a red X.
     if (url.pathname === '/api/status') {
       if (req.method === 'GET') return json((await env.STATE.get('status', 'json')) || {});
       if (req.method !== 'PUT') return json({ error: 'method' }, 405);
