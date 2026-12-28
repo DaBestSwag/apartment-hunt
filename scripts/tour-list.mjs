@@ -47,6 +47,7 @@ for (const b of [...(Array.isArray(bot) ? bot : []), ...(Array.isArray(all) ? al
 const out = [];
 for (const [id, e] of Object.entries(edits)) {
   if (!/^P[123]$/.test(e.pri || '')) continue;
+  if (e.sold === 'Yes') continue; // Evan marked it sold on the site
   const k = known[id] || {};
   const isSe = id.startsWith('se:');
   const address = e.address || k.address || (isSe ? id.slice(3).split('/').slice(2).join(' ') : '');

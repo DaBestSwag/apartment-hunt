@@ -163,6 +163,7 @@ function refresh(l) {
   }
   l.base.inq = inquired.has(addrKey(l.address)) ? 'Yes' : 'No'; l.inq = inqOf(l) ? 'Yes' : 'No'; // base = what the scan says, so picking it clears your override
   l.base.star = 'No'; l.star = edits[l.id]?.star === 'Yes' ? 'Yes' : 'No'; // your star: places you visited and like
+  l.base.sold = 'No'; l.sold = isSold(l.id) ? 'Yes' : 'No';
   l.guess = {};
   for (const k of SZ) {
     const e = edits[l.id]?.[k], g = e ? '' : guessSize(l.notes, k);
@@ -345,7 +346,7 @@ const d3Icon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stro
 const has3d = (l) => SCANNED.has(l.zpid) && !!planOf(l);
 const d3Btn = (l) => (has3d(l) ? `<button type="button" class="fp-btn d3-btn" data-d3="${esc(l.id)}" aria-label="3D model: ${esc(l.address)}" title="3D model">${d3Icon}</button>` : '');
 const fpBtn = (l) => d3Btn(l) + (planOf(l) ? `<button type="button" class="fp-btn" data-fp="${esc(l.id)}" aria-label="Floor plan: ${esc(l.address)}" title="Floor plan">${fpIcon}</button>` : '');
-const FLAGS = ['mine', 'dismissed', 'reviewed', 'backSeen', 'relistSeen', 'inq', 'tour', 'star', 'vnote', 'vq', 'fuDone', 'rdDone']; // not edits to the listing itself
+const FLAGS = ['mine', 'dismissed', 'reviewed', 'backSeen', 'relistSeen', 'inq', 'tour', 'star', 'sold', 'vnote', 'vq', 'fuDone', 'rdDone']; // not edits to the listing itself
 const isEdited = (l) => Object.entries(edits[l.id] || {}).some(([k, v]) => v != null && !FLAGS.includes(k));
 const edMark = (l) => (isEdited(l) ? '<span class="edmark" title="Reset edits in Edit listing" role="img" aria-label="Edited listing"></span>' : '');
 const aiChip = (l) => { const w = aiWhy(l); return w ? `<span class="aichip" title="${esc(w)}" role="img" aria-label="AI warning: ${esc(w)}">⚠ AI</span>` : ''; };
@@ -354,7 +355,20 @@ const title = (l) => `${starMark(l)}${aiChip(l)}${esc(l.address)}${edMark(l)}`;
 // Off market: the price says so, or the computer's status check found it no longer for rent on Zillow (/api/status). Shown as a red X on the pin.
 let zstatus = {};
 // A relisted listing (l.relist: the same apartment back on Zillow under a new ID) goes by the new listing's status.
-const isOff = (l) => { const z = l.relist?.zpid || l.zpid; return /off.?market|rented/i.test(l.priceRaw || '') || (!!z && !!zstatus[z] && !/^(FOR_RENT|FOR_SALE|UNKNOWN)$/.test(zstatus[z].s)); };
+const offMarket = (l) => { const z = l.relist?.zpid || l.zpid; return /off.?market|rented/i.test(l.priceRaw || '') || (!!z && !!zstatus[z] && !/^(FOR_RENT|FOR_SALE|UNKNOWN)$/.test(zstatus[z].s)); };
+// Sold: marked by you on an Inquiries card or a map card (edits[id].sold = Yes; "~" cards too). Shows like off market everywhere, but never counts as
+// Zillow taking it down, so another listing with the same photos isn't merged into it (offMarket decides that).
+const isSold = (id) => edits[id]?.sold === 'Yes';
+const isOff = (l) => isSold(l.id) || offMarket(l);
+const offTag = (l) => (isOff(l) ? `<span class="offtag${isSold(l.id) ? ' sold' : ''}">${isSold(l.id) ? 'Sold' : 'Off market'}</span>` : '');
+const soldBtn = (id, cls = '') => `<button type="button" class="sold-btn${cls}" data-sold="${esc(id)}" aria-pressed="${isSold(id)}" aria-label="Mark as sold" title="${isSold(id) ? 'Marked as sold: tap to undo' : 'Mark as sold'}">${isSold(id) ? 'Sold' : 'Mark as sold'}</button>`;
+function setSold(id, on) {
+  const l = anyById(id);
+  if (l) return saveEdits(l, { sold: on ? 'Yes' : 'No' });
+  edits[id] = { ...edits[id], sold: on ? 'Yes' : null };
+  store.set('edits', edits);
+  renderInq(true);
+}
 const relistTag = (l) => (l.relist && !isOff(l) ? `<span class="relisttag" title="Back on Zillow as ${esc(l.relist.address)}">Relisted</span>` : '');
 // Inquired: you messaged about this unit (StreetEasy / Zillow / Rennit confirmation emails, read by the daily scan into KV
 // "inquired"). Matched on street number + street + unit, so "1505 Gates Ave APT 1R" = "1505 Gates Avenue #1R".
@@ -370,7 +384,7 @@ const addrKey = (a) => String(a || '').toLowerCase().split(',')[0].replace(/\b(a
 // Right-click "Inquired" (edits[id].inq = Yes / No) overrides what the scan found; unset follows the scan.
 const inqOf = (l) => { const m = edits[l.id]?.inq; return m === 'No' ? undefined : inquired.get(addrKey(l.address)) || (m === 'Yes' ? { manual: true } : undefined); };
 const inqTag = (l) => { const q = inqOf(l); return q ? `<span class="inqtag" title="${q.manual ? 'Marked inquired by you' : `You sent an inquiry${q.date ? ' on ' + esc(q.date) : ''}${q.site ? ' via ' + esc(q.site) : ''}`}">${visited(l.id) ? 'Visited' : 'Inquired'}</span>` : ''; };
-const priceHtml = (l) => (l.price != null ? `<span class="price" data-ed="price">${esc(l.priceRaw)}</span>${isOff(l) ? '<span class="offtag">Off market</span>' : relistTag(l)}${inqTag(l)}` : `<span class="price off" data-ed="price">${esc(l.priceRaw || 'No price')}</span>${inqTag(l)}`);
+const priceHtml = (l) => (l.price != null ? `<span class="price" data-ed="price">${esc(l.priceRaw)}</span>${offTag(l) || relistTag(l)}${inqTag(l)}` : `<span class="price off" data-ed="price">${esc(l.priceRaw || 'No price')}</span>${isSold(l.id) ? offTag(l) : ''}${inqTag(l)}`);
 const bedbath = (l) => {
   const r = l.rooms != null ? `${l.rooms} bd` : l.roomsRaw ? esc(l.roomsRaw) : '';
   const b = l.baths != null ? `${l.baths} ba` : l.bathsRaw ? esc(l.bathsRaw) : '';
@@ -494,7 +508,7 @@ function miniEl(l) {
   e.dataset.id = l.id;
   const p = photosOf(l);
   e.innerHTML = `<div class="ph ${p.length ? '' : 'none'}">${p.length ? `<img src="${thumb(p[0])}" alt="" loading="lazy" decoding="async">` : ''}</div>
-    <div><div class="t">${starMark(l)}${aiChip(l)}${esc(l.address)}${edMark(l)}</div><div class="s">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc" title="Found by the daily scan"></span>'}${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}${inqTag(l)}</div></div>`;
+    <div><div class="t">${starMark(l)}${aiChip(l)}${esc(l.address)}${edMark(l)}</div><div class="s">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc" title="Found by the daily scan"></span>'}${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}${isSold(l.id) ? offTag(l) : inqTag(l)}</div></div>`;
   miniCache.set(l.id, e);
   return e;
 }
@@ -1071,10 +1085,10 @@ function popupHtml(l) {
   if (!isMine(l)) { // a bot find: its dropdowns work (edits stay if you add it), plus Dismiss / Add to my list
     return `<div class="pop bot" data-lid="${esc(l.id)}">${popPhotos(l)}<h4>${esc(l.address)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
     <div class="sub miline">${priChip(l)}<span class="botlbl">${l.manny ? 'From Manny' : l.saved ? 'From your StreetEasy saves' : 'Found by daily scan'}</span>${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}${seNote(l)}
-    ${inqGoBtn(l)}<div class="pfoot">${listingLinks(l)}${fpBtn(l)}${isRemoved(l) ? restoreBtn(l) : `<button type="button" class="unadopt" data-dismiss="${esc(l.id)}" title="Hide this find">Dismiss</button><button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button>`}</div></div>`;
+    ${inqGoBtn(l)}<div class="pfoot">${listingLinks(l)}${soldBtn(l.id)}${fpBtn(l)}${isRemoved(l) ? restoreBtn(l) : `<button type="button" class="unadopt" data-dismiss="${esc(l.id)}" title="Hide this find">Dismiss</button><button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button>`}</div></div>`;
   }
   return `<div class="pop" data-lid="${esc(l.id)}">${popPhotos(l)}<h4 data-ed="address">${title(l)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
-    <div class="sub miline">${priChip(l)}${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${notesHtml(l)}${inqGoBtn(l)}<div class="pfoot">${listingLinks(l)}${isRemoved(l) ? restoreBtn(l) : `<button type="button" class="edit-btn rm-btn" data-remove="${esc(l.id)}" aria-label="Remove this listing" title="Remove this listing">${trashIcon}</button>`}${fpBtn(l)}${editBtn(l)}</div></div>`;
+    <div class="sub miline">${priChip(l)}${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${notesHtml(l)}${inqGoBtn(l)}<div class="pfoot">${listingLinks(l)}${isRemoved(l) ? restoreBtn(l) : `<button type="button" class="edit-btn rm-btn" data-remove="${esc(l.id)}" aria-label="Remove this listing" title="Remove this listing">${trashIcon}</button>`}${soldBtn(l.id)}${fpBtn(l)}${editBtn(l)}</div></div>`;
 }
 // "Open in Inquiries": on a map card for a place you inquired about (or that replied). Hidden on the Inquiries tab's own card.
 const inqGoBtn = (l) => (prefs.view !== 'inq' && (inqOf(l) || replies.has(addrKey(l.address)))
@@ -1184,9 +1198,10 @@ function layoutPills() {
 // Rent beside each pin, on the side away from its feature pill: $3,400 -> "$3.4k", $4,000 -> "$4k".
 const kPrice = (l) => (l.price > 0 ? '$' + (Math.round(l.price / 100) / 10).toString().replace(/\.0$/, '') + 'k' : '');
 const pricePillHtml = (l) => { const k = kPrice(l); return k ? `<span class="pricepill">${k}</span>` : ''; };
+const PINX = '<span class="pinx" aria-label="Off market"></span>';
 const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: (l.all && !l.manny && !isMine(l) ? `<span class="pin dot in${isNew(l) ? ' nw' : ''}"></span>` : isMine(l) // Bot all extra: a small dot (same labels as a diamond)
   ? `<span class="pin in${l.pri ? '' : ' blk'}${isNew(l) ? ' nw' : ''}" style="--c:${priColor(l.pri)}"></span>`
-  : `<span class="pin sq in${isNew(l) ? ' nw' : ''}"></span>`) + (isOff(l) ? '<span class="pinx" aria-label="Off market"></span>' : '') + pillHtml(l) + pricePillHtml(l) }); // bot find: a purple diamond (blue squares are the map's subway entrances)
+  : `<span class="pin sq in${isNew(l) ? ' nw' : ''}"></span>`) + (isOff(l) ? PINX : '') + pillHtml(l) + pricePillHtml(l) }); // bot find: a purple diamond (blue squares are the map's subway entrances)
 // What the map shows, per the Mine / Bot filtered / Bot all / Manny / All switch (All is stored as 'both', so saved choices carry over). Manny listings live in `alls` (so add,
 // dismiss and undo work the same) with l.manny set; they only show under Manny. Things you added from the bot count as yours
 // (and stay on the bot view you added them from until a reload). Bot all = the filtered finds plus every other match.
@@ -1397,6 +1412,7 @@ function updateMarker(l, chipOnly) {
       const pill = $('.pinpill', m.getElement()), t = document.createElement('template'); t.innerHTML = pillHtml(l);
       if (pill && pill.innerHTML !== t.content.firstElementChild.innerHTML) pill.replaceWith(t.content.firstElementChild); // a size/yard edit recolours its icon
       const pp = $('.pricepill', m.getElement()); if (pp && pp.textContent !== kPrice(l)) pp.textContent = kPrice(l); // a rent edit
+      const x = $('.pinx', m.getElement()); if (!isOff(l)) x?.remove(); else if (!x) pin.insertAdjacentHTML('afterend', PINX);
     } else m.setIcon(pinIcon(l));
     const html = popupHtml(l), pop = m.isPopupOpen() && $('.pop', m.getPopup().getElement());
     if (!pop) { m.setPopupContent(html); return; }
@@ -1748,12 +1764,13 @@ function inqItems() {
     it.tour = tourOf(it.id); if (it.tour) it.offer = ''; it.stage = visited(it.id) ? 'visited' : it.tour ? 'tour' : it.theirs.length ? 'replied' : 'sent'; }
   // Tours less than an hour apart (a tour plus getting there) clash; a pending time is checked against the booked ones too.
   const at = (s) => new Date(s).getTime(), nameOf = (x) => (x.l?.address || x.q.address || x.reps[0]?.address || '').split(',')[0];
-  const booked = items.filter((x) => x.stage === 'tour');
-  for (const x of items) { const when = x.stage === 'tour' ? x.tour : x.offer; x.clash = when ? booked.filter((y) => y !== x && Math.abs(at(y.tour) - at(when)) < 36e5).map((y) => ({ name: nameOf(y), tour: y.tour })) : []; }
+  const booked = items.filter((x) => x.stage === 'tour' && !isSold(x.id));
+  for (const x of items) { const when = x.stage === 'tour' ? x.tour : x.offer; x.clash = when && !isSold(x.id) ? booked.filter((y) => y !== x && Math.abs(at(y.tour) - at(when)) < 36e5).map((y) => ({ name: nameOf(y), tour: y.tour })) : []; }
   // Each column has its own order. Tour set: soonest tour first. Visited: latest visit first. Replied: newest reply first. Sent: newest first.
+  // Places you marked sold go last (Tour set keeps date order).
   const by = { tour: (x, y) => x.tour.localeCompare(y.tour), visited: (x, y) => y.tour.localeCompare(x.tour), replied: (x, y) => !!y.offer - !!x.offer || t(y.theirs[0].date) - t(x.theirs[0].date), sent: (x, y) => t(y.q.date) - t(x.q.date) };
   const si = { sent: 0, replied: 1, tour: 2, visited: 3 };
-  return items.sort((x, y) => si[x.stage] - si[y.stage] || by[x.stage](x, y));
+  return items.sort((x, y) => si[x.stage] - si[y.stage] || (x.stage !== 'tour' && isSold(x.id) - isSold(y.id)) || by[x.stage](x, y));
 }
 // Tour date and time (YYYY-MM-DDTHH:MM, your local time), set by you on the card; synced with your other edits.
 // A place that isn't a listing on the site keeps it under its address key ("~<address>").
@@ -1864,14 +1881,14 @@ function inqRow({ id, l, k, q, reps, tour, offer, clash }) {
   const meta = [l && `<span class="inq-pr">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc"></span>'}${esc(l.priceRaw || '—')}</span>`, l && [l.mi != null ? `${Math.round(l.mi * 10) / 10} mi to MH` : '', friendHtml(l)].filter(Boolean).join(' · '), l && laundryHtml(l), site && esc(site), sent && esc(sent), fu && esc(fu)].filter(Boolean).map((m, i) => `<span class="inq-mi">${i ? '<span class="dot">·</span> ' : ''}${m}</span>`).join(' ');
   const known = l?.address || q.address || reps[0]?.address, tel = telId(reps[0]?.contact), full = known || (tel ? tel.replace(/(\d{3})(\d{3})(\d{4})/, '($1) $2-$3') : '(no address)'), cut = full.indexOf(',');
   const addr = cut > 0 ? `${esc(full.slice(0, cut))}<span class="inq-city">${esc(full.slice(cut))}</span>` : esc(full), f = isFolded(id), p = l ? photosOf(l) : [];
-  const ph = p.length ? `<button type="button" class="inq-ph" data-lb="${esc(id)}" aria-label="Open photos of ${esc(full)}"><img src="${thumb(p[0])}" alt="" loading="lazy" decoding="async"></button>` : '<span class="inq-ph none" aria-hidden="true"></span>';
-  return `<div class="inqrow${f ? ' folded' : ''}" data-id="${esc(id)}"><div class="inq-top"><button type="button" class="inq-fold" data-fold="${esc(id)}" aria-expanded="${!f}" aria-label="Collapse or expand this place">${CHEV}</button>${ph}<div class="inq-hd">`
+  const ph = p.length ? `<button type="button" class="inq-ph" data-lb="${esc(id)}" aria-label="Open photos of ${esc(full)}${isSold(id) ? ', sold' : ''}"><img src="${thumb(p[0])}" alt="" loading="lazy" decoding="async"></button>` : '<span class="inq-ph none" aria-hidden="true"></span>';
+  return `<div class="inqrow${f ? ' folded' : ''}${isSold(id) ? ' sold' : ''}" data-id="${esc(id)}"><div class="inq-top"><button type="button" class="inq-fold" data-fold="${esc(id)}" aria-expanded="${!f}" aria-label="Collapse or expand this place">${CHEV}</button>${ph}<div class="inq-hd">`
     + `${l ? `<button type="button" class="inq-addr" data-go="${esc(id)}" title="Open this listing">${addr}</button>` : `<span class="inq-addr">${addr}</span>`}<div class="inq-meta">${meta}${newPill(newOf(id, reps))}</div></div>`
     + `${l ? `<button type="button" class="inq-star" data-star="${esc(id)}" aria-pressed="${l.star === 'Yes'}" aria-label="Star this place" title="Star: places you visited and like">★</button>` : ''}</div>`
     + `<label class="inq-tour${tour ? ' on' : ''}"><span>Tour</span><input type="datetime-local" data-tour="${esc(id)}" value="${esc(tour)}" aria-label="Tour date and time"><button type="button" class="inq-tclr" data-tourclr="${esc(id)}" aria-label="Remove the tour date" title="Remove the tour date"${tour ? '' : ' tabindex="-1"'}>&times;</button></label>${tour && known ? gmapRow(full) : ''}${l && has3d(l) ? `<div class="inq-gmap"><button type="button" class="inq-gm" data-d3="${esc(id)}">${d3Icon.replace('width="18" height="18"', 'width="15" height="15"')}Open in 3D</button></div>` : ''}${clashBar(clash)}<div class="inq-body">` + placeRow({ id, l, q, reps })
     + (offer ? `<div class="inq-offer"><span>Pending tour · <label class="inq-oed" title="Change the time before you set it">${esc(inqWhen(offer, true))}<input type="datetime-local" data-offer="${esc(id)}" value="${esc(offer)}" aria-label="Change the pending tour time"></label></span><button type="button" data-accept="${esc(id)}" data-v="${esc(offer)}" title="You agreed to this time: move the card to Tour set">Set</button></div>` : '')
     + (tour ? inqQs(id) + `<textarea class="inq-note" data-vnote="${esc(id)}" rows="2" maxlength="4000" placeholder="Notes from your visit" aria-label="Notes from your visit">${esc(edits[id]?.vnote || '')}</textarea>` : '')
-    + inqThreads(k, reps) + '</div></div>';
+    + inqThreads(k, reps) + soldBtn(id, ' inq-gm') + '</div></div>';
 }
 // "More" shows only where the text is cut off at 3 lines.
 const inqFit = () => $$('#inq-list .inq-rep:not(.open)').forEach((b) => { const tx = $('.inq-tx', b); $('.inq-more', b).classList.toggle('hid', +b.dataset.n < 2 && tx.scrollHeight <= tx.clientHeight + 1); });
@@ -1910,7 +1927,7 @@ const INQ_GRPS = [['need', 'Response needed'], ['follow', 'Follow up?'], ['done'
 const FU_MS = 864e5;
 function inqGrp(i) {
   const r = i.reps[0];
-  if (!r) return 'done';
+  if (!r || isSold(i.id)) return 'done'; // sold: nothing to answer or chase
   if (!r.me) return edits[i.id]?.rdDone === r.date ? 'done' : 'need'; // marked responded (by phone, in person): until their next message
   return Date.now() - inqDate(r.date).getTime() > FU_MS && edits[i.id]?.fuDone !== r.date ? 'follow' : 'done';
 }
@@ -2188,7 +2205,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !inqCard
 $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.v !== prefs.view) { inqCard.hidden = true; showView(b.dataset.v); } });
 
 /* ---------- Editing (saved in this browser only, in ah.edits) ---------- */
-const SNAP_F = [...Object.values(RAW), ...SZ];
+const SNAP_F = [...Object.values(RAW), ...SZ, 'sold'];
 const CHIP_F = new Set(['yard', 'basement', 'pri', 'address', 'priceRaw', 'notes', 'shared', ...SZ]); // fields patched in place (see patchEl)
 // Run an edit, then update the UI. If only chip-type fields changed, listing elements are patched in place (photos untouched).
 function applyEdit(l, mutate) {
@@ -2237,7 +2254,7 @@ function patchEl(e, l) {
   const an = $('.autonote', e); if (an) { const s = sharedWhyHtml(l); an.classList.toggle('hid', !s); if (s) an.innerHTML = s; } // keeps its text while it folds away
   const pr = $('.price', e); if (pr && !$('.inl', pr)) { pr.className = l.price != null ? 'price' : 'price off'; pr.textContent = l.price != null ? l.priceRaw : l.priceRaw || 'No price'; }
   if (e.classList.contains('row')) e.classList.toggle('off', l.price == null || isOff(l));
-  const ms = $('.mini .s, .s', e); if (ms && e.classList.contains('mini')) ms.innerHTML = `${priDot(l.pri)}${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}${inqTag(l)}`;
+  const ms = $('.mini .s, .s', e); if (ms && e.classList.contains('mini')) ms.innerHTML = `${priDot(l.pri)}${esc(l.priceRaw || '—')}${l.mi != null ? ` · ${l.mi} mi` : ''}${isSold(l.id) ? offTag(l) : inqTag(l)}`;
   else if (pr) { // the Inquired tag sits after the price (and its Off market / Relisted tag)
     const cur = $('.inqtag:not([data-gone])', e), t = document.createElement('template'); t.innerHTML = inqTag(l); const n = t.content.firstElementChild;
     if (cur && !n) { cur.dataset.gone = 1; cur.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: EASE }).onfinish = () => cur.remove(); }
@@ -2317,9 +2334,10 @@ addEventListener('scroll', closeChipPop, true);
 addEventListener('resize', closeChipPop);
 
 function onAction(e) {
-  const c = e.target.closest('.chip.edit'), b = e.target.closest('[data-edit]'), f = e.target.closest('[data-fp]'), d = e.target.closest('[data-d3]');
-  if (!c && !b && !f && !d) return;
+  const c = e.target.closest('.chip.edit'), b = e.target.closest('[data-edit]'), f = e.target.closest('[data-fp]'), d = e.target.closest('[data-d3]'), s = e.target.closest('[data-sold]');
+  if (!c && !b && !f && !d && !s) return;
   e.stopPropagation();
+  if (s) { const id = s.dataset.sold, on = !isSold(id); setSold(id, on); toast(on ? 'Marked as sold' : 'Not sold anymore', () => setSold(id, !on)); return; }
   if (d) open3d(d.dataset.d3); else if (c) openChipPop(c); else if (b) openEdit(b.dataset.edit); else openFloorplan(f.dataset.fp);
 }
 document.addEventListener('click', onAction);
@@ -3260,7 +3278,7 @@ async function load() {
       // It doesn't get its own pin: your listing takes its link and rent (your own edits still win) and its market status.
       const was = !have.has(l.id) && !isMine(l) && relistOf(l, next);
       // Same rule as Bot all: merge only when yours went off market; while yours is for rent it's a sister unit reusing the photos, so just hide it.
-      if (was) { if (!was.relist && isOff(was)) { was.relist = l; was.base.link = l.link; if (l.priceRaw) was.base.price = l.priceRaw; } continue; }
+      if (was) { if (!was.relist && offMarket(was)) { was.relist = l; was.base.link = l.link; if (l.priceRaw) was.base.price = l.priceRaw; } continue; }
       if (!plans[l.zpid]) withPlan.push(l.zpid);
       if (have.has(l.id)) continue;
       have.add(l.id);
@@ -3278,7 +3296,7 @@ async function load() {
       // merge it in, like Bot filtered relists. If yours is still for rent, it's a sister unit reusing the photos: just hide it
       // (e.g. 28 Starr #4FF shows the same 5 photos as your 26 Starr #3FF).
       const was = !isMine(l) && relistOf(l, next);
-      if (was) { if (!was.relist && isOff(was)) { was.relist = l; was.base.link = l.link; if (l.priceRaw) was.base.price = l.priceRaw; } continue; }
+      if (was) { if (!was.relist && offMarket(was)) { was.relist = l; was.base.link = l.link; if (l.priceRaw) was.base.price = l.priceRaw; } continue; }
       if (relistOf(l, found)) continue;
       initListing(l); foundAll.push(l);
     }

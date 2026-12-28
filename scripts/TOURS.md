@@ -1,6 +1,6 @@
 # Send tours
 
-Run when Evan says "send tours" (or similar). Asks for tours on every P1/P2/P3 listing not inquired yet. Places in Removed and off-market places are included too (Evan, 2026-12-20): try them, and list any with no tour form as "can't send".
+Run when Evan says "send tours" (or similar). Asks for tours on every P1/P2/P3 listing not inquired yet. Places in Removed and off-market places are included too (Evan, 2026-12-20): try them, and list any with no tour form as "can't send". Places he marked as sold on the site are left out.
 StreetEasy first; Zillow only when StreetEasy doesn't have the listing or its form fails.
 
 ## Rules
