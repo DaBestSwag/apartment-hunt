@@ -211,14 +211,14 @@ async function withLookup(l) {
     const r = await (await fetch(`/api/lookup/${encodeURIComponent(l.id)}`, { cache: 'no-store' })).json();
     if (!r.photos?.length || !r.zpid) return;
     l.zpid ||= r.zpid;
-    if (l.zpid === r.zpid) { extra[r.zpid] = { ...extra[r.zpid], photos: r.photos, lat: r.lat, lng: r.lng }; takeAm(r.zpid, r); if (SCANNED.has(r.zpid) && !plans[r.zpid]) await loadPlan(r.zpid, r.photos.length); }
+    if (l.zpid === r.zpid) { extra[r.zpid] = { ...extra[r.zpid], photos: r.photos, lat: r.lat, lng: r.lng }; takeAm(r.zpid, r); if (MODELS[r.zpid] && !plans[r.zpid]) await loadPlan(r.zpid, r.photos.length); }
   } catch { /* no lookup: no photos, as before */ }
 }
 
 function fromCloudListing(record) {
   const { id, url: link, address, price, rooms, baths, yard, basement, notes } = record;
   return {
-    id, zpid: /^\d+$/.test(id) ? id : '', link, address,
+    id, zpid: /^\d+$/.test(id) ? id : UNIT[id] || '', link, address,
     priceRaw: price, roomsRaw: rooms, bathsRaw: baths, miRaw: '',
     pri: '', shared: '', yard: ynm(yard), basement: ynm(basement), notes, moveRaw: String(record.move || ''),
   };
@@ -236,7 +236,13 @@ const loadPlan = (zpid, nPhotos, url = `data/floorplans/${zpid}.json`) => fetch(
     plans[zpid] = p && (p.source === 'ai' ? (p.floors?.length || p.outdoor?.length ? p : null) : p.source === 'listing' && Number.isInteger(p.photoIndex) && p.photoIndex >= 0 && p.photoIndex < nPhotos ? p : null);
     try { if (plans[zpid]?.source === 'ai') renderPlan(plans[zpid]); } catch { plans[zpid] = null; } // a badly shaped plan is dropped here, so it can't break a popup (and every pin after it) later
   });
-const SCANNED = new Set(['467027611']); // added listings whose plan was measured from a 3D scan (259 Jefferson #1A)
+/* Places with a 3D model (scan3d.js): the file it is in, where it came from, and its views (the first is where it opens the first time). */
+const MODELS = {
+  467027611: { file: 'jefferson3d', src: 'Rebuilt from your 3D scan', scan: true, tabs: { main: 'Main floor', low: 'Lower level', yard: 'Backyard' } }, // 259 Jefferson #1A
+  467149310: { file: 'menahan3d', src: 'Built from the listing’s floor plan and photos', tabs: { in: 'Walk inside', main: 'From above' } }, // 248 Menahan #2R
+};
+/* A StreetEasy add whose lookup only found the building, not the apartment: the apartment's own Zillow ID. Its photos are in extra.json. */
+const UNIT = { 'se:/building/248-menahan-street-brooklyn/2r': '467149310' };
 const planOf = (l) => (l.zpid && plans[l.zpid]) || null;
 // A listing-source plan is one of the listing's own photos: it's moved to the end so the floor plan is always the last photo.
 const photosOf = (l) => {
@@ -346,9 +352,9 @@ const pencil = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stro
 const trashIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
 const editBtn = (l) => `<button type="button" class="edit-btn" data-edit="${esc(l.id)}" aria-label="Edit listing">${pencil}</button>`;
 const fpIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 10h7M14 3v6h7M10 21v-6M14 15h7"/></svg>';
-/* 3D popup: only for places rebuilt from a 3D scan (jefferson3d.js) */
+/* 3D popup: only for places in MODELS */
 const d3Icon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20 7.3v9.4l-8 4.5-8-4.5V7.3z"/><path d="M4.3 7.5 12 12l7.7-4.5M12 12v9"/></svg>';
-const has3d = (l) => SCANNED.has(l.zpid) && !!planOf(l);
+const has3d = (l) => !!MODELS[l.zpid] && !!planOf(l);
 const d3Btn = (l) => (has3d(l) ? `<button type="button" class="fp-btn d3-btn" data-d3="${esc(l.id)}" aria-label="3D model: ${esc(l.address)}" title="3D model">${d3Icon}</button>` : '');
 const fpBtn = (l) => d3Btn(l) + (planOf(l) ? `<button type="button" class="fp-btn" data-fp="${esc(l.id)}" aria-label="Floor plan: ${esc(l.address)}" title="Floor plan">${fpIcon}</button>` : '');
 const FLAGS = ['mine', 'dismissed', 'reviewed', 'backSeen', 'relistSeen', 'inq', 'tour', 'star', 'sold', 'vnote', 'vq', 'fuDone', 'rdDone']; // not edits to the listing itself
@@ -2609,16 +2615,22 @@ form.addEventListener('submit', (e) => {
 
 /* ---------- 3D popup ---------- */
 const j3d = $('#j3-dlg'), j3Tabs = $('#j3-tabs'), j3Stage = $('#j3-stage');
-let j3 = null, j3Loading = null, j3Closing = false;
+let j3 = null, j3For = '', j3Closing = false; // j3For: the place in the popup (or on its way there)
+const j3Key = () => (MODELS[j3For].scan ? 'j3view' : `j3view:${j3For}`); // the view you last looked at; the scanned places share one
+const j3View = () => { const tabs = Object.keys(MODELS[j3For].tabs), v = store.get(j3Key(), tabs[0]); return tabs.includes(v) ? v : tabs[0]; };
+const j3Pick = (v) => { store.set(j3Key(), v); setSeg(j3Tabs, 'v', v); };
 function open3d(id) {
-  const l = anyById(id); if (!l || j3d.open) return;
+  const l = anyById(id), M = MODELS[l?.zpid]; if (!M || j3d.open) return;
   closeChipPop(); closeCmenu();
-  let view = store.get('j3view', 'main'); if (!['main', 'low', 'yard'].includes(view)) view = 'main'; // the floor you last looked at
-  $('#j3-title').textContent = l.address; setSeg(j3Tabs, 'v', view); j3d.showModal();
-  if (j3) { j3.start(); j3.show(view); return; }
-  $('#j3-load').textContent = 'Loading 3D…'; $('#j3-load').hidden = false;
-  j3Loading ||= import('./jefferson3d.js').then((m) => { j3 = m.mount(j3Stage, { view: store.get('j3view', 'main') }); $('#j3-load').hidden = true; if (!j3d.open) j3.stop(); })
-    .catch(() => { j3Loading = null; j3Stage.querySelectorAll('canvas, .j3-tags').forEach((n) => n.remove()); $('#j3-load').textContent = '3D didn’t load. Check your connection, then close this and open it again.'; });
+  const same = j3For === l.zpid, z = j3For = l.zpid, view = j3View();
+  $('#j3-title').textContent = l.address; $('#j3-src').textContent = M.src; $('#j3-src').classList.toggle('scan', !!M.scan);
+  if (!same) { j3Tabs.style.setProperty('--n', Object.keys(M.tabs).length); $$('button', j3Tabs).forEach((b) => b.remove()); for (const [v, name] of Object.entries(M.tabs)) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.v = v; b.textContent = name; j3Tabs.append(b); } }
+  setSeg(j3Tabs, 'v', view); j3d.showModal();
+  if (same && j3) { j3.start(); j3.show(view); return; }
+  if (same) return; // closed and opened again while it was still loading
+  $('#j3-load').textContent = 'Loading 3D…'; $('#j3-load').hidden = false; j3?.dispose(); j3 = null; // another place: its model replaces the last one
+  import(`./${M.file}.js`).then((m) => { if (j3For !== z) return; j3 = m.mount(j3Stage, { view: j3View(), onView: j3Pick }); $('#j3-load').hidden = true; if (!j3d.open) j3.stop(); })
+    .catch(() => { if (j3For !== z) return; j3For = ''; j3Stage.querySelectorAll('canvas, .j3-tags').forEach((n) => n.remove()); $('#j3-load').textContent = '3D didn’t load. Check your connection, then close this and open it again.'; });
 }
 function close3d() {
   if (!j3d.open || j3Closing) return;
@@ -2629,7 +2641,7 @@ function close3d() {
 j3d.addEventListener('cancel', (e) => { e.preventDefault(); close3d(); });
 j3d.addEventListener('click', (e) => { if (e.target === j3d) close3d(); });
 $('#j3-close').addEventListener('click', close3d);
-j3Tabs.addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (!b) return; store.set('j3view', b.dataset.v); setSeg(j3Tabs, 'v', b.dataset.v); j3?.show(b.dataset.v); });
+j3Tabs.addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (!b) return; j3Pick(b.dataset.v); j3?.show(b.dataset.v); });
 
 /* ---------- Floor plan popup ---------- */
 const fpd = $('#fp-dlg'), fpStage = $('#fp-stage'), fpTabs = $('#fp-tabs');
@@ -3287,7 +3299,7 @@ async function load() {
     }
     next.forEach(initListing);
     // Existing listings win over duplicate bot finds but can still borrow their photos, coordinates and floor plans.
-    const have = new Set(next.map((l) => l.id)), found = [], withPlan = [];
+    const have = new Set(next.flatMap((l) => (l.zpid ? [l.id, l.zpid] : [l.id]))), found = [], withPlan = [];
     // Added listings get their floor plan the same way as bot finds: the nightly scan draws it into KV (fp:<zpid>, /api/fp/<zpid>).
     for (const l of next) if (addedIds.has(l.id) && l.zpid && extra[l.zpid]?.photos?.length && !plans[l.zpid]) withPlan.push(l.zpid);
     for (const b of Array.isArray(botRaw) ? botRaw : []) {

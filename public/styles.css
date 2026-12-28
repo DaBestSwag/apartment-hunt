@@ -1000,7 +1000,7 @@ button.inq-addr:hover { color: var(--accent); }
 .vq-more:not(.open) { display: none; }
 @media (pointer: coarse) { .vq-mbtn { min-height: 44px; } }
 
-/* ---------- 3D popup on a card (jefferson3d.js) ---------- */
+/* ---------- 3D popup on a card (scan3d.js, walk3d.js) ---------- */
 .row > .d3-btn { right: calc(8px + (var(--eb) + 6px) * 2); }
 .card .body > .d3-btn { right: calc(-2px + (var(--eb) + 6px) * 2); }
 .row.has-3d h3, .card.has-3d h4 { padding-right: calc(var(--eb) * 3 + 20px); }
@@ -1027,5 +1027,21 @@ button.inq-gm { border: 0; cursor: pointer; }
 .j3-tag { position: absolute; left: 0; top: 0; padding: 3px 9px; border-radius: 12px; background: rgba(20,20,22,.78); color: #fff; font-size: 12px; line-height: 1.3; text-align: center; white-space: nowrap; opacity: 0; transition: opacity .2s var(--ease); }
 .j3-tag.on { opacity: 1; }
 .j3-tag b { display: block; font-weight: 700; }
+.j3-tags { transition: opacity .25s var(--ease); } .j3-tags.off { opacity: 0; }
+.j3-stage canvas.j3-veil { pointer-events: none; animation: j3-out .42s var(--ease) forwards; }
+@keyframes j3-out { to { opacity: 0; } }
+/* Inside: the rooms along the bottom, a small map, a hint */
+.j3-walk { position: absolute; inset: 0; pointer-events: none; animation: j3-in .4s var(--ease); }
+.j3-rooms { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 6px; padding: 10px 12px 12px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; touch-action: pan-x; }
+.j3-rooms::before, .j3-rooms::after { content: ""; margin: auto; }
+.j3-rooms button { flex: none; min-height: 34px; padding: 0 13px; border: 0; border-radius: 999px; background: rgba(28,28,30,.62); color: #fff; font: 600 13px var(--font); white-space: nowrap; cursor: pointer; -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); transition: background-color .25s var(--ease), color .25s var(--ease), transform .12s var(--ease); }
+.j3-rooms button.on { background: #fff; color: #111; }
+.j3-map { position: absolute; top: 12px; right: 12px; width: min(300px, 46%); padding: 7px 8px; border-radius: 12px; background: rgba(28,28,30,.62); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); pointer-events: auto; cursor: pointer; }
+.j3-map svg { display: block; width: 100%; height: auto; overflow: visible; }
+.j3-mr rect { fill: rgba(255,255,255,.12); transition: fill .25s var(--ease); } .j3-mr rect.on { fill: rgba(125,184,255,.5); }
+.j3-mw rect { fill: #fff; } .j3-me path { fill: rgba(255,204,0,.4); } .j3-me circle { fill: #ffcc00; }
+.j3-hint { position: absolute; left: 50%; bottom: 14px; width: max-content; max-width: calc(100% - 24px); margin: 0; padding: 7px 14px; border-radius: 999px; background: rgba(28,28,30,.72); color: #fff; font: 600 13px/1.3 var(--font); text-align: center; pointer-events: none; opacity: 0; transform: translate(-50%, 6px); transition: opacity .3s var(--ease), transform .3s var(--ease); }
+.j3-hint.on { opacity: 1; transform: translate(-50%, 0); } .j3-walk .j3-hint { bottom: 62px; }
+@media (pointer: coarse) { .j3-rooms button { min-height: 44px; padding: 0 15px; } .j3-walk .j3-hint { bottom: 74px; } }
 .j3-tag span { color: #7db8ff; font-weight: 600; font-size: 11px; }
-@media (max-width: 560px) { .row.has-3d h3 { padding-right: 0; } .j3-stage { height: 64dvh; } .j3-tag { font-size: 11px; padding: 2px 7px; } .j3-tag span { font-size: 10px; } }
+@media (max-width: 560px) { .row.has-3d h3 { padding-right: 0; } .j3-stage { height: 64dvh; } .j3-stage > .j3-hint { bottom: auto; top: 12px; } .j3-tag { font-size: 11px; padding: 2px 7px; } .j3-tag span { font-size: 10px; } }

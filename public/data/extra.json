@@ -782,5 +782,21 @@
    "why": "Zillow lists: Dishwasher"
   }
  },
+ "467149310": {
+  "photos": [
+   "df365724fcb272c43abb36b4fa909875",
+   "3156f2b80a85b7f9aae73febbe914529",
+   "49d63bccadc47cd2efdf491740ecbe61",
+   "60f2e2a810f64d62b69748efcf9aa404",
+   "a39c8030371015dc16ec698807d4cdcc",
+   "bce44ae580aa96df812c19861e830f1a",
+   "04358f2c269155858fb9428ae2b41042",
+   "463f122c807f9997a420ed12a5b28029",
+   "6f7724b1d6719dda201725a001692933"
+  ],
+  "lat": 40.69877,
+  "lng": -73.91631,
+  "status": "FOR_RENT"
+ },
  "_generated": "2026-12-11T18:14:43.011Z"
 }
