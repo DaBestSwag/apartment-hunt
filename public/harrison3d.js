@@ -171,6 +171,8 @@ export function mount(root, api) {
   wall('x', 7.56, 1.09, 3.76, [[1.15, 1.98, 0, 2.1, 'door']]); wall('z', 2.1, 7.56, 9.57, [[8.0, 8.7, 0, 2.05, 'door']]);
   wall('x', 9.57, 0.78, 3.9, [DF]); wall('x', 13.0, 0.73, 3.95, [W1, W2]);
   wall('z', 3.46, 9.62, 11.1, [[9.78, 10.98, 0, 2.05, 'door']], { top: 2.4 }); wall('x', 11.1, 3.41, 3.9, [], { top: 2.4 }); // double closet, open shelf above
+  // Evan's Room, right of the closet: a boxed-out wall 14.5 inches deep, with a nook at the bottom of it. The scan caught only its side; how wide it is and the nook come from two video frames, measured against the bookcase standing next to it, so give or take 3 inches.
+  wall('z', 3.5225, -1.79, -0.24, [[-1.4, -0.56, 0, 1.41]], { t: 0.365 });
   // Back bedroom closet: the video shows a trimmed opening with no doors on it. The scan only has the space behind it, so where the opening starts and ends is an estimate.
   wall('z', 0.9, -3.88, -1.85, [[-3.55, -2.05, 0, 2.05, 'door']], { t: 0.08, top: 2.75 });
   put('full', 'trim', 0.31, 1.72, -3.88, 0.74, 1.745, -1.9); put('full', 'trim', 0.725, 1.69, -3.88, 0.745, 1.745, -1.9); // shelf with a front lip

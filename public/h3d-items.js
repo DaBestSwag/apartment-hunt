@@ -13,7 +13,7 @@ export const START = {
   lightsr: D('String lights', 'lights', 3.565, -8.48, 352, 4, 18, '#ffc36a', 270, { y: 62 }), lightsl: D('String lights', 'lights', -3.795, -8.48, 352, 4, 18, '#ffc36a', 90, { y: 62 }),
   lightsb: D('String lights', 'lights', -0.115, -4.052, 294, 4, 18, '#ffc36a', 180, { y: 133 }), // on the house, above the windows
   bedback: D('Queen bed', 'bed', 2.23, -2.1, 60, 80, 36, '#c9a86a', 270), drawers: D('White drawers', 'dresser', 3.49, -2.35, 44.5, 17, 56.5, '#efede7', 270),
-  coats: D('Coat rack', 'rack', 2.95, -0.55, 44, 18, 60, '#2f3136', 180), lowshelf: D('Low shelf + AC', 'cubes', 1.24, -0.92, 32, 14, 24, '#f1f0ec', 90),
+  coats: D('Coat rack', 'rack', 2.76, -0.55, 44, 18, 60, '#2f3136', 180), lowshelf: D('Low shelf + AC', 'cubes', 1.24, -0.92, 32, 14, 24, '#f1f0ec', 90),
   cart: D('Rolling cart', 'cart', 1.98, -3.6, 20, 16, 34, '#f1f0ec'), desk: D('Desk', 'table', 2.56, 0.24, 50, 27, 30, '#5a4030'), monitor: D('Monitor', 'tvstandup', 2.4, 0.06, 27, 8, 20, '#111111', 0, { y: 30 }),
   deskchair: D('Desk chair', 'office', 2.6, 0.95, 24, 24, 40, '#2f3338', 180), metalshelf: D('Metal shelf', 'wire', 3.47, 0.12, 18, 16, 76, '#3a3c41', 0),
   dining: D('Dining table', 'table', 2.68, 2.51, 53, 37.5, 31, '#7a5230', 90), chair1: D('Chair', 'chair', 3.42, 2.6, 17, 18, 34, '#b98a55', 270), chair2: D('Chair', 'chair', 2.05, 2.4, 17, 18, 34, '#2f7f86', 90),
