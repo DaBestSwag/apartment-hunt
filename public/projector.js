@@ -171,13 +171,12 @@ const BED_TOO = ['tk700sti', 'ht2150', 'gt2100'];
 const returnsOf = (s) => { const all = [s.nw, s.us].flatMap((v) => (Array.isArray(v) ? v.map((x) => x[4] || RET[x[1]] || '?') : [])); return all.length ? all : ['?']; };
 /* One filter for each column: [key, title, choices as [value, words]]. No choices = type to search. */
 const least = (list, unit = '') => [['', 'Any'], ...list.map((v) => [String(v), `${v.toLocaleString('en-US')}${unit} or more`])];
-const PRICES = [['', 'Any'], ['500', '$500 or less'], ['750', '$750 or less'], ['1000', '$1,000 or less'], ['any', 'Has a price']];
 const FILTERS = [
   ['name', 'Name'],
   ['year', 'Year', [['', 'Any'], ...[2025, 2023, 2020, 2017].map((y) => [String(y), `${y} or newer`])]],
   ['throw', 'Throw', [['', 'Any'], ['Short', 'Short'], ['Long', 'Long']]],
   ['use', 'For', [['', 'Any'], ['bed', 'Bedroom'], ['ext', 'Backyard']]],
-  ['new', 'New price', PRICES], ['used', 'Used price', PRICES],
+  ['price', 'Price, up to $'],
   ['ret', 'Returnable', [['', 'Any'], ['Y', 'Yes'], ['N', 'No'], ['?', 'Not sure']]],
   ['bright', 'Brightness', least([1000, 2000, 3000, 5000], ' lumens')],
   ['light', 'Light', [['', 'Any'], ['nolamp', 'No lamp to replace'], ['anylaser', 'Any laser'], ...LIGHTS.map((t) => [t, t])]],
@@ -222,7 +221,7 @@ export function matches(p, s, f) {
     if (key === 'year') return p.y >= +v;
     if (key === 'throw') return throwOf(p) === v;
     if (key === 'use') return v === 'bed' ? canBed(p) : p.k !== 'bed';
-    if (key === 'new' || key === 'used') { const c = cheapest(key === 'new' ? s.nw : s.us); return c !== null && (v === 'any' || c <= +v); }
+    if (key === 'price') { const c = [cheapest(s.nw), cheapest(s.us)].filter((x) => x !== null); return c.length > 0 && Math.min(...c) <= +v; }
     if (key === 'ret') return returnsOf(s).includes(v);
     if (key === 'bright') return p.l >= +v;
     if (key === 'lag') { const ms = lagOf(p)[0]; return !!ms && ms <= +v; }
@@ -281,8 +280,8 @@ export function mount(root, api) {
       ${sizes('proj-l-int', 'INT screen size', INT, 'int')}${sizes('proj-l-size', 'EXT screen size', SIZES, 'size')}
       <div class="wifi-ctl"><span id="proj-l-sw">EXT at night</span><div class="chips" role="group" aria-labelledby="proj-l-sw"><button type="button" class="chip-btn" data-lights>String lights on</button></div></div>
       <div class="wifi-ctl"><span id="proj-l-star">Show</span><div class="chips" role="group" aria-labelledby="proj-l-star"><button type="button" class="chip-btn" data-starred>Starred only</button></div></div>
-      <p class="proj-need" role="status"></p><p class="proj-need proj-need-in" role="status"></p><p class="proj-key"><span><span class="proj-ck" data-on="true" aria-hidden="true">${TICK}</span>Tested by a reviewer</span><span><span class="proj-ck" data-on="false" aria-hidden="true">${TICK}</span>Maker’s own number, or a test I couldn’t confirm</span></p></div>
-    ${section('proj-filter', 'Filters', `<div class="proj-filters">${FILTERS.map(([k, t, opts]) => `<label class="wifi-ctl"><span>${t}</span>${opts ? `<select class="fsel" data-f="${k}">${opts.map(([v, w]) => `<option value="${v}">${w}</option>`).join('')}</select>` : `<input class="fsel" type="search" data-f="${k}" placeholder="Search" autocomplete="off" maxlength="40">`}</label>`).join('')}<div class="proj-filter-end"><button type="button" class="chip-btn" data-tested>Tested numbers only</button><button type="button" class="chip-btn" data-clear>Clear filters</button></div></div>`, true)}
+      <p class="proj-need" role="status"></p><p class="proj-key"><span><span class="proj-ck" data-on="true" aria-hidden="true">${TICK}</span>Tested by a reviewer</span><span><span class="proj-ck" data-on="false" aria-hidden="true">${TICK}</span>Maker’s own number, or a test I couldn’t confirm</span></p></div>
+    ${section('proj-filter', 'Filters', `<div class="proj-filters">${FILTERS.map(([k, t, opts]) => k === 'price' ? `<div class="wifi-ctl"><span>${t}</span><div class="proj-step"><button type="button" class="chip-btn" data-step="-50" aria-label="$50 less">−</button><input class="fsel" type="number" inputmode="numeric" min="0" step="50" data-f="price" placeholder="Any" aria-label="Highest price in dollars" autocomplete="off"><button type="button" class="chip-btn" data-step="50" aria-label="$50 more">+</button></div></div>` : `<label class="wifi-ctl"><span>${t}</span>${opts ? `<select class="fsel" data-f="${k}">${opts.map(([v, w]) => `<option value="${v}">${w}</option>`).join('')}</select>` : `<input class="fsel" type="search" data-f="${k}" placeholder="Search" autocomplete="off" maxlength="40">`}</label>`).join('')}<div class="proj-filter-end"><button type="button" class="chip-btn" data-tested>Tested numbers only</button><button type="button" class="chip-btn" data-clear>Clear filters</button></div></div>`, true)}
     ${section('proj-all', 'Projectors', `<p class="proj-for">Bedroom ones are worked out for your INT screen size in a dark room, backyard ones for your EXT size.</p>${cols}<div class="wifi-rows" data-list="all"></div><p class="proj-for proj-none" data-none="all" hidden>Nothing matches these filters.</p>`)}
     ${section('scr-gear', 'Screens', '<div class="proj-add-row"><button type="button" class="btn primary" data-add="screen">+ Add screen</button></div><ul class="proj-why"><li><b>Flatness</b> is most of it. A tensioned or framed screen stays flat; a cheap hanging sheet ripples, which shows when the picture pans.</li><li><b>Fabric.</b> Cheap ones are plain white cloth. Pricier light-rejecting fabric only helps when there is light to fight.</li><li><b>Claims.</b> “4K”, “8K” and high “gain” on a cheap screen mean little.</li><li><b>For you:</b> after dark outside and in a dark bedroom, a cheap to mid matte white screen is enough. Spend on keeping it flat.</li></ul><div class="wifi-rows" data-gear="screen"></div>')}
     ${section('proj-gear', 'Mounts and stands', '<div class="wifi-rows" data-gear="mount"></div>')}
@@ -414,7 +413,7 @@ export function mount(root, api) {
     $('.wifi-sum').innerHTML = stars.length ? `<b>${stars.length} starred</b><span>${stars.map((p) => esc(p.n)).join(', ')}</span>` : '<b>Nothing starred</b><span>Tap a star to keep one on your list</span>';
     $('.proj-need').textContent = `Outside, a ${size}″ screen ${lights ? 'with string lights on' : 'after dark, no lights,'} needs about ${count(Math.round(least / 10) * 10)}${lights ? ` to ${count(Math.round(good / 10) * 10)}` : ''} lumens.`;
     // Dim lamps indoors are counted like string lights outside (an estimate).
-    $('.proj-need-in').textContent = `Inside, a ${pref.int}″ screen with dim lights on needs about ${need(pref.int, true).map((v) => count(Math.round(v / 10) * 10)).join(' to ')} lumens.`;
+    $('.proj-need').textContent += ` Inside, a ${pref.int}″ screen with dim lights on needs about ${need(pref.int, true).map((v) => count(Math.round(v / 10) * 10)).join(' to ')} lumens.`;
     const sw = $('[data-lights]'); sw.classList.toggle('on', lights); sw.setAttribute('aria-pressed', lights); $('[data-sort]').value = sort; $('[data-flip]').classList.toggle('flipped', pref.flip); $('[data-flip]').setAttribute('aria-pressed', pref.flip);
     for (const b of root.querySelectorAll('[data-col]')) { const on = b.dataset.col === sort; b.classList.toggle('on', on); b.firstElementChild.setAttribute('aria-pressed', on); if (on) b.dataset.dir = up ? 'up' : 'down'; }
     segs();
@@ -454,6 +453,8 @@ export function mount(root, api) {
     e.preventDefault(); place(b.dataset.col, Math.max(0, Math.min(pref.order.length - 1, pref.order.indexOf(b.dataset.col) + step))); api.store.set('projector', pref);
   });
   const set = (k, v, more) => { Object.assign(pref, { [k]: v }, more); api.store.set('projector', { ...api.store.get('projector', {}), [k]: v, ...more }); if (k === 'sort') fresh.clear(); draw(); };
+  // Whole $50s; the first press from blank starts at the $1,000 limit.
+  const stepPrice = (v, by) => { const n = !v ? 1000 : by > 0 ? Math.floor(v / 50) * 50 + 50 : Math.ceil(v / 50) * 50 - 50; return n > 0 ? String(n) : ''; };
   const close = () => { if (!dlg.open || dlg.classList.contains('closing')) return; dlg.classList.add('closing'); setTimeout(() => { dlg.classList.remove('closing'); dlg.close(); }, 200); };
 
   root.addEventListener('click', (e) => {
@@ -461,13 +462,14 @@ export function mount(root, api) {
     if (e.target === dlg || e.target.closest('[data-close]')) return close();
     const hand = e.target.closest('[data-manual]'); if (hand) return manual(hand.getAttribute('aria-expanded') !== 'true');
     const b = e.target.closest('button'); if (!b || b.closest('dialog')) return; const d = b.dataset, id = b.closest('[data-id]')?.dataset.id;
-    if (d.by) set('sort', d.by, { flip: d.by === pref.sort && !pref.flip }); else if (d.tk) set('f', { ...pref.f, ['t_' + d.tk]: !pref.f['t_' + d.tk] }); else if ('starred' in d) set('f', { ...pref.f, star: !pref.f.star }); else if ('tested' in d) set('f', { ...pref.f, tested: !pref.f.tested }); else if ('clear' in d) set('f', {}); else if ('flip' in d) set('flip', !pref.flip); else if ('lights' in d) set('lights', !pref.lights); else if (d.size) set('size', +d.size); else if (d.int) set('int', +d.int);
+    if (d.step) set('f', { ...pref.f, price: stepPrice(+pref.f.price, +d.step) });
+    else if (d.by) set('sort', d.by, { flip: d.by === pref.sort && !pref.flip }); else if (d.tk) set('f', { ...pref.f, ['t_' + d.tk]: !pref.f['t_' + d.tk] }); else if ('starred' in d) set('f', { ...pref.f, star: !pref.f.star }); else if ('tested' in d) set('f', { ...pref.f, tested: !pref.f.tested }); else if ('clear' in d) set('f', {}); else if ('flip' in d) set('flip', !pref.flip); else if ('lights' in d) set('lights', !pref.lights); else if (d.size) set('size', +d.size); else if (d.int) set('int', +d.int);
     else if ('add' in d) { $('form').reset(); manual(false); if (d.add) $('[name="t"]').value = d.add; kind(); $('.err').textContent = ''; dlg.showModal(); $('[name="u"]', dlg).focus(); }
     else if ('star' in d) { const p = all().find((x) => x.id === id); if (!p) return; api.save({ ['s:' + id]: starred(p) ? '0' : '1' }); draw(); $('svg', b).animate([{ transform: 'scale(.6)' }, { transform: 'scale(1.2)' }, { transform: 'none' }], { duration: 300, easing: EASE }); }
     else if ('del' in d) { api.save({ [id]: null }); draw(); api.toast('Deleted', api.undo); }
   });
   root.addEventListener('change', (e) => { if (e.target.dataset.f && e.target.tagName === 'SELECT') set('f', { ...pref.f, [e.target.dataset.f]: e.target.value }); if ('sort' in e.target.dataset) set('sort', e.target.value, { flip: false }); if (e.target.name === 't') kind(); });
-  root.addEventListener('input', (e) => { if (e.target.dataset.f === 'name') set('f', { ...pref.f, name: e.target.value }); });
+  root.addEventListener('input', (e) => { const k = e.target.dataset.f; if (k === 'name' || k === 'price') set('f', { ...pref.f, [k]: e.target.value }); });
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
   const fresh = new Map(), busy = new Set();
   const kind = () => { const t = $('[name="t"]').value; $('.proj-specs').dataset.shut = t !== 'projector'; $('#proj-dt').textContent = { screen: 'Add a screen', mount: 'Add a mount or stand' }[t] || 'Add a projector'; };

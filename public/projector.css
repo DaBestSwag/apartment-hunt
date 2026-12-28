@@ -42,3 +42,22 @@
 @media (pointer: coarse) { .proj-filters .fsel { min-height: 44px; font-size: 16px; } }
 /* This tab has many columns, so on a big screen it uses more of the page than the others. */
 @media (min-width: 1441px) { main:has(> #view-projector:not([hidden])) { padding-left: max(16px, calc((100vw - 2000px) / 2 + 16px)); padding-right: max(16px, calc((100vw - 2000px) / 2 + 16px)); } }
+/* The price box with its $50 buttons. */
+.proj-step { display: flex; gap: 6px; align-items: center; } .proj-step .fsel { width: 104px; min-width: 0; text-align: center; cursor: text; appearance: textfield; } .proj-step .fsel::-webkit-inner-spin-button { appearance: none; } .proj-step .chip-btn { min-width: 40px; justify-content: center; font-size: 18px; }
+@media (pointer: coarse) { .proj-step .chip-btn { min-width: 44px; min-height: 44px; } }
+/* Dropdown menus drawn like the rest of the site, with a mouse. Phones keep their own picker, and so does a browser without this. */
+@media (pointer: fine) {
+  @supports (appearance: base-select) {
+    #view-projector select.fsel, #view-projector select.fsel::picker(select) { appearance: base-select; }
+    #view-projector select.fsel { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; border: 0; white-space: nowrap; }
+    #view-projector select.fsel::picker-icon { content: ''; width: 7px; height: 7px; margin: -4px 2px 0 auto; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; transition: rotate .2s, translate .2s; }
+    #view-projector select.fsel:open::picker-icon { rotate: 225deg; translate: 0 4px; }
+    #view-projector select.fsel::picker(select) { min-width: anchor-size(width); max-height: min(360px, 60vh); margin-block: 6px; padding: 6px; border: 1px solid rgba(255,255,255,.14); border-radius: 14px; background: rgba(40,40,42,.86); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); color: #fff; box-shadow: 0 12px 34px rgba(0,0,0,.45); opacity: 0; translate: 0 -4px; transition: opacity .16s ease-out, translate .16s ease-out, display .16s, overlay .16s; transition-behavior: allow-discrete; }
+    #view-projector select.fsel:open::picker(select) { opacity: 1; translate: 0 0; }
+    @starting-style { #view-projector select.fsel:open::picker(select) { opacity: 0; translate: 0 -4px; } }
+    #view-projector select.fsel option { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 12px 0 8px; border-radius: 8px; background: none; color: #fff; font-weight: 500; white-space: nowrap; cursor: pointer; outline: 0; }
+    #view-projector select.fsel option::checkmark { content: '✓'; font-weight: 700; }
+    #view-projector select.fsel option:is(:hover, :focus-visible) { background: var(--accent); }
+    #view-projector select.fsel option:checked { font-weight: 700; }
+  }
+}
