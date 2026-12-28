@@ -62,8 +62,8 @@ if (!read) { console.error('Read nothing: KV left alone'); process.exit(1) }
 let prev = []
 if (!dry) {
   const g = kv('get', 'mike')
-  // A failed read would reset every "added" date to today and mark every listing new; a missing key ("Value not found") is fine.
-  if (g.status !== 0 && !/value not found/i.test(g.stdout + g.stderr)) { console.error('Could not read KV "mike": ' + (g.stderr || g.stdout)); process.exit(1) }
+  // A failed read would reset every "added" date to today and mark every listing new; a missing key ("Value not found", or a plain 404) is fine.
+  if (g.status !== 0 && !/value not found|404:\s+not\s+found/i.test(g.stdout + g.stderr)) { console.error('Could not read KV "mike": ' + (g.stderr || g.stdout)); process.exit(1) }
   try { prev = JSON.parse(g.stdout || '[]') } catch {}
 }
 const before = new Map((Array.isArray(prev) ? prev : []).map((p) => [p.id, p])), today = new Date().toLocaleDateString('en-CA'), out = []
