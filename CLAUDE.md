@@ -33,3 +33,8 @@ Full version (spec: `~/.claude/rules/feedback.md`). The site's feedback button i
 - Room shapes come from the Polycam scan corrected against the walkthrough video. The listing photos are AI: never use them as truth.
 - Objects are saved in the shared state as `edits.h3d` (object id -> JSON text, `"x"` = deleted). Uploaded models: KV `model:<id>`; daily limits: `model-rate:<date>`, `product-rate:<date>`.
 - `scripts/checkFlicker.mjs` runs before every `wrangler deploy`/`dev` (wrangler.jsonc `build`): it builds every catalog object, open and closed, and stops if two faces of different colors lie in the same place (they flicker). Fix the shape, don't skip the check. New shapes that open need their open state in the catalog or as `f: 1`.
+
+## Places rebuilt from a 3D scan
+
+- `public/scan3d.js` draws them (view only); one file per place: `jefferson3d.js` (259 Jefferson #1A), `starr3d.js` (22 Starr #1B). `SCANS` in `app.js` lists which listings get the 3D button.
+- 22 Starr also has its own tab: `starr-tab.js`, `starr.css`. Sizes come from the scan; the walkthrough video decides what things are, how doors open and the colors. The listing photos are virtually staged: never use them as truth.
