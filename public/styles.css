@@ -1000,7 +1000,7 @@ button.inq-addr:hover { color: var(--accent); }
 .vq-more:not(.open) { display: none; }
 @media (pointer: coarse) { .vq-mbtn { min-height: 44px; } }
 
-/* ---------- 3D popup on a card (jefferson3d.js) ---------- */
+/* ---------- 3D popup on a card (scan3d.js) ---------- */
 .row > .d3-btn { right: calc(8px + (var(--eb) + 6px) * 2); }
 .card .body > .d3-btn { right: calc(-2px + (var(--eb) + 6px) * 2); }
 .row.has-3d h3, .card.has-3d h4 { padding-right: calc(var(--eb) * 3 + 20px); }
