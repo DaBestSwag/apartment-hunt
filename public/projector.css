@@ -11,6 +11,8 @@
 .proj-name small { display: block; } .proj-row .wifi-cell b { font-size: 15px; } .proj-row b > em:only-child, .proj-row em.none { font-style: normal; font-weight: 500; color: var(--muted); }
 .proj-row .wifi-sig em.none { width: auto; height: auto; background: none; opacity: 1; } .proj-row .fit { color: var(--text); }
 .proj-pr { margin: 0; } .proj-pr + .proj-pr { margin-top: 5px; } .proj-pr a { font-size: 15px; font-weight: 700; } .wifi-cell .proj-pr small { display: block; line-height: 1.25; } .proj-pr[data-over] :is(a, small) { color: var(--no-t); }
+.proj .seg.multi button { transition: transform .12s var(--ease), opacity .2s, background-color .2s var(--ease), box-shadow .2s var(--ease); } .proj .seg.multi button.on { background: var(--card); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+.proj-need { white-space: pre-line; }
 .proj .wifi-tools { align-items: end; } .proj-need { flex: 1 1 100%; margin: 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .proj-for { margin: 0 0 12px; color: var(--muted); font-size: 14px; max-width: 70ch; }
 .proj-name { min-width: 0; } .proj-name small { color: var(--muted); font-size: 13px; } .proj-name small b { color: var(--text); font-weight: 650; }
