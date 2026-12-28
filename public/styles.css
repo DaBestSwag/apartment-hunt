@@ -492,6 +492,7 @@ body.mapmode main { padding-bottom: 16px; }
 .fp-labels { pointer-events: none; text-anchor: middle; font-family: var(--font); }
 .fp-name { fill: var(--text); font-weight: 600; }
 .fp-dim { fill: var(--muted); }
+.fp-bed { paint-order: stroke; stroke: var(--fp-bedroom); stroke-width: .22em; stroke-linejoin: round; } .fp-dim.fp-bed { fill: var(--text); } /* readable where a door swings across it */
 .fp-title { fill: var(--text); font-weight: 700; font-family: var(--font); }
 .fp-scale { font-family: var(--font); }
 .fp-scale path { stroke: var(--muted); }

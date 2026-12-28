@@ -7,6 +7,7 @@ const R = (n) => Math.round(n * 100) / 100;
 const dimsText = (r) => `${n1(r.w)}′ × ${n1(r.d)}′`;
 const sqft = (rooms) => Math.round(rooms.reduce((s, r) => s + r.w * r.d, 0));
 const CH = 0.56; // average glyph width as a share of font size
+const dimsW = (t) => [...t].reduce((s, c) => s + (c === '′' || c === ' ' || c === '.' ? 0.28 : 0.57), 0); // the size's real width: its marks are narrow
 const ok = (r) => ['x', 'y', 'w', 'd'].every((k) => Number.isFinite(r?.[k])) && r.w > 0 && r.d > 0;
 
 /* One panel per floor, plus one for the outdoor spaces. Each is drawn as its own labelled drawing. */
@@ -36,7 +37,14 @@ function bounds(rooms) {
   return { ...b, w: b.x1 - b.x0, h: b.y1 - b.y0 };
 }
 
-/* Name + size centred in the room: shrink, then wrap to two lines, then drop the extras, then give up (the title tooltip still names it). */
+// lines of text, one under the other, in the middle of the room
+function put(r, rows) {
+  let y = r.y + r.d / 2 - rows.reduce((a, x) => a + x.f * 1.22, 0) / 2;
+  return rows.map((x) => { const t = `<text class="${x.c}" x="${R(r.x + r.w / 2)}" y="${R(y + x.f * 0.92)}" font-size="${R(x.f)}">${esc(x.t)}</text>`; y += x.f * 1.22; return t; }).join('');
+}
+
+/* Name + size centred in the room: shrink, then wrap to two lines, then drop the extras, then give up (the title tooltip still names it).
+   A bedroom keeps its size: the text gets smaller instead. */
 function labelSvg(r, fs, sw) {
   const pad = sw * 3, iw = r.w - pad * 2, ih = r.d - pad * 2;
   if (iw <= 0 || ih <= 0) return '';
@@ -51,6 +59,17 @@ function labelSvg(r, fs, sw) {
     }
     opts.push(best.l);
   }
+  if (r.kind === 'bedroom') {
+    let best = null;
+    const short = name.replace(/\s*\([^)]*\)/g, '').trim(), sw2 = short.split(' '), at = Math.ceil(sw2.length / 2); // tight: without its note in brackets (hovering still shows it)
+    for (const lines of short && short !== name ? [...opts, [short], ...(sw2.length > 1 ? [[sw2.slice(0, at).join(' '), sw2.slice(at).join(' ')]] : [])] : opts) {
+      const rowsAt = (f) => [...lines.map((t) => ({ t, f, c: 'fp-name fp-bed' })), { t: dim, f: Math.min(f * 0.85, iw / dimsW(dim)), c: 'fp-dim fp-bed' }], tall = (l) => l.reduce((a, x) => a + x.f * 1.22, 0);
+      let f = Math.min(fs, iw / (Math.max(...lines.map((t) => t.length)) * CH)); while (f > fs * 0.45 && tall(rowsAt(f)) > ih) f *= 0.96;
+      const l = rowsAt(f); if (tall(l) <= ih && l.at(-1).f >= fs * 0.36 && f >= fs * 0.45 && (!best || f > best.f * 1.05)) best = { f, l, tall };
+    }
+    if (best) { const s2 = sub && { t: sub, f: Math.min(best.f * 0.68, iw / (sub.length * CH)), c: 'fp-dim' }; if (s2 && s2.f >= fs * 0.42 && best.tall([...best.l, s2]) <= ih) best.l.push(s2); return put(r, best.l); }
+    const only = Math.min(fs * 0.8, iw / dimsW(dim), ih / 1.22); if (only >= fs * 0.36) return put(r, [{ t: dim, f: only, c: 'fp-dim fp-bed' }]); // too small for its name: just the size
+  }
   for (const lines of opts) {
     const f = Math.min(fs, iw / (Math.max(...lines.map((t) => t.length)) * CH));
     if (f < fs * 0.62) continue;
@@ -60,8 +79,7 @@ function labelSvg(r, fs, sw) {
     const H = () => rows.reduce((a, x) => a + x.f * 1.22, 0);
     while (rows.length > lines.length && H() > ih) rows.pop();
     if (H() > ih) continue;
-    let y = r.y + r.d / 2 - H() / 2;
-    return rows.map((x) => { const t = `<text class="${x.c}" x="${R(r.x + r.w / 2)}" y="${R(y + x.f * 0.92)}" font-size="${R(x.f)}">${esc(x.t)}</text>`; y += x.f * 1.22; return t; }).join('');
+    return put(r, rows);
   }
   return '';
 }
