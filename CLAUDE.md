@@ -33,3 +33,10 @@ Full version (spec: `~/.claude/rules/feedback.md`). The site's feedback button i
 - Room shapes come from the Polycam scan corrected against the walkthrough video. The listing photos are AI: never use them as truth.
 - Objects are saved in the shared state as `edits.h3d` (object id -> JSON text, `"x"` = deleted). Uploaded models: KV `model:<id>`; daily limits: `model-rate:<date>`, `product-rate:<date>`.
 - `scripts/checkFlicker.mjs` runs before every `wrangler deploy`/`dev` (wrangler.jsonc `build`): it builds every catalog object, open and closed, and stops if two faces of different colors lie in the same place (they flicker). Fix the shape, don't skip the check. New shapes that open need their open state in the catalog or as `f: 1`.
+
+## 3D models on listing cards
+
+- `public/scan3d.js` draws them (view only); one file per place: `jefferson3d.js` (259 Jefferson #1A), `starr3d.js` (22 Starr #1B), `menahan3d.js` (248 Menahan #2R). `MODELS` in `app.js` lists which listings get the 3D button, the badge and the view tabs.
+- 22 Starr also has its own tab: `starr-tab.js`, `starr.css`. Sizes come from the scan; the walkthrough video decides what things are, how doors open and the colors. The listing photos are virtually staged: never use them as truth.
+- 248 Menahan has no scan: it is traced from the listing's floor plan, with heights and colors read from the listing's (real) photos. What neither shows is a guess: the view outside, the boiler-closet doors, the balcony's side railings.
+- Walking around inside (`walk3d.js`) is on for places with a `WALK`. Its light is worked out ahead of time and kept in `public/data/light/<file>.bin`. After any change to the shapes in `menahan3d.js` or the shared builders in `scan3d.js`, serve `public/` and run `node scripts/bake3d.mjs menahan3d http://127.0.0.1:<port>` (about 25 s); without it the rooms go flat and the console says so.

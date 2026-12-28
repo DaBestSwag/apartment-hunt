@@ -1,0 +1,23 @@
+/* 22 Starr 3D tab: the picture fills the page under the floor switch */
+body.starrmode { --side: 16px; overflow: hidden; }
+body.starrmode main { padding-top: 12px; padding-bottom: 12px; }
+body.starrmode .histbar { display: none; } /* nothing here to undo yet */
+#view-starr { min-height: 0; }
+.starr { display: flex; flex-direction: column; gap: 12px; height: calc(100vh - var(--bar-h) - 24px); height: calc(100dvh - var(--bar-h) - 24px); min-height: 300px; }
+.starr-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex: none; }
+.starr-name { min-width: 0; } .starr-name h2 { margin: 0; font-size: 20px; line-height: 1.25; letter-spacing: -.02em; } .starr-name span { color: var(--muted); font-weight: 600; font-size: 14px; }
+.starr-floors { flex: 0 1 420px; }
+.starr-stage.j3-stage { flex: 1 1 0; height: auto; min-height: 0; border-radius: 20px; }
+
+/* Eight tabs in the header. On a phone they scroll sideways, five and a half to a screen, so the cut-off one shows there are more. */
+@media (min-width: 641px) { #tabs { flex-basis: 860px; } }
+@media (max-width: 640px) {
+  #tabs { --tw: calc((100vw - 26px) / 5.5); flex-basis: 100%; grid-template-columns: repeat(var(--n), var(--tw)); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  #tabs::-webkit-scrollbar { display: none; }
+  #tabs .ind { width: var(--tw); }
+}
+@media (max-width: 560px) {
+  .starr { gap: 8px; height: calc(100vh - var(--bar-h) - 16px); height: calc(100dvh - var(--bar-h) - 16px); }
+  body.starrmode main { padding: 8px 10px; }
+  .starr-name { display: none; } .starr-floors { flex: 1 1 100%; }
+}

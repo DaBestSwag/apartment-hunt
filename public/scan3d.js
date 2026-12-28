@@ -64,7 +64,7 @@ export function mountPlace(stage, place, { view = 'main', onView } = {}) {
     for (let i = 0; i < panes; i++) for (let j = 0; j < rows; j++) { const s = (w - 0.2) / panes, r = 0.9 / rows; box(0.1 + i * s + 0.015, 0.1 + (i + 1) * s - 0.015, 0.2 + j * r, 0.16 + (j + 1) * r, 0.052, 'pane'); }
   }
   const thing = (shape, w, d, h, color, x, z, r = 0, y = 0) => { const g = buildShape(shape, w, h, d, color).rotateY((r * Math.PI) / 180).translate(x, base + y, z); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); g.computeBoundingBox(); const { min: p, max: q } = g.boundingBox; solids.push([p.x, p.y, p.z, q.x, q.y, q.z, 'thing']); add('thing', g.index ? g.toNonIndexed() : g); }; // inches
-  const bar = (m, a, b, t = 0.03) => { const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A), g = new THREE.BoxGeometry(t, t, D.length()); add(m, g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), D.clone().normalize())).translate(A.x + D.x / 2, A.y + D.y / 2 + base, A.z + D.z / 2)); }; // a rail or post from a to b
+  const bar = (m, a, b, t = 0.03, h = t) => { const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A), g = new THREE.BoxGeometry(t, h, D.length()); add(m, g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), D.clone().normalize())).translate(A.x + D.x / 2, A.y + D.y / 2 + base, A.z + D.z / 2)); }; // a rail or post from a to b, h tall if it isn't square
   const prism = (m, pts, y0, y1) => { const s = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))); add(m, new THREE.ExtrudeGeometry(s, { depth: y1 - y0, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, y0 + base, 0)); }; // a flat shape given by its corners [x, z]
 
   /* The place itself. to(part, y): what follows belongs to that part (main lifts off and fades to show low; both is always there) and is measured from height y. */
@@ -84,18 +84,18 @@ export function mountPlace(stage, place, { view = 'main', onView } = {}) {
   }
 
   /* ---------- Labels: name and size, always the same size on screen ---------- */
-  const labels = ROOMS.map(([n, v, x0, z0, x1, z1, plain]) => { const el = document.createElement('div'); el.className = 'j3-tag'; const b = document.createElement('b'); b.textContent = n; el.append(b); if (plain !== 1) { const s = document.createElement('span'); s.textContent = plain || `${ftin(x1 - x0)} × ${ftin(z1 - z0)}`; el.append(s); } tags.append(el); return { el, v, at: new THREE.Vector3((x0 + x1) / 2, VIEWS[v][4] + 0.3, (z0 + z1) / 2) }; });
-  const P = new THREE.Vector3(); let W = 1, H = 1;
+  const labels = ROOMS.map(([n, v, x0, z0, x1, z1, plain]) => { const el = document.createElement('div'); el.className = 'j3-tag'; const b = document.createElement('b'); b.textContent = n; el.append(b); if (plain !== 1) { const s = document.createElement('span'); s.textContent = plain || `${ftin(x1 - x0)} × ${ftin(z1 - z0)}`; el.append(s); } tags.append(el); return { el, n, v, at: new THREE.Vector3((x0 + x1) / 2, VIEWS[v][4] + 0.3, (z0 + z1) / 2) }; });
+  const P = new THREE.Vector3(), STEPS = Array.from({ length: 12 }, (_, i) => 0.4 + i * 0.1).flatMap((k) => [k, -k]); let W = 1, H = 1;
   function placeLabels() {
-    const taken = [];
-    for (const l of [...labels].sort((a, b) => (b.v === now) - (a.v === now))) { // the view you are on gets its labels first
-      l.w ||= l.el.offsetWidth; l.h ||= l.el.offsetHeight; P.copy(l.at).project(cam); const x = ((P.x + 1) / 2) * W, y0 = ((1 - P.y) / 2) * H, here = (now === 'low') === (l.v === 'low') && P.z < 1; let y = y0, r = null, on = false;
-      for (const k of W < H ? [0, l.k || 0, 1, -1] : [0]) { // on a tall, narrow screen a label may sit one step up or down to miss its neighbor
-        y = y0 + k * (l.h + 7); r = [x - l.w / 2 - 3, y - l.h / 2 - 3, x + l.w / 2 + 3, y + l.h / 2 + 3];
-        on = here && r[0] > 0 && r[2] < W && r[1] > 0 && r[3] < H && !taken.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]); if (on) { l.k = k; break; }
-      }
-      if (on) taken.push(r); l.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`; l.el.classList.toggle('on', on);
-    }
+    const taken = [], put = (l, k) => { // k: how far the label sits from the middle of its room, in label heights
+      const y = l.y + k * (l.h + 7), r = [l.x - l.w / 2 - 2, y - l.h / 2 - 2, l.x + l.w / 2 + 2, y + l.h / 2 + 2];
+      if (!l.here || r[0] <= 0 || r[2] >= W || r[1] <= 0 || r[3] >= H || taken.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) return false;
+      l.r = r; l.k = k; taken.push(r); l.el.style.transform = `translate(${l.x}px, ${y}px) translate(-50%, -50%)`; return true;
+    };
+    const all = [...labels].sort((a, b) => (b.v === now) - (a.v === now)); // the view you are on gets its labels first
+    for (const l of all) { l.w ||= l.el.offsetWidth; l.h ||= l.el.offsetHeight; P.copy(l.at).project(cam); l.x = ((P.x + 1) / 2) * W; l.y = ((1 - P.y) / 2) * H; l.here = (now === 'low') === (l.v === 'low') && P.z < 1; l.r = null; put(l, 0); }
+    if (W < H) for (const l of all) if (!l.r) [l.k || STEPS[0], ...STEPS].some((k) => put(l, k)); // on a tall, narrow screen the rest may sit a little up or down to miss their neighbors
+    for (const l of all) { if (!l.r) l.el.style.transform = `translate(${l.x}px, ${l.y}px) translate(-50%, -50%)`; l.el.classList.toggle('on', !!l.r); }
   }
 
   /* ---------- Camera and switching ---------- */
@@ -139,9 +139,9 @@ export function mountPlace(stage, place, { view = 'main', onView } = {}) {
   if (place.WALK) { // a tap on a room, seen from above
     let d = null; canvas.addEventListener('pointerdown', (e) => { d = walk || !e.isPrimary ? null : [e.clientX, e.clientY, e.timeStamp]; });
     canvas.addEventListener('pointerup', (e) => {
-      if (!d || walk || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 7 || e.timeStamp - d[2] > 400) return; const b = canvas.getBoundingClientRect();
-      P.set(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2, 0.5).unproject(cam).sub(cam.position); const k = -cam.position.y / P.y, x = cam.position.x + P.x * k, z = cam.position.z + P.z * k;
-      const room = ROOMS.find((r) => r[0] in place.WALK.spots && x > r[2] - 0.1 && x < r[4] + 0.1 && z > r[3] - 0.1 && z < r[5] + 0.1); if (room) { onView?.('in'); stepIn(room[0]); }
+      if (!d || walk || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 7 || e.timeStamp - d[2] > 400) return; const b = canvas.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top, tag = labels.find(({ r }) => r && px > r[0] && px < r[2] && py > r[1] && py < r[3]); // its label counts too
+      P.set((px / b.width) * 2 - 1, 1 - (py / b.height) * 2, 0.5).unproject(cam).sub(cam.position); const k = -cam.position.y / P.y, x = cam.position.x + P.x * k, z = cam.position.z + P.z * k;
+      const room = ROOMS.find((r) => r[0] in place.WALK.spots && (tag ? r[0] === tag.n : x > r[2] - 0.1 && x < r[4] + 0.1 && z > r[3] - 0.1 && z < r[5] + 0.1)); if (room) { onView?.('in'); stepIn(room[0]); }
     });
   }
   function size() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h || (w === W && h === H)) return; W = w; H = h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (!touched) { const f = framed(now); anim = null; ctl.enabled = true; up = now === 'low' ? 0 : 1; fade(up); cam.position.copy(f.p); ctl.target.copy(f.t); } walk?.size(W, H); shade(); }

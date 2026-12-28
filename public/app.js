@@ -239,6 +239,7 @@ const loadPlan = (zpid, nPhotos, url = `data/floorplans/${zpid}.json`) => fetch(
 /* Places with a 3D model (scan3d.js): the file it is in, where it came from, and its views (the first is where it opens the first time). */
 const MODELS = {
   467027611: { file: 'jefferson3d', src: 'Rebuilt from your 3D scan', scan: true, tabs: { main: 'Main floor', low: 'Lower level', yard: 'Backyard' } }, // 259 Jefferson #1A
+  2079440126: { file: 'starr3d', src: 'Rebuilt from your 3D scan', scan: true, tabs: { main: 'Main floor', low: 'Lower level', yard: 'Backyard' } }, // 22 Starr #1B
   467149310: { file: 'menahan3d', src: 'Built from the listing’s floor plan and photos', tabs: { in: 'Walk inside', main: 'From above' } }, // 248 Menahan #2R
 };
 /* A StreetEasy add whose lookup only found the building, not the apartment: the apartment's own Zillow ID. Its photos are in extra.json. */
@@ -1690,6 +1691,14 @@ function openH3d() {
     if (prefs.view !== 'h3d') h3d.hide();
   }).catch((e) => { console.error(e); h3dP = null; el.innerHTML = '<p class="empty">The 3D view couldn\u2019t load. Check your connection, then open this tab again.</p>'; });
 }
+/* 22 Starr 3D: the model behind the 3D button on its card, as a tab of its own (see starr-tab.js). */
+let starr = null, starrP = null;
+function openStarr() {
+  if (starr) { starr.start(); return; }
+  const el = $('#view-starr'); el.innerHTML ||= '<p class="empty">Loading 3D…</p>';
+  starrP ||= import('./starr-tab.js').then((m) => { starr = m.mount(el, { store, setSeg }); if (prefs.view !== 'starr') starr.stop(); })
+    .catch((e) => { console.error(e); starrP = null; el.innerHTML = '<p class="empty">The 3D view couldn\u2019t load. Check your connection, then open this tab again.</p>'; });
+}
 /* 14H Buy: what to buy for 14 Harrison, read from the 3D model, and the listings found for it. Saved in edits.buy (see buy.js). */
 let buy = null, buyP = null;
 function openBuy() {
@@ -1726,21 +1735,24 @@ const H3D_PATH = '/14-harrison-3d'; // the 3D tab's own link; every other tab li
 function showView(v, first = false, fromBack = false) {
   const path = v === 'h3d' ? H3D_PATH : '/';
   if (!fromBack && location.pathname !== path && (v === 'h3d' || location.pathname === H3D_PATH)) history[first ? 'replaceState' : 'pushState'](null, '', path + location.search);
-  document.title = v === 'h3d' ? '14 Harrison 3D' : 'Apt.ai';
+  document.title = v === 'h3d' ? '14 Harrison 3D' : v === 'starr' ? '22 Starr 3D' : 'Apt.ai';
   if (v !== 'h3d') h3d?.hide();
+  if (v !== 'starr') starr?.stop();
   if (v !== 'inq') inqPeek = null;
   if (!first && v !== 'h3d') lastTab = v;
   prefs.view = v; store.set('view', v);
   setSeg($('#tabs'), 'v', v);
+  { const t = $('#tabs'), b = $('button.on', t); if (b) t.scrollTo({ left: b.offsetLeft - (t.clientWidth - b.offsetWidth) / 2, behavior: first ? 'auto' : 'smooth' }); } // on a phone the tabs scroll sideways: keep the open one in sight
   const next = $('#view-' + v), prev = shownView && shownView !== v ? $('#view-' + shownView) : null;
   const enter = () => {
-    document.body.classList.toggle('mapmode', v === 'map'); document.body.classList.toggle('inqmode', v === 'inq'); document.body.classList.toggle('h3dmode', v === 'h3d'); document.body.classList.toggle('buymode', v === 'buy' || v === 'wifi' || v === 'projector');
+    document.body.classList.toggle('mapmode', v === 'map'); document.body.classList.toggle('inqmode', v === 'inq'); document.body.classList.toggle('h3dmode', v === 'h3d'); document.body.classList.toggle('starrmode', v === 'starr'); document.body.classList.toggle('buymode', v === 'buy' || v === 'wifi' || v === 'projector');
     next.hidden = false;
     // Map work first, then the fade, so the fade never starts on a busy frame. Pins are rebuilt only if something changed while the map was hidden
     // (rebuilding all of them on every switch made them pop in again and re-zoomed the map).
     if (v === 'board') renderBoard();
     if (v === 'inq') renderInq();
     if (v === 'h3d') openH3d();
+    if (v === 'starr') openStarr();
     if (v === 'buy') openBuy();
     if (v === 'wifi') openWifi();
     if (v === 'projector') openProjector();
