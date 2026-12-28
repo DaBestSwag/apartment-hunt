@@ -38,7 +38,7 @@ const ROOMS = [ // inner size x0,z0,x1,z1; at/look = where Walk puts you
 ];
 /* The outlets the walkthrough video shows: middle of the plate, and the way it faces. All read off the video against the doors, windows and fixtures around them, so give or take 4 inches. */
 const OUTLETS = [
-  { n: 'Kitchen, behind the spices', r: 'living', x: 3.7, y: 1.18, z: 5.71, f: -Math.PI / 2 }, { n: 'Kitchen, by the sink', r: 'living', x: 3.7, y: 1.18, z: 6.16, f: -Math.PI / 2 },
+  { n: 'Kitchen, behind the spices', r: 'living', x: 3.6, y: 1.18, z: 5.71, f: -Math.PI / 2 }, { n: 'Kitchen, by the sink', r: 'living', x: 3.6, y: 1.18, z: 6.16, f: -Math.PI / 2 },
   { n: 'Bathroom, over the sink', r: 'bath', x: 3.7, y: 1.12, z: 8.42, f: -Math.PI / 2 }, { n: 'Freddy’s Room, between the windows', r: 'front', x: 2.2, y: 0.77, z: 12.94, f: Math.PI }, { n: 'Evan’s Room, by the living room door', r: 'back', x: 1.14, y: 0.38, z: -0.24, f: Math.PI },
 ];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -171,6 +171,8 @@ export function mount(root, api) {
   wall('x', 7.56, 1.09, 3.76, [[1.15, 1.98, 0, 2.1, 'door']]); wall('z', 2.1, 7.56, 9.57, [[8.0, 8.7, 0, 2.05, 'door']]);
   wall('x', 9.57, 0.78, 3.9, [DF]); wall('x', 13.0, 0.73, 3.95, [W1, W2]);
   wall('z', 3.46, 9.62, 11.1, [[9.78, 10.98, 0, 2.05, 'door']], { top: 2.4 }); wall('x', 11.1, 3.41, 3.9, [], { top: 2.4 }); // double closet, open shelf above
+  // Kitchen: from the stove's left end to the bathroom the wall stands about 4 inches further out. The scan missed it; measured from three video frames, so give or take an inch.
+  wall('z', 3.66, 4.73, 7.51);
   // Evan's Room, right of the closet: a boxed-out wall 14.5 inches deep, with a nook at the bottom of it. The scan caught only its side; how wide it is and the nook come from two video frames, measured against the bookcase standing next to it, so give or take 3 inches.
   wall('z', 3.5225, -1.79, -0.24, [[-1.4, -0.56, 0, 1.41]], { t: 0.365 });
   // Back bedroom closet: the video shows a trimmed opening with no doors on it. The scan only has the space behind it, so where the opening starts and ends is an estimate.
@@ -187,7 +189,7 @@ export function mount(root, api) {
   const skin = { t: 0.008, solid: false };
   for (const a of [['x', 12.945, 0.83, 3.85, [W1, W2]], ['x', 9.625, 0.83, 3.41, [DF]], ['z', 0.835, 9.62, 12.95], ['z', 3.845, 11.15, 12.95], ['z', 3.405, 9.62, 11.15, [[9.78, 10.98, 0, 2.05]], 2.4]]) wall(a[0], a[1], a[2], a[3], (a[4] || []).map((h) => h.slice(0, 4)), { ...skin, mat: 'cream', top: a[5] || TOP });
   for (const a of [['z', 3.706, 7.61, 9.52], ['x', 9.516, 2.15, 3.71], ['x', 7.614, 2.15, 3.71], ['z', 2.154, 8.75, 9.52]]) wall(a[0], a[1], a[2], a[3], [], { ...skin, mat: 'tile', top: 2.1, bottom: 0.1 });
-  wall('z', 3.706, 5.38, 6.6, [], { ...skin, mat: 'splash', bottom: 0.92, top: 1.65, low: 0.18 });
+  wall('z', 3.606, 5.38, 6.6, [], { ...skin, mat: 'splash', bottom: 0.92, top: 1.65, low: 0.18 });
   wall('x', BACK, 0.21, 3.81, [WB, DB]);
   wall('x', BACK - 0.056, 0.21, 3.81, [WB, DB].map((h) => h.slice(0, 4)), { ...skin, t: 0.02, mat: 'siding', top: TOP + 0.35 });
   wall('x', BACK - 0.02, -3.94, 0.21, [[-3.17, -2.38, 0.79, 2.2, 'win'], [-1.66, -0.79, 0.7, 2.17, 'win']], { t: 0.09, mat: 'siding', top: TOP + 0.35 });
@@ -1145,7 +1147,7 @@ export function mount(root, api) {
     const l = list.some((q) => q.no === o.no) ? list : [o, ...list]; trial = { list: l, i: l.findIndex((q) => q.no === o.no), had: clash(o.id) /* what yours already touches is not news */ }; lockUi(); tryNow(true);
   };
   function tryNow(fresh) { // put the one it is on in the room, clear of the walls
-    items = readItems(); const o = items.try; if (!o) return; trial.fits = stayIn(o); sync(); if (fresh) focusOn(o); tryNote(true); redrawShadow(); invalidate();
+    items = readItems(); const o = items.try; if (!o) return; trial.fits = stayIn(o); sync(); if (fresh) focusOn(o, true); tryNote(true); redrawShadow(); invalidate();
   }
   function tryStep(n) { trial.i = (trial.i + n + trial.list.length) % trial.list.length; delete items.try; tryNow(); }
   function tryOff() { if (!trial) return; trial = null; tryBox.classList.remove('on'); tryBox.inert = true; select(null); items = readItems(); sync(); lockUi(); redrawShadow(); invalidate(); }
@@ -1162,7 +1164,7 @@ export function mount(root, api) {
     lookOut(m !== 'top'); /* Edit pressed while looking inside something: back out to where you were */
     const was = pref.mode; pref.mode = m; savePref();
     const seg = $('.h3-modes'); [...seg.querySelectorAll('button')].forEach((b, i) => { const on = b.dataset.m === m; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); if (on) seg.style.setProperty('--i', i); });
-    const walk = m === 'walk', look0 = !VIEW && m === 'over'; if ((walk || look0) && !first) select(null); if ((walk || look0) && small.matches && stop) goStop(0); if (look0 && pref.hand) { pref.hand = false; savePref(); tools(); } lockUi(); ctl.enabled = !walk; paintBg(); labels.visible = !walk && !room; hint();
+    const walk = m === 'walk', look0 = !VIEW && m === 'over'; if ((walk || look0) && !first) select(null); if ((walk || look0) && small.matches && stop) goStop(0); if (look0 && pref.hand) { pref.hand = false; savePref(); tools(); } lockUi(); if (ready) verBar(); ctl.enabled = !walk; paintBg(); labels.visible = !walk && !room; hint();
     cam.fov = walk ? 68 : 42; cam.updateProjectionMatrix();
     if (!first && !walk && was !== 'walk') steady = performance.now() + 1500; walls(first); ui(first);
     if (walk) { look.vy = look.vp = 0; const s = to || spot(room || ROOMS.find((r) => r.id === 'living')); if (first) { cam.position.copy(s.p); look.yaw = s.yaw; look.pitch = s.pitch; cam.rotation.set(s.pitch, s.yaw, 0); } else { cam.rotation.setFromQuaternion(cam.quaternion, 'YXZ'); look.yaw = cam.rotation.y; look.pitch = cam.rotation.x; fly(s, 750); } }
@@ -1496,7 +1498,7 @@ export function mount(root, api) {
   ctl.addEventListener('start', () => { strayed = true; hub = findHub(); });
   let doorT = 0; // clicking a selected cupboard or oven works its doors; a double-click looks inside instead
   canvas.addEventListener('dblclick', (e) => {
-    if (ruler || pref.hand) return; clearTimeout(doorT); const h = hitItem(e); if (!h) return; const o = items[h.id], id = roomy(o) ? h.id : Object.keys(items).find((k) => roomy(items[k]) && shown(items[k]) && on(o, items[k])); if (id && id !== into) lookInto(id); else if (!id) zoomTo(o);
+    if (ruler || pref.hand) return; clearTimeout(doorT); const h = hitItem(e); if (!h) return; const o = items[h.id], id = roomy(o) ? h.id : Object.keys(items).find((k) => roomy(items[k]) && shown(items[k]) && on(o, items[k])); if (id && id !== into) lookInto(id); // anything else: the view stays where it is
   });
   function onDown(e, held) {
     endSpin(); endGlides();
@@ -1583,7 +1585,8 @@ export function mount(root, api) {
     if ((e.ctrlKey || e.metaKey) && k === 'v' && clip) { e.preventDefault(); add({ ...clip }); return; }
     if (k === 'alt') e.preventDefault(); // otherwise Windows Chrome jumps to its menu after an Alt-drag
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (k === 'v') setTool('select'); else if (k === 'h') setTool('hand'); else if (k === 'm') setTool(ruler ? 'select' : 'ruler');
+    if (k === 'a' && !VIEW && pref.mode === 'top') setMode('over'); /* in Walk, A steps left */
+    else if (k === 'v') { if (!VIEW && pref.mode !== 'top') setMode('top'); setTool('select'); } else if (k === 'h') setTool('hand'); else if (k === 'm') setTool(ruler ? 'select' : 'ruler');
     else if (k === 'l' && !e.repeat && !looking()) allLamps();
     else if (k === 'escape') { if (trial) tryOff(); else if (ruler) setTool('select'); else if (panel.dataset.view === 'own') showList(); else select(null); }
     else if (trial && !(pref.mode === 'walk' && MOVE[k])) return; // trying a listing: the stand-in and your own things stay as they are
@@ -1725,7 +1728,7 @@ export function mount(root, api) {
   }
   const verRoom = () => (room ? (room.id === 'kitchen' ? 'living' : room.id) : ''); let verWas = null;
   function verBar() { // the versions of the room you are looking at (or of the whole place), one tap each
-    const el = $('.h3-vers'); if (VIEW || !el) return; const r = verRoom(), on = inUse(api.plans())[r], l = plans().filter(([, p]) => p.room === r).sort(([, a], [, b]) => a.at - b.at), html = `<button type="button" data-ver="+" title="New version of ${esc(r ? roomName(r) : 'the whole place')}">+ Version</button>${l.map(([id, p]) => `<button type="button" data-ver="${esc(id)}" class="${id === on ? 'on' : ''}" aria-pressed="${id === on}">${esc(p.n)}</button>`).join('')}`;
+    const el = $('.h3-vers'); if (VIEW || !el) return; const r = verRoom(), use = inUse(api.plans()), every = !r && pref.mode === 'over', l = plans().filter(([, p]) => every || p.room === r).sort(([, a], [, b]) => !!a.room - !!b.room || a.at - b.at), html = `<button type="button" data-ver="+" title="New version of ${esc(r ? roomName(r) : 'the whole place')}">+ Version</button>${l.map(([id, p]) => `<button type="button" data-ver="${esc(id)}" class="${id === use[p.room] ? 'on' : ''}" aria-pressed="${id === use[p.room]}">${esc(every && p.room ? `${roomName(p.room)}: ${p.n}` : p.n)}</button>`).join('')}`;
     shell.classList.toggle('vers', l.length > 0); if (el.dataset.h === r + html) return; el.dataset.h = r + html; const had = new Set([...el.children].map((b) => b.dataset.ver)); el.innerHTML = html; el.setAttribute('aria-label', `Versions of ${r ? roomName(r) : 'the whole place'}`);
     [...el.children].forEach((b, i) => { if (verWas !== null && b.dataset.ver !== '+' && !had.has(b.dataset.ver)) b.animate([{ opacity: 0, transform: 'translateY(8px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 240, delay: Math.min(i, 6) * 25, easing: EASE, fill: 'backwards' }); }); verWas = r;
     const a = el.querySelector('.on'); if (a) el.scrollLeft = a.offsetLeft - el.clientWidth / 2 + a.offsetWidth / 2;
@@ -1764,7 +1767,7 @@ export function mount(root, api) {
     }
     d.all[USE] = JSON.stringify({ on }); if (Object.values(d.all).reduce((n, v) => n + (typeof v === 'string' ? v.length : 0), 0) > 300000) { api.toast('Versions are full. Delete one first'); return false; }
     for (const k of Object.keys(patch)) if (patch[k] && patch[k] !== 'x' && all[k] && pack(all[k]) === patch[k]) delete patch[k]; const was = api.plans(), from = poses(); if (sel || group.size) select(null);
-    for (const [k, v] of Object.entries(d.all)) if (was[k] !== v) api.savePlan(k, v); if (Object.keys(patch).length) api.save(patch); items = readItems(); if (!pref.full) setFull(true); sync(); glide(from, 420); outline(); redrawShadow(); if (part && verRoom() !== part && pref.mode !== 'walk') goRoom(part); results(false); verBar(); return true; // no message: it would sit on the versions while you flip between them
+    for (const [k, v] of Object.entries(d.all)) if (was[k] !== v) api.savePlan(k, v); if (Object.keys(patch).length) api.save(patch); items = readItems(); if (!pref.full) setFull(true); sync(); glide(from, 420); outline(); redrawShadow(); results(false); verBar(); return true; // no message: it would sit on the versions while you flip between them
   }
   function usePlan(id) {
     const p = readPlan(api.plans()[id]); if (!p || VIEW) return; flush(); lookOut(true); const d = { all: { ...api.plans() } }; d.on = inUse(d.all); if (d.on[p.room] === id) return; if (Object.keys(d.on).length || Object.values(api.get()).some((v) => v)) bank(d, p.room); /* right after Reset there is nothing to keep */ goVersion(d, whatIn(d, id), p.room);
@@ -1780,6 +1783,7 @@ export function mount(root, api) {
     else if (what === 'drop') { const row = body.querySelector(`.h3-plan[data-pid="${CSS.escape(id)}"]`), go = () => { api.savePlan(id, null); planRows(); api.toast(`${p.n} deleted`, api.undo); }; if (!row) { go(); return; } const h = row.offsetHeight; row.style.overflow = 'hidden'; row.animate([{ height: h + 'px', opacity: 1 }, { height: 0, opacity: 0 }], { duration: 220, easing: EASE }).onfinish = go; }
   }
   function showPlan(id, part = '') { // name a new version, or rename one
+    if (pref.mode !== 'top') setMode('top'); // the form is in the panel, which only Edit has
     const p = id && readPlan(api.plans()[id]); saving = { id: id || '', room: p ? p.room : part, bare: '' }; if (small.matches) pref.side = panel.dataset.side = 'here'; if (sel || group.size) select(null); if (pref.gone) $('.h3-fold-tab').click(); panel.dataset.view = 'plan'; if (small.matches) sheet(true);
     swap(`<div class="h3-head"><button type="button" class="btn icon" data-act="back" aria-label="Back to all objects">${I('<path d="m15 18-6-6 6-6"/>')}</button><h2>${p ? 'Rename version' : 'New version'}</h2></div><form class="h3-form h3-planform" novalidate><label><span>Name</span><input name="n" maxlength="60" autocomplete="off" value="${esc(p ? p.n : '')}" placeholder="${{ yard: 'Party backyard', '': 'Party place' }[saving.room] || 'Movie night'}"></label>${p ? '' : `<div><span class="h3-lab">Version of</span><div class="h3-cats" role="group" aria-label="Version of">${[['', 'Whole place'], ...ROOMS.filter((r) => r.id !== 'kitchen' && r.id !== 'hall').reverse().map((r) => [r.id, roomName(r.id)])].map(([k, t]) => `<button type="button" data-part="${k}" class="${k === saving.room ? 'on' : ''}" aria-pressed="${k === saving.room}">${t}</button>`).join('')}</div></div><div><span class="h3-lab">Start with</span><div class="h3-cats" role="group" aria-label="Start with">${[['', 'What’s here now'], ['1', 'Empty']].map(([k, t]) => `<button type="button" data-bare="${k}" class="${k ? '' : 'on'}" aria-pressed="${!k}">${t}</button>`).join('')}</div></div><p class="h3-tip h3-count"></p>`}<button class="btn primary">${p ? 'Save name' : 'Make version'}</button></form>`, 1);
     if (!p) counted(); if (!small.matches) { const n = body.querySelector('.h3-planform input'); n.focus({ preventScroll: true }); n.select(); }
@@ -2005,9 +2009,9 @@ export function mount(root, api) {
   addEventListener('keydown', (e) => { if (!menuEl) return; if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopImmediatePropagation(); shutMenu(); return; } const l = [...menuEl.querySelectorAll('button')], i = l.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); l[(i + d + l.length) % l.length].focus(); } e.stopImmediatePropagation(); }, true);
   { let at = null; // right-drag still slides the view: only a right click that stayed put opens it
     canvas.addEventListener('pointerdown', (e) => { at = e.pointerType === 'mouse' && e.button === 2 ? [e.clientX, e.clientY] : null; }, true);
-    canvas.addEventListener('pointerup', (e) => { const p = at; if (e.button !== 2 || !p) return; at = null; if (Math.hypot(e.clientX - p[0], e.clientY - p[1]) > 5 || looking() || ruler || drag || carry) return;
-      const h = hitItem(e); if (h && !group.has(h.id) && sel !== h.id) select(h.id, true); if (!h && !group.size) return; const ids = group.size ? [...group] : [sel]; if (!items[ids[0]] || LOCKED.has(ids[0])) return; const many = ids.length > 1, on = ids.some((id) => linkedTo(id).length);
-      openMenu(e, [...(many && !asOne(ids) ? [['Link', () => link(ids)]] : []), ...(on ? [['Unlink', () => unlink(ids)]] : []), ...(!many && !on ? [['Shift-click more objects to link them']] : []), ...(ids.some((id) => PERSON(items[id]) && !items[id].f) ? [[ids.some((id) => items[id].da) ? 'Stop dancing' : 'Dance', () => { dance(ids.filter((id) => PERSON(items[id]) && !items[id].f), !ids.some((id) => items[id].da)); again(); }]] : []), ['Duplicate', () => (many ? pasteMany(ids.map((id) => items[id])) : copy())], ['Delete', () => (many ? removeMany() : remove(sel)), 'danger']]); }); }
+    canvas.addEventListener('pointerup', (e) => { const p = at; if (e.button !== 2 || !p) return; at = null; if (Math.hypot(e.clientX - p[0], e.clientY - p[1]) > 5 || VIEW || ruler || drag || carry) return;
+      const h = hitItem(e); if (h && !group.has(h.id) && sel !== h.id) select(h.id, true); if (!h && !group.size) { if (pref.mode === 'walk') return; aim(e); let p = onPlane(YARD); if (!p || p.z > BACK) p = onPlane(0); roomMenu(e, p && roomAt(p.x, p.z, 0.1)?.id); return; } const ids = group.size ? [...group] : [sel]; if (!items[ids[0]] || LOCKED.has(ids[0])) return; const many = ids.length > 1, on = ids.some((id) => linkedTo(id).length);
+      openMenu(e, [...(many && !asOne(ids) ? [['Link', () => link(ids)]] : []), ...(on ? [['Unlink', () => unlink(ids)]] : []), ...(!many && !on ? [['Shift-click more objects to link them']] : []), ...(ids.some((id) => PERSON(items[id]) && !items[id].f) ? [[ids.some((id) => items[id].da) ? 'Stop dancing' : 'Dance', () => { dance(ids.filter((id) => PERSON(items[id]) && !items[id].f), !ids.some((id) => items[id].da)); again(); }]] : []), ['Duplicate', () => (many ? pasteMany(ids.map((id) => items[id])) : copy())], ...roomItem(roomAt(items[ids[0]].x, items[ids[0]].z, 0.1)?.id), ['Delete', () => (many ? removeMany() : remove(sel)), 'danger']]); }); }
   function removeMany() { const hard = [...group].filter((id) => items[id].b), soft = [...group].filter((id) => !items[id].b); if (!soft.length || trial) return removeHard(); if (!hard.length) return putAway(soft, '', true); group = new Set(hard); if (hard.length > 1) removeHard(); else if (hard.length) remove(hard[0]); putAway(soft, '', true); }
   function removeHard() { const ids = [...group]; if (ids.includes(into)) lookOut(); flush(); const l = ridersOf(ids), un = unfill(ids); for (const id of ids) { nudge(id); delete items[id]; delete pend[id]; } for (const k of l.keys()) sink(k); group.clear(); api.save(Object.fromEntries([...Object.entries(un), ...ids.map((id) => [id, START[id] ? 'x' : null]), ...[...l.keys()].map((k) => [k, pack(items[k])])])); sync(); held(); showList(); if (small.matches) sheet(false); outline(); api.toast(`${ids.length} objects deleted`, api.undo); }
   let clip = null; // Ctrl/Cmd+C, then V as many times as you like
@@ -2052,8 +2056,10 @@ export function mount(root, api) {
     carry.over = true; const o = items[carry.id]; riding = new Set(); if (!(stows(o) || PERSON(o) || HANGS.has(o.s) || STACKS.has(o.s)) || !land(o, p.y)) { Object.assign(o, onSite(p.x, p.z)); } if (!o.dr && !(PERSON(o) && o.f)) { if (!freed(o)) { settle(carry.id, carry); if (holders(o).some((q) => on(o, q))) lineUp(o, null); else if (HANGS.has(o.s) && o.y > 0.4) lineUp(o, null, o.r % 180 !== 0, o.r % 180 === 0); else snap(o, carry); } keepIn(o); fitWindow(o); lastFit(o, carry); } if (shapeKey(o) !== things.get(carry.id)?.key) sync(); place(carry.id); redrawShadow();
   });
   function putBack() { const o = items[carry.id]; if (!o) return; if (carry.was) { Object.assign(o, carry.was); sync(); place(carry.id); redrawShadow(); } else { delete items[carry.id]; sync(); } }
+  const roomItem = (id) => { if (!id || id === 'hall') return []; const r = id === 'kitchen' ? 'living' : id === 'all' ? '' : id; return [[`+ Version of ${r ? roomName(r) : 'the whole place'}`, () => showPlan('', r)]]; }, roomMenu = (e, id) => { const l = VIEW || trial ? [] : roomItem(id); if (l.length) openMenu(e, l); };
+  root.addEventListener('contextmenu', (e) => { const b = e.target.closest?.('[data-room]'); if (!b || VIEW || pref.mode === 'walk') return; e.preventDefault(); roomMenu(e, b.dataset.room); }); // right-click a room, on its button or on its floor
   const planMenu = (e, id) => openMenu(e, [['Rename', () => planDo(id, 'rename')], ['Delete', () => planDo(id, 'drop'), 'danger']]);
-  root.addEventListener('contextmenu', (e) => { const id = e.target.closest?.('.h3-plan')?.dataset.pid || e.target.closest?.('[data-ver]')?.dataset.ver; if (!id || id === '+' || VIEW || looking() || !api.plans()[id]) return; e.preventDefault(); planMenu(e, id); });
+  root.addEventListener('contextmenu', (e) => { const id = e.target.closest?.('.h3-plan')?.dataset.pid || e.target.closest?.('[data-ver]')?.dataset.ver; if (!id || id === '+' || VIEW || !api.plans()[id]) return; e.preventDefault(); planMenu(e, id); });
   holdBox.addEventListener('contextmenu', (e) => { const id = e.target.closest('.h3-row')?.dataset.hid; if (!id || !kept[id] || VIEW) return; e.preventDefault(); openMenu(e, [['Put back in the room', () => takeOut(id)], ['Remove', () => dropKept(id), 'danger']]); });
   const drop = (ok) => { hold = null; if (!carry) return; const c = carry; if (!ok || !c.over) putBack(); carry = null; held(); dropped = performance.now(); c.ghost.remove(); document.body.classList.remove('h3-carry'); holdBox.classList.remove('over'); panel.classList.remove('tucked'); const open = c.kid && small.matches && pref.sheet; if (ok && c.tray) { if (!c.t) putAway([c.id]); else { const q = (room || ROOMS.find((r) => r.id === (OUT.has(c.t.s) ? 'yard' : 'living'))).r, o = { b: 0, f: 0, u: '', m: '', r: 0, ...tpl(c.t), k: 0, x: (q[0] + q[2]) / 2, z: (q[1] + q[3]) / 2, hz: '1' }; kept[c.id] = o; api.save({ [c.id]: pack(o) }); tray(); } } else if (ok && c.over && c.kid) { const was = kept[c.id], l = kidsOf(c.id), load = new Map(l.map((k) => [k, { ...kept[k], hz: '' }])); for (const [k, o] of load) { items[k] = { ...o }; delete kept[k]; } delete kept[c.id]; sync(); makeRoom(c.id); follow(was, items[c.id], load); sync(); for (const k of [c.id, ...l]) later(k); flush(); placed(c.id); if (open && tops0().length) { sheet(true); reveal(items[c.id]); } } else if (ok && c.over) { const n = c.t && SEATS[c.t.n]; if (n) withSeats(c.id, n); else { makeRoom(c.id); later(c.id); flush(); placed(c.id); } } };
   addEventListener('pointerup', () => drop(true)); addEventListener('pointercancel', () => drop(false));
@@ -2135,7 +2141,7 @@ export function mount(root, api) {
     else if (d.m) setMode(d.m); else if (d.room) goRoom(d.room);
     else if (b.classList.contains('h3-around')) { pref.around = !pref.around; b.setAttribute('aria-checked', pref.around); savePref(); surround(); }
     else if (b.classList.contains('h3-tall')) { pref.tall = !pref.tall; b.setAttribute('aria-checked', pref.tall); savePref(); walls(); }
-    else if (b.classList.contains('h3-tarp')) { flush(); setTarp(!pref.tarp); if (pref.tarp) { guess(); if (room?.id !== 'yard' && pref.mode !== 'walk') goRoom('yard'); } }
+    else if (b.classList.contains('h3-tarp')) { flush(); setTarp(!pref.tarp); if (pref.tarp) guess(); }
     else if (b.classList.contains('h3-full')) { flush(); setFull(!pref.full); }
     else if (d.unpic) { change(sel, { pic: picsOf(items[sel]).filter((_, i) => i !== +d.unpic).join(' ') }, true); showEdit(0); }
     else if (d.unphoto) { const n = +d.unphoto; if (panel.dataset.view === 'own') { got = got.filter((_, i) => i !== n); showGot(); } else { change(sel, { i: photosOf(items[sel].i).filter((_, i) => i !== n).join(' ') }, true); showEdit(0); } }
