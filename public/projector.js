@@ -5,6 +5,7 @@
 import { MORE } from './projector-more.js';
 import { LAG } from './projector-lag.js';
 import { COLOR } from './projector-color.js';
+import { FILL } from './projector-fill.js';
 import { nameFromUrl, filled } from './projector-add.js';
 const CHECKED = 'December 27, 2026', MAX = 1000;
 const eb = (q) => 'https://www.ebay.com/sch/i.html?_nkw=' + q, fb = (q) => 'https://www.facebook.com/marketplace/nyc/search/?query=' + q, bh = (p) => 'https://www.bhphotovideo.com/c/product/' + p, az = (p) => 'https://www.amazon.com/dp/' + p, cl = (p) => 'https://www.craigslist.org/view/d/' + p, pc = (p) => 'https://www.projectorcentral.com/' + p;
@@ -232,6 +233,20 @@ const feet = (d, size) => { const f = d.map((x) => { const v = x * size / 150; r
 const TICK = '<svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 const CHEVRON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
 
+/* Blanks found on a later search (projector-fill.js). Only what is missing is filled. */
+export function fillIn(p) {
+  const f = FILL[p.id]; if (!f) return p;
+  const s = { ...(p.spec || SPEC[p.id]) }, o = { ...p, spec: s }, label = (tested) => (tested ? 'Tested' : 'Maker');
+  if (!o.y && f.y) o.y = f.y; if (!o.d && f.d) o.d = [f.d]; if (lightOf(o) === 'Not listed' && f.bulb) o.bulb = f.bulb;
+  if (!o.l && f.l) Object.assign(o, { l: f.l, claim: f.lTested ? 0 : 1, lt: f.lTested ? 'ANSI, tested' : 'ANSI, maker’s number' });
+  for (const key of ['r7', 'p3']) if (f[key] && !/\d\s*%/.test(s[key][0])) s[key] = [f[key] + '%', label(f[key + 'Tested']), f[key + 'Tested'], f[key + 'Url']];
+  if (f.con && !/\d:1/.test(s.con[0])) s.con = [f.con, label(f.conTested), f.conTested];
+  if (f.res && /not listed/i.test(s.res[0])) s.res = [f.res, ''];
+  const lg = LAG[p.id] || [0, 0, '?', 0, 0, ''];
+  if ((!lg[0] && f.lag) || (!/^[YN]$/.test(lg[2]) && f.f24)) o.lg = [lg[0] || f.lag || 0, lg[0] ? lg[1] : f.lagTested || 0, /^[YN]$/.test(lg[2]) ? lg[2] : f.f24 || lg[2], /^[YN]$/.test(lg[2]) ? lg[3] : f.f24Tested || 0, /^[YN]$/.test(lg[2]) ? lg[4] : 0, (lg[0] ? lg[5] : f.lagUrl) || f.f24Url || lg[5]];
+  return o;
+}
+
 export function mount(root, api) {
   const old = api.store.get('projector', {}), pref = { size: SIZES.includes(old.size) ? old.size : 150, int: INT.includes(old.int) ? old.int : 75, lights: old.lights !== false, sort: SORTS.some((s) => s[0] === old.sort) ? old.sort : 'star', flip: old.flip === true, order: columnOrder(old.order), f: old.f && typeof old.f === 'object' ? { ...old.f } : {} };
   for (const [k, , opts] of FILTERS) if (opts && !opts.some(([v]) => v === pref.f[k])) delete pref.f[k];
@@ -261,7 +276,7 @@ export function mount(root, api) {
     ${addForm}`;
   const $ = (s, r = root) => r.querySelector(s), dlg = $('dialog'), rows = new Map(), gears = new Map();
 
-  const KNOWN = [...LIST, ...MORE];
+  const KNOWN = [...LIST, ...MORE].map(fillIn);
   /* What the Mac found in reviews for an added projector. Blanks are filled; a tested figure also beats the page's own claim. */
   let research = {}, asked = 0;
   async function reviews() {
