@@ -33,7 +33,7 @@ export function filled(row, res, known) {
   delete o.an;
   const like = o.t ? null : sameModel(o.n, known) || sameModel(nameFromUrl(o.u), known);
   if (!o.p && s.price) o.p = s.price;
-  if (!o.t) {
+  if (!o.t && !like) { // a listed model uses the list's figures, so what a row holds beyond them was typed by hand
     if (!o.l && s.l) { o.l = s.l; o.lk = s.lk; }
     for (const [to, from] of [['con', 'con'], ['res', 'res'], ['bulb', 'bulb'], ['r7', 'r7'], ['p3', 'p3'], ['d', 'd']]) if (!o[to] && s[from]) o[to] = s[from];
   }

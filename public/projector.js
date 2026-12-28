@@ -304,7 +304,10 @@ export function mount(root, api) {
       spec: { nw: !used && mine ? mine : 'Not listed', us: used && mine ? mine : 'Not listed', r7: pct(o.r7), p3: pct(o.p3), con: o.con ? [String(o.con), ''] : NONE, res: o.res ? [String(o.res), ''] : NONE }, buy: url ? [['Your link', url]] : [], src: [] };
     if (!base) return t || !research[id] ? own : withReviews(own, o, research[id]);
     const spec = { ...b, ...(mine && { [used ? 'us' : 'nw']: mine }), ...(r !== '?' && { ret: r }) };
-    return { ...base, id, own: 1, v, w: o.w, got: o.got, like: base.id, t: '', k: KINDS[o.k] ? o.k : base.k, n: own.n, p: price || base.p, best: '', note: base.note, buy: [...own.buy, ...base.buy], src: base.src || [], spec };
+    // What was typed by hand wins over the list's figure.
+    for (const k of ['r7', 'p3', 'con', 'res']) if (o[k]) spec[k] = own.spec[k];
+    const typed = { ...(own.y && { y: own.y }), ...(own.d && { d: own.d }), ...(own.l && { l: own.l, claim: 1, lt: own.lt }), ...(o.bulb && { bulb: o.bulb }) };
+    return { ...base, id, own: 1, v, w: o.w, got: o.got, like: base.id, t: '', k: KINDS[o.k] ? o.k : base.k, n: own.n, p: price || base.p, best: '', note: base.note, buy: [...own.buy, ...base.buy], src: base.src || [], spec, ...typed };
   };
   const every = () => [...KNOWN, ...Object.entries(api.get()).filter(([k]) => k.startsWith('p:')).map(added).filter(Boolean)];
   const all = () => every().filter((p) => !p.t), gear = (k) => [...GEAR.filter((g) => g.k.includes(k)), ...every().filter((g) => g.t && (g.k === k || (g.nk && k === 'long')))].sort((a, b) => (a.t === 'mount') - (b.t === 'mount'));
