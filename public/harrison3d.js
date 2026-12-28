@@ -1203,7 +1203,7 @@ export function mount(root, api) {
     peg.addEventListener('click', () => { if (moved) { moved = false; return; } if (pref.mode !== 'walk') setMode('walk'); else api.toast('Drag the person onto any floor you can see'); });
   }
   let hintT = 0;
-  function hint() { const h = $('.h3-hint'); h.textContent = ruler ? (phone ? 'Drag between two points · a second finger turns the view' : 'Drag between two points to measure · Esc when done') : pref.hand ? (pref.mode === 'walk' ? 'Drag to look around' : 'Drag to slide the view · V to go back to selecting') : pref.mode === 'walk' ? (phone ? 'Drag to look · two fingers to slide · tap the floor to walk there' : 'Drag empty space to look · click the floor or use W A S D to walk') : VIEW || pref.mode === 'over' ? (phone ? 'Drag to turn · pinch to zoom' : 'Drag to turn · Shift-drag to slide · scroll to zoom') : phone ? 'Drag to turn · two fingers to slide or zoom · tap an object to edit' : 'Drag to turn · Shift-drag to slide · drag furniture to move · Alt-drag to copy · Shift-click to pick several · Shift while dragging ignores walls and snapping'; h.classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.remove('on'), 4200); }
+  function hint() { const h = $('.h3-hint'); h.textContent = ruler ? (phone ? 'Drag between two points · a second finger turns the view' : 'Drag between two points to measure · Shift for any angle · Esc when done') : pref.hand ? (pref.mode === 'walk' ? 'Drag to look around' : 'Drag to slide the view · V to go back to selecting') : pref.mode === 'walk' ? (phone ? 'Drag to look · two fingers to slide · tap the floor to walk there' : 'Drag empty space to look · click the floor or use W A S D to walk') : VIEW || pref.mode === 'over' ? (phone ? 'Drag to turn · pinch to zoom' : 'Drag to turn · Shift-drag to slide · scroll to zoom') : phone ? 'Drag to turn · two fingers to slide or zoom · tap an object to edit' : 'Drag to turn · Shift-drag to slide · drag furniture to move · Alt-drag to copy · Shift-click to pick several · Shift while dragging ignores walls and snapping'; h.classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.remove('on'), 4200); }
 
   /* ---------- Sizes and ruler: lines drawn over the picture, so they stay thin and sharp at any zoom ---------- */
   const DOORS = [['z', 1.0, 0.02, 0.88], ['x', BACK, 2.45, 3.19], ['x', -0.19, 1.28, 2.03], ['x', 7.56, 1.15, 1.98, 'opening '], ['z', 2.1, 8.0, 8.7], ['x', 9.57, 1.16, 1.93], ['z', 3.46, 9.78, 10.98, 'closet '], ['z', 0.9, -3.55, -2.05, 'closet ~']];
@@ -1279,7 +1279,7 @@ export function mount(root, api) {
     const k = e.target.closest('.h3-m.warn')?.dataset.key, t = k && tight.find((q) => 'tight' + q.s.n === k); if (!t) return; pref.hush[t.s.n] = t.id; savePref(); invalidate();
     api.toast('Warning hidden', () => { delete pref.hush[t.s.n]; savePref(); invalidate(); });
   });
-  /* Ruler: from the point you press to the point you drag to. Ends click onto walls and furniture edges; nearly straight lines become straight. */
+  /* Ruler: from the point you press to the point you drag to. Ends click onto walls and furniture edges; lines roughly along a wall run straight along it (Shift: any angle). */
   const hitDoor = (e) => { aim(e); const h = ray.intersectObjects([...wallsNow(), ...swing.map((s) => s.o.children[0]).filter((m) => m.userData.side?.on)], false)[0]; return h && swing.find((s) => s.o.children[0] === h.object); };
   function clickDoor(s) { // ajar, open, closed, and round again
     const now = pref.doors[s.n]; if (now === 'open') pref.doors[s.n] = 'shut'; else if (now === 'shut') delete pref.doors[s.n]; else pref.doors[s.n] = 'open'; savePref(); swingDoors();
@@ -1297,9 +1297,9 @@ export function mount(root, api) {
     p.x = x; p.z = z; return p;
   }
   function ruleTo(e) {
-    const a = rule.a, p = pick(e) || onPlane(a.y); if (!p || p.distanceTo(cam.position) > 60) return;
+    const a = rule.a, hit = pick(e), p = hit && (pref.mode === 'walk' || hit.y >= a.y - 0.03) ? hit : onPlane(a.y) || hit; if (!p || /* lower than the start: the spot under the pointer at the start's height, or the line would lean away from it */ p.distanceTo(cam.position) > 60) return;
     if (pref.mode !== 'walk') p.y = a.y; // looking down: measure level, whatever height the pointer lands on
-    stick(p); const d = ['x', 'y', 'z'].map((k) => Math.abs(p[k] - a[k])), big = Math.max(...d); ['x', 'y', 'z'].forEach((k, i) => { if (d[i] < big * 0.1) p[k] = a[k]; });
+    stick(p); const d = ['x', 'y', 'z'].map((k) => Math.abs(p[k] - a[k])), big = Math.max(...d); ['x', 'y', 'z'].forEach((k, i) => { if (d[i] < big * (e.shiftKey ? 0.001 : 0.36)) p[k] = a[k]; }); // within 20 degrees of a wall's direction it runs along it; Shift: any angle
     rule.b = p;
   }
   const held = () => { if (ready && panel.dataset.view === 'list') queueMicrotask(picked); return root.classList.toggle('editing', !!carry || !!into || !!sel || !!pane || group.size > 0 || ruler || rules.length > 0); }; // .editing tells sync.js not to reload while something is selected or measured
