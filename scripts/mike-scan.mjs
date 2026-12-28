@@ -1,8 +1,8 @@
-// Mike tab: the listings in Mike Weinstock's Nooklyn collections that are still for rent, written to Cloudflare KV key "mike" (read by GET /api/mike).
+// Mike tab: the listings in Mike Weinstock's Nooklyn collections that are still for rent, plus the ones on his profile page, written to Cloudflare KV key "mike" (read by GET /api/mike).
 // Run: node scripts/mike-scan.mjs          -> fetch, then write KV
 //      node scripts/mike-scan.mjs --dry    -> fetch and print, no KV write
 //      node scripts/mike-scan.mjs --local  -> write the local wrangler dev KV instead (testing)
-// Reads https://nooklyn.com/agents/mike-weinstock-team/collections the way that page does (public, no login), about 40 requests a run.
+// Reads https://nooklyn.com/agents/mike-weinstock-team/collections the way that page does (public, no login), then his profile's own list, about 60 requests a run.
 // Most of those collections are years old and rented out; only "Available" ones are kept. Each run replaces the whole list, so rentals
 // that go off the market drop off; "added" (first seen) carries over from the last run. Only the "mike" key is ever written.
 import { spawnSync } from 'node:child_process'
@@ -59,6 +59,8 @@ for (let i = 0; i < ids.length; i += 50) {
   read += got.length; open.push(...got.filter((a) => a.status === 'Available' && a.rental))
 }
 if (!read) { console.error('Read nothing: KV left alone'); process.exit(1) }
+const have = new Set(open.map((a) => a.id)), profile = (await get(`agents/${AGENT}/listings?limit=60`)).listings.filter((a) => !have.has(a.id)) // his profile page: current places that are in no collection
+open.push(...profile)
 let prev = []
 if (!dry) {
   const g = kv('get', 'mike')
@@ -71,7 +73,7 @@ for (const a of open) {
   const old = before.get(String(a.id))
   try { const l = await listing(a); if (l) out.push({ ...l, added: old?.added || today }) } catch (e) { console.error(a.id, e.message); if (old) out.push(old) } // couldn't read it this time: keep yesterday's
 }
-console.log(`Mike: ${sets.length} collections, ${ids.length} listings, ${read} read, ${open.length} still for rent, ${out.length} kept, ${out.filter((l) => !before.has(l.id)).length} new`)
+console.log(`Mike: ${sets.length} collections, ${ids.length} listings, ${read} read, ${profile.length} more on his profile, ${open.length} still for rent, ${out.length} kept, ${out.filter((l) => !before.has(l.id)).length} new`)
 if (dry) { for (const l of out) console.log(l.id, '|', l.address, '|', l.price, l.beds, l.baths, l.mi, l.avail, l.photos.length, '|', l.why); process.exit(0) }
 if (open.length && !out.length) { console.error('No details came through: KV left alone'); process.exit(1) }
 const file = join(mkdtempSync(join(tmpdir(), 'mike-')), 'mike.json')

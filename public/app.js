@@ -664,7 +664,7 @@ function syncSort() {
 }
 const tri = (f, vals, label) => `<button type="button" class="chip-btn tri" data-f="${f}" data-tri="${vals}" data-label="${label}"><i class="tri-ic" aria-hidden="true"></i>${label}</button>`;
 function buildFilters() {
-  const html = `<div class="grp srcgrp" role="group" aria-label="Show on map"><span class="tool-label" style="min-width:0">Show</span>${[['mine', 'Mine', 'Your list (round pins)'], ['bot', 'Bot filtered', 'Daily scan finds with a yard (diamonds)'], ['all', 'Bot all', 'Every 2+ bed under $4,600 or 3+ bed under $7,000 within 1.5 mi (small dots)'], ['manny', 'Manny', 'Every Manny listing, updated daily (diamonds)'], ['mike', 'Mike', 'Mike’s Nooklyn collections: the ones still for rent, updated daily (diamonds)']].map(([v, t, tip]) =>
+  const html = `<div class="grp srcgrp" role="group" aria-label="Show on map"><span class="tool-label" style="min-width:0">Show</span>${[['mine', 'Mine', 'Your list (round pins)'], ['bot', 'Bot filtered', 'Daily scan finds with a yard (diamonds)'], ['all', 'Bot all', 'Every 2+ bed under $4,600 or 3+ bed under $7,000 within 1.5 mi (small dots)'], ['manny', 'Manny', 'Every Manny listing, updated daily (diamonds)'], ['mike', 'Mike', 'Mike’s Nooklyn listings: his profile page, plus anything in his collections still for rent, updated daily (diamonds)']].map(([v, t, tip]) =>
       `<button type="button" class="chip-btn" data-f="src" data-v="${v}" title="${tip}">${t}${v === 'mine' ? '' : '<b class="nb" aria-hidden="true"></b>'}</button>`).join('')}</div>`
     + `<div class="grp" role="group" aria-label="Bedrooms (tap: at least, double-tap: exactly)"><span class="tool-label" style="min-width:0">Bedrooms</span>${[1, 2, 3, 4, 5].map((n) =>
       `<button type="button" class="chip-btn" data-f="rooms" data-v="${n}">${n}<span class="rplus">+</span></button>`).join('')}</div>`
@@ -3265,7 +3265,7 @@ async function load() {
       fetch('api/manny', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // Manny tab: rennit.nyc listings
       fetch('api/inquired', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // units you've messaged about
       fetch('api/replies', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // answers to those (email / text), shown on the Inquiries tab
-      fetch('api/mike', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // Mike: his Nooklyn collections, still for rent
+      fetch('api/mike', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // Mike: his Nooklyn profile and collections, still for rent
     ]);
     inquired = new Map((Array.isArray(inqRaw) ? inqRaw : []).filter((q) => q?.address).map((q) => [addrKey(q.address), q]));
     setReplies(repRaw);
