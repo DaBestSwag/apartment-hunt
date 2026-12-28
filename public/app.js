@@ -1684,13 +1684,19 @@ function openH3d() {
     if (prefs.view !== 'h3d') h3d.hide();
   }).catch((e) => { console.error(e); h3dP = null; el.innerHTML = '<p class="empty">The 3D view couldn\u2019t load. Check your connection, then open this tab again.</p>'; });
 }
-/* 22 Starr 3D: the model behind the 3D button on its card, as a tab of its own, with furniture (see starr-tab.js). The furniture is saved in edits.starr, one JSON string each. */
+/* 22 Starr 3D: the 14 Harrison editor with another apartment in it (starr-place.js). Its furniture is saved in edits.starr and its versions in edits.starrplans; on this device its settings are kept apart too. */
 let starr = null, starrP = null;
 function openStarr() {
-  if (starr) { starr.start(); return; }
+  if (starr) { starr.show(); return; }
   const el = $('#view-starr'); el.innerHTML ||= '<p class="empty">Loading 3D…</p>';
-  starrP ||= import('./starr-tab.js').then((m) => { starr = m.mount(el, { store, setSeg, toast: (msg, un) => toast(msg, un), undo: () => undo(), get: () => edits.starr || {}, save: (patch) => { if (VIEW_ONLY) return; edits.starr = { ...edits.starr, ...patch }; store.set('edits', edits); } }); window.__starr = starr.debug; if (prefs.view !== 'starr') starr.stop(); })
-    .catch((e) => { console.error(e); starrP = null; el.innerHTML = '<p class="empty">The 3D view couldn\u2019t load. Check your connection, then open this tab again.</p>'; });
+  starrP ||= Promise.all([import('./harrison3d.js'), import('./starr-place.js')]).then(([m, { STARR, read }]) => {
+    starr = m.mount(el, {
+      viewOnly: VIEW_ONLY, store: { get: (k, d) => store.get('starr-' + k, d), set: (k, v) => store.set('starr-' + k, v) }, undo: () => undo(), toast: (msg, un) => toast(msg, un),
+      get: () => read(edits.starr || {}), save: (patch) => { if (VIEW_ONLY) return; edits.starr = { ...edits.starr, ...patch }; store.set('edits', edits); },
+      plans: () => edits.starrplans || {}, savePlan: (id, v) => { if (VIEW_ONLY) return; edits.starrplans = { ...edits.starrplans, [id]: v }; store.set('edits', edits); },
+    }, STARR);
+    window.__starr = starr.debug; if (prefs.view !== 'starr') starr.hide();
+  }).catch((e) => { console.error(e); starrP = null; el.innerHTML = '<p class="empty">The 3D view couldn\u2019t load. Check your connection, then open this tab again.</p>'; });
 }
 /* 14H Buy: what to buy for 14 Harrison, read from the 3D model, and the listings found for it. Saved in edits.buy (see buy.js). */
 let buy = null, buyP = null;
@@ -1730,7 +1736,7 @@ function showView(v, first = false, fromBack = false) {
   if (!fromBack && location.pathname !== path && (v === 'h3d' || location.pathname === H3D_PATH)) history[first ? 'replaceState' : 'pushState'](null, '', path + location.search);
   document.title = v === 'h3d' ? '14 Harrison 3D' : v === 'starr' ? '22 Starr 3D' : 'Apt.ai';
   if (v !== 'h3d') h3d?.hide();
-  if (v !== 'starr') starr?.stop();
+  if (v !== 'starr') starr?.hide();
   if (v !== 'inq') inqPeek = null;
   if (!first && v !== 'h3d') lastTab = v;
   prefs.view = v; store.set('view', v);
@@ -1738,7 +1744,7 @@ function showView(v, first = false, fromBack = false) {
   { const t = $('#tabs'), b = $('button.on', t); if (b) t.scrollTo({ left: b.offsetLeft - (t.clientWidth - b.offsetWidth) / 2, behavior: first ? 'auto' : 'smooth' }); } // on a phone the tabs scroll sideways: keep the open one in sight
   const next = $('#view-' + v), prev = shownView && shownView !== v ? $('#view-' + shownView) : null;
   const enter = () => {
-    document.body.classList.toggle('mapmode', v === 'map'); document.body.classList.toggle('inqmode', v === 'inq'); document.body.classList.toggle('h3dmode', v === 'h3d'); document.body.classList.toggle('starrmode', v === 'starr'); document.body.classList.toggle('buymode', v === 'buy' || v === 'wifi' || v === 'projector');
+    document.body.classList.toggle('mapmode', v === 'map'); document.body.classList.toggle('inqmode', v === 'inq'); document.body.classList.toggle('h3dmode', v === 'h3d' || v === 'starr'); document.body.classList.toggle('buymode', v === 'buy' || v === 'wifi' || v === 'projector');
     next.hidden = false;
     // Map work first, then the fade, so the fade never starts on a busy frame. Pins are rebuilt only if something changed while the map was hidden
     // (rebuilding all of them on every switch made them pop in again and re-zoomed the map).
@@ -2902,7 +2908,7 @@ function histGo(from, to, msg) {
   to.push(back);
   reapply(); histBtns(); toast(msg);
 }
-const undo = () => { h3d?.flush(); queueMicrotask(() => histGo(undoStack, redoStack, 'Undone')); }; // after the step that flush just made is on the stack
+const undo = () => { h3d?.flush(); starr?.flush(); queueMicrotask(() => histGo(undoStack, redoStack, 'Undone')); }; // after the step that flush just made is on the stack
 const redo = () => histGo(redoStack, undoStack, 'Redone');
 document.addEventListener('keydown', (e) => {
   if (!(e.metaKey || e.ctrlKey) || e.altKey) return;

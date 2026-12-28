@@ -36,5 +36,7 @@ Full version (spec: `~/.claude/rules/feedback.md`). The site's feedback button i
 
 ## Places rebuilt from a 3D scan
 
-- `public/scan3d.js` draws them; one file per place: `jefferson3d.js` (259 Jefferson #1A), `starr3d.js` (22 Starr #1B). `SCANS` in `app.js` lists which listings get the 3D button.
-- 22 Starr also has its own tab: `starr-tab.js`, `starr.css`, and furniture in `starr-furniture.js` (14 Harrison's catalog, but its own small editor; saved as `edits.starr`, never `edits.h3d`). Walls and floor areas for it come from `solids` in `scan3d.js` and `SPOTS` in `starr3d.js`. Sizes come from the scan; the walkthrough video decides what things are, how doors open and the colors. The listing photos are virtually staged: never use them as truth.
+- `public/scan3d.js` draws the 3D popup (view only); one file per place: `jefferson3d.js` (259 Jefferson #1A), `starr3d.js` (22 Starr #1B). `SCANS` in `app.js` lists which listings get the 3D button.
+- 22 Starr also has its own tab: the 14 Harrison editor (`harrison3d.js`) opened with another place, `starr-place.js` (rooms, doors, windows, built-ins; it draws the walls through `starr3d.js`). Every editing control is shared, so a change to the editor changes both tabs: check both. The lower level is laid out 10 m to the side of the main floor.
+- Saved as `edits.starr` and `edits.starrplans` (never `edits.h3d`: 14H Buy reads that). An old `"l":1` there means the lower level; `read` in `starr-place.js` converts it.
+- Sizes come from the scan; the walkthrough video decides what things are, how doors open and the colors. The listing photos are virtually staged: never use them as truth.
