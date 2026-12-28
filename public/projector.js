@@ -154,7 +154,8 @@ const BULB = Object.fromEntries(Object.entries({
   Laser: 'm-jvcdlanz8 gt2000 gt1090 gt2100 l610 vava m-epsonls800 m-epsonpowerlitel210sf m-epsonqb1000 m-optomauhz50 m-epsonhomecinemals100 m-epsonls500 m-epsonprol1100u m-panasonicptrz570w m-epsonhomecinemals11000 m-samsungthepremierelsp7t m-dells718ql m-lghu85la m-lghu80ka m-dangbeidbox02pro m-dangbeimarspro m-dangbeiatom',
   'RGB laser': 'n1s m-jmgon11080p m-hisensel9q m-valerionvisionmastermax m-valerionvisionmasterpro2 m-valerionstreammasterplus m-xgimihorizon20 m-xgimihorizon20pro m-xgimihorizon20max m-hisensem2pro m-awolvisionltv3500pro m-hisensec1 m-lgcinebeamqhu710pb m-lgcinebeamspu615u m-nexigoaurorapropj92 m-xgimimogo4laser',
 }).flatMap(([type, ids]) => ids.split(' ').map((id) => [id, type])));
-const lightOf = (p) => (LIGHTS.includes(p.bulb) ? p.bulb : BULB[p.id] || 'Not listed');
+const SAME_LIGHT = { 'Triple laser': 'RGB laser', 'LED + laser': 'Laser + LED' }; // the page reader's and review search's names
+const lightOf = (p) => { const b = SAME_LIGHT[p.bulb] || p.bulb; return LIGHTS.includes(b) ? b : BULB[p.id] || 'Not listed'; };
 /* Short throws whose color is good enough to also show in the bedroom list. */
 const BED_TOO = ['tk700sti', 'ht2150', 'gt2100'];
 const returnsOf = (s) => { const all = [s.nw, s.us].flatMap((v) => (Array.isArray(v) ? v.map((x) => x[4] || RET[x[1]] || '?') : [])); return all.length ? all : ['?']; };
@@ -243,7 +244,7 @@ export function fillIn(p) {
   if (f.con && !/\d:1/.test(s.con[0])) s.con = [f.con, label(f.conTested), f.conTested];
   if (f.res && /not listed/i.test(s.res[0])) s.res = [f.res, ''];
   const lg = LAG[p.id] || [0, 0, '?', 0, 0, ''];
-  if ((!lg[0] && f.lag) || (!/^[YN]$/.test(lg[2]) && f.f24)) o.lg = [lg[0] || f.lag || 0, lg[0] ? lg[1] : f.lagTested || 0, /^[YN]$/.test(lg[2]) ? lg[2] : f.f24 || lg[2], /^[YN]$/.test(lg[2]) ? lg[3] : f.f24Tested || 0, /^[YN]$/.test(lg[2]) ? lg[4] : 0, (lg[0] ? lg[5] : f.lagUrl) || f.f24Url || lg[5]];
+  if ((!lg[0] && f.lag) || (!/^[YN]$/.test(lg[2]) && f.f24)) o.lg = [lg[0] || f.lag || 0, lg[0] ? lg[1] : f.lagTested || 0, /^[YN]$/.test(lg[2]) ? lg[2] : f.f24 || lg[2], /^[YN]$/.test(lg[2]) ? lg[3] : f.f24Tested || 0, /^[YN]$/.test(lg[2]) ? lg[4] : 0, (lg[0] ? lg[5] : f.lagUrl) || lg[5], /^[YN]$/.test(lg[2]) ? '' : f.f24Url || ''];
   return o;
 }
 
@@ -314,9 +315,9 @@ export function mount(root, api) {
   /* One line for New and one for Used, or one per listing when they differ. */
   const returns = (s) => [['New', s.nw], ['Used', s.us]].flatMap(([t, v]) => { if (typeof v === 'string') return []; const all = v.map(([m, store, , more, r]) => [r || RET[store] || '?', v.filter((x) => x[0] === m).length > 1 && more ? more.replace('+ ', '') : money(m)]); return !all.length ? [] : all.every(([r]) => r === all[0][0]) ? [yn(all[0][0], t)] : all.map(([r, m]) => yn(r, m)); }).join('') || yn('?', '');
   const lagCells = (p) => {
-    const [ms, tested, f24, sure, only1080, src] = lagOf(p), box = (on, t) => `<span class="proj-ck" data-on="${!!on}" aria-hidden="true">${TICK}</span>${t}`, a = (t, label) => (src ? out(t, src, `aria-label="${esc(`${p.n}, ${label}, open the source`)}"`) : t);
+    const [ms, tested, f24, sure, only1080, src, src24 = ''] = lagOf(p), box = (on, t) => `<span class="proj-ck" data-on="${!!on}" aria-hidden="true">${TICK}</span>${t}`, a = (t, label, u = src) => (u ? out(t, u, `aria-label="${esc(`${p.n}, ${label}, open the source`)}"`) : t);
     const yes = f24 === 'Y' || f24 === 'N', word = yes ? f24 : '?', why = yes ? box(sure, (sure ? 'Tested' : 'Spec says') + (only1080 ? ', 1080p only' : '')) : f24 === 'Accepts' ? 'Takes 24p, not confirmed' : 'Not found';
-    return cell('lag', 'Input lag', ms ? a(`${ms} ms`, 'input lag') : '<em>Not listed</em>', ms ? box(tested, tested ? 'Tested' : 'Not a test') : '') + `<p class="wifi-cell" data-c="f24" data-r="${word}"><span>True 24p</span><b>${yes ? a(word, 'true 24p') : word}</b><small>${why}</small></p>`;
+    return cell('lag', 'Input lag', ms ? a(`${ms} ms`, 'input lag') : '<em>Not listed</em>', ms ? box(tested, tested ? 'Tested' : 'Not a test') : '') + `<p class="wifi-cell" data-c="f24" data-r="${word}"><span>True 24p</span><b>${yes ? a(word, 'true 24p', src24 || src) : word}</b><small>${why}</small></p>`;
   };
   function build(p, list) {
     const e = document.createElement('article'), d = 'proj-d-' + (list === 'bed' && p.k !== 'bed' ? 'bed-' : '') + p.id, open = api.shut(d) === false, s = specOf(p, p.spec || SPEC[p.id]); e.className = 'wifi-row proj-row'; e.dataset.id = p.id;

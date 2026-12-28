@@ -13,7 +13,7 @@ export function readSpecs(text, data = '') {
   const con = first(t, /contrast(?:\s*ratio)?[^0-9]{0,30}([\d][\d,]{2,9})\s*:\s*1/i, /([\d][\d,]{2,9})\s*:\s*1\s*(?:\w+\s*)?contrast/i);
   const native = first(t, /native\s*(?:resolution)?[^0-9A-Za-z]{0,6}(?:of\s*)?(4K|2160p|1080p|1200p|720p|800p|480p|3840\s*[x×]\s*2160|1920\s*[x×]\s*1080|1280\s*[x×]\s*720|1280\s*[x×]\s*800|854\s*[x×]\s*480)/i,
     /(4K|1080p|1200p|720p|3840\s*[x×]\s*2160|1920\s*[x×]\s*1080|1280\s*[x×]\s*720)\s*native/i);
-  const res = native || first(t, /resolution[^0-9]{0,20}(3840\s*[x×]\s*2160|1920\s*[x×]\s*1080|1280\s*[x×]\s*720|1280\s*[x×]\s*800)/i, /\b(4K|1080p|720p)\b/i);
+  const res = native || first(t, /resolution[^0-9]{0,20}(3840\s*[x×]\s*2160|1920\s*[x×]\s*1080|1280\s*[x×]\s*720|1280\s*[x×]\s*800)/i, /\b(4K(?![\s-]*(?:support|input|compatib|decod|upscal|signal))|1080p|720p)\b/i);
   const word = { '3840x2160': '4K', '2160p': '4K', '1920x1080': '1080p', '1280x720': '720p', '1280x800': '800p', '854x480': '480p' }, key = res.replace(/\s|×/g, (c) => (c === '×' ? 'x' : '')).toLowerCase();
   const ratio = within(parseFloat(first(t, /throw\s*ratio[^0-9]{0,20}(\d(?:\.\d{1,3})?)/i)), 0.15, 3);
   return {
