@@ -91,6 +91,7 @@ function doorSvg(d, rooms, sw) {
   if (![x, y, L].every(Number.isFinite)) return '';
   const ex = h ? x + L : x, ey = h ? y : y + L;
   const gap = `<line class="fp-gap" x1="${x}" y1="${y}" x2="${ex}" y2="${ey}" stroke-width="${R(sw * 2.4)}"/>`;
+  if (d.open) return gap; // an opening with no door
   if (L > 4) return gap + sliding(x, y, ex, ey, h, sw, 'fp-door'); // wide opening = sliding / patio door
   const mx = h ? x + L / 2 : x, my = h ? y : y + L / 2, o = 0.8;
   const s = (h ? inRoom(rooms, mx, my + o) : inRoom(rooms, mx + o, my)) ? 1 : (h ? inRoom(rooms, mx, my - o) : inRoom(rooms, mx - o, my)) ? -1 : 1;

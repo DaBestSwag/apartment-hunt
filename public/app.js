@@ -210,7 +210,7 @@ async function withLookup(l) {
     const r = await (await fetch(`/api/lookup/${encodeURIComponent(l.id)}`, { cache: 'no-store' })).json();
     if (!r.photos?.length || !r.zpid) return;
     l.zpid ||= r.zpid;
-    if (l.zpid === r.zpid) { extra[r.zpid] = { ...extra[r.zpid], photos: r.photos, lat: r.lat, lng: r.lng }; takeAm(r.zpid, r); }
+    if (l.zpid === r.zpid) { extra[r.zpid] = { ...extra[r.zpid], photos: r.photos, lat: r.lat, lng: r.lng }; takeAm(r.zpid, r); if (SCANNED.has(r.zpid) && !plans[r.zpid]) await loadPlan(r.zpid, r.photos.length); }
   } catch { /* no lookup: no photos, as before */ }
 }
 
@@ -235,6 +235,7 @@ const loadPlan = (zpid, nPhotos, url = `data/floorplans/${zpid}.json`) => fetch(
     plans[zpid] = p && (p.source === 'ai' ? (p.floors?.length || p.outdoor?.length ? p : null) : p.source === 'listing' && Number.isInteger(p.photoIndex) && p.photoIndex >= 0 && p.photoIndex < nPhotos ? p : null);
     try { if (plans[zpid]?.source === 'ai') renderPlan(plans[zpid]); } catch { plans[zpid] = null; } // a badly shaped plan is dropped here, so it can't break a popup (and every pin after it) later
   });
+const SCANNED = new Set(['467027611']); // added listings whose plan was measured from a 3D scan (259 Jefferson #1A)
 const planOf = (l) => (l.zpid && plans[l.zpid]) || null;
 // A listing-source plan is one of the listing's own photos: it's moved to the end so the floor plan is always the last photo.
 const photosOf = (l) => {
@@ -816,7 +817,7 @@ $('#group-seg').addEventListener('click', (e) => {
 const lb = $('#lb'), lbStage = $('.lb-stage', lb), lbImg = $('img', lb);
 const lbPlan = $('.lb-plan', lb), lbCap = $('.lb-cap', lb), lbMap = $('.lb-map', lb);
 let lbPhotos = [], lbIdx = 0, lbOrigin = null, lbReturn = null; // lbReturn: reopen this floor plan popup when the gallery closes
-const aiTag = (p) => `<span class="fp-ai">AI estimate · confidence ${Math.round((p.confidence || 0) * 100)}%</span>`;
+const aiTag = (p) => p.measured ? '<span class="fp-ai scan">Measured from your 3D scan</span>' : `<span class="fp-ai">AI estimate · confidence ${Math.round((p.confidence || 0) * 100)}%</span>`;
 function lbShow(i, dir = 0) {
   lbIdx = (i + lbPhotos.length) % lbPhotos.length;
   zReset(); lbTap = null;
@@ -1035,8 +1036,8 @@ function popPhotos(l) {
   // The floor plan comes after the photos (an AI plan is drawn as SVG, a listing plan is the listing's own photo); on the Inquiries tab a map comes last.
   const slide = (s, i, clone) => {
     if (s.map) return `<div class="ph mapph" data-lb="${id}" data-i="${i}" role="button" tabindex="${clone ? -1 : 0}"${clone ? ' aria-hidden="true"' : ''} aria-label="Open the map of ${esc(l.address)}">${mapSlideHtml(l)}<span class="fp-tag">Map</span></div>`;
-    const plan = typeof s !== 'string' && !!s.plan, other = typeof s !== 'string' && !plan, tag = plan ? 'AI estimate' : other ? 'From another listing' : listingPlan && i === p.fpAt ? 'Floor plan' : '';
-    return `<div class="ph${plan ? ' plan' : ''}"${other && s.label ? ` title="${esc(s.label)}"` : ''} data-lb="${id}" data-i="${i}" role="button" tabindex="${clone ? -1 : 0}"${clone ? ' aria-hidden="true"' : ''} aria-label="${plan || (tag && !other) ? 'Open floor plan' : `Open photo ${i + 1}`} of ${esc(l.address)}">`
+    const plan = typeof s !== 'string' && !!s.plan, other = typeof s !== 'string' && !plan, tag = plan ? (s.plan.measured ? 'Measured' : 'AI estimate') : other ? 'From another listing' : listingPlan && i === p.fpAt ? 'Floor plan' : '';
+    return `<div class="ph${plan ? ' plan' : ''}${plan && s.plan.measured ? ' scan' : ''}"${other && s.label ? ` title="${esc(s.label)}"` : ''} data-lb="${id}" data-i="${i}" role="button" tabindex="${clone ? -1 : 0}"${clone ? ' aria-hidden="true"' : ''} aria-label="${plan || (tag && !other) ? 'Open floor plan' : `Open photo ${i + 1}`} of ${esc(l.address)}">`
       + (plan ? renderPlan(s.plan) : `<img src="${other ? esc(s.url) : mid(s)}" alt="${other ? esc(s.label) : ''}" loading="${clone ? 'eager' : 'lazy'}" decoding="async" draggable="false">`) + (tag ? `<span class="fp-tag${other ? ' other' : ''}">${tag}</span>` : '') + '</div>';
   };
   // Loops forever: a copy of the last slide sits before the first and a copy of the first after the last; wireCarousel jumps off them.
@@ -2586,7 +2587,7 @@ function openFloorplan(id, tab) {
   $('#fp-title').textContent = l.address;
   $('#fp-sub').innerHTML = ai ? aiTag(plan) : '<span class="fp-src">Floor plan from the listing</span>';
   const hasPh = panels.some((p) => p.rooms.some((r) => r.photos?.length));
-  $('#fp-info').innerHTML = ai ? `<p class="fp-sum">${esc(planSummary(plan))}</p>${plan.note ? `<p class="fp-note">${esc(plan.note)}</p>` : ''}<p class="fp-note">Sizes are estimated from the photos${hasPh ? '. Tap a room to see its photos.' : '.'}</p>`
+  $('#fp-info').innerHTML = ai ? `<p class="fp-sum">${esc(planSummary(plan))}</p>${plan.note ? `<p class="fp-note">${esc(plan.note)}</p>` : ''}${plan.measured ? '' : `<p class="fp-note">Sizes are estimated from the photos${hasPh ? '. Tap a room to see its photos.' : '.'}</p>`}`
     : '<p class="fp-note">Tap the plan to zoom in or out.</p>';
   fpTabs.hidden = true;
   fpTabs.style.setProperty('--n', panels.length);

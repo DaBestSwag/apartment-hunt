@@ -1,0 +1,374 @@
+{
+ "zpid": "467027611",
+ "source": "ai",
+ "measured": true,
+ "confidence": 1,
+ "note": "Room sizes come from your 3D scan of Dec 22, 2026, so expect them within an inch or two. The living room narrows to 9.8 ft beside the kitchen. The shower side of the bathroom and the closets were only partly scanned, and the rest of the building is a guess.",
+ "anchors": {
+  "bldg": "25x55",
+  "lot": "25x100",
+  "yard": "25x45"
+ },
+ "floors": [
+  {
+   "level": 0,
+   "label": "Main floor",
+   "rooms": [
+    {
+     "name": "Front bedroom",
+     "kind": "bedroom",
+     "x": 0.0,
+     "y": 1.3,
+     "w": 9.8,
+     "d": 9.3,
+     "seen": true,
+     "photos": []
+    },
+    {
+     "name": "Closet",
+     "kind": "closet",
+     "x": 0.2,
+     "y": 10.8,
+     "w": 5.1,
+     "d": 2.2,
+     "seen": true,
+     "photos": []
+    },
+    {
+     "name": "Entry",
+     "kind": "hall",
+     "x": 5.4,
+     "y": 10.7,
+     "w": 3.4,
+     "d": 6.0,
+     "seen": true,
+     "photos": []
+    },
+    {
+     "name": "Hall",
+     "kind": "hall",
+     "x": 5.4,
+     "y": 16.7,
+     "w": 4.4,
+     "d": 4.1,
+     "seen": true,
+     "photos": []
+    },
+    {
+     "name": "Bathroom",
+     "kind": "bath",
+     "x": 0.5,
+     "y": 13.5,
+     "w": 4.7,
+     "d": 7.2,
+     "seen": true,
+     "photos": []
+    },
+    {
+     "name": "Kitchen",
+     "kind": "kitchen",
+     "x": 3.3,
+     "y": 20.8,
+     "w": 6.6,
+     "d": 9.0,
+     "seen": true,
+     "photos": []
+    },
+    {
+     "name": "Stairs down",
+     "kind": "hall",
+     "x": 0.0,
+     "y": 20.8,
+     "w": 3.3,
+     "d": 9.0,
+     "seen": true,
+     "photos": []
+    },
+    {
+     "name": "Living room",
+     "kind": "living",
+     "x": 0.0,
+     "y": 29.8,
+     "w": 11.6,
+     "d": 13.9,
+     "seen": true,
+     "photos": []
+    },
+    {
+     "name": "Wall (building)",
+     "kind": "other",
+     "x": 9.9,
+     "y": 29.8,
+     "w": 1.7,
+     "d": 2.5,
+     "seen": false,
+     "photos": []
+    },
+    {
+     "name": "Rear bedroom",
+     "kind": "bedroom",
+     "x": 0.0,
+     "y": 44.1,
+     "w": 10.3,
+     "d": 9.9,
+     "seen": true,
+     "photos": []
+    },
+    {
+     "name": "Rest of building",
+     "kind": "other",
+     "x": 12.0,
+     "y": 0.3,
+     "w": 12.8,
+     "d": 54.5,
+     "seen": false,
+     "photos": []
+    }
+   ],
+   "doors": [
+    {
+     "x": 5.6,
+     "y": 10.7,
+     "len": 3.0,
+     "dir": "h"
+    },
+    {
+     "x": 1.0,
+     "y": 10.7,
+     "len": 3.8,
+     "dir": "h"
+    },
+    {
+     "x": 8.8,
+     "y": 12.5,
+     "len": 3.0,
+     "dir": "v"
+    },
+    {
+     "x": 5.2,
+     "y": 16.7,
+     "len": 2.6,
+     "dir": "v"
+    },
+    {
+     "x": 2.4,
+     "y": 43.9,
+     "len": 3.1,
+     "dir": "h"
+    },
+    {
+     "x": 5.4,
+     "y": 54.3,
+     "len": 3.0,
+     "dir": "h"
+    },
+    {
+     "x": 5.5,
+     "y": 16.7,
+     "len": 3.1,
+     "dir": "h",
+     "open": true
+    },
+    {
+     "x": 5.5,
+     "y": 20.8,
+     "len": 4.1,
+     "dir": "h",
+     "open": true
+    },
+    {
+     "x": 6.4,
+     "y": 29.8,
+     "len": 3.2,
+     "dir": "h",
+     "open": true
+    },
+    {
+     "x": 0.2,
+     "y": 29.8,
+     "len": 2.8,
+     "dir": "h",
+     "open": true
+    }
+   ],
+   "windows": [
+    {
+     "x": 0.7,
+     "y": 1.0,
+     "len": 8.2,
+     "dir": "h"
+    },
+    {
+     "x": 0.8,
+     "y": 54.3,
+     "len": 2.3,
+     "dir": "h"
+    }
+   ]
+  },
+  {
+   "level": -1,
+   "label": "Lower level",
+   "rooms": [
+    {
+     "name": "Lower room",
+     "kind": "basement",
+     "x": 2.3,
+     "y": 6.3,
+     "w": 7.7,
+     "d": 9.5,
+     "seen": true,
+     "photos": []
+    },
+    {
+     "name": "Nook",
+     "kind": "closet",
+     "x": 2.5,
+     "y": 2.0,
+     "w": 1.8,
+     "d": 4.1,
+     "seen": true,
+     "photos": []
+    },
+    {
+     "name": "Hall",
+     "kind": "hall",
+     "x": 2.1,
+     "y": 15.8,
+     "w": 4.8,
+     "d": 5.2,
+     "seen": true,
+     "photos": []
+    },
+    {
+     "name": "Passage",
+     "kind": "hall",
+     "x": 4.5,
+     "y": 21.0,
+     "w": 2.5,
+     "d": 9.3,
+     "seen": true,
+     "photos": []
+    },
+    {
+     "name": "Stairs up",
+     "kind": "hall",
+     "x": 1.1,
+     "y": 21.0,
+     "w": 3.0,
+     "d": 8.9,
+     "seen": true,
+     "photos": []
+    },
+    {
+     "name": "Half bath",
+     "kind": "bath",
+     "x": 7.2,
+     "y": 25.4,
+     "w": 4.8,
+     "d": 4.6,
+     "seen": true,
+     "photos": []
+    },
+    {
+     "name": "Rec room",
+     "kind": "basement",
+     "x": 1.5,
+     "y": 30.2,
+     "w": 10.6,
+     "d": 22.5,
+     "seen": true,
+     "photos": []
+    },
+    {
+     "name": "Utility (door closed, not scanned)",
+     "kind": "closet",
+     "x": 9.1,
+     "y": 30.2,
+     "w": 3.1,
+     "d": 3.1,
+     "seen": false,
+     "photos": []
+    },
+    {
+     "name": "Wall (building)",
+     "kind": "other",
+     "x": 1.5,
+     "y": 49.3,
+     "w": 3.1,
+     "d": 3.4,
+     "seen": false,
+     "photos": []
+    }
+   ],
+   "doors": [
+    {
+     "x": 7.1,
+     "y": 25.4,
+     "len": 2.0,
+     "dir": "v"
+    },
+    {
+     "x": 4.6,
+     "y": 30.2,
+     "len": 2.2,
+     "dir": "h",
+     "open": true
+    },
+    {
+     "x": 4.6,
+     "y": 21.0,
+     "len": 2.2,
+     "dir": "h",
+     "open": true
+    },
+    {
+     "x": 2.1,
+     "y": 21.0,
+     "len": 1.8,
+     "dir": "h",
+     "open": true
+    },
+    {
+     "x": 2.5,
+     "y": 15.8,
+     "len": 4.3,
+     "dir": "h",
+     "open": true
+    },
+    {
+     "x": 2.5,
+     "y": 6.2,
+     "len": 1.6,
+     "dir": "h"
+    },
+    {
+     "x": 9.4,
+     "y": 33.3,
+     "len": 2.5,
+     "dir": "h"
+    }
+   ],
+   "windows": [
+    {
+     "x": 7.2,
+     "y": 52.8,
+     "len": 1.6,
+     "dir": "h"
+    }
+   ]
+  }
+ ],
+ "outdoor": [
+  {
+   "name": "Backyard (shared)",
+   "kind": "yard",
+   "x": 0.5,
+   "y": 55.1,
+   "w": 24.3,
+   "d": 43.0,
+   "seen": true,
+   "photos": []
+  }
+ ]
+}
