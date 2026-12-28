@@ -998,3 +998,23 @@ button.inq-addr:hover { color: var(--accent); }
 .vq-more { display: flex; flex-direction: column; gap: 16px; overflow: hidden; }
 .vq-more:not(.open) { display: none; }
 @media (pointer: coarse) { .vq-mbtn { min-height: 44px; } }
+
+/* ---------- 3D popup on a card (jefferson3d.js) ---------- */
+.row > .d3-btn { right: calc(8px + (var(--eb) + 6px) * 2); }
+.card .body > .d3-btn { right: calc(-2px + (var(--eb) + 6px) * 2); }
+.row.has-3d h3, .card.has-3d h4 { padding-right: calc(var(--eb) * 3 + 20px); }
+.pfoot .d3-btn + .fp-btn { margin-left: 6px; }
+button.inq-gm { border: 0; cursor: pointer; }
+.j3-stage { position: relative; height: min(66vh, 620px); height: min(66dvh, 620px); min-height: 260px; flex: none; border-radius: 16px; overflow: hidden; background: #e6e9ed; box-shadow: inset 0 0 0 1px var(--line); }
+@media (prefers-color-scheme: dark) { .j3-stage { background: #22252a; } }
+.j3-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; animation: j3-in .35s var(--ease); }
+.j3-stage canvas:active { cursor: grabbing; }
+@keyframes j3-in { from { opacity: 0; } }
+.j3-load { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 20px; text-align: center; color: var(--muted); font-weight: 600; }
+.j3-load[hidden] { display: none; }
+.j3-tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.j3-tag { position: absolute; left: 0; top: 0; padding: 3px 9px; border-radius: 12px; background: rgba(20,20,22,.78); color: #fff; font-size: 12px; line-height: 1.3; text-align: center; white-space: nowrap; opacity: 0; transition: opacity .2s var(--ease); }
+.j3-tag.on { opacity: 1; }
+.j3-tag b { display: block; font-weight: 700; }
+.j3-tag span { color: #7db8ff; font-weight: 600; font-size: 11px; }
+@media (max-width: 560px) { .row.has-3d h3 { padding-right: 0; } .j3-stage { height: 64dvh; } .j3-tag { font-size: 11px; padding: 2px 7px; } .j3-tag span { font-size: 10px; } }

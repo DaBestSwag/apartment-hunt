@@ -340,7 +340,11 @@ const pencil = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stro
 const trashIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
 const editBtn = (l) => `<button type="button" class="edit-btn" data-edit="${esc(l.id)}" aria-label="Edit listing">${pencil}</button>`;
 const fpIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 10h7M14 3v6h7M10 21v-6M14 15h7"/></svg>';
-const fpBtn = (l) => (planOf(l) ? `<button type="button" class="fp-btn" data-fp="${esc(l.id)}" aria-label="Floor plan: ${esc(l.address)}" title="Floor plan">${fpIcon}</button>` : '');
+/* 3D popup: only for places rebuilt from a 3D scan (jefferson3d.js) */
+const d3Icon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20 7.3v9.4l-8 4.5-8-4.5V7.3z"/><path d="M4.3 7.5 12 12l7.7-4.5M12 12v9"/></svg>';
+const has3d = (l) => SCANNED.has(l.zpid) && !!planOf(l);
+const d3Btn = (l) => (has3d(l) ? `<button type="button" class="fp-btn d3-btn" data-d3="${esc(l.id)}" aria-label="3D model: ${esc(l.address)}" title="3D model">${d3Icon}</button>` : '');
+const fpBtn = (l) => d3Btn(l) + (planOf(l) ? `<button type="button" class="fp-btn" data-fp="${esc(l.id)}" aria-label="Floor plan: ${esc(l.address)}" title="Floor plan">${fpIcon}</button>` : '');
 const FLAGS = ['mine', 'dismissed', 'reviewed', 'backSeen', 'relistSeen', 'inq', 'tour', 'star', 'vnote', 'vq', 'fuDone', 'rdDone']; // not edits to the listing itself
 const isEdited = (l) => Object.entries(edits[l.id] || {}).some(([k, v]) => v != null && !FLAGS.includes(k));
 const edMark = (l) => (isEdited(l) ? '<span class="edmark" title="Reset edits in Edit listing" role="img" aria-label="Edited listing"></span>' : '');
@@ -457,7 +461,7 @@ function rowEl(l) {
   let e = rowCache.get(l.id);
   if (e) return e;
   e = document.createElement('article');
-  e.className = 'row' + (l.price == null || isOff(l) ? ' off' : '') + (planOf(l) ? ' has-fp' : '') + (justAdded.has(l.id) ? ' nw' : '');
+  e.className = 'row' + (l.price == null || isOff(l) ? ' off' : '') + (planOf(l) ? ' has-fp' : '') + (has3d(l) ? ' has-3d' : '') + (justAdded.has(l.id) ? ' nw' : '');
   e.dataset.id = l.id;
   e.innerHTML = `${photoHtml(l)}<div class="info"><h3 data-ed="address">${title(l)}</h3>
     <div class="line">${priChip(l)}${priceHtml(l)}<span class="sub">${bedbath(l)}</span><span class="sub">${miHtml(l)}</span></div>
@@ -471,7 +475,7 @@ function cardEl(l) {
   let e = cardCache.get(l.id);
   if (e) return e;
   e = document.createElement('div');
-  e.className = 'card' + (planOf(l) ? ' has-fp' : '');
+  e.className = 'card' + (planOf(l) ? ' has-fp' : '') + (has3d(l) ? ' has-3d' : '');
   e.dataset.id = l.id;
   e.innerHTML = `${photoHtml(l, mid)}<span class="handle" aria-label="Drag to move">${gripSvg}</span>
     <div class="body"><h4 data-ed="address">${title(l)}</h4>${editBtn(l)}${fpBtn(l)}
@@ -1864,7 +1868,7 @@ function inqRow({ id, l, k, q, reps, tour, offer, clash }) {
   return `<div class="inqrow${f ? ' folded' : ''}" data-id="${esc(id)}"><div class="inq-top"><button type="button" class="inq-fold" data-fold="${esc(id)}" aria-expanded="${!f}" aria-label="Collapse or expand this place">${CHEV}</button>${ph}<div class="inq-hd">`
     + `${l ? `<button type="button" class="inq-addr" data-go="${esc(id)}" title="Open this listing">${addr}</button>` : `<span class="inq-addr">${addr}</span>`}<div class="inq-meta">${meta}${newPill(newOf(id, reps))}</div></div>`
     + `${l ? `<button type="button" class="inq-star" data-star="${esc(id)}" aria-pressed="${l.star === 'Yes'}" aria-label="Star this place" title="Star: places you visited and like">★</button>` : ''}</div>`
-    + `<label class="inq-tour${tour ? ' on' : ''}"><span>Tour</span><input type="datetime-local" data-tour="${esc(id)}" value="${esc(tour)}" aria-label="Tour date and time"><button type="button" class="inq-tclr" data-tourclr="${esc(id)}" aria-label="Remove the tour date" title="Remove the tour date"${tour ? '' : ' tabindex="-1"'}>&times;</button></label>${tour && known ? gmapRow(full) : ''}${clashBar(clash)}<div class="inq-body">` + placeRow({ id, l, q, reps })
+    + `<label class="inq-tour${tour ? ' on' : ''}"><span>Tour</span><input type="datetime-local" data-tour="${esc(id)}" value="${esc(tour)}" aria-label="Tour date and time"><button type="button" class="inq-tclr" data-tourclr="${esc(id)}" aria-label="Remove the tour date" title="Remove the tour date"${tour ? '' : ' tabindex="-1"'}>&times;</button></label>${tour && known ? gmapRow(full) : ''}${l && has3d(l) ? `<div class="inq-gmap"><button type="button" class="inq-gm" data-d3="${esc(id)}">${d3Icon.replace('width="18" height="18"', 'width="15" height="15"')}Open in 3D</button></div>` : ''}${clashBar(clash)}<div class="inq-body">` + placeRow({ id, l, q, reps })
     + (offer ? `<div class="inq-offer"><span>Pending tour · <label class="inq-oed" title="Change the time before you set it">${esc(inqWhen(offer, true))}<input type="datetime-local" data-offer="${esc(id)}" value="${esc(offer)}" aria-label="Change the pending tour time"></label></span><button type="button" data-accept="${esc(id)}" data-v="${esc(offer)}" title="You agreed to this time: move the card to Tour set">Set</button></div>` : '')
     + (tour ? inqQs(id) + `<textarea class="inq-note" data-vnote="${esc(id)}" rows="2" maxlength="4000" placeholder="Notes from your visit" aria-label="Notes from your visit">${esc(edits[id]?.vnote || '')}</textarea>` : '')
     + inqThreads(k, reps) + '</div></div>';
@@ -2313,10 +2317,10 @@ addEventListener('scroll', closeChipPop, true);
 addEventListener('resize', closeChipPop);
 
 function onAction(e) {
-  const c = e.target.closest('.chip.edit'), b = e.target.closest('[data-edit]'), f = e.target.closest('[data-fp]');
-  if (!c && !b && !f) return;
+  const c = e.target.closest('.chip.edit'), b = e.target.closest('[data-edit]'), f = e.target.closest('[data-fp]'), d = e.target.closest('[data-d3]');
+  if (!c && !b && !f && !d) return;
   e.stopPropagation();
-  if (c) openChipPop(c); else if (b) openEdit(b.dataset.edit); else openFloorplan(f.dataset.fp);
+  if (d) open3d(d.dataset.d3); else if (c) openChipPop(c); else if (b) openEdit(b.dataset.edit); else openFloorplan(f.dataset.fp);
 }
 document.addEventListener('click', onAction);
 
@@ -2564,6 +2568,30 @@ form.addEventListener('submit', (e) => {
   saveEdits(editing, vals);
   closeDlg();
 });
+
+/* ---------- 3D popup ---------- */
+const j3d = $('#j3-dlg'), j3Tabs = $('#j3-tabs'), j3Stage = $('#j3-stage');
+let j3 = null, j3Loading = null, j3Closing = false;
+function open3d(id) {
+  const l = anyById(id); if (!l || j3d.open) return;
+  closeChipPop(); closeCmenu();
+  let view = store.get('j3view', 'main'); if (!['main', 'low', 'yard'].includes(view)) view = 'main'; // the floor you last looked at
+  $('#j3-title').textContent = l.address; setSeg(j3Tabs, 'v', view); j3d.showModal();
+  if (j3) { j3.start(); j3.show(view); return; }
+  $('#j3-load').textContent = 'Loading 3D…'; $('#j3-load').hidden = false;
+  j3Loading ||= import('./jefferson3d.js').then((m) => { j3 = m.mount(j3Stage, { view: store.get('j3view', 'main') }); $('#j3-load').hidden = true; if (!j3d.open) j3.stop(); })
+    .catch(() => { j3Loading = null; j3Stage.querySelectorAll('canvas, .j3-tags').forEach((n) => n.remove()); $('#j3-load').textContent = '3D didn’t load. Check your connection, then close this and open it again.'; });
+}
+function close3d() {
+  if (!j3d.open || j3Closing) return;
+  j3Closing = true; j3d.classList.add('closing');
+  const done = (e) => { if (e.target !== j3d) return; j3d.removeEventListener('animationend', done); j3d.close(); j3d.classList.remove('closing'); j3Closing = false; j3?.stop(); };
+  j3d.addEventListener('animationend', done);
+}
+j3d.addEventListener('cancel', (e) => { e.preventDefault(); close3d(); });
+j3d.addEventListener('click', (e) => { if (e.target === j3d) close3d(); });
+$('#j3-close').addEventListener('click', close3d);
+j3Tabs.addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (!b) return; store.set('j3view', b.dataset.v); setSeg(j3Tabs, 'v', b.dataset.v); j3?.show(b.dataset.v); });
 
 /* ---------- Floor plan popup ---------- */
 const fpd = $('#fp-dlg'), fpStage = $('#fp-stage'), fpTabs = $('#fp-tabs');
