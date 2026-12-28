@@ -1691,12 +1691,12 @@ function openH3d() {
     if (prefs.view !== 'h3d') h3d.hide();
   }).catch((e) => { console.error(e); h3dP = null; el.innerHTML = '<p class="empty">The 3D view couldn\u2019t load. Check your connection, then open this tab again.</p>'; });
 }
-/* 22 Starr 3D: the model behind the 3D button on its card, as a tab of its own (see starr-tab.js). */
+/* 22 Starr 3D: the model behind the 3D button on its card, as a tab of its own, with furniture (see starr-tab.js). The furniture is saved in edits.starr, one JSON string each. */
 let starr = null, starrP = null;
 function openStarr() {
   if (starr) { starr.start(); return; }
   const el = $('#view-starr'); el.innerHTML ||= '<p class="empty">Loading 3D…</p>';
-  starrP ||= import('./starr-tab.js').then((m) => { starr = m.mount(el, { store, setSeg }); if (prefs.view !== 'starr') starr.stop(); })
+  starrP ||= import('./starr-tab.js').then((m) => { starr = m.mount(el, { store, setSeg, toast: (msg, un) => toast(msg, un), undo: () => undo(), get: () => edits.starr || {}, save: (patch) => { if (VIEW_ONLY) return; edits.starr = { ...edits.starr, ...patch }; store.set('edits', edits); } }); window.__starr = starr.debug; if (prefs.view !== 'starr') starr.stop(); })
     .catch((e) => { console.error(e); starrP = null; el.innerHTML = '<p class="empty">The 3D view couldn\u2019t load. Check your connection, then open this tab again.</p>'; });
 }
 /* 14H Buy: what to buy for 14 Harrison, read from the 3D model, and the listings found for it. Saved in edits.buy (see buy.js). */
@@ -2893,7 +2893,7 @@ function reapply() {
     if (was.get(l.id) !== isMine(l)) { markerLayer.removeLayer(m); markers.delete(l.id); } // a find became yours (or back): new pin shape
     else updateMarker(l);
   }
-  renderAll(); renderPlaces(); syncMarkers(); h3d?.refresh(); if (prefs.view === 'buy') buy?.refresh(); if (prefs.view === 'wifi') wifi?.refresh(); if (prefs.view === 'projector') projector?.refresh();
+  renderAll(); renderPlaces(); syncMarkers(); h3d?.refresh(); starr?.refresh(); if (prefs.view === 'buy') buy?.refresh(); if (prefs.view === 'wifi') wifi?.refresh(); if (prefs.view === 'projector') projector?.refresh();
 }
 // Going back to an older copy must un-set, not delete, what the step added: sync never deletes, so a missing field would come
 // back from the other device. Edits fields go to null, a place to { gone: true }, a board grouping to null.

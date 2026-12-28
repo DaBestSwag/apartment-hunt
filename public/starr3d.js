@@ -10,6 +10,14 @@ const ROOMS = [
   ['Rec room', 'low', -4.5, -3.28, 0.466, 2.53], ['Sunken patio', 'low', -2.91, -7.09, 0.78, -3.52], ['Lower hall', 'low', -4.5, 4.11, -2.37, 7.2], ['Half bath', 'low', -1.05, 1.56, 0.46, 3.12], ['Passage', 'low', -3.09, 2.97, -1.17, 4.8], ['Water heaters', 'low', -4.5, 2.63, -3.19, 4.01, 1], ['Storage under stairs', 'low', -4.5, 4.1, -3.74, 5.3, 1], ['Building hallway (locked)', 'low', -3.45, 7.0, -2.53, 7.5, 1],
   ['Backyard (shared)', 'yard', -5.85, -12.42, 4.2, -7.1], ['Sunken patio', 'yard', -2.91, -7.09, 0.78, -3.52], ['Terrace', 'yard', -4.72, -7.1, -2.95, -3.5],
 ];
+/* Where furniture can stand: level (0 the main floor and the yard, 1 the lower level and the patio), room, x0, z0, x1, z1, height of that floor. Doorways are included so things can be carried through; the stairs are not. */
+const SPOTS = [
+  [0, 'Living + kitchen', -2.455, 0.23, 0.885, 4.32, 0], [0, 'Bedroom 1', -4.555, -3.07, -1.53, 0.13, 0], [0, 'Bedroom 2', -1.43, -3.07, 0.885, 0.13, 0], [0, 'Bathroom', -4.36, 0.23, -2.555, 2.72, 0], [0, 'Entry', -4.555, 3.017, -1.91, 3.9, 0], [0, 'Entry', -3.5, 3.9, -1.91, 4.58, 0],
+  [0, 'Bedroom 1', -2.45, 0.13, -1.63, 0.23, 0], [0, 'Bedroom 2', -1.36, 0.13, -0.5, 0.23, 0], [0, 'Bathroom', -2.555, 1.69, -2.455, 2.52, 0],
+  [0, 'Terrace', -4.72, -7.24, -3.06, -3.48, YARD + 0.02], [0, 'Backyard', -5.1, -12.42, 4.34, -7.24, YARD], [0, 'Deck', -7.6, -12.42, -5.1, -7.24, YARD + 0.01],
+  [1, 'Rec room', -4.5, -3.28, 0.466, 2.53, DOWN], [1, 'Passage', -2.37, 2.53, -1.17, 2.97, DOWN], [1, 'Passage', -3.09, 2.97, -1.17, 4.8, DOWN], [1, 'Lower hall', -4.5, 4.11, -2.37, 7.2, DOWN], [1, 'Half bath', -1.05, 1.56, 0.46, 3.12, DOWN], [1, 'Half bath', -0.39, 1.46, 0.32, 1.56, DOWN],
+  [1, 'Sunken patio', -2.91, -7.09, 0.78, -3.5, DOWN], [1, 'Sunken patio', -0.95, -3.5, -0.21, -3.28, DOWN],
+];
 const looks = ({ tex, tiles, rand }) => {
  const blots = (g, s, n, r, a, c0, c1) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${rand() < 0.5 ? c0 : c1},${rand() * a})`; g.beginPath(); g.ellipse(rand() * s, rand() * s, 2 + rand() * r, 2 + rand() * r * 0.7, rand() * 3, 0, 7); g.fill(); } }; // stains on concrete
  /* Floor boards: how many across, how wide that is in metres, then hue, saturation and lightness. */
@@ -97,4 +105,4 @@ function build({ to, put, wall, leaf, thing, bar, prism, CUT }) {
   put('tan', -2.18, 0.12, -3.28, -1.11, 0.56, -2.98); put('dark', -2.12, 0.47, -2.985, -1.17, 0.54, -2.975);
 }
 
-export const mount = (stage, opts) => mountPlace(stage, { VIEWS, ROOMS, looks, build }, opts);
+export const mount = (stage, opts) => mountPlace(stage, { VIEWS, ROOMS, SPOTS, looks, build }, opts);

@@ -36,7 +36,7 @@ Full version (spec: `~/.claude/rules/feedback.md`). The site's feedback button i
 
 ## 3D models on listing cards
 
-- `public/scan3d.js` draws them (view only); one file per place: `jefferson3d.js` (259 Jefferson #1A), `starr3d.js` (22 Starr #1B), `menahan3d.js` (248 Menahan #2R). `MODELS` in `app.js` lists which listings get the 3D button, the badge and the view tabs.
-- 22 Starr also has its own tab: `starr-tab.js`, `starr.css`. Sizes come from the scan; the walkthrough video decides what things are, how doors open and the colors. The listing photos are virtually staged: never use them as truth.
+- `public/scan3d.js` draws them; one file per place: `jefferson3d.js` (259 Jefferson #1A), `starr3d.js` (22 Starr #1B), `menahan3d.js` (248 Menahan #2R). `MODELS` in `app.js` lists which listings get the 3D button, the badge and the view tabs.
+- 22 Starr also has its own tab: `starr-tab.js`, `starr.css`, and furniture in `starr-furniture.js` (14 Harrison's catalog, but its own small editor; saved as `edits.starr`, never `edits.h3d`). Walls and floor areas for it come from `solids` in `scan3d.js` and `SPOTS` in `starr3d.js`. Sizes come from the scan; the walkthrough video decides what things are, how doors open and the colors. The listing photos are virtually staged: never use them as truth.
 - 248 Menahan has no scan: it is traced from the listing's floor plan, with heights and colors read from the listing's (real) photos. What neither shows is a guess: the view outside, the boiler-closet doors, the balcony's side railings.
 - Walking around inside (`walk3d.js`) is on for places with a `WALK`. Its light is worked out ahead of time and kept in `public/data/light/<file>.bin`. After any change to the shapes in `menahan3d.js` or the shared builders in `scan3d.js`, serve `public/` and run `node scripts/bake3d.mjs menahan3d http://127.0.0.1:<port>` (about 25 s); without it the rooms go flat and the console says so.
