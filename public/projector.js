@@ -6,6 +6,7 @@ import { MORE } from './projector-more.js';
 import { LAG } from './projector-lag.js';
 import { COLOR } from './projector-color.js';
 import { FILL } from './projector-fill.js';
+import { ALIGN } from './projector-align.js';
 import { nameFromUrl, filled } from './projector-add.js';
 const CHECKED = 'December 27, 2026', MAX = 1000;
 const eb = (q) => 'https://www.ebay.com/sch/i.html?_nkw=' + q, fb = (q) => 'https://www.facebook.com/marketplace/nyc/search/?query=' + q, bh = (p) => 'https://www.bhphotovideo.com/c/product/' + p, az = (p) => 'https://www.amazon.com/dp/' + p, cl = (p) => 'https://www.craigslist.org/view/d/' + p, pc = (p) => 'https://www.projectorcentral.com/' + p;
@@ -125,9 +126,9 @@ const GEAR = [
   { id: 'g-vankyo', k: ['short'], t: 'mount', n: 'Vankyo PT20 low tripod', best: 'My pick, goes low', p: 40, pt: 'New, in stock', low: 1, ret: 'Y', note: 'Goes down to 17 inches, with straps to hold the projector. Holds 22 lb, and the GT1080HDR weighs 8. Not weatherproof: carry it in after.', buy: [['B&H $40', bh('1791563-REG/vankyo_tripods_tripod_projector_stand.html'), 1]] },
 ];
 /* Column titles, which sort on a click. up: the first click puts the smallest first. */
-const COLS = [['name', 'Name', 1], ['year', 'Year'], ['throw', 'Throw', 1], ['new', 'New price', 1], ['used', 'Used price', 1], ['ret', 'Returnable'], ['bright', 'Brightness, ANSI'], ['light', 'Light'], ['r7', 'Rec.709'], ['p3', 'P3'], ['con', 'Contrast'], ['res', 'Resolution'], ['lag', 'Input lag', 1], ['f24', 'True 24p']];
+const COLS = [['name', 'Name', 1], ['year', 'Year'], ['throw', 'Throw', 1], ['feet', 'Distance', 1], ['new', 'New price', 1], ['used', 'Used price', 1], ['ret', 'Returnable'], ['bright', 'Brightness, ANSI'], ['light', 'Light'], ['r7', 'Rec.709'], ['p3', 'P3'], ['con', 'Contrast'], ['res', 'Resolution'], ['align', 'Alignment'], ['lag', 'Input lag', 1], ['f24', 'True 24p']];
 /* Table widths by column, so a dragged column keeps its own. [least px, share]. Name stays first. */
-const WIDTHS = { name: [130, 1.5], year: [42, 0.35], throw: [78, 0.65], new: [92, 1.05], used: [96, 1.05], ret: [80, 0.6], bright: [112, 1.1], light: [64, 0.65], r7: [70, 0.7], p3: [70, 0.75], con: [90, 0.95], res: [80, 0.8], lag: [68, 0.65], f24: [70, 0.65] };
+const WIDTHS = { name: [108, 1.4], year: [40, 0.35], throw: [58, 0.55], feet: [92, 1], new: [94, 1], used: [82, 1], ret: [80, 0.55], bright: [92, 1.05], light: [56, 0.6], r7: [62, 0.65], p3: [56, 0.7], con: [74, 0.9], res: [78, 0.75], align: [96, 1.1], lag: [60, 0.6], f24: [68, 0.65] };
 export const columnOrder = (saved) => { const all = COLS.map((c) => c[0]).filter((k) => k !== 'name'), kept = Array.isArray(saved) ? [...new Set(saved)].filter((k) => all.includes(k)) : []; all.forEach((k, i) => { if (!kept.includes(k)) kept.splice(i ? kept.indexOf(all[i - 1]) + 1 : 0, 0, k); }); return kept; };
 /* Only the wide table moves; the narrow card layout keeps its own places. */
 const orderCss = (order) => { const P = '#view-projector', tpl = ['44px', ...['name', ...order].map((k) => `minmax(${WIDTHS[k][0]}px, ${WIDTHS[k][1]}fr)`), '36px'].join(' ');
@@ -135,9 +136,18 @@ const orderCss = (order) => { const P = '#view-projector', tpl = ['44px', ...['n
 /* Columns whose numbers are either tested or not. Ticking one keeps only rows tested in it (pref.f['t_' + key]). */
 const CHECKABLE = ['bright', 'r7', 'p3', 'con', 'lag', 'f24'], lagOf = (p) => p.lg || LAG[p.like || p.id] || [0, 0, '?', 0, 0, ''];
 const isTested = (key, p, s) => (key === 'bright' ? !p.claim && !!p.l : key === 'lag' ? !!lagOf(p)[1] : key === 'f24' ? !!lagOf(p)[3] : !!s[key]?.[2]);
+/* How the picture is lined up: lens shift, zoom, focus, keystone. Fields as in projector-align.js. */
+export const alignOf = (p) => ({ ...ALIGN[p.like || p.id], ...p.al });
+const ALIGNS = [['shift', (a) => a.shift === 'motor' || a.shift === 'manual'], ['mshift', (a) => a.shift === 'motor'], ['zoom', (a) => a.zoom === 'motor' || a.zoom === 'manual'], ['focus', (a) => a.focus === 'auto'], ['key', (a) => a.key === 'auto']];
+const alignScore = (a) => (a.shift || a.zoom || a.focus || a.key ? ({ motor: 40, manual: 20 }[a.shift] || 0) + ({ motor: 8, manual: 6, digital: 1 }[a.zoom] || 0) + ({ auto: 4, motor: 3, manual: 1 }[a.focus] || 0) + ({ auto: 2, manual: 1 }[a.key] || 0) : null);
+export function alignWords(a) {
+  const shift = { motor: 'Motor lens shift', manual: 'Manual lens shift', none: 'No lens shift' }[a.shift] || '', range = [a.v && `${a.v} up/down`, a.h && `${a.h} sideways`].filter(Boolean).join(', ');
+  const zoom = { motor: 'Motor zoom', manual: 'Manual zoom', digital: 'Digital zoom only', none: 'No zoom' }[a.zoom], focus = { auto: 'Auto focus', motor: 'Motor focus', manual: 'Manual focus', fixed: 'Fixed focus' }[a.focus], key = { auto: 'Auto keystone', manual: 'Manual keystone', none: 'No keystone' }[a.key];
+  return [shift, [range, zoom && zoom + (a.zx > 1 && (a.zoom === 'motor' || a.zoom === 'manual') ? ` ${a.zx}×` : ''), focus, key && key + (a.keyd ? ` (${a.keyd})` : ''), a.extra].filter(Boolean)];
+}
 const canBed = (p) => p.k === 'bed' || !!p.bed || BED_TOO.includes(p.id);
 /* Short or long throw, from how far back it sits for a 150″ picture (10.9 ft is one screen width). */
-export const throwOf = (p) => { if (p.nk && !p.d) return 'Not listed'; const r = p.d ? p.d[0] / 10.89 : 0; return r && r < 0.4 ? 'Ultra short' : p.k === 'short' || (r && r <= 0.95) ? 'Short' : r || p.k === 'long' ? 'Long' : 'Not listed'; };
+export const throwOf = (p) => { if (p.nk && !p.d) return 'Not listed'; const r = p.d ? p.d[0] / 10.89 : 0; return p.k === 'short' || (r && r <= 0.95) ? 'Short' : r || p.k === 'long' ? 'Long' : 'Not listed'; };
 export const specOf = (p, base) => {
   const c = COLOR[p.like || p.id]; if (!c) return base; const s = { ...base }, has = (v) => /\d\s*%/.test(v[0]);
   for (const [key, i] of [['r7', 0], ['p3', 3]]) if (!has(s[key]) && c[i]) s[key] = [c[i] + '%', c[i + 1] ? 'Tested' : 'Maker', c[i + 1], c[i + 2]];
@@ -165,7 +175,7 @@ const PRICES = [['', 'Any'], ['500', '$500 or less'], ['750', '$750 or less'], [
 const FILTERS = [
   ['name', 'Name'],
   ['year', 'Year', [['', 'Any'], ...[2025, 2023, 2020, 2017].map((y) => [String(y), `${y} or newer`])]],
-  ['throw', 'Throw', [['', 'Any'], ['Ultra short', 'Ultra short'], ['Short', 'Short'], ['Long', 'Long']]],
+  ['throw', 'Throw', [['', 'Any'], ['Short', 'Short'], ['Long', 'Long']]],
   ['use', 'For', [['', 'Any'], ['bed', 'Bedroom'], ['ext', 'Backyard']]],
   ['new', 'New price', PRICES], ['used', 'Used price', PRICES],
   ['ret', 'Returnable', [['', 'Any'], ['Y', 'Yes'], ['N', 'No'], ['?', 'Not sure']]],
@@ -175,6 +185,7 @@ const FILTERS = [
   ['con', 'Contrast', least([1000, 3000, 5000, 15000], ':1')],
   ['lag', 'Input lag', [['', 'Any'], ['20', '20 ms or less'], ['40', '40 ms or less'], ['60', '60 ms or less']]],
   ['f24', 'True 24p', [['', 'Any'], ['Y', 'Yes'], ['N', 'No'], ['?', 'Not sure']]],
+  ['align', 'Alignment', [['', 'Any'], ['shift', 'Lens shift'], ['mshift', 'Motor lens shift'], ['zoom', 'Optical zoom'], ['focus', 'Auto focus'], ['key', 'Auto keystone']]],
   ['res', 'Resolution', [['', 'Any'], ['4k', '4K'], ['true', 'True 4K'], ['hd', '1080p or 1200p'], ['low', 'Below 1080p']]],
 ];
 
@@ -186,9 +197,10 @@ export function sortValue(key, p, s) {
   if (key === 'new' || key === 'used') return cheapest(key === 'new' ? s.nw : s.us);
   if (key === 'price') return p.p || null;
   if (key === 'year') return p.y || null;
-  if (key === 'throw') return { 'Ultra short': 1, Short: 2, Long: 3 }[throwOf(p)] || null;
-  if (key === 'near') return p.d ? p.d[0] : null;
+  if (key === 'throw') return { Short: 1, Long: 2 }[throwOf(p)] || null;
+  if (key === 'near' || key === 'feet') return p.d ? p.d[0] : null;
   if (key === 'bright') return p.l || null;
+  if (key === 'align') return alignScore(alignOf(p));
   if (key === 'lag') return lagOf(p)[0] || null;
   if (key === 'f24') return { Y: 2, N: 1 }[lagOf(p)[2]] || null;
   if (key === 'light') return LIGHTS.indexOf(lightOf(p)) + 1 || null;
@@ -214,6 +226,7 @@ export function matches(p, s, f) {
     if (key === 'ret') return returnsOf(s).includes(v);
     if (key === 'bright') return p.l >= +v;
     if (key === 'lag') { const ms = lagOf(p)[0]; return !!ms && ms <= +v; }
+    if (key === 'align') return !!ALIGNS.find((x) => x[0] === v)?.[1](alignOf(p));
     if (key === 'f24') { const t = lagOf(p)[2]; return v === (t === 'Accepts' ? '?' : t); }
     if (key === 'light') return v === 'nolamp' ? !['Lamp', 'Not listed'].includes(light) : v === 'anylaser' ? /laser/i.test(light) : light === v;
     if (key === 'res') { const t = s.res[0]; return v === 'true' ? s.res[1] === 'True 4K' : v === '4k' ? /4k|8k/i.test(t) : v === 'hd' ? /1080p|1200p/.test(t) : !/4k|8k|1080p|1200p|not listed/i.test(t); }
@@ -254,11 +267,12 @@ export function mount(root, api) {
   const section = (id, title, html, closed = false) => { const shut = closed ? api.shut(id) !== false : !!api.shut(id); return `<section><div class="section-head"><button class="collapse" type="button" data-collapse="${id}" aria-label="Collapse or expand ${title}" aria-expanded="${!shut}">${CHEVRON}</button><h2>${title} <span class="badge"></span></h2></div><div class="collapsible" data-collapsible="${id}" data-open="${!shut}"><div class="inner">${html}</div></div></section>`; };
   const sizes = (id, label, list, key) => `<div class="wifi-ctl wifi-spot"><span id="${id}">${label}</span><div class="seg" data-sizes="${key}" style="--n:${list.length}" role="group" aria-labelledby="${id}"><span class="ind"></span>${list.map((s) => `<button type="button" data-${key}="${s}">${s}″</button>`).join('')}</div></div>`;
   const fld = (label, k, more = 'inputmode="decimal" maxlength="7"') => `<label class="fld"><span>${label}</span><input name="${k}" autocomplete="off" ${more}></label>`;
+  const pickOne = (label, k, opts) => `<label class="fld"><span>${label}</span><select class="fsel" name="${k}"><option value="">Not sure</option>${opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
   const cols = `<div class="wifi-cols proj-cols"><span></span>${COLS.map(([key, c]) => `<div class="proj-col" data-col="${key}"><button type="button" class="proj-sortby" data-by="${key}" title="${key === 'name' ? 'Click to sort' : 'Click to sort, drag to move'}"><span>${c}</span>${CHEVRON}</button>${CHECKABLE.includes(key) ? `<button type="button" class="proj-tk" role="checkbox" aria-checked="false" data-tk="${key}" title="Only tested ${c} numbers" aria-label="Only tested ${c} numbers"><span class="proj-ck" data-on="false" aria-hidden="true">${TICK}</span></button>` : ''}</div>`).join('')}<span></span></div>`;
   const addForm = `<dialog class="edlg" aria-labelledby="proj-dt"><form novalidate><div class="edit-head"><h2 id="proj-dt">Add a projector</h2></div><div class="edit-body">${fld('Link', 'u', 'type="url" maxlength="600" placeholder="Paste a link"')}
       <button type="button" class="chip-btn proj-hand" data-manual aria-expanded="false">Add specs by hand ${CHEVRON}</button>
       <div class="proj-only proj-manual" data-shut="true" inert><div class="inner"><label class="fld"><span>What is it?</span><select class="fsel" name="t"><option value="projector">Projector</option><option value="screen">Screen</option><option value="mount">Mount or stand</option></select></label>${fld('Name', 'n', `maxlength="60" placeholder="Name and model"`)}
-        <label class="fld"><span>For</span><select class="fsel" name="k"><option value="">Not sure</option>${Object.entries(KINDS).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label><div class="duo">${fld('Price $', 'p')}<label class="fld"><span>New or used</span><select class="fsel" name="c"><option value="new">New</option><option value="used">Used</option></select></label></div><label class="fld"><span>Returnable</span><select class="fsel" name="r"><option value="?">Not sure</option><option value="Y">Yes</option><option value="N">No</option></select></label><div class="proj-only proj-specs"><div class="inner"><div class="duo">${fld('Year', 'y', 'inputmode="numeric" maxlength="4"')}${fld('Lumens, ANSI', 'l')}</div><div class="duo">${fld('Rec.709 %', 'r7')}${fld('P3 %', 'p3')}</div><div class="duo">${fld('Contrast', 'con', 'maxlength="20" placeholder="5,000:1"')}${fld('Resolution', 'res', 'maxlength="20" placeholder="1080p"')}</div>${fld('Feet back for a 150″ screen', 'd')}<label class="fld"><span>Light</span><select class="fsel" name="bulb"><option value="">Not sure</option>${LIGHTS.map((t) => `<option>${t}</option>`).join('')}</select></label></div></div></div></div><p class="err" role="status"></p></div>
+        <label class="fld"><span>For</span><select class="fsel" name="k"><option value="">Not sure</option>${Object.entries(KINDS).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label><div class="duo">${fld('Price $', 'p')}<label class="fld"><span>New or used</span><select class="fsel" name="c"><option value="new">New</option><option value="used">Used</option></select></label></div><label class="fld"><span>Returnable</span><select class="fsel" name="r"><option value="?">Not sure</option><option value="Y">Yes</option><option value="N">No</option></select></label><div class="proj-only proj-specs"><div class="inner"><div class="duo">${fld('Year', 'y', 'inputmode="numeric" maxlength="4"')}${fld('Lumens, ANSI', 'l')}</div><div class="duo">${fld('Rec.709 %', 'r7')}${fld('P3 %', 'p3')}</div><div class="duo">${fld('Contrast', 'con', 'maxlength="20" placeholder="5,000:1"')}${fld('Resolution', 'res', 'maxlength="20" placeholder="1080p"')}</div>${fld('Feet back for a 150″ screen', 'd')}<label class="fld"><span>Light</span><select class="fsel" name="bulb"><option value="">Not sure</option>${LIGHTS.map((t) => `<option>${t}</option>`).join('')}</select></label><div class="duo">${pickOne('Lens shift', 'ls', [['manual', 'Manual'], ['motor', 'Motor'], ['none', 'None']])}${pickOne('Zoom', 'zm', [['manual', 'Manual'], ['motor', 'Motor'], ['digital', 'Digital only'], ['none', 'None']])}</div><div class="duo">${pickOne('Focus', 'fz', [['auto', 'Auto'], ['motor', 'Motor'], ['manual', 'Manual'], ['fixed', 'Fixed']])}${pickOne('Keystone', 'ks', [['auto', 'Auto'], ['manual', 'Manual'], ['none', 'None']])}</div></div></div></div></div><p class="err" role="status"></p></div>
       <div class="edit-foot"><span class="grow"></span><button type="button" class="btn" data-close>Cancel</button><button type="submit" class="btn primary">Add</button></div></form></dialog>`;
   root.innerHTML = `<div class="wifi proj">
     <div class="wifi-head"><p class="wifi-sum" role="status"></p><button type="button" class="btn primary" data-add>+ Add projector</button></div>
@@ -267,13 +281,13 @@ export function mount(root, api) {
       ${sizes('proj-l-int', 'INT screen size', INT, 'int')}${sizes('proj-l-size', 'EXT screen size', SIZES, 'size')}
       <div class="wifi-ctl"><span id="proj-l-sw">EXT at night</span><div class="chips" role="group" aria-labelledby="proj-l-sw"><button type="button" class="chip-btn" data-lights>String lights on</button></div></div>
       <div class="wifi-ctl"><span id="proj-l-star">Show</span><div class="chips" role="group" aria-labelledby="proj-l-star"><button type="button" class="chip-btn" data-starred>Starred only</button></div></div>
-      <p class="proj-need" role="status"></p><p class="proj-key"><span><span class="proj-ck" data-on="true" aria-hidden="true">${TICK}</span>Tested by a reviewer</span><span><span class="proj-ck" data-on="false" aria-hidden="true">${TICK}</span>Maker’s own number, or a test I couldn’t confirm</span></p></div>
+      <p class="proj-need" role="status"></p><p class="proj-need proj-need-in" role="status"></p><p class="proj-key"><span><span class="proj-ck" data-on="true" aria-hidden="true">${TICK}</span>Tested by a reviewer</span><span><span class="proj-ck" data-on="false" aria-hidden="true">${TICK}</span>Maker’s own number, or a test I couldn’t confirm</span></p></div>
     ${section('proj-filter', 'Filters', `<div class="proj-filters">${FILTERS.map(([k, t, opts]) => `<label class="wifi-ctl"><span>${t}</span>${opts ? `<select class="fsel" data-f="${k}">${opts.map(([v, w]) => `<option value="${v}">${w}</option>`).join('')}</select>` : `<input class="fsel" type="search" data-f="${k}" placeholder="Search" autocomplete="off" maxlength="40">`}</label>`).join('')}<div class="proj-filter-end"><button type="button" class="chip-btn" data-tested>Tested numbers only</button><button type="button" class="chip-btn" data-clear>Clear filters</button></div></div>`, true)}
     ${section('proj-all', 'Projectors', `<p class="proj-for">Bedroom ones are worked out for your INT screen size in a dark room, backyard ones for your EXT size.</p>${cols}<div class="wifi-rows" data-list="all"></div><p class="proj-for proj-none" data-none="all" hidden>Nothing matches these filters.</p>`)}
     ${section('scr-gear', 'Screens', '<div class="proj-add-row"><button type="button" class="btn primary" data-add="screen">+ Add screen</button></div><ul class="proj-why"><li><b>Flatness</b> is most of it. A tensioned or framed screen stays flat; a cheap hanging sheet ripples, which shows when the picture pans.</li><li><b>Fabric.</b> Cheap ones are plain white cloth. Pricier light-rejecting fabric only helps when there is light to fight.</li><li><b>Claims.</b> “4K”, “8K” and high “gain” on a cheap screen mean little.</li><li><b>For you:</b> after dark outside and in a dark bedroom, a cheap to mid matte white screen is enough. Spend on keeping it flat.</li></ul><div class="wifi-rows" data-gear="screen"></div>')}
     ${section('proj-gear', 'Mounts and stands', '<div class="wifi-rows" data-gear="mount"></div>')}
     ${section('proj-gone', 'Ruled out', `<h3 class="proj-gh">Over $1,000</h3>${cols}<div class="wifi-rows" data-list="gone"></div><h3 class="proj-gh">Other reasons</h3><div class="wifi-rows">${GONE.map(([n, t]) => `<article class="wifi-row wifi-no"><h3>${n}</h3><p>${t}</p></article>`).join('')}</div>`)}
-    <p class="wifi-note">From research on ${CHECKED}. Prices on buy links marked “checked” were seen in the store that day. The others, Amazon included, came from search results. Used ones sell fast, so look before you buy. Prices filled in for projectors that had none are mostly eBay listings seen on December 27, so read the ad before buying. A projector with no price anywhere was taken off. Lamps wear out and cost money to replace; laser and LED light doesn’t need swapping. Most eBay, Amazon search and Facebook links open a search, not one item. Distances are worked out from each maker’s specs: use the maker’s own calculator before mounting anything. The bars go by a plain white screen with string lights kept off it, and what string lights add is an estimate. Brightness is in ANSI lumens wherever I found an ANSI number, and in movie mode where a lab tested it. Rows that say “Not ANSI” only have the maker’s ISO number, which isn’t the same thing, so don’t compare them directly. Rec.709 is the color range of normal HD video, and P3 is the wider one movies and HDR use. “Not listed” means I found nothing. “No % found” means a review or the maker talked about it, but nobody gave a percentage. A contrast marked “boosted” is measured with the light dimming between scenes, so it always looks far higher than a tested one. A maker’s number often reads higher than a test. Returnable: Y means the seller or store takes returns, N means no, and ? means I couldn’t find out. You may have to pay return shipping or a fee. For Amazon it’s their usual rule, so check the seller. Input lag is the delay between a controller and the picture: under 20 ms is good for games, and it doesn’t matter for films. Figures were measured at different settings, so treat small differences as a tie. True 24p means films play at their own 24 frames a second without added stutter. I found no pixel response times. Rows added from review videos use the reviewer’s measurements where there are any. Many of their prices are older, or are the price said in the video, so check the store. A brighter screen (1.3 gain) adds about 30%. At 200″ with string lights, only the Epson L610U is bright enough, and its color is made for offices.</p></div>
+    <p class="wifi-note">From research on ${CHECKED}. Prices on buy links marked “checked” were seen in the store that day. The others, Amazon included, came from search results. Used ones sell fast, so look before you buy. Prices filled in for projectors that had none are mostly eBay listings seen on December 27, so read the ad before buying. A projector with no price anywhere was taken off. Lamps wear out and cost money to replace; laser and LED light doesn’t need swapping. Most eBay, Amazon search and Facebook links open a search, not one item. Distances are worked out from each maker’s specs: use the maker’s own calculator before mounting anything. The bars go by a plain white screen with string lights kept off it, and what string lights add is an estimate. Brightness is in ANSI lumens wherever I found an ANSI number, and in movie mode where a lab tested it. Rows that say “Not ANSI” only have the maker’s ISO number, which isn’t the same thing, so don’t compare them directly. Rec.709 is the color range of normal HD video, and P3 is the wider one movies and HDR use. “Not listed” means I found nothing. “No % found” means a review or the maker talked about it, but nobody gave a percentage. A contrast marked “boosted” is measured with the light dimming between scenes, so it always looks far higher than a tested one. A maker’s number often reads higher than a test. Returnable: Y means the seller or store takes returns, N means no, and ? means I couldn’t find out. You may have to pay return shipping or a fee. For Amazon it’s their usual rule, so check the seller. Input lag is the delay between a controller and the picture: under 20 ms is good for games, and it doesn’t matter for films. Figures were measured at different settings, so treat small differences as a tie. True 24p means films play at their own 24 frames a second without added stutter. I found no pixel response times. Alignment: lens shift moves the picture by moving the lens and costs no sharpness; keystone squares it up by reshaping the image, which costs some. Rows added from review videos use the reviewer’s measurements where there are any. Many of their prices are older, or are the price said in the video, so check the store. A brighter screen (1.3 gain) adds about 30%. At 200″ with string lights, only the Epson L610U is bright enough, and its color is made for offices.</p></div>
     ${addForm}`;
   const $ = (s, r = root) => r.querySelector(s), dlg = $('dialog'), rows = new Map(), gears = new Map();
 
@@ -291,6 +305,7 @@ export function mount(root, api) {
     for (const key of ['r7', 'p3']) if (f[key] && (!o[key] || f[key + 'Tested'])) s[key] = [f[key] + '%', label(f[key + 'Tested']), f[key + 'Tested'], link(f[key + 'Url'])];
     if (f.con && (!o.con || f.conTested)) s.con = [f.con, label(f.conTested), f.conTested];
     if (f.res && !o.res) s.res = [f.res, ''];
+    if (f.al) p.al = { ...f.al, ...own.al };
     if (f.lag || f.f24) p.lg = [f.lag || 0, f.lagTested, f.f24 || '?', f.f24Tested, 0, link(f.lagUrl || f.f24Url)];
     p.src = (f.src || []).filter(([, u]) => link(u)); p.note = f.note || own.note;
     p.got = p.src.length || f.l || f.lag || f.r7 || f.con ? 'reviews' : own.got;
@@ -300,13 +315,14 @@ export function mount(root, api) {
     const o = read(v); if (!o) return null; const r = o.r === 'Y' || o.r === 'N' ? o.r : '?', t = o.t === 'screen' || o.t === 'mount' ? o.t : '', price = num(o.p), used = o.c === 'used';
     const base = !t && o.like ? KNOWN.find((x) => x.id === o.like) : null, b = base?.spec || (base && SPEC[base.id]), mine = price ? [[price, 'Your link', 0, '', r]] : null, url = link(o.u);
     const pct = (x) => (num(x) ? [num(x) + '%', ''] : NONE), LT = { ansi: 'ANSI, maker’s number', iso: 'Not ANSI: maker’s ISO number', plain: 'Not stated if ANSI' };
-    const own = { id, own: 1, v, w: o.w, got: o.got, like: base?.id, ret: r, t, k: KINDS[o.k] ? o.k : 'long', nk: !KINDS[o.k], n: String(o.n || 'Projector'), y: num(o.y), p: price, pt: used ? 'Used' : 'New', d: num(o.d) ? [num(o.d)] : null, l: num(o.l), bulb: o.bulb, claim: 1, lt: LT[o.lk] || 'Added by hand',
+    const al = { ...(o.ls && { shift: o.ls }), ...(o.zm && { zoom: o.zm }), ...(o.fz && { focus: o.fz }), ...(o.ks && { key: o.ks }) };
+    const own = { id, al, own: 1, v, w: o.w, got: o.got, like: base?.id, ret: r, t, k: KINDS[o.k] ? o.k : 'long', nk: !KINDS[o.k], n: String(o.n || 'Projector'), y: num(o.y), p: price, pt: used ? 'Used' : 'New', d: num(o.d) ? [num(o.d)] : null, l: num(o.l), bulb: o.bulb, claim: 1, lt: LT[o.lk] || 'Added by hand',
       spec: { nw: !used && mine ? mine : 'Not listed', us: used && mine ? mine : 'Not listed', r7: pct(o.r7), p3: pct(o.p3), con: o.con ? [String(o.con), ''] : NONE, res: o.res ? [String(o.res), ''] : NONE }, buy: url ? [['Your link', url]] : [], src: [] };
     if (!base) return t || !research[id] ? own : withReviews(own, o, research[id]);
     const spec = { ...b, ...(mine && { [used ? 'us' : 'nw']: mine }), ...(r !== '?' && { ret: r }) };
     // What was typed by hand wins over the list's figure.
     for (const k of ['r7', 'p3', 'con', 'res']) if (o[k]) spec[k] = own.spec[k];
-    const typed = { ...(own.y && { y: own.y }), ...(own.d && { d: own.d }), ...(own.l && { l: own.l, claim: 1, lt: own.lt }), ...(o.bulb && { bulb: o.bulb }) };
+    const typed = { ...(own.y && { y: own.y }), ...(own.d && { d: own.d }), ...(own.l && { l: own.l, claim: 1, lt: own.lt }), ...(o.bulb && { bulb: o.bulb }), al };
     return { ...base, id, own: 1, v, w: o.w, got: o.got, like: base.id, t: '', k: KINDS[o.k] ? o.k : base.k, n: own.n, p: price || base.p, best: '', note: base.note, buy: [...own.buy, ...base.buy], src: base.src || [], spec, ...typed };
   };
   const every = () => [...KNOWN, ...Object.entries(api.get()).filter(([k]) => k.startsWith('p:')).map(added).filter(Boolean)];
@@ -322,6 +338,15 @@ export function mount(root, api) {
     const yes = f24 === 'Y' || f24 === 'N', word = yes ? f24 : '?', why = yes ? box(sure, (sure ? 'Tested' : 'Spec says') + (only1080 ? ', 1080p only' : '')) : f24 === 'Accepts' ? 'Takes 24p, not confirmed' : 'Not found';
     return cell('lag', 'Input lag', ms ? a(`${ms} ms`, 'input lag') : '<em>Not listed</em>', ms ? box(tested, tested ? 'Tested' : 'Not a test') : '') + `<p class="wifi-cell" data-c="f24" data-r="${word}"><span>True 24p</span><b>${yes ? a(word, 'true 24p', src24 || src) : word}</b><small>${why}</small></p>`;
   };
+  const alignCell = (p) => {
+    const a = alignOf(p), [head, lines] = alignWords(a), big = head || (lines.length ? 'Lens shift not listed' : 'Not listed'), t = head ? esc(big) : `<em>${big}</em>`;
+    return cell('align', 'Alignment', link(a.src) ? out(t, a.src, `aria-label="${esc(`${p.n}, alignment, open the source`)}"`) : t, lines.map(esc).join('<br>'));
+  };
+  /* Feet back for the two screen sizes. One number on file and an optical zoom = the far end is the zoom ratio times the near one. */
+  const distCell = (p) => {
+    const a = alignOf(p), zooms = a.zoom === 'motor' || a.zoom === 'manual', d = p.d && (p.d.length === 1 && zooms && a.zx ? [p.d[0], p.d[0] * a.zx] : p.d), one = d && (d.length === 1 || d[0] === d[1]);
+    return cell('feet', 'Distance', d ? [75, 120].map((n) => `${n}″: ${feet(d, n)}`).join('<br>') : '<em>Not listed</em>', one && (a.zoom === 'none' || a.zoom === 'digital') ? 'No zoom, so one spot' : '');
+  };
   function build(p, list) {
     const e = document.createElement('article'), d = 'proj-d-' + (list === 'bed' && p.k !== 'bed' ? 'bed-' : '') + p.id, open = api.shut(d) === false, s = specOf(p, p.spec || SPEC[p.id]); e.className = 'wifi-row proj-row'; e.dataset.id = p.id;
     const c = COLOR[p.like || p.id], facts = p.own && !p.like ? [] : [['Color', p.col], ['Color accuracy', c && [c[7], c[6] && `Delta E ${c[6]}`].filter(Boolean).join('. ')], ['Contrast', p.con]].filter(([, v]) => v), tick = (on, t) => `<span class="proj-ck" data-on="${!!on}" aria-hidden="true">${TICK}</span>${esc(t)}`, pair = (k, label, [a, b, on, src]) => { const none = a === NONE[0] || a === CLOSE[0], v = none ? `<em>${a}</em>` : esc(a); return cell(k, label, src ? out(v, src, `aria-label="${esc(`${p.n}, ${label}, open the source`)}"`) : v, b && k !== 'res' && a !== CLOSE[0] && a !== 'See review' ? tick(on, b) : esc(b)); };
@@ -329,7 +354,7 @@ export function mount(root, api) {
     e.innerHTML = `<button type="button" class="wifi-pick" data-star aria-label="Star ${esc(p.n)}"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/></svg></button>
       <div class="proj-name"><h3>${esc(p.n)}</h3>${p.best ? `<small><b>${esc(p.best)}</b></small>` : ''}<small class="dist"></small></div>
       ${cell('year', 'Year', p.y || '<em>Not listed</em>')}${cell('throw', 'Throw', throwOf(p) === 'Not listed' ? '<em>Not listed</em>' : throwOf(p), [canBed(p) && 'Bedroom', p.k !== 'bed' && 'Backyard'].filter(Boolean).join(' or '))}
-      ${prices('new', 'New price', s.nw)}${prices('used', 'Used price', s.us)}<div class="wifi-cell" data-c="ret"><span>Returnable</span>${returns(s)}</div><p class="wifi-cell" data-c="lum"><span>Brightness, ANSI</span><b class="wifi-sig">${p.l ? count(p.l) : '<em class="none">Not listed</em>'}<i aria-hidden="true"><em></em><em></em><em></em></i></b><small class="fit"></small><small>${p.l ? tick(!p.claim, p.lt) : 'No ANSI number found'}</small></p>${cell('light', 'Light', lightOf(p) === 'Not listed' ? '<em>Not listed</em>' : lightOf(p))}${pair('r7', 'Rec.709', s.r7)}${pair('p3', 'P3', s.p3)}${pair('con', 'Contrast', s.con)}${pair('res', 'Resolution', s.res)}${lagCells(p)}
+      ${prices('new', 'New price', s.nw)}${prices('used', 'Used price', s.us)}<div class="wifi-cell" data-c="ret"><span>Returnable</span>${returns(s)}</div><p class="wifi-cell" data-c="lum"><span>Brightness, ANSI</span><b class="wifi-sig">${p.l ? count(p.l) : '<em class="none">Not listed</em>'}<i aria-hidden="true"><em></em><em></em><em></em></i></b><small class="fit"></small><small>${p.l ? tick(!p.claim, p.lt) : 'No ANSI number found'}</small></p>${cell('light', 'Light', lightOf(p) === 'Not listed' ? '<em>Not listed</em>' : lightOf(p))}${pair('r7', 'Rec.709', s.r7)}${pair('p3', 'P3', s.p3)}${pair('con', 'Contrast', s.con)}${pair('res', 'Resolution', s.res)}${lagCells(p)}${alignCell(p)}${distCell(p)}
       <button class="collapse" type="button" data-collapse="${esc(d)}" aria-label="Details of ${esc(p.n)}" aria-expanded="${open}">${CHEVRON}</button>
       <div class="collapsible wifi-more" data-collapsible="${esc(d)}" data-open="${open}"><div class="inner">${p.note ? `<p>${esc(p.note)}</p>` : ''}${facts.length ? `<dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
         <div class="wifi-links">${p.buy.map(([t, u, ok]) => out(esc(t) + (ok ? ' <small>checked</small>' : ''), u, 'class="btn"')).join('')}${p.own ? '<button type="button" class="btn danger" data-del>Delete</button>' : ''}</div>${p.src.length ? `<p class="proj-src">Numbers from: ${p.src.map(([t, u]) => out(esc(t), u)).join(', ')}</p>` : ''}</div></div>`;
@@ -371,7 +396,7 @@ export function mount(root, api) {
         if (box.children[i] !== e) box.insertBefore(e, box.children[i] || null);
         const on = starred(p), bed = p.k === 'bed' || (f.use === 'bed' && canBed(p)), wide = bed ? pref.int : size, lit = lights && !bed, n = level(p.l, wide, lit);
         e.classList.toggle('on', on); $('[data-star]', e).setAttribute('aria-pressed', on);
-        $('.dist', e).textContent = [p.w ? 'Finding specs…' : p.got === 'like' ? 'Specs from the same model on the list' : p.got === 'page' ? 'Specs read from your link' : p.got === 'reviews' ? 'Figures from reviews' : p.got === 'no' ? 'That page wouldn’t share its specs' : '', p.d && `${feet(p.d, wide)} back for ${wide}″`].filter(Boolean).join(' · '); e.classList.toggle('finding', !!p.w); $('.wifi-sig', e).dataset.n = p.l ? n : 0;
+        $('.dist', e).textContent = [p.w ? 'Finding specs…' : p.got === 'like' ? 'Specs from the same model on the list' : p.got === 'page' ? 'Specs read from your link' : p.got === 'reviews' ? 'Figures from reviews' : p.got === 'no' ? 'That page wouldn’t share its specs' : ''].filter(Boolean).join(' · '); e.classList.toggle('finding', !!p.w); $('.wifi-sig', e).dataset.n = p.l ? n : 0;
         $('.fit', e).textContent = !p.l ? '' : lit && n < 2 && level(p.l, wide, false) > 1 ? `Enough for ${wide}″ with lights off` : `${LEVELS[n]} for ${wide}″`;
       });
       $(`[data-collapse="proj-${k}"] + h2 .badge`).textContent = mine.length + (k === 'gone' && !active ? GONE.length : 0);
@@ -388,6 +413,8 @@ export function mount(root, api) {
     const stars = list.filter(starred), [least, good] = need(size, lights);
     $('.wifi-sum').innerHTML = stars.length ? `<b>${stars.length} starred</b><span>${stars.map((p) => esc(p.n)).join(', ')}</span>` : '<b>Nothing starred</b><span>Tap a star to keep one on your list</span>';
     $('.proj-need').textContent = `Outside, a ${size}″ screen ${lights ? 'with string lights on' : 'after dark, no lights,'} needs about ${count(Math.round(least / 10) * 10)}${lights ? ` to ${count(Math.round(good / 10) * 10)}` : ''} lumens.`;
+    // Dim lamps indoors are counted like string lights outside (an estimate).
+    $('.proj-need-in').textContent = `Inside, a ${pref.int}″ screen with dim lights on needs about ${need(pref.int, true).map((v) => count(Math.round(v / 10) * 10)).join(' to ')} lumens.`;
     const sw = $('[data-lights]'); sw.classList.toggle('on', lights); sw.setAttribute('aria-pressed', lights); $('[data-sort]').value = sort; $('[data-flip]').classList.toggle('flipped', pref.flip); $('[data-flip]').setAttribute('aria-pressed', pref.flip);
     for (const b of root.querySelectorAll('[data-col]')) { const on = b.dataset.col === sort; b.classList.toggle('on', on); b.firstElementChild.setAttribute('aria-pressed', on); if (on) b.dataset.dir = up ? 'up' : 'down'; }
     segs();
@@ -461,7 +488,7 @@ export function mount(root, api) {
     const url = v('u') && !/^[a-z]+:/i.test(v('u')) ? 'https://' + v('u') : v('u');
     if (url && !link(url)) return err('Use a link that starts with https://', 'u'); if (!url && !v('n')) return err('Paste a link, or add it by hand with a name.', 'n');
     const type = v('t') === 'projector' ? '' : v('t'), id = 'p:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    const row = { n: v('n') || nameFromUrl(url) || (type === 'screen' ? 'New screen' : 'New projector'), u: url, k: v('k'), p: n('p'), c: v('c'), r: v('r'), ...(type ? { t: type } : { y: n('y'), l: n('l'), d: n('d'), r7: n('r7'), p3: n('p3'), con: v('con'), res: v('res'), bulb: v('bulb') }), ...(url && { w: 1, ...(!v('n') && { an: 1 }) }) };
+    const row = { n: v('n') || nameFromUrl(url) || (type === 'screen' ? 'New screen' : 'New projector'), u: url, k: v('k'), p: n('p'), c: v('c'), r: v('r'), ...(type ? { t: type } : { y: n('y'), l: n('l'), d: n('d'), r7: n('r7'), p3: n('p3'), con: v('con'), res: v('res'), bulb: v('bulb'), ls: v('ls'), zm: v('zm'), fz: v('fz'), ks: v('ks') }), ...(url && { w: 1, ...(!v('n') && { an: 1 }) }) };
     fresh.set(id, fresh.size + 1); api.save({ [id]: JSON.stringify(row) }); close(); draw(); api.toast('Added', api.undo);
     const card = root.querySelector(`[data-id="${id}"]`);
     if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); card.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: EASE }); } else if (!(row.p > MAX)) api.toast('Added. Your filters are hiding it', api.undo);

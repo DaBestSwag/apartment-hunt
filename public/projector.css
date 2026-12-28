@@ -1,6 +1,6 @@
 /* Projector tab. Uses the WIFI tab's look (wifi.css); only what differs is here. */
 @media (min-width: 561px) { #tabs { flex-basis: 750px; } }
-.wifi-row.proj-row, .proj-cols { grid-template-columns: 44px minmax(140px, 1.5fr) minmax(40px, .35fr) minmax(104px, 1.05fr) minmax(108px, 1.05fr) minmax(82px, .6fr) minmax(118px, 1.1fr) minmax(68px, .65fr) minmax(72px, .7fr) minmax(76px, .75fr) minmax(94px, .95fr) minmax(84px, .8fr) 36px; column-gap: 6px; }
+.wifi-row.proj-row, .proj-cols { grid-template-columns: 44px minmax(140px, 1.5fr) minmax(40px, .35fr) minmax(104px, 1.05fr) minmax(108px, 1.05fr) minmax(82px, .6fr) minmax(118px, 1.1fr) minmax(68px, .65fr) minmax(72px, .7fr) minmax(76px, .75fr) minmax(94px, .95fr) minmax(84px, .8fr) 36px; column-gap: 4px; }
 .proj-col { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .proj-cols .proj-tk { flex: none; padding: 5px 2px; } .proj-cols .proj-tk .proj-ck { margin: 0; }
 .proj-cols button { display: flex; align-items: center; gap: 3px; min-width: 0; padding: 6px 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
@@ -33,10 +33,12 @@
   .proj-row .wifi-cell { align-self: start; grid-column: auto; } .proj-row .wifi-cell:is([data-c="year"], [data-c="ret"], [data-c="p3"], [data-c="f24"]) { grid-column-start: 2; } .proj .wifi-cell > span { position: static; display: block; width: auto; height: auto; clip-path: none; }
 }
 @media (max-width: 860px) { .wifi-row.proj-gear:not(.wifi-no) { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px; } .proj-gear .proj-name, .proj-gear .wifi-cell, .proj-gn { grid-column: 1; } }
-@media (max-width: 640px) { .wifi-row.proj-row:not(.wifi-no) { grid-template-columns: 44px repeat(2, minmax(0, 1fr)) 44px; } .proj-row .proj-name { grid-column: 2 / 4; } .proj-row > .collapse { grid-area: 1 / 4; } .proj-row .wifi-cell:nth-of-type(n) { grid-column: 2; } .proj-row .wifi-cell:is([data-c="throw"], [data-c="used"], [data-c="lum"], [data-c="r7"], [data-c="con"], [data-c="lag"]) { grid-column: 3 / -1; } }
+@media (max-width: 640px) { .wifi-row.proj-row:not(.wifi-no) { grid-template-columns: 44px repeat(2, minmax(0, 1fr)) 44px; } .proj-row .proj-name { grid-column: 2 / 4; } .proj-row > .collapse { grid-area: 1 / 4; } .proj-row .wifi-cell:nth-of-type(n) { grid-column: 2; } .proj-row .wifi-cell:is([data-c="throw"], [data-c="used"], [data-c="lum"], [data-c="r7"], [data-c="con"], [data-c="lag"], [data-c="align"]) { grid-column: 3 / -1; } }
 .proj-row .wifi-links .btn { max-width: 100%; height: auto; min-height: 36px; white-space: normal; text-align: left; }
 .proj-ck { display: inline-grid; place-items: center; width: 14px; height: 14px; margin-right: 5px; border-radius: 4px; vertical-align: -2px; box-shadow: inset 0 0 0 1.5px var(--muted); color: transparent; } .proj-ck[data-on="true"] { background: var(--accent); box-shadow: none; color: #fff; }
 .proj .wifi-cell .proj-ck { position: static; display: inline-grid; width: 14px; height: 14px; clip-path: none; color: transparent; } .proj .wifi-cell .proj-ck[data-on="true"] { color: #fff; }
 .proj-key { display: flex; flex-wrap: wrap; gap: 4px 16px; flex: 1 1 100%; margin: 0; color: var(--muted); font-size: 13px; }
 .proj-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 12px; margin-bottom: 8px; } .proj-filters .wifi-ctl { min-width: 0; } .proj-filters input.fsel { width: 150px; cursor: text; } .proj-filters input.fsel::placeholder { color: var(--muted); } .proj-filter-end { display: flex; flex-wrap: wrap; gap: 8px; } .proj-filter-end [data-clear]:disabled { opacity: .4; pointer-events: none; }
 @media (pointer: coarse) { .proj-filters .fsel { min-height: 44px; font-size: 16px; } }
+/* This tab has many columns, so on a big screen it uses more of the page than the others. */
+@media (min-width: 1441px) { main:has(> #view-projector:not([hidden])) { padding-left: max(16px, calc((100vw - 2000px) / 2 + 16px)); padding-right: max(16px, calc((100vw - 2000px) / 2 + 16px)); } }

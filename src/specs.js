@@ -16,8 +16,13 @@ export function readSpecs(text, data = '') {
   const res = native || first(t, /resolution[^0-9]{0,20}(3840\s*[x×]\s*2160|1920\s*[x×]\s*1080|1280\s*[x×]\s*720|1280\s*[x×]\s*800)/i, /\b(4K(?![\s-]*(?:support|input|compatib|decod|upscal|signal))|1080p|720p)\b/i);
   const word = { '3840x2160': '4K', '2160p': '4K', '1920x1080': '1080p', '1280x720': '720p', '1280x800': '800p', '854x480': '480p' }, key = res.replace(/\s|×/g, (c) => (c === '×' ? 'x' : '')).toLowerCase();
   const ratio = within(parseFloat(first(t, /throw\s*ratio[^0-9]{0,20}(\d(?:\.\d{1,3})?)/i)), 0.15, 3);
+  // Only the plain statements: anything vaguer stays blank.
+  const shift = /(?:motori[sz]ed|powered|electric)\s*(?:vertical\s*|horizontal\s*)?lens[- ]shift/i.test(t) ? 'motor' : /manual\s*(?:vertical\s*|horizontal\s*)?lens[- ]shift/i.test(t) ? 'manual' : '';
+  const zm = /(?:motori[sz]ed|powered|electric)\s*(?:optical\s*)?zoom/i.test(t) ? 'motor' : /manual\s*(?:optical\s*)?zoom/i.test(t) ? 'manual' : /digital\s*zoom/i.test(t) && !/optical\s*zoom/i.test(t) ? 'digital' : '';
+  const fz = /auto(?:matic)?[- ]?focus/i.test(t) ? 'auto' : /(?:motori[sz]ed|electric|electronic)\s*focus/i.test(t) ? 'motor' : /manual\s*focus/i.test(t) ? 'manual' : '';
+  const ks = /auto(?:matic)?[- ]?(?:vertical\s*|horizontal\s*)?keystone/i.test(t) ? 'auto' : /manual\s*(?:vertical\s*|horizontal\s*)?keystone/i.test(t) ? 'manual' : '';
   return {
-    price, l, lk: !l ? '' : ansi ? 'ansi' : iso ? 'iso' : 'plain',
+    price, ls: shift, zm, fz, ks, l, lk: !l ? '' : ansi ? 'ansi' : iso ? 'iso' : 'plain',
     con: con ? `${n(con).toLocaleString('en-US')}:1` : '', res: word[key] || (key === '4k' ? '4K' : key),
     bulb: /triple[- ]laser|RGB\s*(?:pure\s*)?laser/i.test(t) ? 'Triple laser' : /laser\s*(?:light|projector|phosphor|source)/i.test(t) ? 'Laser' : /\bLED\s*(?:light|projector|source|lamp)/i.test(t) ? 'LED' : /lamp\s*(?:life|hours|replacement)|UHP\s*lamp/i.test(t) ? 'Lamp' : '',
     r7: within(n(first(t, /(\d{2,3})\s*%\s*(?:of\s*)?(?:the\s*)?(?:Rec\.?\s*709|sRGB)/i)), 30, 150),

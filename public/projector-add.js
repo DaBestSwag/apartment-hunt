@@ -35,7 +35,7 @@ export function filled(row, res, known) {
   if (!o.p && s.price) o.p = s.price;
   if (!o.t && !like) { // a listed model uses the list's figures, so what a row holds beyond them was typed by hand
     if (!o.l && s.l) { o.l = s.l; o.lk = s.lk; }
-    for (const [to, from] of [['con', 'con'], ['res', 'res'], ['bulb', 'bulb'], ['r7', 'r7'], ['p3', 'p3'], ['d', 'd']]) if (!o[to] && s[from]) o[to] = s[from];
+    for (const [to, from] of [['con', 'con'], ['res', 'res'], ['bulb', 'bulb'], ['r7', 'r7'], ['p3', 'p3'], ['d', 'd'], ['ls', 'ls'], ['zm', 'zm'], ['fz', 'fz'], ['ks', 'ks']]) if (!o[to] && s[from]) o[to] = s[from];
   }
   if (like) o.like = like.id;
   o.got = like ? 'like' : res?.read && (s.price || s.l || s.con || s.res || (o.t && res.name)) ? 'page' : 'no';

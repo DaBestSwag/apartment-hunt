@@ -35,6 +35,9 @@ export function clean(a) {
   put('bulb', ['Lamp', 'LED', 'Laser', 'Triple laser', 'LED + laser'].includes(a.light) ? a.light : '');
   put('lag', num(a.input_lag_ms, 1, 500)); put('lagUrl', o.lag ? url(a.input_lag_url) : ''); put('lagTested', o.lagUrl && a.input_lag_tested === true ? 1 : 0);
   put('f24', ['Y', 'N'].includes(a.true_24p) && url(a.true_24p_url) ? a.true_24p : ''); put('f24Url', o.f24 ? url(a.true_24p_url) : ''); put('f24Tested', o.f24 && a.true_24p_tested === true ? 1 : 0);
+  const one = (v, list) => (list.includes(v) ? v : ''), al = {};
+  for (const [k, v] of [['shift', one(a.lens_shift, ['manual', 'motor', 'none'])], ['zoom', one(a.zoom, ['manual', 'motor', 'digital', 'none'])], ['focus', one(a.focus, ['auto', 'motor', 'manual', 'fixed'])], ['key', one(a.keystone, ['auto', 'manual', 'none'])]]) if (v) al[k] = v;
+  if (Object.keys(al).length && url(a.alignment_url)) put('al', { ...al, src: url(a.alignment_url) });
   put('note', text(a.color_verdict, 120));
   const src = (Array.isArray(a.sources) ? a.sources : []).map((s) => [text(s?.title, 60) || 'Source', url(s?.url)]).filter((s) => s[1]).slice(0, 4);
   put('src', src.length ? src : 0);
@@ -49,7 +52,7 @@ ${JSON.stringify({ name: String(row.n || '').slice(0, 80), link: String(row.u ||
 If that is not a real projector model you can identify, answer {}.
 Only report a number you actually read, for this exact model (not a Pro/Max/Plus sibling). Leave a field out when you found nothing. "tested" means a reviewer measured it, and needs the URL of that test.
 Answer with one JSON object and nothing else:
-{"year":2024,"feet_back_for_150in":13.5,"lumens_ansi":0,"lumens_tested":false,"lumens_url":"","rec709_pct":0,"rec709_tested":false,"rec709_url":"","p3_pct":0,"p3_tested":false,"p3_url":"","contrast":"1,000:1","contrast_tested":false,"contrast_url":"","native_resolution":"4K|1080p|1200p|800p|720p|480p","light":"Lamp|LED|Laser|Triple laser|LED + laser","input_lag_ms":0,"input_lag_tested":false,"input_lag_url":"","true_24p":"Y|N","true_24p_tested":false,"true_24p_url":"","color_verdict":"under 10 words","sources":[{"title":"","url":""}]}`;
+{"year":2024,"feet_back_for_150in":13.5,"lumens_ansi":0,"lumens_tested":false,"lumens_url":"","rec709_pct":0,"rec709_tested":false,"rec709_url":"","p3_pct":0,"p3_tested":false,"p3_url":"","contrast":"1,000:1","contrast_tested":false,"contrast_url":"","native_resolution":"4K|1080p|1200p|800p|720p|480p","light":"Lamp|LED|Laser|Triple laser|LED + laser","input_lag_ms":0,"input_lag_tested":false,"input_lag_url":"","true_24p":"Y|N","true_24p_tested":false,"true_24p_url":"","lens_shift":"manual|motor|none","zoom":"manual|motor|digital|none","focus":"auto|motor|manual|fixed","keystone":"auto|manual|none","alignment_url":"","color_verdict":"under 10 words","sources":[{"title":"","url":""}]}`;
 
 function research(row) {
   const local = join(homedir(), '.local', 'bin', 'claude'), bin = existsSync(local) ? local : 'claude';
