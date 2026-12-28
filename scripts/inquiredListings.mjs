@@ -86,7 +86,7 @@ export async function addInquired({ dry = false } = {}) {
   const open = (k) => !state[k]?.done && !(Date.now() - state[k]?.tried < RETRY)
   const todo = inquired.filter((q) => q?.address && open(addrKey(q.address)))
   if (!todo.length) return
-  const [csv, st, ...lists] = await Promise.all(['/data/listings.csv', '/api/state', '/api/listings', '/api/bot', '/api/bot-all', '/api/manny'].map(get))
+  const [csv, st, ...lists] = await Promise.all(['/data/listings.csv', '/api/state', '/api/listings', '/api/bot', '/api/bot-all', '/api/manny', '/api/mike'].map(get))
   const have = new Set([
     ...[...csv.matchAll(/^[^,\n]*,(?:"([^"]*)"|([^,\n]*))/gm)].map((m) => m[1] ?? m[2]),
     ...Object.values(st.data?.edits || {}).map((e) => e?.address),

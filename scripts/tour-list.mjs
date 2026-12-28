@@ -23,9 +23,9 @@ function parseCSV(t) {
   return rows;
 }
 
-const [state, csv, added, bot, all, manny, inq, seLinks, seData, status] = await Promise.all([
+const [state, csv, added, bot, all, manny, inq, seLinks, seData, status, mike] = await Promise.all([
   get('/api/state', {}), get('/data/listings.csv', ''), get('/api/listings', []), get('/api/bot', []), get('/api/bot-all', []),
-  get('/api/manny', []), get('/api/inquired', []), get('/api/se-links', {}), get('/data/streeteasy.json', {}), get('/api/status', {}),
+  get('/api/manny', []), get('/api/inquired', []), get('/api/se-links', {}), get('/data/streeteasy.json', {}), get('/api/status', {}), get('/api/mike', []),
 ]);
 const edits = (state.data || state).edits || {};
 const inquired = new Set((Array.isArray(inq) ? inq : []).map((q) => addrKey(q.address)));
@@ -40,7 +40,7 @@ for (const r of rows.slice(1)) {
   known[id] ||= { address: (r[h.address] || '').trim(), price: (r[h.price] || '').trim(), link };
 }
 for (const r of Array.isArray(added) ? added : []) known[r.id] ||= { address: r.address, price: r.price, link: r.url };
-for (const b of [...(Array.isArray(bot) ? bot : []), ...(Array.isArray(all) ? all : []), ...(Array.isArray(manny) ? manny : [])]) {
+for (const b of [...(Array.isArray(bot) ? bot : []), ...(Array.isArray(all) ? all : []), ...(Array.isArray(manny) ? manny : []).map((b) => ({ ...b, id: 'rn' + b.id })), ...(Array.isArray(mike) ? mike : []).map((b) => ({ ...b, id: 'nk' + b.id }))]) {
   const id = String(b.zpid || b.id || ''); if (id) known[id] ||= { address: b.address, price: b.price, link: b.link };
 }
 

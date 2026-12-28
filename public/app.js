@@ -225,7 +225,7 @@ function fromCloudListing(record) {
 }
 
 /* ---------- Photos / geo ---------- */
-// Zillow photos are stored as hashes; Manny (rennit.nyc) photos are full https URLs and are used as they are.
+// Zillow photos are stored as hashes; Manny (rennit.nyc) and Mike (nooklyn.com) photos are full https URLs and are used as they are.
 const zph = (size) => (h) => (/^https:\/\//.test(h) ? h : `https://photos.zillowstatic.com/fp/${h}-${size}.webp`);
 const thumb = zph('cc_ft_384'), mid = zph('cc_ft_768'), full = zph('uncropped_scaled_within_1536_1152');
 /* Floor plans: public/data/floorplans/<zpid>.json, all fetched at load. plans[zpid] is the plan, or null when the listing has none. */
@@ -337,6 +337,11 @@ const fchip = (l, k, ro) => {
     + (f.sz ? `<span class="sv"><span${size || st === 'no' ? '' : ' class="nosz"'}>${size || (st === 'no' ? '' : '\u2013')}</span></span>` : '') + (ro ? '' : chev8) + `</${tag}>`;
 };
 const chipsRow = (l) => `<div class="chips-row"><span class="cgrp">${fchip(l, 'yard')}${sharedChip(l)}</span>${fchip(l, 'basement')}${fchip(l, 'lsize')}${fchip(l, 'dw')}${fchip(l, 'wd')}</div>`;
+/* Agents whose own listings have a button under Show: the name on it, the site they come from, and what their ids, pages and photos look like */
+const AGENTS = {
+  manny: { name: 'Manny', site: 'Manny', id: 'rn', page: /^https:\/\/rennit\.nyc\//, photo: /^https:\/\/rennit\.nyc3\.cdn\.digitaloceanspaces\.com\// },
+  mike: { name: 'Mike', site: 'Nooklyn', id: 'nk', page: /^https:\/\/nooklyn\.com\/listings\//, photo: /^https:\/\/nook\.land\/rails\/active_storage\/[\w\-=.%\/]+$/ },
+};
 const pencil = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 const trashIcon = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
 const editBtn = (l) => `<button type="button" class="edit-btn" data-edit="${esc(l.id)}" aria-label="Edit listing">${pencil}</button>`;
@@ -433,7 +438,7 @@ const streetEasyPath = (l) => {
 const listingLinks = (l) => {
   const link = (url, site) => `<a href="${esc(url)}" target="_blank" rel="noopener">View on ${site} ↗</a>`;
   const primary = listingSource(l.link);
-  const zillow = /^https?:\/\//i.test(l.link || '') && primary?.site !== 'StreetEasy' ? link(l.link, l.manny ? 'Manny' : 'Zillow') : '';
+  const zillow = /^https?:\/\//i.test(l.link || '') && primary?.site !== 'StreetEasy' ? link(l.link, l.agent ? AGENTS[l.agent].site : 'Zillow') : '';
   const path = streetEasyPath(l);
   const streetEasyUrl = primary?.site === 'StreetEasy' ? primary.url : path ? `https://streeteasy.com${path}` : '';
   const streetEasy = streetEasyUrl ? link(streetEasyUrl, 'StreetEasy') : '';
@@ -659,7 +664,7 @@ function syncSort() {
 }
 const tri = (f, vals, label) => `<button type="button" class="chip-btn tri" data-f="${f}" data-tri="${vals}" data-label="${label}"><i class="tri-ic" aria-hidden="true"></i>${label}</button>`;
 function buildFilters() {
-  const html = `<div class="grp srcgrp" role="group" aria-label="Show on map"><span class="tool-label" style="min-width:0">Show</span>${[['mine', 'Mine', 'Your list (round pins)'], ['bot', 'Bot filtered', 'Daily scan finds with a yard (diamonds)'], ['all', 'Bot all', 'Every 2+ bed under $4,600 or 3+ bed under $7,000 within 1.5 mi (small dots)'], ['manny', 'Manny', 'Every Manny listing, updated daily (diamonds)']].map(([v, t, tip]) =>
+  const html = `<div class="grp srcgrp" role="group" aria-label="Show on map"><span class="tool-label" style="min-width:0">Show</span>${[['mine', 'Mine', 'Your list (round pins)'], ['bot', 'Bot filtered', 'Daily scan finds with a yard (diamonds)'], ['all', 'Bot all', 'Every 2+ bed under $4,600 or 3+ bed under $7,000 within 1.5 mi (small dots)'], ['manny', 'Manny', 'Every Manny listing, updated daily (diamonds)'], ['mike', 'Mike', 'Mike’s Nooklyn collections: the ones still for rent, updated daily (diamonds)']].map(([v, t, tip]) =>
       `<button type="button" class="chip-btn" data-f="src" data-v="${v}" title="${tip}">${t}${v === 'mine' ? '' : '<b class="nb" aria-hidden="true"></b>'}</button>`).join('')}</div>`
     + `<div class="grp" role="group" aria-label="Bedrooms (tap: at least, double-tap: exactly)"><span class="tool-label" style="min-width:0">Bedrooms</span>${[1, 2, 3, 4, 5].map((n) =>
       `<button type="button" class="chip-btn" data-f="rooms" data-v="${n}">${n}<span class="rplus">+</span></button>`).join('')}</div>`
@@ -1084,7 +1089,7 @@ const plusSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" str
 function popupHtml(l) {
   if (!isMine(l)) { // a bot find: its dropdowns work (edits stay if you add it), plus Dismiss / Add to my list
     return `<div class="pop bot" data-lid="${esc(l.id)}">${popPhotos(l)}<h4>${esc(l.address)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
-    <div class="sub miline">${priChip(l)}<span class="botlbl">${l.manny ? 'From Manny' : l.saved ? 'From your StreetEasy saves' : 'Found by daily scan'}</span>${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}${seNote(l)}
+    <div class="sub miline">${priChip(l)}<span class="botlbl">${l.agent ? `From ${AGENTS[l.agent].name}` : l.saved ? 'From your StreetEasy saves' : 'Found by daily scan'}</span>${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}${seNote(l)}
     ${inqGoBtn(l)}<div class="pfoot">${listingLinks(l)}${soldBtn(l.id)}${fpBtn(l)}${isRemoved(l) ? restoreBtn(l) : `<button type="button" class="unadopt" data-dismiss="${esc(l.id)}" title="Hide this find">Dismiss</button><button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button>`}</div></div>`;
   }
   return `<div class="pop" data-lid="${esc(l.id)}">${popPhotos(l)}<h4 data-ed="address">${title(l)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
@@ -1199,18 +1204,18 @@ function layoutPills() {
 const kPrice = (l) => (l.price > 0 ? '$' + (Math.round(l.price / 100) / 10).toString().replace(/\.0$/, '') + 'k' : '');
 const pricePillHtml = (l) => { const k = kPrice(l); return k ? `<span class="pricepill">${k}</span>` : ''; };
 const PINX = '<span class="pinx" aria-label="Off market"></span>';
-const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: (l.all && !l.manny && !isMine(l) ? `<span class="pin dot in${isNew(l) ? ' nw' : ''}"></span>` : isMine(l) // Bot all extra: a small dot (same labels as a diamond)
+const pinIcon = (l) => L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -12], html: (l.all && !l.agent && !isMine(l) ? `<span class="pin dot in${isNew(l) ? ' nw' : ''}"></span>` : isMine(l) // Bot all extra: a small dot (same labels as a diamond)
   ? `<span class="pin in${l.pri ? '' : ' blk'}${isNew(l) ? ' nw' : ''}" style="--c:${priColor(l.pri)}"></span>`
   : `<span class="pin sq in${isNew(l) ? ' nw' : ''}"></span>`) + (isOff(l) ? PINX : '') + pillHtml(l) + pricePillHtml(l) }); // bot find: a purple diamond (blue squares are the map's subway entrances)
-// What the map shows, per the Mine / Bot filtered / Bot all / Manny / All switch (All is stored as 'both', so saved choices carry over). Manny listings live in `alls` (so add,
-// dismiss and undo work the same) with l.manny set; they only show under Manny. Things you added from the bot count as yours
+// What the map shows, per the Mine / Bot filtered / Bot all / Manny / Mike / All switch (All is stored as 'both', so saved choices carry over). Manny's and Mike's listings live in `alls` (so add,
+// dismiss and undo work the same) with l.agent set; they only show under that name. Things you added from the bot count as yours
 // (and stay on the bot view you added them from until a reload). Bot all = the filtered finds plus every other match.
 const kept = () => listings.filter((l) => keepShown.has(l.id));
-// Show filter (prefs.filters.src, pick any): mine / bot (Bot filtered) / all (Bot all) / manny. None picked = everything.
+// Show filter (prefs.filters.src, pick any): mine / bot (Bot filtered) / all (Bot all) / manny / mike. None picked = everything.
 const srcOn = (k) => { const s = prefs.filters.src; return !s.length || s.includes(k); };
 const srcSet = () => (rmOn() ? rmPool() : [
   ...(srcOn('mine') ? listings : kept()), ...(srcOn('bot') ? bots : []),
-  ...alls.filter((l) => (l.manny ? srcOn('manny') : srcOn('all'))),
+  ...alls.filter((l) => srcOn(l.agent || 'all')),
   ...(peek ? [peek] : []),
 ]);
 const shownOnMap = () => [...new Set(srcSet())].filter((l) => l === peek || passes(l));
@@ -1461,8 +1466,8 @@ function paintNew() {
   markers.forEach((m, id) => { const p = $('.pin', m.getElement() || document.createElement('i')), l = anyById(id); if (p && l && (!isMine(l) || justAdded.has(id))) p.classList.toggle('nw', isNew(l)); });
   rowCache.forEach((e, id) => e.classList.toggle('nw', justAdded.has(id)));
   miniCache.forEach((e, id) => e.classList.toggle('nw', isNew(anyById(id))));
-  const nBot = bots.filter(isNew).length, nAll = nBot + alls.filter((l) => !l.manny && isNew(l)).length, nMan = alls.filter((l) => l.manny && isNew(l)).length;
-  const nOf = { bot: nBot, all: nAll - nBot, manny: nMan };
+  const nBot = bots.filter(isNew).length, nAll = nBot + alls.filter((l) => !l.agent && isNew(l)).length, nBy = (k) => alls.filter((l) => l.agent === k && isNew(l)).length;
+  const nOf = { bot: nBot, all: nAll - nBot, manny: nBy('manny'), mike: nBy('mike') };
   $$('.filters .chip-btn[data-f="src"] .nb').forEach((b) => { const n = nOf[b.parentElement.dataset.v] || 0; if (n) b.textContent = n > 99 ? '99+' : n; b.classList.toggle('on', n > 0); });
   const nb = $('.newonly'), here = srcSet().filter((l) => !isMine(l) && isNew(l)).length;
   if (nb) nb.classList.toggle('show', !rmOn() && (here > 0 || !!prefs.filters.nw.length));
@@ -1875,7 +1880,7 @@ function inqMarkSeen(row) {
 $('#inq-list').addEventListener('click', (e) => { const row = e.target.closest('.inqrow'); if (row) inqMarkSeen(row); }, true);
 const clashBar = (c) => (c?.length ? `<div class="inq-clash" role="alert">⚠ Less than an hour from ${c.map((y) => `${esc(y.name)} (${esc(inqWhen(y.tour, true))})`).join(' and ')}</div>` : '');
 function inqRow({ id, l, k, q, reps, tour, offer, clash }) {
-  const site = q.site || (l?.manny ? 'Manny' : /streeteasy/i.test(l?.link) ? 'StreetEasy' : /zillow/i.test(l?.link) ? 'Zillow' : '');
+  const site = q.site || (l?.agent ? AGENTS[l.agent].name : /streeteasy/i.test(l?.link) ? 'StreetEasy' : /zillow/i.test(l?.link) ? 'Zillow' : '');
   const sent = q.manual ? 'Marked by you' : q.date ? 'Sent ' + inqWhen(q.date) : '';
   const fu = typeof q.fu === 'string' && !isNaN(Date.parse(q.fu)) ? 'Followed up ' + inqWhen(q.fu) : ''; // set by the follow-up sender (KV "inquired")
   const meta = [l && `<span class="inq-pr">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc"></span>'}${esc(l.priceRaw || '—')}</span>`, l && [l.mi != null ? `${Math.round(l.mi * 10) / 10} mi to MH` : '', friendHtml(l)].filter(Boolean).join(' · '), l && laundryHtml(l), site && esc(site), sent && esc(sent), fu && esc(fu)].filter(Boolean).map((m, i) => `<span class="inq-mi">${i ? '<span class="dot">·</span> ' : ''}${m}</span>`).join(' ');
@@ -2710,18 +2715,18 @@ function botListing(b) {
     miRaw: s(b.mi), mi: num(b.mi), pri: '', shared: '', yard: ynm(b.yard), basement: ynm(b.basement), notes: s(b.why), saved: !!b.saved, added: s(b.added), moveRaw: /^\d{4}-\d{2}-\d{2}$/.test(s(b.avail)) ? s(b.avail) : '',
   };
 }
-// A rennit.nyc listing (KV "manny", scripts/manny-scan.mjs) shaped like a bot find. Its id is "rn" + Rennit's id, so it never
-// collides with a Zillow ID; photos and map spot go in extra under that id, like a bot find's.
-function mannyListing(b) {
+// An agent's listing shaped like a bot find: Manny's from rennit.nyc (KV "manny", scripts/manny-scan.mjs), Mike's from nooklyn.com (KV "mike",
+// scripts/mike-scan.mjs). Its id is "rn" or "nk" + the site's own id, so it never collides with a Zillow ID; photos and map spot go in extra under that id.
+function agentListing(b, agent) {
   const rid = String(b?.id || '').match(/^\d+$/)?.[0];
   if (!rid) return null;
-  const s = (v) => (v == null ? '' : String(v)), id = 'rn' + rid;
+  const s = (v) => (v == null ? '' : String(v)), A = AGENTS[agent], id = A.id + rid;
   const price = +b.price > 0 ? '$' + Math.round(+b.price).toLocaleString('en-US') + '/mo' : '';
-  extra[id] = { ...extra[id], photos: Array.isArray(b.photos) ? b.photos.filter((u) => /^https:\/\/rennit\.nyc3\.cdn\.digitaloceanspaces\.com\//.test(u)) : [], lat: parseFloat(b.lat), lng: parseFloat(b.lng) };
+  extra[id] = { ...extra[id], photos: Array.isArray(b.photos) ? b.photos.filter((u) => A.photo.test(u)) : [], lat: parseFloat(b.lat), lng: parseFloat(b.lng) };
   return {
-    id, zpid: id, bot: true, all: true, manny: true, link: /^https:\/\/rennit\.nyc\//.test(s(b.link)) ? s(b.link) : `https://rennit.nyc/apartment/x/${rid}`,
+    id, zpid: id, bot: true, all: true, agent, link: A.page.test(s(b.link)) ? s(b.link) : '',
     address: s(b.address) || '(no address)', priceRaw: price, price: price ? num(price) : null, roomsRaw: b.beds === 0 ? 'Studio' : s(b.beds), rooms: num(b.beds),
-    bathsRaw: s(b.baths), baths: num(b.baths), miRaw: s(b.mi), mi: num(b.mi), pri: '', shared: '', yard: '', basement: '', notes: s(b.why), saved: false, added: s(b.added), moveRaw: '',
+    bathsRaw: s(b.baths), baths: num(b.baths), miRaw: s(b.mi), mi: num(b.mi), pri: '', shared: '', yard: '', basement: '', notes: s(b.why), saved: false, added: s(b.added), moveRaw: /^\d{4}-\d{2}-\d{2}$/.test(s(b.avail)) ? s(b.avail) : '',
   };
 }
 // A find's photos and map spot go in extra under its id. Zillow photo codes, or full https image URLs for a StreetEasy-only find;
@@ -3246,7 +3251,7 @@ async function load() {
   loading = true; renderHeader();
   try {
     // Load the original Cloudflare-hosted listings and the listings subsequently saved in KV.
-    const [res, ex, botRaw, seRaw, added, , am, allRaw, seLinks, mannyRaw, inqRaw, repRaw] = await Promise.all([ // the empty slot is /api/status (it sets zstatus itself)
+    const [res, ex, botRaw, seRaw, added, , am, allRaw, seLinks, mannyRaw, inqRaw, repRaw, mikeRaw] = await Promise.all([ // the empty slot is /api/status (it sets zstatus itself)
       fetch('data/listings.csv', { cache: 'no-cache' }),
       fetch('data/extra.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
         .then(async (j) => { await Promise.all(Object.keys(j).filter((z) => /^\d+$/.test(z)).map((z) => loadPlan(z, j[z]?.photos?.length || 0))); return j; }),
@@ -3260,6 +3265,7 @@ async function load() {
       fetch('api/manny', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // Manny tab: rennit.nyc listings
       fetch('api/inquired', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // units you've messaged about
       fetch('api/replies', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // answers to those (email / text), shown on the Inquiries tab
+      fetch('api/mike', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : [])).catch(() => []), // Mike: his Nooklyn collections, still for rent
     ]);
     inquired = new Map((Array.isArray(inqRaw) ? inqRaw : []).filter((q) => q?.address).map((q) => [addrKey(q.address), q]));
     setReplies(repRaw);
@@ -3315,8 +3321,8 @@ async function load() {
       if (relistOf(l, found)) continue;
       initListing(l); foundAll.push(l);
     }
-    for (const b of Array.isArray(mannyRaw) ? mannyRaw : []) { // Manny: rennit.nyc, no floor plans or AI check
-      const l = mannyListing(b);
+    for (const [raw, who] of [[mannyRaw, 'manny'], [mikeRaw, 'mike']]) for (const b of Array.isArray(raw) ? raw : []) { // no floor plans or AI check
+      const l = agentListing(b, who);
       if (!l || have.has(l.id)) continue;
       have.add(l.id); initListing(l); foundAll.push(l);
     }

@@ -5,7 +5,7 @@ import { readSpecs } from './specs.js';
 // Apt.ai worker: serves the static site, adds sync.js to the page, and stores listings and edits.
 // GET /api/state  -> { data, ts } (anyone with the link can read; the site is public anyway); ?ts=N -> { same, ts } when unchanged
 // PUT /api/state  -> saves shared listing edits and places
-// GET /api/bot    -> the daily scan's listings (KV key "bot"), [] if none; /api/bot-all -> every match, unjudged (KV "bot.all"); /api/manny -> rennit.nyc listings (KV "manny")
+// GET /api/bot    -> the daily scan's listings (KV key "bot"), [] if none; /api/bot-all -> every match, unjudged (KV "bot.all"); /api/manny -> rennit.nyc listings (KV "manny"); /api/mike -> Mike's Nooklyn listings (KV "mike")
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const listingsPrefix = 'listing:';
 const hasJson = (req) => req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() === 'application/json';
@@ -337,6 +337,8 @@ export default {
     if (url.pathname === '/api/proj-research') return req.method === 'GET' ? json((await env.STATE.get('proj.research', 'json')) || {}) : json({ error: 'method' }, 405); // written by scripts/projectorResearch.mjs on the Mac
     // 14H Buy: Marketplace listings the furniture search found (KV "buy.finds", written by scripts/buy-finds.mjs), read-only here.
     if (url.pathname === '/api/buy-finds') return req.method === 'GET' ? json((await env.STATE.get('buy.finds', 'json')) || { sheets: [], list: [] }) : json({ error: 'method' }, 405);
+    // Mike's Nooklyn collections, still for rent (KV "mike", replaced daily by scripts/mike-scan.mjs): the map's Mike tab.
+    if (url.pathname === '/api/mike') return req.method === 'GET' ? json((await env.STATE.get('mike', 'json')) || []) : json({ error: 'method' }, 405);
     if (url.pathname === '/api/manny') return req.method === 'GET' ? json((await env.STATE.get('manny', 'json')) || []) : json({ error: 'method' }, 405);
     // StreetEasy page per Zillow ID, found by the daily scan (KV "se.links"): { zpid: "/building/<slug>/<unit>" | "none" }.
     if (url.pathname === '/api/se-links') return req.method === 'GET' ? json((await env.STATE.get('se.links', 'json')) || {}) : json({ error: 'method' }, 405);
