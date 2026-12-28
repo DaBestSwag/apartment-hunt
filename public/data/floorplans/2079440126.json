@@ -3,7 +3,7 @@
  "source": "ai",
  "measured": true,
  "confidence": 1,
- "note": "Room sizes come from your 3D scan of Dec 28, 2026, so expect them within an inch or two. The living room is 13.4 x 11 ft including the kitchen counters along one wall. Both bedrooms face the yard; bedroom 1 opens onto the terrace. The lower level opens to a sunken patio with iron stairs up to the yard. Not scanned: the closed closet downstairs, where the door at the end of the lower hall leads, and the rest of the building.",
+ "note": "Room sizes come from your 3D scan of Dec 28, 2026, so expect them within an inch or two. Doors and stairs were checked against your walkthrough video from the same day. The living room is 13.4 x 11 ft including the kitchen counters along one wall. Both bedrooms face the yard: bedroom 1 opens onto the terrace, bedroom 2 has a sliding barn door and no closet. The lower level opens to a sunken patio with iron stairs up to the yard. Also downstairs: open storage under the stairs, a closet with the water heaters (its size is worked out from the walls around it) and a locked door to the building's maintenance hallway. The shared deck goes on behind the next building, past what was scanned.",
  "anchors": {
   "bldg": "20x55",
   "lot": "20x100",
@@ -229,13 +229,13 @@
      "photos": []
     },
     {
-     "name": "Closed closet (not scanned)",
+     "name": "Water heaters",
      "kind": "closet",
      "x": 13.4,
      "y": 11.0,
      "w": 4.3,
      "d": 4.3,
-     "seen": false,
+     "seen": true,
      "photos": []
     },
     {
