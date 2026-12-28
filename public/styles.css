@@ -867,6 +867,8 @@ button.inq-addr:hover { color: var(--accent); }
 .inq-addr { flex: 1; }
 .inq-offer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--maybe) 20%, transparent); font-size: 13px; font-weight: 650; }
 .inq-clash { margin-top: 8px; padding: 7px 10px; border-radius: 10px; background: color-mix(in srgb, var(--no) 18%, transparent); color: var(--no-t); font-size: 13px; font-weight: 650; }
+.inq-place { background: color-mix(in srgb, var(--accent) 16%, transparent); } .inq-place span { flex: none; } .inq-place select { flex: 1; min-width: 0; max-width: 210px; min-height: 30px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--fill); color: var(--text); font: 600 13px var(--font); cursor: pointer; text-overflow: ellipsis; }
+@media (pointer: coarse) { .inq-place select { min-height: 44px; font-size: 16px; } }
 .inq-offer button { flex: none; min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; font: 600 13px var(--font); cursor: pointer; }
 @media (pointer: coarse) { .inq-fold { width: 44px; height: 44px; margin: -10px -8px -6px -12px; } .inq-offer button { min-height: 40px; } }
 .inq-card { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 12px; background: rgba(0,0,0,.38); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }

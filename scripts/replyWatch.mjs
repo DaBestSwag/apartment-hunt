@@ -149,6 +149,14 @@ async function emailReplies() {
   return found
 }
 
+// The place a text names. addrKey stops at a comma, which in a text can come before the address ("Hi Ana, about 39 Suydam ...").
+// hit: the unit they named, or the only one in that building; several units there and none named is not guessed (the card's picker is for that).
+function placeIn(body, places) {
+  const flat = addrKey(String(body).replace(/,/g, ' ')), near = places.filter((p) => p.lead && new RegExp(`(^| )${p.lead}(#| |$)`).test(flat))
+  return { named: near.length > 0, hit: near.find((p) => ` ${flat} `.includes(` ${p.k} `)) || (new Set(near.map((p) => p.k)).size === 1 ? near[0] : null) }
+}
+let healed = 0 // saved texts that got their place from another message in the same chat
+
 async function textReplies(current) {
   const db = join(TEXTS, 'texts.db')
   if (!existsSync(db)) return []
@@ -176,16 +184,17 @@ async function textReplies(current) {
       if (k.from === 'Text message' && e.from) k.from = e.from
       known.set(d, k)
     }
+    for (const e of [...current].reverse()) { const k = e.via === 'text' && known.get(digits(e.contact)); if (k && !k.address) k.address = placeIn(e.text, places).hit?.a || '' }
+    for (const e of current) { const a = e.via === 'text' && !e.address && known.get(digits(e.contact))?.address; if (a) { e.address = a; healed++ } }
     const chats = new Map() // number -> { address, from } once the chat counts
     const out = []
     for (const row of rows) {
       const num = digits(row.a)
       if (num.length < 10) continue // short codes / alerts
       const body = String(row.t)
-      const flat = ` ${addrKey(body)} `
-      const hit = places.find((p) => p.lead && flat.includes(` ${p.lead}`))
+      const { hit, named } = placeIn(body, places)
       let c = chats.get(num)
-      if (!c && (hit || known.has(num))) chats.set(num, c = { address: '', from: 'Text message', ...known.get(num) })
+      if (!c && (named || known.has(num))) chats.set(num, c = { address: '', from: 'Text message', ...known.get(num) })
       if (!c) { // not tied to a place yet: keep only their message that's about a viewing, nothing else from the chat
         if (!row.me && /\b(tour|showing|viewing|apartment)\b/i.test(body)) out.push({ address: '', from: 'Text message', contact: String(row.a), date: iso(row.d), via: 'text', site: '', text: body.trim().slice(0, MAX_TEXT) })
         continue
@@ -226,7 +235,7 @@ try {
   const fresh = [...(await emailReplies()), ...(await textReplies(current))]
   const byKey = new Map(current.map((e) => [dedupeKey(e), e]))
   const added = []
-  let filled = 0
+  let filled = healed
   for (const e of fresh) {
     const old = byKey.get(dedupeKey(e))
     if (!old) { byKey.set(dedupeKey(e), e); added.push(e); continue }

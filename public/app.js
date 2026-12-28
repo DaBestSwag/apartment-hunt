@@ -1857,13 +1857,13 @@ function inqRow({ id, l, k, q, reps, tour, offer, clash }) {
   const sent = q.manual ? 'Marked by you' : q.date ? 'Sent ' + inqWhen(q.date) : '';
   const fu = typeof q.fu === 'string' && !isNaN(Date.parse(q.fu)) ? 'Followed up ' + inqWhen(q.fu) : ''; // set by the follow-up sender (KV "inquired")
   const meta = [l && `<span class="inq-pr">${isMine(l) || l.pri ? priDot(l.pri) : '<span class="sqc"></span>'}${esc(l.priceRaw || '—')}</span>`, l && [l.mi != null ? `${Math.round(l.mi * 10) / 10} mi to MH` : '', friendHtml(l)].filter(Boolean).join(' · '), l && laundryHtml(l), site && esc(site), sent && esc(sent), fu && esc(fu)].filter(Boolean).map((m, i) => `<span class="inq-mi">${i ? '<span class="dot">·</span> ' : ''}${m}</span>`).join(' ');
-  const full = l?.address || q.address || reps[0]?.address || '(no address)', cut = full.indexOf(',');
+  const known = l?.address || q.address || reps[0]?.address, tel = telId(reps[0]?.contact), full = known || (tel ? tel.replace(/(\d{3})(\d{3})(\d{4})/, '($1) $2-$3') : '(no address)'), cut = full.indexOf(',');
   const addr = cut > 0 ? `${esc(full.slice(0, cut))}<span class="inq-city">${esc(full.slice(cut))}</span>` : esc(full), f = isFolded(id), p = l ? photosOf(l) : [];
   const ph = p.length ? `<button type="button" class="inq-ph" data-lb="${esc(id)}" aria-label="Open photos of ${esc(full)}"><img src="${thumb(p[0])}" alt="" loading="lazy" decoding="async"></button>` : '<span class="inq-ph none" aria-hidden="true"></span>';
   return `<div class="inqrow${f ? ' folded' : ''}" data-id="${esc(id)}"><div class="inq-top"><button type="button" class="inq-fold" data-fold="${esc(id)}" aria-expanded="${!f}" aria-label="Collapse or expand this place">${CHEV}</button>${ph}<div class="inq-hd">`
     + `${l ? `<button type="button" class="inq-addr" data-go="${esc(id)}" title="Open this listing">${addr}</button>` : `<span class="inq-addr">${addr}</span>`}<div class="inq-meta">${meta}${newPill(newOf(id, reps))}</div></div>`
     + `${l ? `<button type="button" class="inq-star" data-star="${esc(id)}" aria-pressed="${l.star === 'Yes'}" aria-label="Star this place" title="Star: places you visited and like">★</button>` : ''}</div>`
-    + `<label class="inq-tour${tour ? ' on' : ''}"><span>Tour</span><input type="datetime-local" data-tour="${esc(id)}" value="${esc(tour)}" aria-label="Tour date and time"><button type="button" class="inq-tclr" data-tourclr="${esc(id)}" aria-label="Remove the tour date" title="Remove the tour date"${tour ? '' : ' tabindex="-1"'}>&times;</button></label>${tour ? gmapRow(full) : ''}${clashBar(clash)}<div class="inq-body">`
+    + `<label class="inq-tour${tour ? ' on' : ''}"><span>Tour</span><input type="datetime-local" data-tour="${esc(id)}" value="${esc(tour)}" aria-label="Tour date and time"><button type="button" class="inq-tclr" data-tourclr="${esc(id)}" aria-label="Remove the tour date" title="Remove the tour date"${tour ? '' : ' tabindex="-1"'}>&times;</button></label>${tour && known ? gmapRow(full) : ''}${clashBar(clash)}<div class="inq-body">` + placeRow({ id, l, q, reps })
     + (offer ? `<div class="inq-offer"><span>Pending tour · <label class="inq-oed" title="Change the time before you set it">${esc(inqWhen(offer, true))}<input type="datetime-local" data-offer="${esc(id)}" value="${esc(offer)}" aria-label="Change the pending tour time"></label></span><button type="button" data-accept="${esc(id)}" data-v="${esc(offer)}" title="You agreed to this time: move the card to Tour set">Set</button></div>` : '')
     + (tour ? inqQs(id) + `<textarea class="inq-note" data-vnote="${esc(id)}" rows="2" maxlength="4000" placeholder="Notes from your visit" aria-label="Notes from your visit">${esc(edits[id]?.vnote || '')}</textarea>` : '')
     + inqThreads(k, reps) + '</div></div>';
@@ -1871,16 +1871,17 @@ function inqRow({ id, l, k, q, reps, tour, offer, clash }) {
 // "More" shows only where the text is cut off at 3 lines.
 const inqFit = () => $$('#inq-list .inq-rep:not(.open)').forEach((b) => { const tx = $('.inq-tx', b); $('.inq-more', b).classList.toggle('hid', +b.dataset.n < 2 && tx.scrollHeight <= tx.clientHeight + 1); });
 // Replies (KV "replies") into the per-address map, newest first. Also used by the 30-second re-check below.
-let repSeen = ''; // the replies last drawn, to skip redraws when nothing changed
+let repSeen = '', repLast = []; // the replies last drawn, to skip redraws when nothing changed
+const telId = (c) => String(c || '').replace(/\D/g, '').slice(-10);
 function setReplies(repRaw) {
-  repSeen = JSON.stringify(repRaw ?? null);
+  repSeen = JSON.stringify(repRaw ?? null); repLast = repRaw;
   replies = new Map();
   const repOf = new Map(); // sender -> the address their other messages are about
   for (const r of Array.isArray(repRaw) ? repRaw : []) if (r && r.address && typeof r.address === 'string' && typeof r.contact === 'string' && r.contact && !repOf.has(r.contact)) repOf.set(r.contact, r.address);
   for (const r0 of Array.isArray(repRaw) ? repRaw : []) { // untrusted text: capped here, escaped when drawn
     if (!r0 || typeof r0.address !== 'string' || typeof r0.text !== 'string') continue;
-    const r = { ...r0, address: r0.address || repOf.get(r0.contact) || '' };
-    const k = addrKey(r.address);
+    const who = `tel ${telId(r0.contact) || 'unknown'}`, r = { ...r0, address: r0.address || edits['~' + who]?.place || repOf.get(r0.contact) || '' }; // place: picked by you on the card
+    const k = addrKey(r.address) || who; // no place known: one card per number
     replies.set(k, [...(replies.get(k) || []), { address: r.address.slice(0, 200), from: String(r.from || '').slice(0, 80), date: String(r.date || '').slice(0, 40), via: r.via === 'text' ? 'text' : 'email', text: r.text.slice(0, 2000), tour: TOUR_RE.test(r.tour || '') ? r.tour : '', offer: TOUR_RE.test(r.offer || '') ? r.offer : '', cancel: r.cancel === true, me: r.me === true, link: MAIL_RE.test(r.link || '') ? r.link : '', contact: CONTACT_RE.test(r.contact || '') ? r.contact : '' }]);
   }
   replies.forEach((v) => v.sort((a, b) => (inqDate(b.date).getTime() || 0) - (inqDate(a.date).getTime() || 0)));
@@ -1916,6 +1917,20 @@ function fuRow(i) {
 function needRow(i) {
   const bar = `<div class="inq-offer inq-rd"><span>Answered another way?</span><button type="button" data-rddone="${esc(i.id)}" data-v="${esc(i.reps[0].date)}" title="Move it to Responded until they write again">Mark responded</button></div>`;
   return inqRow(i).replace('<div class="inq-body">', '<div class="inq-body">' + bar);
+}
+// A chat that names no place gets its own card and a list to file it: places on a street the chat mentions first, then the rest.
+function placeRow(i) {
+  if (i.l || i.q.address || i.reps[0]?.address) return '';
+  const said = ` ${i.reps.map((r) => r.text).join(' ').toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `, near = [], rest = [];
+  for (const [k, q] of inquired) { const st = k.split('#')[0].replace(/^\d+\S* /, '').replace(/ (ave|st|pl|rd|blvd|dr|ct|ln)( .*)?$/, ''); (st && said.includes(` ${st} `) ? near : rest).push(q.address); }
+  const opts = (name, l) => (l.length ? `<optgroup label="${name}">${l.sort((x, y) => x.localeCompare(y, undefined, { numeric: true })).map((a) => `<option value="${esc(a)}">${esc(a.split(',')[0])}</option>`).join('')}</optgroup>` : '');
+  return `<label class="inq-offer inq-place"><span>Which place?</span><select data-place="${esc(i.id)}" aria-label="Which place is this chat about?"><option value="">Pick</option>${opts('On a street they named', near)}${opts('Other places you messaged', rest)}</select></label>`;
+}
+function setPlace(id, v) {
+  edits[id] = { ...edits[id], place: v };
+  store.set('edits', edits);
+  setReplies(repLast);
+  renderInq(true);
 }
 function setFuDone(id, v, k = 'fuDone') {
   const l = anyById(id);
@@ -1962,7 +1977,8 @@ function renderInq(animate = false) {
   if (animate) flip(list, build); else build();
 }
 addEventListener('resize', () => { if (prefs.view === 'inq') inqFit(); });
-$('#inq-list').addEventListener('change', (e) => { const i = e.target.closest('[data-tour]'); if (i) { i.blur(); setTour(i.dataset.tour, i.value); }
+$('#inq-list').addEventListener('change', (e) => { const pl = e.target.closest('[data-place]'); if (pl?.value) { const id = pl.dataset.place, a = pl.value; pl.blur(); setPlace(id, a); toast(`Moved to ${a.split(',')[0]}`, () => setPlace(id, '')); return; }
+  const i = e.target.closest('[data-tour]'); if (i) { i.blur(); setTour(i.dataset.tour, i.value); }
   const o = e.target.closest('[data-offer]'); if (o && TOUR_RE.test(o.value)) { offerEd[o.dataset.offer] = o.value; if (!TOUCH_PICK) { o.blur(); renderInq(true); } } });
 // Phone: the picker's check mark sets the tour, even with the suggested time left as it is (then only the closing is reported, no change).
 // The page can't tell the check from a tap outside the picker, so the message carries Undo. On a computer you still press Set.
@@ -2772,7 +2788,7 @@ const quiet = (fn) => { histOff++; try { return fn(); } finally { histOff--; } }
 // Re-read edits / board / places and redraw everything from them, in place (no reload).
 function reapply() {
   const all = [...new Set([...listings, ...removed, ...bots, ...alls, ...allsGone])], was = new Map(all.map((l) => [l.id, isMine(l)]));
-  edits = store.get('edits', {}); board = store.get('board', {}); places = store.get('places', {});
+  edits = store.get('edits', {}); board = store.get('board', {}); places = store.get('places', {}); setReplies(repLast); // a chat may have been filed under a place on another device
   all.forEach(refresh);
   listings = all.filter((l) => isMine(l) && !isRemoved(l));
   bots = all.filter((l) => !l.all && !isMine(l) && !isRemoved(l));
