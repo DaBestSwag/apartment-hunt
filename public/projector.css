@@ -61,3 +61,35 @@
     #view-projector select.fsel option:checked { font-weight: 700; }
   }
 }
+/* Phones: a short card (price, brightness, distance, throw), the rest behind the arrow; filters two to a row. */
+@media (max-width: 640px) {
+  #view-projector .wifi-sum span { display: none; }
+  #view-projector .wifi-tools { gap: 10px; }
+  #view-projector .wifi-tools > .wifi-ctl:nth-child(n+4) { width: auto; flex: 1 1 40%; }
+  #view-projector .proj-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 10px; }
+  #view-projector .proj-filters .fsel { width: 100%; min-width: 0; }
+  #view-projector .proj-step .fsel { flex: 1; width: auto; }
+  #view-projector .proj-filters > :is(:first-child, .proj-filter-end), #view-projector .proj-filters > :has(.proj-step) { grid-column: 1 / -1; }
+  #view-projector .wifi-row.proj-row:not(.wifi-no) > .wifi-cell { order: 20; grid-column: 2; }
+  #view-projector .proj-row > .wifi-pick { grid-area: 1 / 1; }
+  #view-projector .proj-row > .wifi-more { order: 99; }
+  #view-projector .wifi-row.proj-row:not(.wifi-no) > .wifi-cell:is([data-c="used"], [data-c="feet"], [data-c="ret"], [data-c="light"], [data-c="p3"], [data-c="res"], [data-c="f24"]) { grid-column: 3 / -1; }
+  #view-projector .wifi-row.proj-row:not(.wifi-no) > .wifi-cell[data-c="align"] { order: 18; grid-column: 2 / -1; }
+  #view-projector .proj-row > [data-c="new"].wifi-cell.wifi-cell { order: 1; }
+  #view-projector .proj-row > [data-c="used"].wifi-cell.wifi-cell { order: 2; }
+  #view-projector .proj-row > [data-c="lum"].wifi-cell.wifi-cell { order: 3; }
+  #view-projector .proj-row > [data-c="feet"].wifi-cell.wifi-cell { order: 4; }
+  #view-projector .proj-row > [data-c="throw"].wifi-cell.wifi-cell { order: 5; }
+  #view-projector .proj-row > [data-c="ret"].wifi-cell.wifi-cell { order: 6; }
+  #view-projector .proj-row > [data-c="year"].wifi-cell.wifi-cell { order: 7; }
+  #view-projector .proj-row > [data-c="light"].wifi-cell.wifi-cell { order: 8; }
+  #view-projector .proj-row > [data-c="r7"].wifi-cell.wifi-cell { order: 9; }
+  #view-projector .proj-row > [data-c="p3"].wifi-cell.wifi-cell { order: 10; }
+  #view-projector .proj-row > [data-c="con"].wifi-cell.wifi-cell { order: 11; }
+  #view-projector .proj-row > [data-c="res"].wifi-cell.wifi-cell { order: 12; }
+  #view-projector .proj-row > [data-c="lag"].wifi-cell.wifi-cell { order: 13; }
+  #view-projector .proj-row > [data-c="f24"].wifi-cell.wifi-cell { order: 14; }
+  #view-projector .proj-row:not(.proj-open) > .wifi-cell:not([data-c="new"], [data-c="used"], [data-c="lum"], [data-c="feet"], [data-c="throw"]) { display: none; }
+  /* Short card: the lowest price of each kind, and no fine print. */
+  #view-projector .proj-row:not(.proj-open) :is(.proj-pr ~ .proj-pr, [data-c="lum"] > small:last-child, [data-c="feet"] > small, [data-c="throw"] > small) { display: none; }
+}

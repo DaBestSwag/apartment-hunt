@@ -347,7 +347,7 @@ export function mount(root, api) {
     return cell('feet', 'Distance', d ? [75, 120].map((n) => `${n}″: ${feet(d, n)}`).join('<br>') : '<em>Not listed</em>', one && (a.zoom === 'none' || a.zoom === 'digital') ? 'No zoom, so one spot' : '');
   };
   function build(p, list) {
-    const e = document.createElement('article'), d = 'proj-d-' + (list === 'bed' && p.k !== 'bed' ? 'bed-' : '') + p.id, open = api.shut(d) === false, s = specOf(p, p.spec || SPEC[p.id]); e.className = 'wifi-row proj-row'; e.dataset.id = p.id;
+    const e = document.createElement('article'), d = 'proj-d-' + (list === 'bed' && p.k !== 'bed' ? 'bed-' : '') + p.id, open = api.shut(d) === false, s = specOf(p, p.spec || SPEC[p.id]); e.className = 'wifi-row proj-row'; e.dataset.id = p.id; e.classList.toggle('proj-open', open);
     const c = COLOR[p.like || p.id], facts = p.own && !p.like ? [] : [['Color', p.col], ['Color accuracy', c && [c[7], c[6] && `Delta E ${c[6]}`].filter(Boolean).join('. ')], ['Contrast', p.con]].filter(([, v]) => v), tick = (on, t) => `<span class="proj-ck" data-on="${!!on}" aria-hidden="true">${TICK}</span>${esc(t)}`, pair = (k, label, [a, b, on, src]) => { const none = a === NONE[0] || a === CLOSE[0], v = none ? `<em>${a}</em>` : esc(a); return cell(k, label, src ? out(v, src, `aria-label="${esc(`${p.n}, ${label}, open the source`)}"`) : v, b && k !== 'res' && a !== CLOSE[0] && a !== 'See review' ? tick(on, b) : esc(b)); };
     const prices = (k, label, v) => `<div class="wifi-cell" data-c="${k}"><span>${label}</span>${typeof v === 'string' ? `<b><em>${v}</em></b>` : v.map(([m, store, i, more]) => `<p class="proj-pr"${m > MAX ? ' data-over' : ''}>${link(at(p, i)) ? out(money(m), at(p, i), `aria-label="${esc(`${p.n}, ${money(m)} at ${store}, open the store page`)}"`) : money(m)}<small>${esc(store)}${more ? `, ${esc(more)}` : ''}</small></p>`).join('')}</div>`;
     e.innerHTML = `<button type="button" class="wifi-pick" data-star aria-label="Star ${esc(p.n)}"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z"/></svg></button>
@@ -457,7 +457,23 @@ export function mount(root, api) {
   const stepPrice = (v, by) => { const n = !v ? 1000 : by > 0 ? Math.floor(v / 50) * 50 + 50 : Math.ceil(v / 50) * 50 - 50; return n > 0 ? String(n) : ''; };
   const close = () => { if (!dlg.open || dlg.classList.contains('closing')) return; dlg.classList.add('closing'); setTimeout(() => { dlg.classList.remove('closing'); dlg.close(); }, 200); };
 
+  /* A phone card shows the main figures; its arrow shows the rest. The arrow itself is handled by the site, so this runs just after it. */
+  function unfold(row, button) {
+    setTimeout(() => {
+      const open = button.getAttribute('aria-expanded') === 'true', more = $('.wifi-more', row), from = row.offsetHeight;
+      row.getAnimations().forEach((a) => a.cancel());
+      if (!matchMedia('(max-width: 640px)').matches) return row.classList.toggle('proj-open', open);
+      let to;
+      if (open) { row.classList.add('proj-open'); to = row.offsetHeight - more.offsetHeight + more.firstElementChild.scrollHeight; }
+      else { row.classList.remove('proj-open'); to = row.offsetHeight - more.offsetHeight; row.classList.add('proj-open'); }
+      row.style.overflow = 'hidden';
+      const run = row.animate([{ height: from + 'px' }, { height: to + 'px' }], { duration: 280, easing: EASE });
+      run.onfinish = () => { row.classList.toggle('proj-open', open); row.style.overflow = ''; };
+    });
+  }
+
   root.addEventListener('click', (e) => {
+    const arrow = e.target.closest('.proj-row > .collapse'); if (arrow) unfold(arrow.parentElement, arrow);
     if (dragged && e.target.closest('[data-col]')) { dragged = false; return; }
     if (e.target === dlg || e.target.closest('[data-close]')) return close();
     const hand = e.target.closest('[data-manual]'); if (hand) return manual(hand.getAttribute('aria-expanded') !== 'true');
