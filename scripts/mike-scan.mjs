@@ -22,7 +22,7 @@ const get = async (path) => {
   await wait(250)
   for (let i = 0; i < 3; i++) {
     try {
-      const r = await fetch(API + path, { headers: { 'user-agent': 'Mozilla/5.0 (apartment-hunt personal map)' } })
+      const r = await fetch(API + path, { headers: { 'user-agent': 'Mozilla/5.0 (apartment-hunt personal map)' }, signal: AbortSignal.timeout(30000) }) // nooklyn.com sometimes hangs
       if (r.ok) return await r.json()
     } catch {}
     await wait(1500 * (i + 1))
