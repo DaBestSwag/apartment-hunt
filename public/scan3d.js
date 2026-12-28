@@ -9,7 +9,7 @@ import { buildShape } from './h3d-furniture.js';
 const CUT = 1.1; // walls are drawn this high, like the 14 Harrison overview
 const ftin = (m) => { const i = Math.round(m / 0.0254); return `${Math.floor(i / 12)}′${i % 12}″`; };
 
-/* place.VIEWS: main, low, yard = [x0, z0, x1, z1, height] each view frames. place.ROOMS: [name, view, x0, z0, x1, z1, no size?] inside sizes, most important first: when two labels would touch, the later one steps aside. */
+/* place.VIEWS: main, low, yard = [x0, z0, x1, z1, height] each view frames. place.ROOMS: [name, view, x0, z0, x1, z1, no size?] inside sizes, most important first: when two labels would touch, the later one steps aside. place.SPOTS (only where furniture can be added): the floor areas it can stand on. */
 export function mountPlace(stage, place, { view = 'main' } = {}) {
   const { VIEWS, ROOMS } = place;
   const phone = matchMedia('(pointer: coarse)').matches, dark = matchMedia('(prefers-color-scheme: dark)');
@@ -31,9 +31,11 @@ export function mountPlace(stage, place, { view = 'main' } = {}) {
   };
 
   /* ---------- Building blocks ---------- */
-  const parts = { main: {}, low: {}, both: {} }; let F = parts.main, base = 0;
+  const parts = { main: {}, low: {}, both: {} }; let F = parts.main, part = 'main', base = 0;
+  const solids = [], solid = (k, x0, y0, z0, x1, y1, z1) => solids.push({ k, part, x0, y0: y0 + base, z0, x1, y1: y1 + base, z1 }); // every box as built, walls at full height: what furniture can't stand in (starr-furniture.js)
   const add = (m, g) => { (F[m] ||= []).push(g); };
-  function put(m, x0, y0, z0, x1, y1, z1) {
+  function put(m, ...at) { solid(m, ...at); draw(m, ...at); }
+  function draw(m, x0, y0, z0, x1, y1, z1) {
     if (x1 - x0 < 0.002 || y1 - y0 < 0.002 || z1 - z0 < 0.002) return;
     const b = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2 + base, (z0 + z1) / 2), p = b.attributes.position, n = b.attributes.normal, uv = b.attributes.uv;
     for (let i = 0; i < p.count; i++) Math.abs(n.getY(i)) > 0.5 ? uv.setXY(i, p.getX(i), p.getZ(i)) : Math.abs(n.getX(i)) > 0.5 ? uv.setXY(i, p.getZ(i), p.getY(i)) : uv.setXY(i, p.getX(i), p.getY(i)); // textures in real metres
@@ -41,7 +43,7 @@ export function mountPlace(stage, place, { view = 'main' } = {}) {
   }
   /* A wall along x or z, a..b, at line c, with openings [from, to, bottom, top, kind], cut at CUT. */
   function wall(dir, c, a, b, holes = [], { t = 0.1, mat = 'wall', cut = CUT, from = 0 } = {}) { // from: leave out what is under this height
-    const one = (u0, u1, y0, y1, m = mat, h = t / 2) => { y0 = Math.max(y0, from); y1 = Math.min(y1, m === 'trim' ? cut + 0.004 : cut); if (y1 > y0 && u1 > u0) dir === 'x' ? put(m, u0, y0, c - h, u1, y1, c + h) : put(m, c - h, y0, u0, c + h, y1, u1); };
+    const one = (u0, u1, y0, y1, m = mat, h = t / 2) => { y0 = Math.max(y0, from); const top = Math.min(y1, 2.7), at = (y) => (dir === 'x' ? [u0, y0, c - h, u1, y, c + h] : [c - h, y0, u0, c + h, y, u1]); if (u1 <= u0) return; if (m !== 'trim' && top > y0) solid(m === 'glass' ? 'glass' : 'wall', ...at(top)); y1 = Math.min(y1, m === 'trim' ? cut + 0.004 : cut); if (y1 > y0) draw(m, ...at(y1)); };
     let u = a;
     for (const [h0, h1, y0, y1, kind] of [...holes, [b, b, 0, 0]]) {
       one(u, h0, 0, 9); one(h0, h1, 0, y0); one(h0, h1, y1, 9);
@@ -56,13 +58,13 @@ export function mountPlace(stage, place, { view = 'main' } = {}) {
     box(0, w, 0, CUT, 0.045, m); at(new THREE.SphereGeometry(0.032, 10, 8).scale(1, 1, 2.6).translate(w - 0.07, 1, 0), 'brass');
     for (let i = 0; i < panes; i++) for (let j = 0; j < rows; j++) { const s = (w - 0.2) / panes, r = 0.9 / rows; box(0.1 + i * s + 0.015, 0.1 + (i + 1) * s - 0.015, 0.2 + j * r, 0.16 + (j + 1) * r, 0.052, 'pane'); }
   }
-  const thing = (shape, w, d, h, color, x, z, r = 0, y = 0) => { const g = buildShape(shape, w, h, d, color).rotateY((r * Math.PI) / 180).translate(x, base + y, z); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); add('thing', g.index ? g.toNonIndexed() : g); }; // inches
-  const bar = (m, a, b, t = 0.03, h = t) => { const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A), g = new THREE.BoxGeometry(t, h, D.length()); add(m, g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), D.clone().normalize())).translate(A.x + D.x / 2, A.y + D.y / 2 + base, A.z + D.z / 2)); }; // a rail or post from a to b, h tall if it isn't square
-  const prism = (m, pts, y0, y1) => { const s = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))); add(m, new THREE.ExtrudeGeometry(s, { depth: y1 - y0, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, y0 + base, 0)); }; // a flat shape given by its corners [x, z]
+  const thing = (shape, w, d, h, color, x, z, r = 0, y = 0) => { const [a, b] = (r % 180 ? [d, w] : [w, d]).map((v) => v * 0.0127); solid(shape, x - a, y, z - b, x + a, y + h * 0.0254, z + b); const g = buildShape(shape, w, h, d, color).rotateY((r * Math.PI) / 180).translate(x, base + y, z); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); add('thing', g.index ? g.toNonIndexed() : g); }; // inches
+  const bar = (m, a, b, t = 0.03, h = t) => { const e = t / 2, lo = (i) => Math.min(a[i], b[i]) - e, hi = (i) => Math.max(a[i], b[i]) + e; if (Math.min(hi(0) - lo(0), hi(2) - lo(2)) < 0.1) solid(m, lo(0), lo(1), lo(2), hi(0), hi(1), hi(2)); const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A), g = new THREE.BoxGeometry(t, h, D.length()); add(m, g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), D.clone().normalize())).translate(A.x + D.x / 2, A.y + D.y / 2 + base, A.z + D.z / 2)); }; // a rail or post from a to b, h tall if it isn't square
+  const prism = (m, pts, y0, y1) => { const X = pts.map((p) => p[0]), Z = pts.map((p) => p[1]); solid(m, Math.min(...X), y0, Math.min(...Z), Math.max(...X), y1, Math.max(...Z)); const s = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))); add(m, new THREE.ExtrudeGeometry(s, { depth: y1 - y0, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, y0 + base, 0)); }; // a flat shape given by its corners [x, z]
 
   /* The place itself. to(part, y): what follows belongs to that part (main lifts off and fades to show low; both is always there) and is measured from height y. */
   Object.assign(LOOK, place.looks?.({ tex, tiles, rand }));
-  place.build({ to: (part, y = 0) => { F = parts[part]; base = y; }, put, wall, leaf, thing, bar, prism, CUT });
+  place.build({ to: (name, y = 0) => { F = parts[part = name]; base = y; }, put, wall, leaf, thing, bar, prism, CUT });
 
   const floors = {};
   for (const [name, by] of Object.entries(parts)) {
@@ -116,5 +118,5 @@ export function mountPlace(stage, place, { view = 'main' } = {}) {
     scene.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); sun.shadow.map?.dispose(); renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); tags.remove();
   }
   start();
-  return { show, start, stop, dispose, cam, ctl, scene, views: VIEWS };
+  return { show, start, stop, dispose, cam, ctl, scene, views: VIEWS, canvas, floors, solids, spots: place.SPOTS || [], view: () => now, redraw: shade };
 }
