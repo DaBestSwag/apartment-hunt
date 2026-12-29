@@ -23,7 +23,7 @@ import { makeDoers } from './h3d-doing.js';
 import { makeTarps, guessTarps } from './h3d-tarp.js';
 import { makeBurns } from './h3d-burn.js';
 import { makeShow, videoId, plays } from './h3d-show.js';
-import { makeSun, moment, now as clock, dayEnds, plain } from './h3d-sun.js';
+import { dayOn, makeSun, moment, now as clock, dayEnds, plain } from './h3d-sun.js';
 import { parseSize, parseLen, guessShape, readSold, soldDims, soldAs } from './h3d-size.js';
 
 const YARD = -0.99, BACK = -3.93, TOP = 3.04, LOW = 1.1, EYE = 1.6, X0 = 1.14, Z0 = -3.88; // X0, Z0: where the X and Z numbers start (living room's plain wall, back wall)
@@ -1326,7 +1326,7 @@ export function mount(root, api, apt = null) {
   }
   function allLamps() { const l = lampIds(), on = !l.some(lampOn); switchLamps(l, on); api.toast(on ? 'Lights on' : 'Lights off'); }
   function lampStep(dt) {
-    glowing ||= makeLamps(solids); const dark = light?.on ? 1 - clamp((light.alt + 6) / 18, 0, 1) : 0; LAMP.uLampOn.value = light?.on ? 0.2 + 0.6 * dark : 0.16; // strongest after sunset, just a hint by day
+    glowing ||= makeLamps(solids, apt?.ALLR); dayOn(!!light?.on); const dark = light?.on ? 1 - clamp((light.alt + 6) / 18, 0, 1) : 0; LAMP.uLampOn.value = light?.on ? 0.2 + 0.6 * dark : 0.16; // strongest after sunset, just a hint by day
     const l = []; for (const id in items) if (isLamp(items[id])) l.push([id, items[id], shown(items[id]) && !veil.has(id) && lampOn(id) ? ((items[id].br || 100) / 100) ** 1.4 : 0]); return glowing.step(l, dt, !ready);
   }
   let fire = null;
@@ -1344,7 +1344,7 @@ export function mount(root, api, apt = null) {
     const p = Object.values(items).some(isFrame) || frames ? (frames ||= makeFrames({ scene, items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id), picsOf, phone, kick: () => invalidate() })).step(dt, cam) : false;
     water ||= makeWater({ items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id), blocked: glowing.blocked, floor: (id) => baseOf(items[id]), on: (id) => (lampOn(id) ? ((items[id].br || 100) / 100) ** 1.4 : 0) }); const w = water.step(dt, cam), r = Object.values(items).some(isRippler) || rippling ? ripples().step(dt, cam) : false; return a || c || f || g || h || p || w || r;
   }
-  const ripples = () => { glowing ||= makeLamps(solids); return (rippling ||= makeRipples({ scene, items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id), blocked: glowing.blocked, floor: (id) => baseOf(items[id]), on: (o) => (o.lo ? 0 : ((o.br || 100) / 100) ** 1.4), dark: () => (light?.on ? 1 - clamp((light.alt + 6) / 18, 0, 1) : null), mat: itemMat, kick: () => invalidate() })); };
+  const ripples = () => { glowing ||= makeLamps(solids, apt?.ALLR); return (rippling ||= makeRipples({ scene, items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id), blocked: glowing.blocked, floor: (id) => baseOf(items[id]), on: (o) => (o.lo ? 0 : ((o.br || 100) / 100) ** 1.4), dark: () => (light?.on ? 1 - clamp((light.alt + 6) / 18, 0, 1) : null), mat: itemMat, kick: () => invalidate() })); };
   const burnField = () => { const b = body.querySelector('[data-act="burn"]'); if (!b || !sel) return; const on = !!burns?.on(sel), can = on || !!burns?.fireFor(sel); b.parentElement.hidden = !can; const t = on ? 'Bring back' : 'Walk into the fire'; if (b.textContent !== t) { b.textContent = t; b.classList.toggle('danger', !on); outline(); } };
   /* ---------- The projector ---------- */
   let show = null;

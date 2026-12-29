@@ -41,9 +41,9 @@ const U = { uDay: { value: null }, uDayBox: { value: new THREE.Vector4(-4.2, -13
 THREE.Material.prototype.onBeforeCompile = function (s) {
   if (!s.fragmentShader.includes('#include <lights_fragment_end>')) return;
   Object.assign(s.uniforms, U, L);
-  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDay; uniform vec4 uDayBox; uniform float uDayOn; uniform sampler2D uLamp; uniform float uLampOn; uniform vec4 uFire[2]; uniform vec4 uWet[2]; uniform vec4 uWetWay[2]; uniform vec4 uWetBox[2]; uniform vec3 uWetCol[2]; uniform vec3 uWetGap[2]; uniform float uWetT;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDay; uniform vec4 uDayBox; uniform float uDayOn; uniform sampler2D uLamp; uniform vec4 uLampBox; uniform float uLampOn; uniform vec4 uFire[2]; uniform vec4 uWet[2]; uniform vec4 uWetWay[2]; uniform vec4 uWetBox[2]; uniform vec3 uWetCol[2]; uniform vec3 uWetGap[2]; uniform float uWetT;').replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
   if (uDayOn > 0.0 || uLampOn > 0.0) { vec3 dn = inverseTransformDirection(normal, viewMatrix), dp = inverseTransformDirection(-vViewPosition, viewMatrix) * length(vViewPosition) + cameraPosition;
-    vec2 duv = (dp.xz + dn.xz * 0.2 - uDayBox.xy) / uDayBox.zw; reflectedLight.indirectDiffuse *= mix(1.0, texture2D(uDay, duv).r, uDayOn); vec4 lamp = texture2D(uLamp, duv); reflectedLight.indirectDiffuse += diffuseColor.rgb * lamp.rgb * uLampOn;
+    vec2 duv = (dp.xz + dn.xz * 0.2 - uDayBox.xy) / uDayBox.zw; reflectedLight.indirectDiffuse *= mix(1.0, texture2D(uDay, duv).r, uDayOn); vec4 lamp = texture2D(uLamp, (dp.xz + dn.xz * 0.2 - uLampBox.xy) / uLampBox.zw); reflectedLight.indirectDiffuse += diffuseColor.rgb * lamp.rgb * uLampOn;
     if (uLampOn > 0.0 && lamp.a > 0.0) for (int i = 0; i < 2; i++) if (uFire[i].w > 0.0) { vec3 fd = uFire[i].xyz - dp; float fr = length(fd), fa = max(0.0, 1.0 - fr * fr / 20.0); reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 0.43, 0.13) * (lamp.a * uFire[i].w * fa * fa * (0.22 + 0.78 * max(0.0, dot(dn, fd / fr))) * min(1.6, 1.5 / (0.6 + fr))); }
     if (uLampOn > 0.0 && dn.y > 0.1) for (int i = 0; i < 2; i++) if (uWet[i].w > 0.0) { float drop = uWet[i].y - dp.y; if (drop < 0.12 || drop > 4.5 || dp.x < uWetBox[i].x || dp.z < uWetBox[i].y || dp.x > uWetBox[i].z || dp.z > uWetBox[i].w) continue; // ripples under a hanging tube of water (h3d-water.js)
       vec2 wd = dp.xz - uWet[i].xz, wq = vec2(wd.x * uWetWay[i].x - wd.y * uWetWay[i].y, wd.x * uWetWay[i].y + wd.y * uWetWay[i].x), wr = wq / vec2((uWetWay[i].z + 0.08 + 0.36 * drop) * clamp(sqrt(uWetGap[i].z), 0.6, 1.3), 0.1 + 0.44 * drop), wn = wq / vec2(uWetWay[i].z * (drop + 0.3) / 0.3 * uWetGap[i].z, (0.02 + abs(drop - 0.3) * 0.15 + 0.05 * drop) * uWetGap[i].y); wr *= wr; wn *= wn; float real = uWetWay[i].w, fall = 1.0 + wq.x * wq.x / ((drop + 0.3) * (drop + 0.3)); // true to life: a 4 inch tube bends its light into a long narrow band
@@ -52,6 +52,7 @@ THREE.Material.prototype.onBeforeCompile = function (s) {
       wsum += min(1.4, pow(abs(1.17 - pow(wc / 5.0, 1.4)), 8.0)); } // two lights: each throws its own lines
       reflectedLight.indirectDiffuse += diffuseColor.rgb * uWetCol[i] * (uWet[i].w * smoothstep(0.1, 0.7, dn.y) * (we * (0.12 + 2.6 * wsum) * (0.4 + uLampOn) + wt * (0.24 + 0.9 * wsum) * uLampOn)); } }`);
 };
+export const dayOn = (v) => { U.uDayOn.value = +v; }; // each frame: another apartment's tab may have left the daylight on
 export const plain = (fn) => { const v = U.uDayOn.value, w = L.uLampOn.value; U.uDayOn.value = L.uLampOn.value = 0; try { return fn(); } finally { U.uDayOn.value = v; L.uLampOn.value = w; } }; // for the small object pictures
 
 /* ---------- The sun in the scene ---------- */
