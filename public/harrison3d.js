@@ -2045,13 +2045,14 @@ export function mount(root, api, apt = null) {
   }
   /* Drag straight from the Objects panel into the room: a card adds a new one, a row moves the one that's there. With a finger, press and hold first (a quick swipe still scrolls, a tap still adds). */
   let hold = null, press = null, dropped = 0; const letUp = () => { clearTimeout(press?.t); press = null; };
+  const pickUp = () => { const p = press; letUp(); if (!p || grabbed || !p.el.isConnected) return; hold = { ...p, long: true }; p.el.classList.add('lifted'); navigator.vibrate?.(12); };
   root.addEventListener('pointerdown', (e) => { const g = e.target.closest('.h3-holdgrip'), el = g ? g.nextElementSibling : e.target.closest('.h3-card, .h3-pick'), q = el?.dataset; if (!el || !(q.t || q.id || q.kept) || e.button || hold) return; const at = { el, x: e.clientX, y: e.clientY, pid: e.pointerId };
     if (e.pointerType === 'mouse' || g) { hold = at; return; }
-    letUp(); if (!VIEW && e.isPrimary && !LOCKED.has(q.id)) press = Object.assign(at, { t: setTimeout(() => { press = null; if (grabbed || !el.isConnected) return; hold = { ...at, long: true }; el.classList.add('lifted'); navigator.vibrate?.(12); }, 350) }); });
+    letUp(); if (!VIEW && e.isPrimary && !LOCKED.has(q.id)) press = { ...at, at: e.timeStamp, t: setTimeout(pickUp, 350) }; });
   for (const n of ['pointerdown', 'touchstart']) root.addEventListener(n, (e) => { if (carry?.long && e.pointerId !== hold?.pid) e.stopPropagation(); }, { capture: true, passive: true }); // a second finger does nothing while one is carrying
   root.addEventListener('contextmenu', (e) => { if (press || hold?.long) { e.preventDefault(); e.stopPropagation(); } }, true); // Android opens a menu on a long press
   addEventListener('pointermove', (e) => {
-    if (press && e.pointerId === press.pid && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) letUp();
+    if (press && e.pointerId === press.pid && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) e.timeStamp - press.at < 350 ? letUp() : pickUp(); // by the finger's own clock: a busy page fires the timer late
     if (!hold || e.pointerId !== hold.pid) return;
     if (!carry) {
       if (Math.hypot(e.clientX - hold.x, e.clientY - hold.y) < 7) return;
