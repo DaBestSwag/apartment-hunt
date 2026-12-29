@@ -27,17 +27,19 @@ const START = {
   light1: lamp(752, 431), light2: lamp(1230, 431), light3: lamp(1090, 560), light4: lamp(925, 550), light5: lamp(1035, 420), light6: lamp(1380, 600), light7: lamp(945, 640, 2.41),
 };
 
-/* Hinge x, z, width, height, how far it opens, side of the hinge it hangs, direction of the wall, material, stays shut. The closet's sliding doors and the boiler closet are drawn with the walls. */
+/* Hinge x, z, width, height, how far it opens, side of the hinge it hangs, direction of the wall, material, stays shut. Then, for doors that slide: how far along the wall, and which door they slide past. */
 const doors = [
   [X(556), Z(415), 0.76, 2.0, 1.55, 1, 0, 'dark'], [X(513.5), Z(886.5), 0.76, 2.01, -1.55, -1, -H], [X(513.5), Z(1105.5), 0.78, 2.01, 1.55, 1, -H], [X(365.5), Z(1091), 0.78, 2.01, -1.55, -1], [X(524.5), Z(1175), 0.76, 2.01, 1.55, -1],
   [X(585.5), Z(959), 0.68, 2.01, 2.95, -1, -H], [X(606), Z(1072), 0.73, 2.01, -1.55, -1, -H, 'trim', true],
+  [X(367), Z(898.6), 38 * K, 2.02, 1, -1, 0, 'base', true, -36 * K, 8], [X(403), Z(901), 38 * K, 2.02, 1, -1, 0, 'base', true, 36 * K, 7], // the closet's two sliding doors
+  [X(513.5), Z(908.4), 41.4 * K, 2.02, -1.55, 1, -H, 'metal', true], [X(513.5), Z(991.6), 41.4 * K, 2.02, 1.55, -1, -H, 'metal', true], // the boiler closet
 ];
 const win = (v0, v1, y1) => [X(v1), X(v0), 0.8, y1];
 
 export const MENAHAN = {
   name: '248 Menahan', YARD: 0, BACK: Z(409), TOP: HIGH, LOW, X0: X(680), Z0: Z(421), ROOMS, HALLS, START, doors, OUTLETS: [], RODS: [], rodOf: () => undefined, LOCKED: new Set(), whichRoom: () => 'hall', intoRoom: () => null, ALLR: R(46, 338, 1485, 692),
-  build: (tools) => drawPlace(tools, { build: draw, looks, HIGH, LOW, flat: ['ptile', 'slab'], walkOnly: ['tin'], more: ({ solids }) => { for (const [x0, z0, x1, z1] of [R(1178, 612, 1272, 680), R(905, 454, 995, 509)]) solids.push({ x0, y0: 0, z0, x1, y1: HIGH, z1 }); } }), // the building's stairs behind Bedroom 3 and the boiler closet are solid
-  doorNames: ['Porch door', 'Bedroom 2 door', 'Primary bedroom door', 'Walk-in closet door', 'Bedroom 3 door', 'Bathroom door', 'Front door'],
+  build: (tools) => drawPlace(tools, { build: draw, looks, HIGH, LOW, flat: ['ptile', 'slab'], walkOnly: ['tin'], seen: ['tin'], more: ({ solids }) => { for (const [x0, z0, x1, z1] of [R(1178, 612, 1272, 680), R(905, 454, 995, 509)]) solids.push({ x0, y0: 0, z0, x1, y1: HIGH, z1 }); } }), // the building's stairs behind Bedroom 3 and the boiler closet are solid
+  doorNames: ['Porch door', 'Bedroom 2 door', 'Primary bedroom door', 'Walk-in closet door', 'Bedroom 3 door', 'Bathroom door', 'Front door', 'Closet door, left', 'Closet door, right', 'Boiler closet door, left', 'Boiler closet door, right'],
   doorSizes: [['x', Z(415), X(557), X(510)], ['z', X(513.5), Z(840), Z(888)], ['z', X(513.5), Z(1104), Z(1153)], ['x', Z(1091), X(413), X(364)], ['x', Z(1175), X(571), X(523)], ['z', X(585.5), Z(917), Z(960)], ['z', X(606), Z(1027), Z(1073)], ['z', X(513.5), Z(908), Z(992), 'boiler closet '], ['x', Z(900), X(441), X(367), 'closet ']],
   panes: [[win(383, 491, 2.36), Z(421), 1], [win(576, 632, 2.36), Z(421), 1], [win(379, 487, 2.33), Z(1473), -1], [win(534, 640, 2.33), Z(1473), -1]], paneNames: ['Living room, big window', 'Living room, small window', 'Primary bedroom window', 'Bedroom 3 window'], doorPane: { t: 'Porch door window', u: 0.3, y0: 0.2, y1: 1.85 },
   out: (o) => within(OUT, o.x, o.z), off: (x, z) => !within(FLOOR, x, z), onSite: (x, z) => ({ x: clamp(x, X(679), X(351)), z: clamp(z, Z(57), Z(1472)) }), ceilY: ceilings(HIGH), mid: [X(515), 1.3, Z(765)], open: true, hide: ['[data-tool="sun"]'], // the sunlight is worked out for 14 Harrison's address

@@ -8,8 +8,8 @@ export const within = (l, x, z) => l.some((r) => x >= r[0] && x <= r[2] && z >= 
 export const D = (n, s, x, z, w, d, h, c, r = 0, y = 0) => ({ n, s, x, z, w, d, h, c, r, y, b: 1 });
 export const ceilings = (top) => (s, y) => (['ceillight', 'pendant', 'watertube', 'rippler'].includes(s) ? Math.round((y - (3.04 - top) / 0.0254) * 10) / 10 : y); // the catalog hangs these from 14 Harrison's ceiling
 
-/* flat: ground that is an inch below the floor, brought level with it, because things stand at 0 there. walkOnly: what would hide the place from above. */
-export function drawPlace({ mats, M, tex, rand, G, put, wall, solids }, { build, looks, HIGH, LOW, flat = [], walkOnly = [], more }) {
+/* flat: ground that is an inch below the floor, brought level with it, because things stand at 0 there. walkOnly: what would hide the place from above. seen: the ones that then stay as a see-through sheet with Full walls on. */
+export function drawPlace({ mats, M, tex, rand, G, put, wall, solids }, { build, looks, HIGH, LOW, flat = [], walkOnly = [], seen = [], more }) {
   const tiles = (a, b, m) => tex(128, m, m, (g, s) => { g.fillStyle = a; g.fillRect(0, 0, s, s); g.strokeStyle = b; g.lineWidth = 2; g.strokeRect(0, 0, s, s); });
   mats.line ||= M({ color: '#dcd8d0' }); mats.brick ||= M({ color: '#a9695c' });
   for (const [k, v] of Object.entries(looks({ tex, tiles, rand }))) mats[k] = M(typeof v === 'string' ? { color: v } : v);
@@ -26,7 +26,7 @@ export function drawPlace({ mats, M, tex, rand, G, put, wall, solids }, { build,
   const add = (m, g) => { // any other shape
     if (part === 'far') { g.dispose(); return; } if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
     g.computeBoundingBox(); const { min: p, max: q } = g.boundingBox, to = (k, n, o) => (G[k][n] ||= []).push(o); if (p.y >= HIGH) { g.dispose(); return; }
-    if (HIDE.has(m) && q.y > LOW) { to('ceil', m, g); return; } const on = host(p.x, p.y, p.z, q.x, q.y, q.z); if (!on && q.y <= LOW) { to('base', m, g); return; }
+    if (HIDE.has(m) && q.y > LOW) { if (seen.includes(m)) { mats.see ||= Object.assign(mats[m].clone(), { transparent: true, opacity: 0.42, depthWrite: false }); to('full', 'see', g.clone().translate(0, 0.012, 0)); } to('ceil', m, g); return; } const on = host(p.x, p.y, p.z, q.x, q.y, q.z); if (!on && q.y <= LOW) { to('base', m, g); return; }
     if (p.y < LOW - 0.02) { const c = g.clone(), a = c.attributes.position; for (let i = 0; i < a.count; i++) if (a.getY(i) > LOW) a.setY(i, LOW); to('low', m, c); } to('full', m + on, g);
   };
   const bar = (m, a, b, t = 0.03, h = t) => { const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), n = d.length(); if (n < 0.001) return; add(m, new THREE.BoxGeometry(t, h, n).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.clone().normalize())).translate(A.x + d.x / 2, A.y + d.y / 2 + base, A.z + d.z / 2));

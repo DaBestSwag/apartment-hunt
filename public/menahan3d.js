@@ -86,8 +86,9 @@ export function build({ put, wall, leaf, thing, bar, prism, add, to, CUT, inside
   /* ---------- Doors ---------- */
   const door = (u, v, wide, du, dv) => leaf(X(v), Z(u), wide * K, -dv, du);
   door(886, 509, 46, 0.03, -1); door(1106, 509, 47, -0.03, -1); door(1086, 366, 47, -1, 0.03); door(1180, 525, 46, 1, 0.03); door(958, 590, 41, 0.995, 0.1); door(1073, 606, 46, -1, 0);
-  for (const [a, u] of [[367, 898.6], [403, 901]]) { box('base', u - 0.9, a, 0.01, u + 0.9, a + 38, DOOR - 0.01); if (inside) for (const [p, q] of [[0.15, 0.9], [1.05, 1.9]]) { box('line', u - 1.1, a + 5, p, u + 1.1, a + 33, q); box('base', u - 1.4, a + 6.5, p + 0.025, u + 1.4, a + 31.5, q - 0.025); } } // sliding closet doors
-  for (const a of [908.4, 950.2]) box('metal', a, 512.5, 0.01, a + 41.4, 514.5, DOOR - 0.01); for (const u of [946, 954]) box('black', u - 0.7, 514.5, 0.98, u + 0.7, 517, 1.1); // the boiler closet
+  if (!edit) for (const [a, u] of [[367, 898.6], [403, 901]]) { box('base', u - 0.9, a, 0.01, u + 0.9, a + 38, DOOR - 0.01); if (inside) for (const [p, q] of [[0.15, 0.9], [1.05, 1.9]]) { box('line', u - 1.1, a + 5, p, u + 1.1, a + 33, q); box('base', u - 1.4, a + 6.5, p + 0.025, u + 1.4, a + 31.5, q - 0.025); } } // sliding closet doors
+  if (edit) { add('steel', new THREE.CylinderGeometry(0.27, 0.27, 1.45, 24).translate(X(482), 0.8, Z(928))); add('metal', new THREE.CylinderGeometry(0.05, 0.05, 1.1, 12).translate(X(482), 2.05, Z(928))); box('metal', 953, 462, 0.25, 987, 498, 1.7); box('black', 958, 498, 0.45, 982, 498.6, 0.75); } // what the plan draws in there: a heater and a boiler, a guess at how they look
+  if (!edit) for (const a of [908.4, 950.2]) box('metal', a, 512.5, 0.01, a + 41.4, 514.5, DOOR - 0.01); if (!edit) for (const u of [946, 954]) box('black', u - 0.7, 514.5, 0.98, u + 0.7, 517, 1.1); // the boiler closet
 
   /* ---------- Kitchen ---------- */
   if (edit) { box('mosaic', 655, 679.2, 0.92, 850, 680, 1.4); box('mosaic', 849.2, 589, 0.92, 850, 679.2, 1.4); } else {

@@ -228,19 +228,24 @@ export function mount(root, api, apt = null) {
   // open door leaves, drawn in place: [hinge x, hinge z, length, height, direction it points, material]
   /* Doors rest a little ajar, on the side they open to, and swing the rest of the way when you walk up to them.
      hinge x, z, width, height, how far they open, side of the hinge they hang (1 or -1), direction of the wall (0 = along x), material */
-  const AJAR = 0.3, swing = (apt?.doors || [[3.19, BACK, 0.74, 1.98, 1.65], [2.03, -0.19, 0.75, 2.29, -1.6], [1.16, 9.57, 0.77, 2.45, -1.6, 1], [2.1, 8.0, 0.7, 2.02, 1.55, 1, -Math.PI / 2], [1.0, 0.02, 0.86, 2.03, 1.55, 1, -Math.PI / 2, 'entry']]).map(([x, z, w, h, turn, side = -1, wallDir = 0, m = 'trim', shut = false], i) => {
-    const o = new THREE.Group(), leafM = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.045).translate((side * w) / 2, h / 2, 0), mats[m]), knob = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8).scale(1, 1, 2.6).translate(side * (w - 0.07), 1, 0), mats.brass);
+  const AJAR = 0.3, swing = (apt?.doors || [[3.19, BACK, 0.74, 1.98, 1.65], [2.03, -0.19, 0.75, 2.29, -1.6], [1.16, 9.57, 0.77, 2.45, -1.6, 1], [2.1, 8.0, 0.7, 2.02, 1.55, 1, -Math.PI / 2], [1.0, 0.02, 0.86, 2.03, 1.55, 1, -Math.PI / 2, 'entry']]).map(([x, z, w, h, turn, side = -1, wallDir = 0, m = 'trim', shut = false, slide = 0, pair = -1], i) => { // slide: this door slides that far along its wall instead; pair: the door it slides past
+    const o = new THREE.Group(), leafM = new THREE.Mesh(new THREE.BoxGeometry(w, h, slide ? 0.026 : 0.045).translate((side * w) / 2, h / 2, 0), mats[m]), knob = new THREE.Mesh(slide ? new THREE.CylinderGeometry(0.028, 0.028, 0.029, 16).rotateX(Math.PI / 2).translate((side < 0 ? -w : 0) + (slide < 0 ? w - 0.06 : 0.06), 1, 0) : new THREE.SphereGeometry(0.032, 10, 8).scale(1, 1, 2.6).translate(side * (w - 0.07), 1, 0), mats.brass);
     leafM.castShadow = leafM.receiveShadow = true; o.add(leafM, knob); o.position.set(x, 0.005, z);
+    if (slide) for (const [y, t] of [[0.52, 0.74], [1.47, 0.84]]) for (const [a, d, k] of [[0, 0.03, mats.line], [0.05, 0.034, mats[m]]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(w * 0.74 - a, t - a, d).translate((side * w) / 2, y, 0), k); p.raycast = () => {}; o.add(p); }
     if (apt && m === 'dark') { const p = new THREE.Mesh(new THREE.BoxGeometry(w - 0.2, h - 0.3, 0.052).translate((side * w) / 2, h / 2, 0), mats.pane); p.userData.pane = true; o.add(p); } // a glass door
     if (z === BACK || apt?.glassDoor === i) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.24, 0.052).translate(-w / 2 + (i - 1) * 0.18, 1.12 + j * 0.27, 0), mats.pane); p.userData.pane = true; o.add(p); }
     if (m === 'entry') for (const [y, t] of [[0.55, 0.62], [1.42, 0.86]]) for (const q of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(w * 0.34, t, 0.062).translate((side * w) / 2 + q * w * 0.21, y, 0), mats.entryin); p.raycast = () => {}; o.add(p); } // raised panels
     const rest = wallDir + (shut ? 0 : Math.sign(turn) * AJAR); o.rotation.y = rest; scene.add(o);
-    return { o, x: x + (Math.cos(wallDir) * side * w) / 2, z: z - (Math.sin(wallDir) * side * w) / 2, rest, open: wallDir + turn, h, w, side, dir: wallDir, full: wallDir + (Math.abs(turn) > AJAR ? turn : 1.55), sign: Math.sign(turn), to: rest, n: (apt?.doorNames || ['Yard door', 'Evan’s Room door', 'Freddy’s Room door', 'Bathroom door', 'Front door'])[i] };
+    return { o, slide, pair, k: 0, x0: x, z0: z, x: x + (Math.cos(wallDir) * side * w) / 2, z: z - (Math.sin(wallDir) * side * w) / 2, rest, open: wallDir + turn, h, w, side, dir: wallDir, full: wallDir + (Math.abs(turn) > AJAR ? turn : 1.55), sign: Math.sign(turn), to: rest, n: (apt?.doorNames || ['Yard door', 'Evan’s Room door', 'Freddy’s Room door', 'Bathroom door', 'Front door'])[i] };
   });
   function doorCut(k) { for (const t of things.values()) if (t.hook) t.hook.visible = k > 0.95; for (const s of swing) { s.o.scale.y = k; s.o.children.forEach((c, i) => { if (i) c.visible = k > 0.95; }); } } // the overview cuts walls and doors at the same height
   let tight = []; // doors that furniture keeps from opening: { s, id, deg }
   function doorsNear(p) {
     for (const s of swing) {
+      if (s.slide) { // bypass doors: only one of the two is open at a time, in Walk the one you stand at
+        const q = swing[s.pair], d = (v) => Math.hypot(p.x - v.x, p.z - v.z), set = pref.doors[s.n], to = set ? +(set === 'open') : +(pref.mode === 'walk' && pref.doors[q.n] !== 'open' && d(s) < 1.35 && d(s) < d(q) + (s.to2 ? 0.25 : -0.05)); if (to === (s.to2 || 0)) continue;
+        s.to2 = to; const a = s.k; tween(s, 480, (k) => { s.k = a + (to - a) * k; s.o.position.x = s.x0 + Math.cos(s.dir) * s.slide * s.k; s.o.position.z = s.z0 - Math.sin(s.dir) * s.slide * s.k; wear(s); }, redrawShadow); continue;
+      }
       const near = pref.mode === 'walk' && Math.hypot(p.x - s.x, p.z - s.z) < 1.35, q = tight.find((t) => t.s === s), room = q ? (Math.max(0, q.deg - 5) * Math.PI) / 180 : 9;
       const set = pref.doors[s.n], want = set === 'shut' ? s.dir : set === 'open' ? s.full : near ? s.open : s.rest, to = s.dir + s.sign * Math.min(Math.abs(want - s.dir), room); if (Math.abs(to - s.to) < 0.001) continue;
       s.to = to; const a = s.o.rotation.y; tween(s, 480, (k) => { s.o.rotation.y = a + (to - a) * k; wear(s); }, redrawShadow);
@@ -250,8 +255,8 @@ export function mount(root, api, apt = null) {
   for (const [g, by] of Object.entries(G)) {
     const o = groups[g] = new THREE.Group();
     for (const [m, list] of Object.entries(by)) {
-      const [mat, id] = m.split('|'), own = id && mat !== 'glass' ? mats[mat].clone() : mats[mat], mesh = new THREE.Mesh(mergeGeometries(list), own); mesh.userData.glass = mat === 'glass'; if (id && mat !== 'glass') { const q = sides.find((w) => w.id === id); q.mats.push(own); mesh.userData.side = q; } list.forEach((x) => x.dispose());
-      mesh.castShadow = mat !== 'glass' && g !== 'ceil'; mesh.receiveShadow = mat !== 'glass'; mesh.matrixAutoUpdate = false; o.add(mesh);
+      const [mat, id] = m.split('|'), own = id && mat !== 'glass' ? mats[mat].clone() : mats[mat], mesh = new THREE.Mesh(mergeGeometries(list), own); mesh.userData.glass = mat === 'glass' || mat === 'see'; if (id && mat !== 'glass') { const q = sides.find((w) => w.id === id); q.mats.push(own); mesh.userData.side = q; } list.forEach((x) => x.dispose());
+      mesh.castShadow = !mesh.userData.glass && g !== 'ceil'; mesh.receiveShadow = mat !== 'glass'; mesh.matrixAutoUpdate = false; o.add(mesh);
     }
     scene.add(o);
   }
@@ -481,6 +486,7 @@ export function mount(root, api, apt = null) {
   function checkDoors() { // swing each door to a right angle and note the first thing it would hit
     tight = [];
     for (const s of swing) {
+      if (s.slide) continue; // never swings into anything
       let hit = null;
       for (const [id, o] of Object.entries(items)) {
         const y = baseOf(o) + yOf(o) * INCH; if (o.b || o.dr || !shown(o) || OVER(o) || o.h <= 1 || y > s.h || y + hOf(o) * INCH < 0.03 || Math.hypot(o.x - s.o.position.x, o.z - s.o.position.z) > s.w + (Math.hypot(o.w, o.d) * INCH) / 2) continue;
@@ -813,7 +819,7 @@ export function mount(root, api, apt = null) {
     const tryAt = (x, z, r, note) => {
       const q = items[K] = { ...ch, b: 0, m: '', x, z, r: ((r % 360) + 360) % 360, y: 0 }; let bad = clash(K, true) || (shed && !ghost && over(shed, x, z) && !over(shed, p.x, p.z) ? shed.n : ''); const A = areas(q); // not inside the shed with its wall between chair and table
       if (!bad) for (const [k, o] of Object.entries(items)) if (k !== t && k !== K && TBL.has(o.s) && !o.m && o.h > 1 && shown(o) && baseOf(o) === baseOf(q) && touch(A, areas(o))) { bad = o.n; break; } // under someone else's table
-      if (!bad) for (const s of swing) if (Math.hypot(x - s.o.position.x, z - s.o.position.z) < s.w + half + 0.4) for (let deg = 0; deg <= 85 && !bad; deg += 10) if (touch(A, [[leafAt(s, deg, 0.05, -0.02), leafAt(s, deg, s.w, -0.02), leafAt(s, deg, s.w, 0.02), leafAt(s, deg, 0.05, 0.02)]])) bad = 'a door';
+      if (!bad) for (const s of swing) if (!s.slide && Math.hypot(x - s.o.position.x, z - s.o.position.z) < s.w + half + 0.4) for (let deg = 0; deg <= 85 && !bad; deg += 10) if (touch(A, [[leafAt(s, deg, 0.05, -0.02), leafAt(s, deg, s.w, -0.02), leafAt(s, deg, s.w, 0.02), leafAt(s, deg, 0.05, 0.02)]])) bad = 'a door';
       if (bad && note) why.set(bad, (why.get(bad) || 0) + 1); return !bad;
     };
     const share = (runs, len, pitch, n) => { // spread n chairs (or as many as fit) over the free stretches, always into the roomiest one
@@ -1310,7 +1316,7 @@ export function mount(root, api, apt = null) {
   /* Ruler: from the point you press to the point you drag to. Ends click onto walls and furniture edges; lines roughly along a wall run straight along it (Shift: any angle). */
   const hitDoor = (e) => { aim(e); const h = ray.intersectObjects([...wallsNow(), ...swing.map((s) => s.o.children[0]).filter((m) => m.userData.side?.on)], false)[0]; return h && swing.find((s) => s.o.children[0] === h.object); };
   function clickDoor(s) { // ajar, open, closed, and round again
-    const now = pref.doors[s.n]; if (now === 'open') pref.doors[s.n] = 'shut'; else if (now === 'shut') delete pref.doors[s.n]; else pref.doors[s.n] = 'open'; savePref(); swingDoors();
+    const now = pref.doors[s.n]; if (s.rest === s.dir) { pref.doors[s.n] = now === 'open' ? 'shut' : 'open'; if (s.slide) delete pref.doors[swing[s.pair].n]; /* starts shut: just open and shut */ } else if (now === 'open') pref.doors[s.n] = 'shut'; else if (now === 'shut') delete pref.doors[s.n]; else pref.doors[s.n] = 'open'; savePref(); swingDoors();
     const t = pref.doors[s.n] === 'open' && tight.find((q) => q.s === s); if (t) api.toast(`${s.n} hits ${items[t.id].n}`);
   }
   function pick(e) { aim(e); return ray.intersectObjects([...groups.base.children, ...wallsNow(), ...(pref.mode === 'walk' ? groups.ceil.children : []), ...objects.children.filter((o) => o.visible)], true)[0]?.point.clone() || null; }
