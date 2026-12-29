@@ -37,6 +37,6 @@ export const STOCKHOLM = {
   doorNames: ['Deck door', 'Rear bedroom door', 'Front bedroom door', 'Bathroom door', 'Front door'],
   doorSizes: [['x', Z(-0.25), X(3.67), X(1.38)], ['x', Z(12.32), X(10.69), X(8.33)], ['x', Z(51.23), X(8.63), X(6.28)], ['x', Z(17.46), X(10.77), X(9)], ['z', X(9.45), Z(47.95), Z(50.5)]],
   panes: [[[X(8.5), X(6.28), 2.35 * F, 8.49 * F], Z(0), 1], [[X(3.03), X(0.92), 2.1 * F, 7.96 * F], Z(59.95), -1], [[X(8.09), X(5.98), 2.1 * F, 7.96 * F], Z(59.95), -1]], paneNames: ['Rear bedroom window', 'Front bedroom, right window', 'Front bedroom, left window'], doorPane: { t: 'Deck door window', u: 0.27, y0: 1, y1: 1.78 },
-  out: (o) => o.z < Z(-13.45), off: (x, z) => !within(FLOOR, x, z), onSite: (x, z) => (z < Z(-13.45) ? { x: clamp(x, X(24.1), X(-1)), z: Math.max(z, Z(-36.2)) } : { x: clamp(x, X(15.2), X(0.1)), z: Math.min(z, Z(59.9)) }), ceilY: ceilings(HIGH), mid: [X(8), 1.3, Z(14)], hide: ['[data-tool="sun"]'], // the sunlight is worked out for 14 Harrison's address
+  out: (o) => o.z < Z(-13.45), off: (x, z) => !within(FLOOR, x, z), onSite: (x, z) => (z < Z(-13.45) ? { x: clamp(x, X(24.1), X(-1)), z: Math.max(z, Z(-36.2)) } : { x: clamp(x, X(15.2), X(0.1)), z: Math.min(z, Z(59.9)) }), ceilY: ceilings(HIGH), mid: [X(8), 1.3, Z(14)], open: true, hide: ['[data-tool="sun"]'], // the sunlight is worked out for 14 Harrison's address
   around: () => Promise.all([import('./block-around.js'), import('./stockholm-near.js')]).then(([m, city]) => ({ makeSurround: (o) => m.makeBlock(o, city, m.STOCKHOLM) })),
 };

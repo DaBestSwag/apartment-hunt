@@ -1,4 +1,4 @@
-/* 248 Menahan St #2R for the 14 Harrison editor (harrison3d.js says what a place is, h3d-place.js draws it from menahan3d.js, the same drawing as the 3D popup).
+/* 248 Menahan St #2R for the 14 Harrison editor (harrison3d.js says what a place is, h3d-place.js draws it from menahan3d.js, the same drawing as the 3D popup; open: from an angle the building above stays open, it only stands whole from far off).
    Spots are given on the listing's floor plan, u along the building (balcony low, street high) and v across it, like there. Metres: x across, z toward the street, y = 0 is the floor; the porch and the balcony are level with it. */
 import { build as draw, looks, K } from './menahan3d.js';
 import { drawPlace, D, within, ceilings, inch } from './h3d-place.js';
@@ -40,6 +40,6 @@ export const MENAHAN = {
   doorNames: ['Porch door', 'Bedroom 2 door', 'Primary bedroom door', 'Walk-in closet door', 'Bedroom 3 door', 'Bathroom door', 'Front door'],
   doorSizes: [['x', Z(415), X(557), X(510)], ['z', X(513.5), Z(840), Z(888)], ['z', X(513.5), Z(1104), Z(1153)], ['x', Z(1091), X(413), X(364)], ['x', Z(1175), X(571), X(523)], ['z', X(585.5), Z(917), Z(960)], ['z', X(606), Z(1027), Z(1073)], ['z', X(513.5), Z(908), Z(992), 'boiler closet '], ['x', Z(900), X(441), X(367), 'closet ']],
   panes: [[win(383, 491, 2.36), Z(421), 1], [win(576, 632, 2.36), Z(421), 1], [win(379, 487, 2.33), Z(1473), -1], [win(534, 640, 2.33), Z(1473), -1]], paneNames: ['Living room, big window', 'Living room, small window', 'Primary bedroom window', 'Bedroom 3 window'], doorPane: { t: 'Porch door window', u: 0.3, y0: 0.2, y1: 1.85 },
-  out: (o) => within(OUT, o.x, o.z), off: (x, z) => !within(FLOOR, x, z), onSite: (x, z) => ({ x: clamp(x, X(679), X(351)), z: clamp(z, Z(57), Z(1472)) }), ceilY: ceilings(HIGH), mid: [X(515), 1.3, Z(765)], hide: ['[data-tool="sun"]'], // the sunlight is worked out for 14 Harrison's address
+  out: (o) => within(OUT, o.x, o.z), off: (x, z) => !within(FLOOR, x, z), onSite: (x, z) => ({ x: clamp(x, X(679), X(351)), z: clamp(z, Z(57), Z(1472)) }), ceilY: ceilings(HIGH), mid: [X(515), 1.3, Z(765)], open: true, hide: ['[data-tool="sun"]'], // the sunlight is worked out for 14 Harrison's address
   around: () => Promise.all([import('./block-around.js'), import('./menahan-near.js')]).then(([m, city]) => ({ makeSurround: (o) => m.makeBlock(o, city, m.MENAHAN) })),
 };

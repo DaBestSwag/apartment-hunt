@@ -27,7 +27,7 @@ export const STOCKHOLM = {
   weeds: [[-66, -29, 47, -3], [-45, 47, 41, 64]],
 };
 
-export function makeBlock({ scene, phone, top, low }, { NEAR, STREETS, TREES, FENCES }, P) {
+export function makeBlock({ scene, phone, top }, { NEAR, STREETS, TREES, FENCES }, P) {
   const { G, ROOF } = P, X0 = P.own[0][0], X1 = P.own[1][0], Z0 = P.own[0][1], Z1 = P.own[2][1], UNDER = top + 0.1, CX = (X0 + X1) / 2, CZ = (Z0 + Z1) / 2;
   /* ---------- Fronts, painted in metres, left to right as you stand in front, from the top down ---------- */
   const grid = (x, w, h, { n = Math.max(2, Math.round(w / 2.2)), step = 3.05, top: t = 0.95, pw = 0.95, ph = 1.6, frame = '#f1f0ec', skip = 0, round }) => { for (let f = 0; f < Math.floor((h - skip - t + 0.7) / step); f++) for (let i = 0; i < n; i++) { const a = ((i + 0.5) * w) / n - pw / 2, b = t + f * step; round?.(a, b, pw, ph, f); pane(x, a, b, pw, ph, frame); if (rnd() < 0.2) { R(x, '#dcdcd6', a + 0.08, b + ph - 0.42, pw - 0.16, 0.4); R(x, '#8c9092', a + 0.18, b + ph - 0.34, pw - 0.4, 0.25); } } };
@@ -53,7 +53,7 @@ export function makeBlock({ scene, phone, top, low }, { NEAR, STREETS, TREES, FE
   Object.assign(WALLS, { lap: tile(4, 3.3, (x, w, h) => lap(x, w, h, WHITE, '#9b9a96')), tan: tile(3.4, 3.2, (x, w, h) => bricks(x, w, h, '#b7a687', '#7d6c50', '#d0c0a0')), pinkstucco: tile(6, 4, (x, w, h) => { R(x, '#cf9086', 0, 0, w, h); blotch(x, w, h, ['#bd7d73', '#dda297'], 30, 1); }) });
   const box = (x0, y0, z0, x1, y1, z1) => new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), one = (l) => mergeGeometries(l.map((g) => (g.index ? g.toNonIndexed() : g))), last = (f) => Object.assign(fades.at(-1), f);
 
-  /* ---------- The building itself: open above the apartment, with the rest of its storey standing as high as the walls are cut, and its lower floors under it ---------- */
+  /* ---------- The building itself: open above the apartment, with the rest of its storey flat so it never hides the rooms (it stands in Walk and from far off), and its lower floors under it ---------- */
   house(P.own, 0, { front: P.front, back: P.back, side: P.side, roofs: '#7b7d80', foot: Y(UNDER), tall: Y(ROOF), extra: (g, own) => { add(g, box(X0 + 0.05, Y(UNDER), Z0 + 0.05, X1 - 0.05, Y(UNDER + 0.06), Z1 - 0.05), own({ color: '#e8e6e2' })); add(g, one([box(CX - 1.2, Y(ROOF) - 0.2, CZ - 2, CX + 1, Y(ROOF) + 2.3, CZ + 1.4), box(CX - 3, Y(ROOF) - 0.2, CZ + 3.4, CX - 2.3, Y(ROOF) + 1.1, CZ + 4.1)]), own({ color: '#a7a49c' })); } });
   { const f = last({ own: true, home: true }), m = new THREE.LineBasicMaterial({ color: '#fff6e0', transparent: true, opacity: 0, depthWrite: false }), l = []; f.box.set(V(X0, UNDER, Z0), V(X1, ROOF, Z1)); m.userData.edge = true;
     for (const y of [UNDER, ROOF]) { const c = P.own.map(([x, z]) => [x, Y(y), z]); c.forEach((p, i) => l.push(...p, ...c[(i + 1) % 4])); } for (const [x, z] of P.own) l.push(x, Y(UNDER), z, x, Y(ROOF), z);
@@ -102,7 +102,7 @@ export function makeBlock({ scene, phone, top, low }, { NEAR, STREETS, TREES, FE
   /* ---------- Each frame ---------- */
   let fresh = true; root.traverse((o) => { if (o.isMesh && !o.renderOrder) o.renderOrder = -3; });
   function step(dt, cam, mode, high, on, jump, whole) {
-    shell.hide = mode === 'walk'; const to = high || whole ? UNDER : low, s = rest.scale.y, n = jump || Math.abs(to - s) < 0.01 ? to : s + (to - s) * Math.min(1, dt * 9); rest.scale.y = n;
+    shell.hide = mode === 'walk'; const to = mode === 'walk' || whole ? UNDER : 0.06, s = rest.scale.y, n = jump || Math.abs(to - s) < 0.01 ? to : s + (to - s) * Math.min(1, dt * 9); rest.scale.y = n;
     if (fresh && on) { fresh = false; move(dt, cam, mode, high, on, true, whole); if (!jump) root.scale.y = 0.001; } // what is in the way starts out see-through while the rest rises
     return move(dt, cam, mode, high, on, jump, whole) || (on && n !== to);
   }
