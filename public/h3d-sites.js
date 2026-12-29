@@ -9,7 +9,7 @@ const blocks = (NEAR, G, [cx, cz], skip = {}) => Object.entries(NEAR).filter(([i
 const block = (P, NEAR, top, own) => [...blocks(NEAR, P.G, [0, 0]), { y0: top + 0.1, y1: P.ROOF, p: P.own }, { y0: P.G, y1: -0.1, p: P.under }, ...P.rest.map(([x0, z0, x1, z1]) => slab(x0, 0, z0, x1, top + 0.1, z1)), ...own];
 
 export async function menahan(top) { // the porch and the balcony have roofs of their own
-  const { NEAR } = await import('./menahan-near.js'), tin = [0, 1, 2, 3].map((i) => { const z = -12.31 + i * 0.82, y = 2.3 + (i + 0.5) * 0.115; return slab(-9.3, y, z, 2.96, y + 0.04, z + 0.82); });
+  const { NEAR } = await import('./menahan-near.js'), tin = [0, 1, 2, 3].map((i) => { const z = -12.31 + i * 0.82, y = 2.3 + (i + 0.5) * 0.115; return slab(-9.3, y, z, 2.96, y + 0.13, z + 0.82); }); // the sloped tin roof, in steps thick enough to leave no gaps
   return { street: 307.35, house: [rect(-9.3, -6.05, 3, 12.1)], view: [-3.2, -0.3, -12.5, 3.2, 3.2, 12.2], glass: { 0: { u: 0.3, y0: 0.2, y1: 1.85 } },
     prisms: block(MEN, NEAR, top, [slab(-9.3, 2.74, -8.9, 3, 2.9, -6.05), slab(-9.3, 2.4, -9.02, 3, 3.15, -8.9), ...tin, slab(-8.8, 5.75, -7.15, -6.6, 5.81, -6.05), slab(0.3, 5.75, -7.15, 2.5, 5.81, -6.05)]) };
 }
