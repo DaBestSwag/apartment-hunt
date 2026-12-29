@@ -3318,7 +3318,8 @@ async function load() {
     }
     next.forEach(initListing);
     // Existing listings win over duplicate bot finds but can still borrow their photos, coordinates and floor plans.
-    const have = new Set(next.flatMap((l) => (l.zpid ? [l.id, l.zpid] : [l.id]))), found = [], withPlan = [];
+    // A Zillow find you added yourself is never hidden as a duplicate: its priority and tour are saved on that card (250 Menahan #2R).
+    const have = new Set(next.flatMap((l) => (l.zpid && edits[l.zpid]?.mine !== true ? [l.id, l.zpid] : [l.id]))), found = [], withPlan = [];
     // Added listings get their floor plan the same way as bot finds: the nightly scan draws it into KV (fp:<zpid>, /api/fp/<zpid>).
     for (const l of next) if (addedIds.has(l.id) && l.zpid && extra[l.zpid]?.photos?.length && !plans[l.zpid]) withPlan.push(l.zpid);
     for (const b of Array.isArray(botRaw) ? botRaw : []) {
