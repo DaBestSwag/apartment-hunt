@@ -1277,14 +1277,17 @@ export function mount(root, api, apt = null) {
   const SQFT = (r) => (r[2] - r[0]) * (r[3] - r[1]) * 10.7639, own = (q) => apt || q.id !== 'hall'; // 14 Harrison's hallway is the building's
   const airy = (q) => isOut(q) || !!q.air; // a deck at the apartment's own level is outside too
   const areaNow = () => { const all = (l) => { const c = (a, b) => [...new Set(l.flatMap((r) => [r[a], r[b]]))].sort((p, q) => p - q), xs = c(0, 2), zs = c(1, 3); let s = 0; for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) { const x = (xs[i] + xs[i - 1]) / 2, z = (zs[j] + zs[j - 1]) / 2; if (l.some((r) => x > r[0] && x < r[2] && z > r[1] && z < r[3])) s += SQFT([xs[i - 1], zs[j - 1], xs[i], zs[j]]); } return Math.round(s); }; return { in: all([...ROOMS.filter((q) => !airy(q) && own(q)).map((q) => q.r), ...(apt ? HALLS : HALLS.slice(1))]), out: all(ROOMS.filter(airy).map((q) => q.r)) }; };
+  /* Where the living room ends and the kitchen starts: the kitchen end of the dining table, wherever it stands. To a whole inch, so the two parts add up to the whole. */
+  const diningEnd = (q) => { const [, z0, , z1] = q.r, l = Object.values(items).filter((o) => /^(table|round)$/.test(o.s) && /dining/i.test(o.n || '') && inRoom(q, o.x, o.z)), z = l.length ? Math.max(...l.flatMap((o) => corners(o, 0).map((p) => p[1]))) : ROOMS.find((r) => r.id === 'kitchen').r[1]; return clamp(z0 + Math.round((z - z0) / INCH) * INCH, z0 + 0.3, z1 - 0.3); };
   function sizeLines() { // [key, from, to, text, kind]
     const list = [], walk = pref.mode === 'walk', main = ROOMS.filter((q) => !q.nolab && here(q.r[0])), one = room && (room.id === 'kitchen' ? main.find((q) => q.id === 'living') : room);
     const line = (k, a, b, pre = '', kind = 'room') => list.push([k, a, b, pre + ft(a.distanceTo(b) / INCH), kind]);
-    for (const q of walk ? main.filter((m) => inRoom(m, cam.position.x, cam.position.z)) : one ? [one] : main) {
+    for (const q of walk ? main.filter((m) => inRoom(m, cam.position.x, cam.position.z)) : one && !main.includes(one) ? [...main, one] : main) { // every room, whichever one is picked
       const [x0, z0, x1, z1] = q.r, y = (q.id === 'yard' ? YARD : 0) + 0.02, about = q.est ? '~' : '', zw = q.id === 'back' ? -0.75 : z0 + 0.45;
-      line(q.id + 'z', V(x1 - 0.35, y, z0), V(x1 - 0.35, y, z1), about); line(q.id + 'x', V(x0, y, zw), V(x1, y, zw), about); if (own(q)) list.push([q.id + 'a', q, y, `${about || (apt?.about ? '~' : '')}${Math.round(SQFT(q.r))} sq ft`, 'area']);
+      const tv = !apt && q.id === 'living', xw = tv ? x0 + 0.1 : x1 - 0.35, cut = tv && diningEnd(q); // living room + kitchen: measured along the TV wall, whole and in its two parts
+      line(q.id + 'z', V(xw, y, z0), V(xw, y, z1), about); if (cut) { line('livpart', V(xw + 0.28, y, z0), V(xw + 0.28, y, cut), 'living room '); line('kitpart', V(xw + 0.28, y, cut), V(xw + 0.28, y, z1), 'kitchen '); } line(q.id + 'x', V(x0, y, zw), V(x1, y, zw), about); if (own(q)) list.push([q.id + 'a', q, y, `${about || (apt?.about ? '~' : '')}${Math.round(SQFT(q.r))} sq ft`, 'area']);
       if (walk && q.id !== 'yard') { const z = q.look[1] < q.at[1] ? z0 + 0.06 : z1 - 0.06; line(q.id + 'y', V(x1 - 0.06, 0, z), V(x1 - 0.06, q.id === 'back' ? 2.73 : q.id === 'bath' ? 2.83 : TOP, z), about); }
-      if (walk || one) DOORS.forEach(([dir, c, a, b, pre = 'door '], i) => { const x = dir === 'x' ? (a + b) / 2 : c, z = dir === 'x' ? c : (a + b) / 2; if (x > x0 - 0.25 && x < x1 + 0.25 && z > z0 - 0.25 && z < z1 + 0.25) line('door' + i, dir === 'x' ? V(a, 0.03, c) : V(c, 0.03, a), dir === 'x' ? V(b, 0.03, c) : V(c, 0.03, b), pre, 'door'); });
+      if (walk || one) DOORS.forEach(([dir, c, a, b, pre = 'door '], i) => { const x = dir === 'x' ? (a + b) / 2 : c, z = dir === 'x' ? c : (a + b) / 2; if (x > x0 - 0.25 && x < x1 + 0.25 && z > z0 - 0.25 && z < z1 + 0.25 && !list.some((l) => l[0] === 'door' + i)) line('door' + i, dir === 'x' ? V(a, 0.03, c) : V(c, 0.03, a), dir === 'x' ? V(b, 0.03, c) : V(c, 0.03, b), pre, 'door'); });
     }
     const o = sel && !burns?.on(sel) && (glides.get(sel) || items[sel]), size = (v) => `${rnd(v, 1)}″`;
     if (o) {
@@ -1343,6 +1346,7 @@ export function mount(root, api, apt = null) {
       if (va.z > near) va.lerp(vb, (va.z - near) / (va.z - vb.z)); else if (vb.z > near) vb.lerp(va, (vb.z - near) / (vb.z - va.z));
       const [x0, y0] = px(va.applyMatrix4(cam.projectionMatrix)), [x1, y1] = px(vb.applyMatrix4(cam.projectionMatrix)), c = clip2(x0, y0, x1, y1, lastW, lastH);
       if (!c || (kind !== 'rule' && kind !== 'warn' && kind !== 'gap' && Math.hypot(c[2] - c[0], c[3] - c[1]) < (kind === 'room' && !room && pref.mode !== 'walk' ? 64 : 24))) continue;
+      if (/^(liv|kit)part$/.test(key) && Math.hypot(x1 - x0, y1 - y0) < (text.length * 7.4 + 14) * 1.5) continue; // from afar the two parts would cover the whole's number
       seen.add(key); let g = drawn.get(key);
       if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'h3-m ' + kind); g.dataset.key = key; g.innerHTML = '<path class="o"/><path class="l"/><circle r="3.5"/><circle r="3.5"/><g><rect rx="10" height="22" y="-11"/><text y="4.5" text-anchor="middle"></text></g>'; kind === 'gap' ? marksEl.prepend(g) : marksEl.append(g); drawn.set(key, g); }
       const [o, l, c0, c1, t] = g.children, path = `M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}`; o.setAttribute('d', path); l.setAttribute('d', path);
