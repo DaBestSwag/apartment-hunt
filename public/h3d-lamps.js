@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { ledFor } from './h3d-furniture.js';
 
-const WARM = '#ffc27a', S = 0.1, NX = 84, NZ = 268, X0 = -4.2, Z0 = -13.4, N = NX * NZ;
+const WARM = '#ffc27a', S = 0.1, NX = 84, NZ = 290, X0 = -4.2, Z0 = -13.4, N = NX * NZ;
 /* shape: [colour (0 = the object's own), strength, reach in metres] */
 const KINDS = { lights: [0, 0.55, 2.3], sconce: [WARM, 0.8, 2.6], globe: ['#ffd694', 0.8, 2.6], lamp: [WARM, 1, 3.2], tablelamp: [WARM, 0.85, 2.6], desklamp: ['#ffe0a8', 0.75, 1.8], candles: ['#ff9f4a', 0.45, 1.2], neon: [0, 0.6, 1.9], partylight: ['party', 0.9, 3], softbox: ['#fff0d8', 1.1, 3.4], torch: ['#ff9a3c', 0.7, 2.3], ceillight: ['#ffe0b0', 1.25, 4], pendant: ['#ffd9a0', 1.1, 3.2], firepit: ['fire', 1, 4.6], hoop: ['led', 0.7, 2.6], tv: ['led', 0.6, 2.2], watertube: ['led', 0.45, 2.6], rippler: ['led', 0, 0.1] }; // the ripple projector lights its picture and nothing else (h3d-ripple.js)
 const PARTY = ['#ff3d6a', '#ffd23d', '#4dff7a', '#35c4ff', '#b45dff'].map((c) => new THREE.Color(c));

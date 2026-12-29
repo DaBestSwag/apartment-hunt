@@ -1692,19 +1692,24 @@ function openH3d() {
     if (prefs.view !== 'h3d') h3d.hide();
   }).catch((e) => { console.error(e); h3dP = null; el.innerHTML = '<p class="empty">The 3D view couldn\u2019t load. Check your connection, then open this tab again.</p>'; });
 }
-/* 22 Starr 3D: the 14 Harrison editor with another apartment in it (starr-place.js). Its furniture is saved in edits.starr and its versions in edits.starrplans; on this device its settings are kept apart too. */
-let starr = null, starrP = null;
-function openStarr() {
-  if (starr) { starr.show(); return; }
-  const el = $('#view-starr'); el.innerHTML ||= '<p class="empty">Loading 3D…</p>';
-  starrP ||= Promise.all([import('./harrison3d.js'), import('./starr-place.js')]).then(([m, { STARR, read }]) => {
-    starr = m.mount(el, {
-      viewOnly: VIEW_ONLY, store: { get: (k, d) => store.get('starr-' + k, d), set: (k, v) => store.set('starr-' + k, v) }, undo: () => undo(), toast: (msg, un) => toast(msg, un),
-      get: () => read(edits.starr || {}), save: (patch) => { if (VIEW_ONLY) return; edits.starr = { ...edits.starr, ...patch }; store.set('edits', edits); },
-      plans: () => edits.starrplans || {}, savePlan: (id, v) => { if (VIEW_ONLY) return; edits.starrplans = { ...edits.starrplans, [id]: v }; store.set('edits', edits); },
-    }, STARR);
-    window.__starr = starr.debug; if (prefs.view !== 'starr') starr.hide();
-  }).catch((e) => { console.error(e); starrP = null; el.innerHTML = '<p class="empty">The 3D view couldn\u2019t load. Check your connection, then open this tab again.</p>'; });
+/* The other apartments in the 14 Harrison editor, one tab each: its tab name -> what it is called and the file that says what the apartment is. Its furniture is saved in edits.<tab> and its versions in edits.<tab>plans; on this device its settings are kept apart too. */
+const PLACES = {
+  starr: { t: '22 Starr 3D', load: () => import('./starr-place.js').then((m) => [m.STARR, m.read]) },
+  menahan: { t: '250 Menahan 3D', load: () => import('./menahan-place.js').then((m) => [m.MENAHAN]), first: { tall: true, around: true } },
+  stockholm: { t: '253 Stockholm 3D', load: () => import('./stockholm-place.js').then((m) => [m.STOCKHOLM]), first: { tall: true, around: true } },
+}; // first: the switches that are on until you change them
+const placeOf = {}, placeP = {}, eachPlace = (f) => Object.values(placeOf).forEach(f);
+function openEditor(id) {
+  if (placeOf[id]) { placeOf[id].show(); return; }
+  const el = $('#view-' + id), at = id + '-', plans = id + 'plans'; el.innerHTML ||= '<p class="empty">Loading 3D…</p>';
+  placeP[id] ||= Promise.all([import('./harrison3d.js'), PLACES[id].load()]).then(([m, [apt, read = (v) => v]]) => {
+    placeOf[id] = m.mount(el, {
+      viewOnly: VIEW_ONLY, store: { get: (k, d) => store.get(at + k, k === 'h3dview' && PLACES[id].first ? PLACES[id].first : d), set: (k, v) => store.set(at + k, v) }, undo: () => undo(), toast: (msg, un) => toast(msg, un),
+      get: () => read(edits[id] || {}), save: (patch) => { if (VIEW_ONLY) return; edits[id] = { ...edits[id], ...patch }; store.set('edits', edits); },
+      plans: () => edits[plans] || {}, savePlan: (k, v) => { if (VIEW_ONLY) return; edits[plans] = { ...edits[plans], [k]: v }; store.set('edits', edits); },
+    }, apt);
+    window['__' + id] = placeOf[id].debug; if (prefs.view !== id) placeOf[id].hide();
+  }).catch((e) => { console.error(e); delete placeP[id]; el.innerHTML = '<p class="empty">The 3D view couldn\u2019t load. Check your connection, then open this tab again.</p>'; });
 }
 /* 14H Buy: what to buy for 14 Harrison, read from the 3D model, and the listings found for it. Saved in edits.buy (see buy.js). */
 let buy = null, buyP = null;
@@ -1742,9 +1747,9 @@ const H3D_PATH = '/14-harrison-3d'; // the 3D tab's own link; every other tab li
 function showView(v, first = false, fromBack = false) {
   const path = v === 'h3d' ? H3D_PATH : '/';
   if (!fromBack && location.pathname !== path && (v === 'h3d' || location.pathname === H3D_PATH)) history[first ? 'replaceState' : 'pushState'](null, '', path + location.search);
-  document.title = v === 'h3d' ? '14 Harrison 3D' : v === 'starr' ? '22 Starr 3D' : 'Apt.ai';
+  document.title = v === 'h3d' ? '14 Harrison 3D' : PLACES[v]?.t || 'Apt.ai';
   if (v !== 'h3d') h3d?.hide();
-  if (v !== 'starr') starr?.hide();
+  for (const [id, p] of Object.entries(placeOf)) if (id !== v) p.hide();
   if (v !== 'inq') inqPeek = null;
   if (!first && v !== 'h3d') lastTab = v;
   prefs.view = v; store.set('view', v);
@@ -1752,14 +1757,14 @@ function showView(v, first = false, fromBack = false) {
   { const t = $('#tabs'), b = $('button.on', t); if (b) t.scrollTo({ left: b.offsetLeft - (t.clientWidth - b.offsetWidth) / 2, behavior: first ? 'auto' : 'smooth' }); } // on a phone the tabs scroll sideways: keep the open one in sight
   const next = $('#view-' + v), prev = shownView && shownView !== v ? $('#view-' + shownView) : null;
   const enter = () => {
-    document.body.classList.toggle('mapmode', v === 'map'); document.body.classList.toggle('inqmode', v === 'inq'); document.body.classList.toggle('h3dmode', v === 'h3d' || v === 'starr'); document.body.classList.toggle('buymode', v === 'buy' || v === 'wifi' || v === 'projector');
+    document.body.classList.toggle('mapmode', v === 'map'); document.body.classList.toggle('inqmode', v === 'inq'); document.body.classList.toggle('h3dmode', v === 'h3d' || v in PLACES); document.body.classList.toggle('buymode', v === 'buy' || v === 'wifi' || v === 'projector');
     next.hidden = false;
     // Map work first, then the fade, so the fade never starts on a busy frame. Pins are rebuilt only if something changed while the map was hidden
     // (rebuilding all of them on every switch made them pop in again and re-zoomed the map).
     if (v === 'board') renderBoard();
     if (v === 'inq') renderInq();
     if (v === 'h3d') openH3d();
-    if (v === 'starr') openStarr();
+    if (v in PLACES) openEditor(v);
     if (v === 'buy') openBuy();
     if (v === 'wifi') openWifi();
     if (v === 'projector') openProjector();
@@ -2900,7 +2905,7 @@ function reapply() {
     if (was.get(l.id) !== isMine(l)) { markerLayer.removeLayer(m); markers.delete(l.id); } // a find became yours (or back): new pin shape
     else updateMarker(l);
   }
-  renderAll(); renderPlaces(); syncMarkers(); h3d?.refresh(); starr?.refresh(); if (prefs.view === 'buy') buy?.refresh(); if (prefs.view === 'wifi') wifi?.refresh(); if (prefs.view === 'projector') projector?.refresh();
+  renderAll(); renderPlaces(); syncMarkers(); h3d?.refresh(); eachPlace((p) => p.refresh()); if (prefs.view === 'buy') buy?.refresh(); if (prefs.view === 'wifi') wifi?.refresh(); if (prefs.view === 'projector') projector?.refresh();
 }
 // Going back to an older copy must un-set, not delete, what the step added: sync never deletes, so a missing field would come
 // back from the other device. Edits fields go to null, a place to { gone: true }, a board grouping to null.
@@ -2920,7 +2925,7 @@ function histGo(from, to, msg) {
   to.push(back);
   reapply(); histBtns(); toast(msg);
 }
-const undo = () => { h3d?.flush(); starr?.flush(); queueMicrotask(() => histGo(undoStack, redoStack, 'Undone')); }; // after the step that flush just made is on the stack
+const undo = () => { h3d?.flush(); eachPlace((p) => p.flush()); queueMicrotask(() => histGo(undoStack, redoStack, 'Undone')); }; // after the step that flush just made is on the stack
 const redo = () => histGo(redoStack, undoStack, 'Redone');
 document.addEventListener('keydown', (e) => {
   if (!(e.metaKey || e.ctrlKey) || e.altKey) return;

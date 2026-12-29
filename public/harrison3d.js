@@ -231,7 +231,7 @@ export function mount(root, api, apt = null) {
     const o = new THREE.Group(), leafM = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.045).translate((side * w) / 2, h / 2, 0), mats[m]), knob = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8).scale(1, 1, 2.6).translate(side * (w - 0.07), 1, 0), mats.brass);
     leafM.castShadow = leafM.receiveShadow = true; o.add(leafM, knob); o.position.set(x, 0.005, z);
     if (apt && m === 'dark') { const p = new THREE.Mesh(new THREE.BoxGeometry(w - 0.2, h - 0.3, 0.052).translate((side * w) / 2, h / 2, 0), mats.pane); p.userData.pane = true; o.add(p); } // a glass door
-    if (z === BACK) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.24, 0.052).translate(-w / 2 + (i - 1) * 0.18, 1.12 + j * 0.27, 0), mats.pane); p.userData.pane = true; o.add(p); }
+    if (z === BACK || apt?.glassDoor === i) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.24, 0.052).translate(-w / 2 + (i - 1) * 0.18, 1.12 + j * 0.27, 0), mats.pane); p.userData.pane = true; o.add(p); }
     if (m === 'entry') for (const [y, t] of [[0.55, 0.62], [1.42, 0.86]]) for (const q of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(w * 0.34, t, 0.062).translate((side * w) / 2 + q * w * 0.21, y, 0), mats.entryin); p.raycast = () => {}; o.add(p); } // raised panels
     const rest = wallDir + (shut ? 0 : Math.sign(turn) * AJAR); o.rotation.y = rest; scene.add(o);
     return { o, x: x + (Math.cos(wallDir) * side * w) / 2, z: z - (Math.sin(wallDir) * side * w) / 2, rest, open: wallDir + turn, h, w, side, dir: wallDir, full: wallDir + (Math.abs(turn) > AJAR ? turn : 1.55), sign: Math.sign(turn), to: rest, n: (apt?.doorNames || ['Yard door', 'Evan’s Room door', 'Freddy’s Room door', 'Bathroom door', 'Front door'])[i] };
@@ -1100,8 +1100,8 @@ export function mount(root, api, apt = null) {
     let o = h.object; while (o && !o.userData.id) o = o.parent; return o?.userData.id && items[o.userData.id] ? { id: o.userData.id, y: h.point.y, at: h.point.clone() } : null;
   }
   const ahead = (d) => [cam.position.x - Math.sin(look.yaw) * d, cam.position.z - Math.cos(look.yaw) * d];
-  const blocked = (x, z) => solids.some((s) => s.y0 < baseY(z) + 1.4 && s.y1 > baseY(z) + 0.35 && x > s.x0 - 0.17 && x < s.x1 + 0.17 && z > s.z0 - 0.17 && z < s.z1 + 0.17) || (apt ? apt.off(x, z) : z < BACK && (x < -3.6 || x > 3.45 || z < -12.8));
-  const baseY = (z) => (apt || z > -4.45 ? 0 : z < -5.45 ? YARD : YARD * ((-4.45 - z) / 1.0)); // the back steps
+  const blocked = (x, z) => solids.some((s) => s.y0 < baseY(z, x) + 1.4 && s.y1 > baseY(z, x) + 0.35 && x > s.x0 - 0.17 && x < s.x1 + 0.17 && z > s.z0 - 0.17 && z < s.z1 + 0.17) || (apt ? apt.off(x, z) : z < BACK && (x < -3.6 || x > 3.45 || z < -12.8));
+  const baseY = (z, x) => (apt?.ground ? apt.ground(x, z) : apt || z > -4.45 ? 0 : z < -5.45 ? YARD : YARD * ((-4.45 - z) / 1.0)); // the back steps
   function step(dx, dz) { let ok = false; const p = cam.position; if (!blocked(p.x + dx, p.z)) { p.x += dx; ok ||= !!dx; } if (!blocked(p.x, p.z + dz)) { p.z += dz; ok ||= !!dz; } return ok; }
   const shot = (dir, tx, tz, pts, fov = 42) => { // the closest camera along dir that keeps every point in view
     const [t0, b0] = small.matches ? resting() : [0, 0], free = small.matches && lastH ? ((lastH - t0 - b0) / lastH) * 0.96 : 0; // phone: only what is clear of the bars counts, and the picture is centered in it
@@ -1196,7 +1196,7 @@ export function mount(root, api, apt = null) {
   function standAt(x, z) { // the nearest open floor to there, looking the longest way
     if (!roomAt(x, z, 0.35)) return null; let at = null; for (const good of [(a, b) => !tallAt(a, b), () => true]) { for (let d = 0; d < 0.85 && !at; d += 0.12) for (let i = 0; i < (d ? 16 : 1) && !at; i++) { const a = x + Math.cos((i * Math.PI) / 8) * d, b = z + Math.sin((i * Math.PI) / 8) * d; if (roomAt(a, b) && !blocked(a, b) && good(a, b)) at = [a, b]; } if (at) break; } if (!at) return null;
     let far = -1, yaw = 0; for (let i = 0; i < 24; i++) { const a = (i * Math.PI) / 12, sx = -Math.sin(a), sz = -Math.cos(a); let d = 0.3; for (; d < 7 && !blocked(at[0] + sx * d, at[1] + sz * d) && !tallAt(at[0] + sx * d, at[1] + sz * d); d += 0.3); if (d > far + 0.2) { far = d; yaw = a; } }
-    return { p: new THREE.Vector3(at[0], baseY(at[1]) + EYE, at[1]), yaw, pitch: -0.12 };
+    return { p: new THREE.Vector3(at[0], baseY(at[1], at[0]) + EYE, at[1]), yaw, pitch: -0.12 };
   }
   { const peg = $('.h3-peg'), man = peg.querySelector('b'); let from = null, spotNow = null, ring = null, moved = false;
     const mark = (s) => { if (!ring) { if (!s) return; const m = new THREE.MeshBasicMaterial({ color: '#0a84ff', transparent: true, opacity: 0.9, depthTest: false, side: THREE.DoubleSide }); ring = new THREE.Group(); const a = new THREE.Shape([[-0.17, -0.42], [0.17, -0.42], [0, -0.68]].map(([x, y]) => new THREE.Vector2(x, -y))); for (const g of [new THREE.RingGeometry(0.27, 0.34, 40), new THREE.CircleGeometry(0.1, 24), new THREE.ShapeGeometry(a)]) { const o = new THREE.Mesh(g.rotateX(-Math.PI / 2), m); o.renderOrder = 30; o.raycast = () => {}; ring.add(o); } scene.add(ring); } ring.visible = !!s; if (s) { ring.position.set(s.p.x, s.p.y - EYE + 0.03, s.p.z); ring.rotation.y = s.yaw; } invalidate(); };
@@ -1575,7 +1575,7 @@ export function mount(root, api, apt = null) {
     const h = pd.look ? null : hitItem(e); if (pull(h)) return; if (h) { select(h.id); return; }
     const wp = !pd.look && !looking() && (aim(e), holeAt(e.pointerType === 'touch' ? 14 : 5, true, true)); if (wp) { showPane(wp); invalidate(); return; }
     const dr = !pd.look && hitDoor(e); if (dr) { clickDoor(dr); invalidate(); return; }
-    if (pref.mode === 'walk') { const p = onPlane(baseY(cam.position.z)); if (p && ray.ray.direction.y < -0.05) goal = { x: p.x, z: p.z }; }
+    if (pref.mode === 'walk') { const p = onPlane(baseY(cam.position.z, cam.position.x)); if (p && ray.ray.direction.y < -0.05) goal = { x: p.x, z: p.z }; }
     select(null); invalidate();
   };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
@@ -1625,7 +1625,7 @@ export function mount(root, api, apt = null) {
       if (mx || mz) { const l = (2.1 * dt) / Math.hypot(mx, mz), s = Math.sin(look.yaw), c = Math.cos(look.yaw); step((mx * c - mz * s) * l, (-mx * s - mz * c) * l); busy = true; }
       else if (goal) { const dx = goal.x - p.x, dz = goal.z - p.z, d = Math.hypot(dx, dz), l = Math.min(d, Math.min(3, 0.6 + d * 2.2) * dt); if (d < 0.06 || !step((dx / d) * l, (dz / d) * l)) goal = null; else busy = true; }
       doorsNear(p); strayT ||= setTimeout(stray, 200);
-      if (!tweens.has('cam')) { const y = baseY(p.z) + EYE; if (Math.abs(y - p.y) > 0.002) { p.y += (y - p.y) * Math.min(1, dt * 12); busy = true; } cam.rotation.set(look.pitch, look.yaw, 0); }
+      if (!tweens.has('cam')) { const y = baseY(p.z, p.x) + EYE; if (Math.abs(y - p.y) > 0.002) { p.y += (y - p.y) * Math.min(1, dt * 12); busy = true; } cam.rotation.set(look.pitch, look.yaw, 0); }
     } else if (tweens.has('cam')) az = null; else { if (ctl.update()) busy = true; swivel(); backedOff(); }
     if (drag || pd.id !== null) busy = true;
     // Speed: while moving, if frames come in slower than about 42 a second, draw fewer pixels (never fewer than the floor), and creep back up a few times if it copes. Back to full sharpness as soon as it's still.

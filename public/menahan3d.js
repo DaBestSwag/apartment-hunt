@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mountPlace } from './scan3d.js';
 
-const K = 0.3048 / 18.2, X = (v) => (515 - v) * K, Z = (u) => (u - 765) * K, HIGH = 2.69, KITCHEN = 2.54, BATH = 2.41, DOOR = 2.04, SILL = 0.8, HEAD = 2.33;
+export const K = 0.3048 / 18.2, X = (v) => (515 - v) * K, Z = (u) => (u - 765) * K, HIGH = 2.69, KITCHEN = 2.54, BATH = 2.41, DOOR = 2.04, SILL = 0.8, HEAD = 2.33;
 const VIEWS = { main: [X(692), Z(46), X(338), Z(1485), 0] };
 const room = (name, u0, v0, u1, v1, size) => [name, 'main', X(v1), Z(u0), X(v0), Z(u1), size];
 const ROOMS = [ // sizes as printed on the plan, except the living room: it prints 18′11″ across, but draws 18′1″, like the porch beside it
@@ -22,7 +22,7 @@ const WALK = {
 
 WALK.tint = { oak: '#a5602f', stucco: '#c4583c', ptile: '#a99a80', slab: '#9b9a96', granite: '#7d7a72', counter: '#cdb293', mosaic: '#c3b9a0', wtile: '#eceae6', tin: '#a9adb0', siding: '#cfccbe' }; // the overall colour of each drawn surface, for the light that bounces off it
 
-const looks = ({ tex, rand }) => {
+export const looks = ({ tex, rand }) => {
   const specks = (g, s, n, r, colors) => { for (let i = 0; i < n; i++) { g.fillStyle = colors[(rand() * colors.length) | 0]; g.fillRect(rand() * s, rand() * s, 1 + rand() * r, 1 + rand() * r); } };
   const strips = (n, long, color) => (g, s) => { for (let i = 0; i < n; i++) for (let j = -1; j < long; j++) { const w = s / n, h = s / long, y = (j + ((i * 0.37 + ((i * i) % 5) * 0.13) % 1)) * h; g.fillStyle = color(); g.fillRect(i * w, y, w, h); g.fillStyle = 'rgba(60,24,6,.45)'; g.fillRect(i * w, y, w, 1.5); g.fillStyle = 'rgba(60,24,6,.28)'; g.fillRect(i * w, y, 1.2, h); for (let k = 0; k < 7; k++) { g.fillStyle = `rgba(90,38,10,${rand() * 0.13})`; g.fillRect(i * w + rand() * w, y + rand() * h * 0.4, 1.2, h * 0.6); } } };
   return {
@@ -40,12 +40,13 @@ const looks = ({ tex, rand }) => {
   };
 };
 
-function build({ put, wall, leaf, thing, bar, prism, add, to, CUT, inside }) {
+/* edit: drawn for the full editor (h3d-place.js), where the kitchen, bathroom, lights and furniture are real objects and the doors really open */
+export function build({ put, wall, leaf, thing, bar, prism, add, to, CUT, inside, edit }) {
   const box = (m, u0, v0, y0, u1, v1, y1) => { y1 = Math.min(y1, CUT); if (y1 > y0) put(m, X(v1), y0, Z(u0), X(v0), y1, Z(u1)); }; // a box from its two corners on the drawing; from above, nothing is taller than the cut walls
   const rod = (m, a, b, t) => bar(m, [X(a[1]), a[2], Z(a[0])], [X(b[1]), b[2], Z(b[0])], t);
   /* Walls between their two faces. holes: [from, to, bottom, top, 'door' for white trim] */
   const JU = [409, 421, 600, 606, 794, 850, 856, 897, 903, 942, 948, 997, 1003, 1016, 1088, 1094, 1172, 1178, 1272, 1284, 1473], JV = [350, 452, 511, 516, 583, 588, 600, 612, 680]; // where walls meet
-  const runs = (a, b, holes, joints) => { const at = inside ? joints.filter((j) => j > a && j < b && !holes.some((h) => j > h[0] && j < h[1])) : []; return [a, ...at].map((p, i) => { const q = at[i] ?? b; return [p, q, holes.filter((h) => h[0] >= p && h[1] <= q)]; }); }; // inside, a wall is built in lengths that end where another meets it, so the light of one room doesn't smear into the next
+  const runs = (a, b, holes, joints) => { const at = inside && !edit ? joints.filter((j) => j > a && j < b && !holes.some((h) => j > h[0] && j < h[1])) : []; return [a, ...at].map((p, i) => { const q = at[i] ?? b; return [p, q, holes.filter((h) => h[0] >= p && h[1] <= q)]; }); }; // inside, a wall is built in lengths that end where another meets it, so the light of one room doesn't smear into the next
   const along = (v0, v1, a, b, holes = [], o = {}) => { for (const [p, q, hs] of runs(a, b, holes, JU)) wall('z', X((v0 + v1) / 2), Z(p), Z(q), hs.map(([c, d, ...r]) => [Z(c), Z(d), ...r]), { mat: 'white', ...o, t: (v1 - v0) * K }); };
   const across = (u0, u1, a, b, holes = [], o = {}) => { for (const [p, q, hs] of runs(a, b, holes, JV)) wall('x', Z((u0 + u1) / 2), X(q), X(p), hs.map(([c, d, ...r]) => [X(d), X(c), ...r]).reverse(), { mat: 'white', ...o, t: (u1 - u0) * K }); };
   const S = { mat: 'stucco' }, D = (a, b) => [a, b, 0, DOOR, 'door'];
@@ -79,7 +80,7 @@ function build({ put, wall, leaf, thing, bar, prism, add, to, CUT, inside }) {
   for (const [a, b] of [[377, 489], [532, 642]]) box('base', 1471.4, a, SILL - 0.07, 1476, b, SILL);
   if (inside) { box('glass', 602.6, 374, 2.28, 603.4, 497, 2.66); for (const v of [374, 434, 494.5]) box('base', 601.5, v, 2.28, 604.5, v + 2.5, 2.66); }
   /* the glass door to the porch, open like on the plan */
-  for (const [a, b, c, d] of [[362, 409, 0, 0.12], [362, 409, 1.95, 2.03], [362, 367, 0.12, 1.95], [404, 409, 0.12, 1.95]]) put('dark', X(556.5), Math.min(c, CUT), Z(a), X(553.5), Math.min(d, CUT), Z(b)); box('glass', 367, 554.6, 0.12, 404, 555.4, 1.95); rod('black', [365, 552.4, 1.02], [371, 552.4, 1.02], 0.02);
+  if (!edit) { for (const [a, b, c, d] of [[362, 409, 0, 0.12], [362, 409, 1.95, 2.03], [362, 367, 0.12, 1.95], [404, 409, 0.12, 1.95]]) put('dark', X(556.5), Math.min(c, CUT), Z(a), X(553.5), Math.min(d, CUT), Z(b)); box('glass', 367, 554.6, 0.12, 404, 555.4, 1.95); rod('black', [365, 552.4, 1.02], [371, 552.4, 1.02], 0.02); }
   for (const v of [510, 554.4]) box('black', 409, v, 0, 421, v + 2.6, 2.06); if (inside) box('black', 409, 510, 2.01, 421, 557, 2.06);
 
   /* ---------- Doors ---------- */
@@ -89,6 +90,7 @@ function build({ put, wall, leaf, thing, bar, prism, add, to, CUT, inside }) {
   for (const a of [908.4, 950.2]) box('metal', a, 512.5, 0.01, a + 41.4, 514.5, DOOR - 0.01); for (const u of [946, 954]) box('black', u - 0.7, 514.5, 0.98, u + 0.7, 517, 1.1); // the boiler closet
 
   /* ---------- Kitchen ---------- */
+  if (edit) { box('mosaic', 655, 679.2, 0.92, 850, 680, 1.4); box('mosaic', 849.2, 589, 0.92, 850, 679.2, 1.4); } else {
   const panel = (axis, at, a, b, y0, y1, out) => { // a cherry door with a raised middle. axis u: it runs along the building at v = at; out: which way it faces
     const p = (m, i, d) => (axis === 'u' ? box(m, a + i, Math.min(at, at + out * d), y0 + i * K, b - i, Math.max(at, at + out * d), y1 - i * K) : box(m, Math.min(at, at + out * d), a + i, y0 + i * K, Math.max(at, at + out * d), b - i, y1 - i * K));
     p('cherry', 0.5, 1); p('cherryd', 3.4, 1.12); p('cherryl', 4.4, 1.35);
@@ -114,6 +116,7 @@ function build({ put, wall, leaf, thing, bar, prism, add, to, CUT, inside }) {
     { const a = [804.5, 660.8], b = [830.5, 640.2], n = [-0.62, -0.784], q = (k, d) => [a[0] + (b[0] - a[0]) * k + n[0] * d, a[1] + (b[1] - a[1]) * k + n[1] * d]; for (const [m, i, d, y] of [['cherryd', 0.13, 0.5, 0.09], ['cherryl', 0.17, 0.9, 0.11]]) wedge(m, [q(i, 0), q(1 - i, 0), q(1 - i, d), q(i, d)], 1.4 + y, T - y); }
     box('cherry', 655, 662, 1.86, 703, 680, T); front('u', 662, [655, 679, 703], 1.88, T - 0.03, -1); box('cherry', 606, 654, 1.92, 655, 680, T); front('u', 654, [606, 630.5, 655], 1.94, T - 0.03, -1); box('cherryd', 606, 661, T, 850, 680, KITCHEN); box('cherryd', 831, 589, T, 850, 662, KITCHEN);
     box('steel', 657, 658, 1.43, 702, 679, 1.86); box('off', 662, 657.6, 1.5, 688, 658, 1.78); box('off', 690.5, 657.6, 1.5, 700, 658, 1.78); rod('pipe', [689.3, 656, 1.52], [689.3, 656, 1.77], 0.022); box('lamp', 690, 575, KITCHEN - 0.05, 770, 600, KITCHEN);
+  }
   }
 
   /* ---------- Bathroom ---------- */
@@ -145,7 +148,7 @@ function build({ put, wall, leaf, thing, bar, prism, add, to, CUT, inside }) {
   sx(350, 1, [421, 600], [606, 897], [903, 942], [948, 1088], [1094, 1473]); sx(680, -1, [421, 600], [1284, 1460]); sx(511, -1, [606, 836], [892, 897], [1003, 1088], [1094, 1100], [1157, 1473]); sx(516, 1, [606, 836], [892, 904], [996, 1100], [1157, 1172], [1178, 1473]);
   sy(421, 1, [350, 508], [559, 680]); sy(600, -1, [350, 516], [583, 680]); sy(606, 1, [350, 511], [583, 640]); sy(897, -1, [350, 363], [445, 511]); sy(948, 1, [350, 447]); sy(1088, -1, [417, 511]); sy(1094, 1, [417, 511]); sy(1473, -1, [350, 511], [516, 657]); sy(1172, -1, [575, 600]); sy(1178, 1, [575, 600]); sy(1284, 1, [612, 680]); sx(600, -1, [1010, 1023], [1077, 1172], [1178, 1284]); sx(583, -1, [794, 913], [964, 1004]); sx(447, -1, [948, 1003]); sy(1003, 1, [452, 511]);
   const dome = (u, v, y = HIGH) => { const at = (g, d) => g.translate(X(v), y - d, Z(u)); add('brassy', at(new THREE.CylinderGeometry(0.17, 0.15, 0.04, 28), 0.02)); add('lamp', at(new THREE.SphereGeometry(0.14, 24, 10, 0, 7, Math.PI / 2, Math.PI / 2).scale(1, 0.75, 1), 0.04)); };
-  dome(752, 431); dome(1230, 431); dome(1090, 560); dome(925, 550); dome(1035, 420); dome(1380, 600); dome(945, 640, BATH);
+  if (!edit) { dome(752, 431); dome(1230, 431); dome(1090, 560); dome(925, 550); dome(1035, 420); dome(1380, 600); dome(945, 640, BATH); }
   for (const [u, v] of [[480, 420], [480, 610], [550, 420], [550, 610], [300, 430], [300, 600]]) add('lamp', new THREE.CylinderGeometry(0.06, 0.06, 0.01, 20).translate(X(v), HIGH - 0.004, Z(u)));
   rod('red', [618, 511, 2.58], [618, 430, 2.58], 0.035); rod('red', [618, 432, 2.6], [618, 432, 2.5], 0.03); rod('red', [596, 408, 2.5], [588, 408, 2.5], 0.03); // sprinkler pipe
 

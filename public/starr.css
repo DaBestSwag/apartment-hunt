@@ -1,9 +1,11 @@
-/* 22 Starr 3D uses the 14 Harrison tab's looks (harrison3d.css, h3d-phone.css) */
-#view-starr { min-height: 0; }
+/* 22 Starr, 250 Menahan and 253 Stockholm 3D use the 14 Harrison tab's looks (harrison3d.css, h3d-phone.css) */
+#view-starr, #view-menahan, #view-stockholm { min-height: 0; }
 
-/* Eight tabs in the header. On a phone they scroll sideways, five and a half to a screen, so the cut-off one shows there are more. */
+/* Ten tabs in the header. On a phone they scroll sideways, five and a half to a screen, so the cut-off one shows there are more. */
 @media (min-width: 641px) { #tabs { flex-basis: 860px; } }
-@media (max-width: 880px) { #tabs .lg { display: none; } #tabs .sh { display: inline; } }
+@media (min-width: 1421px) { #tabs { flex-basis: 1060px; } }
+@media (max-width: 1420px) { #tabs .lg { display: none; } #tabs .sh { display: inline; white-space: nowrap; } }
+@media (max-width: 800px) { #tabs button { padding: 0 2px; } }
 @media (max-width: 640px) {
   #tabs { --tw: calc((100vw - 26px) / 5.5); flex-basis: 100%; grid-template-columns: repeat(var(--n), var(--tw)); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
   #tabs::-webkit-scrollbar { display: none; }

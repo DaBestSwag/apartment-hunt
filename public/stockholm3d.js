@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mountPlace } from './scan3d.js';
 
-const F = 0.3048, X = (s) => (5.7 - s) * F, Z = (u) => (u - 12) * F, HIGH = 9.5, DOOR = 6.65, DECK = -0.17, YARD = -2.1, BATH = 8.4;
+export const F = 0.3048, X = (s) => (5.7 - s) * F, Z = (u) => (u - 12) * F, HIGH = 9.5, DOOR = 6.65, DECK = -0.17, YARD = -2.1, BATH = 8.4;
 const VIEWS = { main: [X(15.7), Z(-15.5), X(-0.5), Z(60.5), 0], yard: [X(24.5), Z(-37), X(-1.5), Z(-0.5), YARD * F] };
 const room = (name, u0, s0, u1, s1, size, view = 'main') => [name, view, X(s1), Z(u0), X(s0), Z(u1), size];
 const ROOMS = [
@@ -14,7 +14,7 @@ const ROOMS = [
 ];
 const spot = (u, s, turn, tilt = 0) => [X(s), Z(u), turn, tilt];
 /* the ground outside is lower than the floor: the deck a step down, then three steps to the yard */
-const STEPS = [4.7, 8.9], ground = (x, z) => { const s = 5.7 - x / F, u = z / F + 12; return (u > -0.3 ? 0 : u > -13.3 && s < 9.6 ? DECK : s > STEPS[0] && s < STEPS[1] && u > -16.4 ? DECK + (YARD - DECK) * Math.max(0, (-13.95 - u) / 2.45) : YARD) * F; };
+export const STEPS = [4.7, 8.9], ground = (x, z) => { const s = 5.7 - x / F, u = z / F + 12; return (u > -0.3 ? 0 : u > -13.3 && s < 9.6 ? DECK : s > STEPS[0] && s < STEPS[1] && u > -16.4 ? DECK + (YARD - DECK) * Math.max(0, (-13.95 - u) / 2.45) : YARD) * F; };
 const WALK = {
   high: HIGH * F, bounds: [X(23.6), Z(-35.8), X(0), Z(59.95)], ground, light: 'data/light/stockholm3d.bin', first: 'Living room', sun: { from: [-7, 13, -17], color: '#ffeccf', power: 3.1 },
   spots: { // most stand where the listing's photo was taken
@@ -24,7 +24,7 @@ const WALK = {
 };
 WALK.tint = { oak: '#b87c43', frost: '#dfe6e6', steel: '#a49e95', brick: '#8f5a43', walnut: '#4b2a20', quartz: '#ddd3c1', tile: '#efefec', octo: '#dcdcd8', turf: '#4d6d33', siding: '#cbc4b0', plank: '#5f584a', soil: '#6d5a45', flag: '#8d8b86', wicker: '#4b4744', camo: '#4d5a3d', leaf: '#40602b', bamboo: '#4d6a30', iron: '#1c1d20', slot: '#cfcdc6', light: '#c9a26b' }; // the overall colour of each drawn surface, for the light that bounces off it
 
-const looks = ({ tex, rand }) => {
+export const looks = ({ tex, rand }) => {
   const specks = (g, s, n, r, colors) => { for (let i = 0; i < n; i++) { g.fillStyle = colors[(rand() * colors.length) | 0]; g.fillRect(rand() * s, rand() * s, 1 + rand() * r, 1 + rand() * r); } };
   const strips = (n, long, color) => (g, s) => { for (let i = 0; i < n; i++) for (let j = -1; j < long; j++) { const w = s / n, h = s / long, y = (j + ((i * 0.37 + ((i * i) % 5) * 0.13) % 1)) * h; g.fillStyle = color(); g.fillRect(i * w, y, w, h); g.fillStyle = 'rgba(60,24,6,.42)'; g.fillRect(i * w, y, w, 1.5); g.fillStyle = 'rgba(60,24,6,.26)'; g.fillRect(i * w, y, 1.2, h); for (let k = 0; k < 7; k++) { g.fillStyle = `rgba(96,42,10,${rand() * 0.15})`; g.fillRect(i * w + rand() * w, y + rand() * h * 0.4, 1.2, h * 0.6); } } };
   const leaves = (n, w, h, hue) => (g, s) => { g.clearRect(0, 0, s, s); for (let i = 0; i < n; i++) { const a = rand() * 6.3, r = Math.sqrt(rand()) * s * 0.43; g.save(); g.translate(s / 2 + Math.cos(a) * r, s / 2 + Math.sin(a) * r); g.rotate(rand() * 6.3); g.fillStyle = `hsl(${hue + rand() * 26} ${28 + rand() * 20}% ${15 + rand() * 24}%)`; g.beginPath(); g.ellipse(0, 0, w * (0.6 + rand() * 0.6), h * (0.6 + rand() * 0.6), 0, 0, 7); g.fill(); g.restore(); } };
@@ -47,12 +47,13 @@ const looks = ({ tex, rand }) => {
   };
 };
 
-function build({ put, wall, leaf, thing, bar, prism, add, to, CUT, inside }) {
+/* edit: drawn for the full editor (h3d-place.js), where the kitchen, bathroom, lights and furniture are real objects and the doors really open */
+export function build({ put, wall, leaf, thing, bar, prism, add, to, CUT, inside, edit }) {
   const box = (m, u0, s0, h0, u1, s1, h1) => { const y1 = Math.min(h1 * F, Math.max(CUT, 0)); if (y1 > h0 * F) put(m, X(s1), h0 * F, Z(u0), X(s0), y1, Z(u1)); }; // a box from its two corners, in feet; from above, nothing is taller than the cut walls
   const rod = (m, a, b, t) => { const [p, q] = a[2] <= b[2] ? [a, b] : [b, a], top = CUT / F; if (p[2] >= top) return; const k = q[2] > top ? (top - p[2]) / (q[2] - p[2]) : 1, e = q.map((v, i) => p[i] + (v - p[i]) * k); bar(m, [X(p[1]), p[2] * F, Z(p[0])], [X(e[1]), e[2] * F, Z(e[0])], t * F); }; // [u, s, h]
   /* Walls between their two faces. holes: [from, to, bottom, top]. Inside, a wall is built in lengths that end where another meets it, so the light of one room doesn't smear into the next */
   const JU = [0, 12.12, 12.52, 17.26, 17.66, 22.7, 23.1, 29.7, 45.93, 46.33, 51.03, 51.43, 59.95], JS = [0, 8.06, 8.4, 9.25, 11.1, 11.4, 15.3];
-  const runs = (a, b, holes, joints) => { const at = inside ? joints.filter((j) => j > a && j < b && !holes.some((h) => j > h[0] && j < h[1])) : []; return [a, ...at].map((p, i) => { const q = at[i] ?? b; return [p, q, holes.filter((h) => h[0] >= p && h[1] <= q)]; }); };
+  const runs = (a, b, holes, joints) => { const at = inside && !edit ? joints.filter((j) => j > a && j < b && !holes.some((h) => j > h[0] && j < h[1])) : []; return [a, ...at].map((p, i) => { const q = at[i] ?? b; return [p, q, holes.filter((h) => h[0] >= p && h[1] <= q)]; }); };
   const M = ([c, d, y0, y1]) => [y0 * F, y1 * F];
   const along = (s0, s1, a, b, holes = [], o = {}) => { for (const [p, q, hs] of runs(a, b, holes, JU)) wall('z', X((s0 + s1) / 2), Z(p), Z(q), hs.map((h) => [Z(h[0]), Z(h[1]), ...M(h)]), { mat: 'cream', ...o, t: (s1 - s0) * F }); };
   const across = (u0, u1, a, b, holes = [], o = {}) => { for (const [p, q, hs] of runs(a, b, holes, JS)) wall('x', Z((u0 + u1) / 2), X(q), X(p), hs.map((h) => [X(h[1]), X(h[0]), ...M(h)]).reverse(), { mat: 'cream', ...o, t: (u1 - u0) * F }); };
@@ -90,8 +91,8 @@ function build({ put, wall, leaf, thing, bar, prism, add, to, CUT, inside }) {
   /* ---------- Doors ---------- */
   const door = (u, s, wide, du, ds) => leaf(X(s), Z(u), wide * F, -ds, du, 'trim', -1); // -1: plain slabs, no panels
   door(51.4, 8.58, 2.25, 1, -0.16); door(12.15, 10.64, 2.26, -1, 0.12); door(17.66, 9.05, 1.7, 1, -0.05);
-  box('base', 48, 9.33, 0.02, 50.45, 9.5, DOOR - 0.05); if (inside) { for (const [y0, y1] of [[0.45, 2.4], [2.8, 4.9], [5.3, 6.2]]) for (const u of [48.3, 49.4]) { box('line', u, 9.315, y0, u + 0.75, 9.34, y1); box('base', u + 0.06, 9.3, y0 + 0.06, u + 0.69, 9.34, y1 - 0.06); } } rod('chrome', [48.3, 9.22, 3.2], [48.3, 9.33, 3.2], 0.16); box('chrome', 48.2, 9.29, 3.9, 48.4, 9.34, 4.15);
-  { const at = (m, a, h0, b, h1, d = 0.07) => box(m, a, 1.45 - d, h0, b, 1.45 + d, h1); at('base', 0.02, 0.05, 2.25, 3.1); at('base', 0.02, 3.1, 0.35, 6.45); at('base', 1.92, 3.1, 2.25, 6.45); at('base', 0.35, 6.1, 1.92, 6.45); at('glass', 0.35, 3.1, 1.92, 6.1, 0.01); if (inside) { for (let i = 1; i < 4; i++) at('iron', 0.35 + i * 0.39, 3.1, 0.37 + i * 0.39, 6.1, 0.09); for (let i = 1; i < 5; i++) at('iron', 0.35, 3.1 + i * 0.6, 1.92, 3.12 + i * 0.6, 0.09); } rod('knob', [2.05, 1.33, 2.95], [2.05, 1.57, 2.95], 0.14); } // the deck door, open, glass with a grille in its upper half
+  if (!edit) { box('base', 48, 9.33, 0.02, 50.45, 9.5, DOOR - 0.05); if (inside) { for (const [y0, y1] of [[0.45, 2.4], [2.8, 4.9], [5.3, 6.2]]) for (const u of [48.3, 49.4]) { box('line', u, 9.315, y0, u + 0.75, 9.34, y1); box('base', u + 0.06, 9.3, y0 + 0.06, u + 0.69, 9.34, y1 - 0.06); } } rod('chrome', [48.3, 9.22, 3.2], [48.3, 9.33, 3.2], 0.16); box('chrome', 48.2, 9.29, 3.9, 48.4, 9.34, 4.15); }
+  if (!edit) { const at = (m, a, h0, b, h1, d = 0.07) => box(m, a, 1.45 - d, h0, b, 1.45 + d, h1); at('base', 0.02, 0.05, 2.25, 3.1); at('base', 0.02, 3.1, 0.35, 6.45); at('base', 1.92, 3.1, 2.25, 6.45); at('base', 0.35, 6.1, 1.92, 6.45); at('glass', 0.35, 3.1, 1.92, 6.1, 0.01); if (inside) { for (let i = 1; i < 4; i++) at('iron', 0.35 + i * 0.39, 3.1, 0.37 + i * 0.39, 6.1, 0.09); for (let i = 1; i < 5; i++) at('iron', 0.35, 3.1 + i * 0.6, 1.92, 3.12 + i * 0.6, 0.09); } rod('knob', [2.05, 1.33, 2.95], [2.05, 1.57, 2.95], 0.14); } // the deck door, open, glass with a grille in its upper half
 
   /* ---------- A fireplace that is only for show: brick above a white mantel, cream below. u0..u1 along the wall, d deep, o0..o1 the opening ---------- */
   function hearth(u0, u1, d, o0, o1, top, end0, end1) {
@@ -112,6 +113,7 @@ function build({ put, wall, leaf, thing, bar, prism, add, to, CUT, inside }) {
   for (let i = 0; i < 9; i++) box('iron', 0.1, 6.3 + i * 0.29, 0.2, 0.6, 6.5 + i * 0.29, 1.85); box('iron', 0.2, 6.3, 0.35, 0.5, 8.85, 0.55); box('iron', 0.2, 6.3, 1.5, 0.5, 8.85, 1.7);
 
   /* ---------- Kitchen, from the street end: cabinets, dishwasher, range, fridge ---------- */
+  if (!edit) {
   const f0 = 6.38, face = (m, u0, h0, u1, h1, d = 0.06, at = f0) => box(m, u0 + 0.015, at - d, h0 + 0.015, u1 - 0.015, at, h1 - 0.015), knob = (u, h, at) => add('knob', new THREE.SphereGeometry(0.05 * F, 10, 8).translate(X(at - 0.09), h * F, Z(u)));
   box('walnut', 25.5, f0, 0.32, 28.94, 8.06, 2.9); box('black', 25.51, f0 - 0.012, 0.34, 28.93, f0, 2.89); box('off', 25.5, 6.62, 0, 28.8, 8.06, 0.32); box('walnut', 20.96, f0, 0.32, 21.4, 8.06, 2.9); face('walnut', 27.6, 2.35, 28.94, 2.88); face('walnut', 27.6, 0.34, 28.94, 2.35); face('walnut', 25.51, 2.35, 27.6, 2.88); face('walnut', 25.51, 0.34, 27.6, 2.35); knob(28.27, 2.62, f0); knob(27.82, 2.15, f0); knob(25.73, 2.15, f0);
   box('quartz', 23.42, 6.28, 2.9, 29.04, 8.06, 3); box('quartz', 20.96, 6.28, 2.9, 21.38, 8.06, 3);
@@ -127,17 +129,18 @@ function build({ put, wall, leaf, thing, bar, prism, add, to, CUT, inside }) {
     const arc = Array.from({ length: 9 }, (_, i) => { const a = (Math.PI * i) / 8; return [26.05, 7.45 + 0.3 * Math.cos(a), 4 + 0.32 * Math.sin(a)]; }); rod('chrome', [26.05, 7.75, 3], [26.05, 7.75, 4], 0.09); arc.slice(1).forEach((p, i) => bar('chrome', [X(arc[i][1]), arc[i][2] * F, Z(arc[i][0])], [X(p[1]), p[2] * F, Z(p[0])], 0.07 * F)); rod('chrome', [26.05, 7.15, 4], [26.05, 7.12, 3.72], 0.12);
   }
   box('steeld', 25.95, 6.75, 3, 27.25, 7.55, 3.012); box('off', 26, 6.8, 3.012, 27.2, 7.5, 3.02);
+  }
 
   /* ---------- Bathroom: long white tile with black bands, tub across the far end ---------- */
   thing('tub', 60, 30, 16, '#f7f7f5', X(14.02), Z(20.18), 90); thing('toilet', 15, 27, 29, '#f7f7f5', X(11.65), Z(21.55), 180);
-  box('black', 21.15, 8.47, 0, 22.66, 10.45, 2.55); for (const [a, b] of [[8.55, 9.43], [9.49, 10.37]]) { box('off', 21.1, a, 0.35, 21.15, b, 2.05); box('black', 21.08, a + 0.15, 0.5, 21.1, b - 0.15, 1.9); } for (const s of [9.33, 9.59]) add('chrome', new THREE.SphereGeometry(0.05 * F, 10, 8).translate(X(s), 1.85 * F, Z(21.05)));
-  box('china', 21, 8.44, 2.55, 22.66, 10.55, 2.8); { const g = (r, h, y, m) => add(m, new THREE.CylinderGeometry(r * F, r * 0.75 * F, h * F, 32).scale(1, 1, 0.62).translate(X(9.5), y * F, Z(21.3))); g(1.02, 0.42, 2.58, 'china'); g(0.7, 0.02, 2.802, 'slot'); }
+  if (!edit) { box('black', 21.15, 8.47, 0, 22.66, 10.45, 2.55); for (const [a, b] of [[8.55, 9.43], [9.49, 10.37]]) { box('off', 21.1, a, 0.35, 21.15, b, 2.05); box('black', 21.08, a + 0.15, 0.5, 21.1, b - 0.15, 1.9); } for (const s of [9.33, 9.59]) add('chrome', new THREE.SphereGeometry(0.05 * F, 10, 8).translate(X(s), 1.85 * F, Z(21.05)));
+  box('china', 21, 8.44, 2.55, 22.66, 10.55, 2.8); { const g = (r, h, y, m) => add(m, new THREE.CylinderGeometry(r * F, r * 0.75 * F, h * F, 32).scale(1, 1, 0.62).translate(X(9.5), y * F, Z(21.3))); g(1.02, 0.42, 2.58, 'china'); g(0.7, 0.02, 2.802, 'slot'); } }
   if (inside) {
     const TILE = [['tile', 0, 1.33], ['black', 1.33, 1.67], ['tile', 1.67, 3.62], ['black', 3.62, 3.96], ['tile', 3.96, 6.2], ['black', 6.2, 6.54], ['tile', 6.54, BATH]], t = 0.03;
     for (const [m, a, b] of TILE) { box(m, 22.7 - t, 8.4, a, 22.7, 15.3, b); box(m, 17.66 + t, 15.3 - t, a, 22.7 - t, 15.3, b); box(m, 17.66 + t, 8.4, a, 22.7 - t, 8.4 + t, b); box(m, 17.66, DB[1] + 0.05, a, 17.66 + t, 15.3, b); if (b <= DOOR) box(m, 17.66, 8.4, a, 17.66 + t, DB[0] - 0.05, b); }
     box('tile', 17.66, 8.4, DOOR, 17.66 + t, DB[1] + 0.05, BATH);
     box('black', 22.58, 9.15, 4.1, 22.67, 10.5, 6.35); box('mirror', 22.57, 9.32, 4.27, 22.58, 10.33, 6.18); for (const h of [5.05, 5.7]) { box('amber', 22.3, 8.45, h, 22.67, 9.05, h + 0.04); box('amber', 22.27, 8.45, h, 22.3, 9.05, h + 0.16); } box('steeld', 22.65, 9.55, 3.6, 22.67, 9.95, 3.98);
-    rod('chrome', [22.4, 9.5, 2.8], [22.4, 9.5, 3], 0.12); rod('chrome', [22.4, 9.5, 2.98], [22.05, 9.5, 2.92], 0.08); for (const s of [9.2, 9.8]) rod('chrome', [22.42, s, 2.8], [22.42, s, 2.93], 0.12);
+    if (!edit) rod('chrome', [22.4, 9.5, 2.8], [22.4, 9.5, 3], 0.12); if (!edit) rod('chrome', [22.4, 9.5, 2.98], [22.05, 9.5, 2.92], 0.08); for (const s of [9.2, 9.8]) rod('chrome', [22.42, s, 2.8], [22.42, s, 2.93], 0.12);
     rod('black', [22.67, 14.2, 6.6], [22.25, 14.2, 6.7], 0.07); rod('black', [22.3, 14.2, 6.72], [22.1, 14.2, 6.55], 0.42); for (const [a, b] of [[[22.45, 14.2, 6.6], [22.5, 14.12, 5.1]], [[22.5, 14.12, 5.1], [22.5, 14.32, 5.1]], [[22.5, 14.32, 5.1], [22.4, 14.36, 6.5]]]) rod('black', a, b, 0.045); add('chrome', new THREE.CylinderGeometry(0.22 * F, 0.22 * F, 0.04 * F, 24).rotateX(Math.PI / 2).translate(X(14.1), 2.85 * F, Z(22.64))); rod('chrome', [22.64, 14.1, 2.85], [22.45, 14.1, 2.85], 0.1); rod('chrome', [22.67, 14.1, 1.85], [22.25, 14.1, 1.82], 0.13); box('black', 21.9, 15.02, 4.2, 22.6, 15.27, 4.24); box('black', 21.9, 15.02, 4.24, 22.6, 15.05, 4.5);
   }
 
@@ -151,7 +154,7 @@ function build({ put, wall, leaf, thing, bar, prism, add, to, CUT, inside }) {
   }
   rail([-13.2, -0.2], [-0.8, -0.2]); rail([-13.2, 9.2], [-0.8, 9.2]); rail([-13.2, 0.15], [-13.2, 4.5]); rail([-3, 4.5], [-3, 7.1]); rail([-2.7, 4.5], [-0.8, 4.5]);
   for (const [i, u] of [-14.1, -14.9, -15.7].entries()) box('light', u, STEPS[0], DECK - 0.62 * (i + 1) + 0.13, u + 0.95, STEPS[1], DECK - 0.62 * (i + 1) + 0.25); for (const s of [STEPS[0], STEPS[1] - 0.15]) for (const [i, u] of [-14.1, -14.9, -15.7].entries()) box('light', u + 0.1, s, YARD, u + 0.9, s + 0.15, DECK - 0.62 * (i + 1) + 0.13);
-  { const h = DECK + 2.45, [a, b, c, d] = [-10.9, 0.95, -7.5, 6.05]; for (let i = 0; i < 8; i++) box('tableb', a + i * 0.425, b, h - 0.09, a + i * 0.425 + 0.4, d, h); box('table', a + 0.35, b + 0.6, h - 0.35, c - 0.35, b + 0.7, h - 0.09); box('table', a + 0.35, d - 0.7, h - 0.35, c - 0.35, d - 0.6, h - 0.09); // legs bow in and out again
+  if (!edit) { const h = DECK + 2.45, [a, b, c, d] = [-10.9, 0.95, -7.5, 6.05]; for (let i = 0; i < 8; i++) box('tableb', a + i * 0.425, b, h - 0.09, a + i * 0.425 + 0.4, d, h); box('table', a + 0.35, b + 0.6, h - 0.35, c - 0.35, b + 0.7, h - 0.09); box('table', a + 0.35, d - 0.7, h - 0.35, c - 0.35, d - 0.6, h - 0.09); // legs bow in and out again
     for (const u of [a + 0.45, c - 0.45]) for (const [s, k] of [[b + 0.65, 1], [d - 0.65, -1]]) { const p = [[u, s, h - 0.2], [u, s + k * 0.22, DECK + 1.55], [u, s + k * 0.12, DECK + 0.75], [u, s - k * 0.3, DECK]]; p.slice(1).forEach((q, i) => rod('table', p[i], q, 0.15)); rod('table', [u, s + k * 0.2, DECK + 1.1], [u, s + k * 0.95, h - 0.2], 0.11); }
     box('yellow', -9.4, 2.9, h, -8.9, 4.1, h + 0.04); }
 
@@ -162,10 +165,10 @@ function build({ put, wall, leaf, thing, bar, prism, add, to, CUT, inside }) {
     const q = ((r / 90) % 4 + 4) % 4, at = (a0, b0, h0, a1, b1, h1, m = 'wicker') => { const c = [[a0, b0], [a1, b1]].map(([a, b]) => [[u - b, s + a], [u - a, s - b], [u + b, s - a], [u + a, s + b]][q]); box(m, Math.min(c[0][0], c[1][0]), Math.min(c[0][1], c[1][1]), y + h0, Math.max(c[0][0], c[1][0]), Math.max(c[0][1], c[1][1]), y + h1); };
     at(-w / 2, -1.25, 0.15, w / 2, 1.25, 1.2); at(-w / 2, -1.25, 1.2, w / 2, -0.85, 2.55); for (const k of [-1, 1]) at(k > 0 ? w / 2 - 0.35 : -w / 2, -0.85, 1.2, k > 0 ? w / 2 : -w / 2 + 0.35, 1.25, 1.95);
   };
-  seat(-31, 8.5, 4.6, 180); seat(-26.5, 5, 2.7, 270); seat(-26.8, 17, 5.4, 90); seat(-22.4, 17.4, 2.7, 90); for (const [u, s] of [[-27.4, 8.2], [-24.6, 13.6]]) { box('wicker', u - 0.9, s - 1.3, YARD + 0.1, u + 0.9, s + 1.3, YARD + 1.25); }
+  if (!edit) { seat(-31, 8.5, 4.6, 180); seat(-26.5, 5, 2.7, 270); seat(-26.8, 17, 5.4, 90); seat(-22.4, 17.4, 2.7, 90); for (const [u, s] of [[-27.4, 8.2], [-24.6, 13.6]]) { box('wicker', u - 0.9, s - 1.3, YARD + 0.1, u + 0.9, s + 1.3, YARD + 1.25); } }
   const pot = (u, s, r, h, m = 'clay') => { add(m, new THREE.CylinderGeometry(r * F, r * 0.72 * F, h * F, 20).translate(X(s), (YARD + h / 2) * F, Z(u))); add('soil', new THREE.CylinderGeometry(r * 0.9 * F, r * 0.9 * F, 0.02, 20).translate(X(s), (YARD + h) * F, Z(u))); };
-  const POTS = [[-16.9, 3.5, 0.75, 1.3, 'flag'], [-18.6, 3.1, 0.6, 1.1, 'clay'], [-17.4, 10.6, 0.7, 1.25, 'flag'], [-16.3, 11.9, 0.5, 0.9, 'clay'], [-18.9, 1.9, 0.5, 0.8, 'clay']]; for (const p of POTS) pot(...p); box('yellow', -23.4, 2.2, YARD, -22.6, 3, YARD + 0.75);
-  for (const [u, s] of [[-34, 11.5], [-19.7, 19.2]]) { const h = YARD + 2.6; for (const [a, b] of [[-0.6, -0.4], [0.6, -0.4], [-0.6, 0.4], [0.6, 0.4]]) rod('iron', [u + b, s + a, YARD], [u + b * 0.7, s + a * 0.8, h], 0.08); add('black', new THREE.CylinderGeometry(0.62 * F, 0.62 * F, 1.9 * F, 20).rotateZ(Math.PI / 2).translate(X(s), Math.min(h + 0.3, 3) * F, Z(u))); }
+  const POTS = edit ? [] : [[-16.9, 3.5, 0.75, 1.3, 'flag'], [-18.6, 3.1, 0.6, 1.1, 'clay'], [-17.4, 10.6, 0.7, 1.25, 'flag'], [-16.3, 11.9, 0.5, 0.9, 'clay'], [-18.9, 1.9, 0.5, 0.8, 'clay']]; for (const p of POTS) pot(...p); if (!edit) box('yellow', -23.4, 2.2, YARD, -22.6, 3, YARD + 0.75);
+  if (!edit) for (const [u, s] of [[-34, 11.5], [-19.7, 19.2]]) { const h = YARD + 2.6; for (const [a, b] of [[-0.6, -0.4], [0.6, -0.4], [-0.6, 0.4], [0.6, 0.4]]) rod('iron', [u + b, s + a, YARD], [u + b * 0.7, s + a * 0.8, h], 0.08); add('black', new THREE.CylinderGeometry(0.62 * F, 0.62 * F, 1.9 * F, 20).rotateZ(Math.PI / 2).translate(X(s), Math.min(h + 0.3, 3) * F, Z(u))); }
   // next door's deck, railing and steps
   floor('plank', -10.8, 11.9, -0.55, 24.2, DECK); box('plank', -10.95, 11.85, DECK - 0.75, -10.8, 24.25, DECK + 0.02); rail([-10.7, 12], [-0.8, 12]); rail([-10.7, 16.6], [-10.7, 24.1]); rail([-10.7, 24.1], [-0.8, 24.1]); for (const [i, u] of [-11.6, -12.4, -13.2].entries()) box('light', u, 12.6, DECK - 0.62 * (i + 1) + 0.13, u + 0.95, 16, DECK - 0.62 * (i + 1) + 0.25);
   if (!inside) { box('camo', -36.6, -1.4, YARD, -36.45, 24.4, 3.4); box('plank', -36.45, -1.4, YARD, -13.5, -1.3, 1.2); box('plank', -36.45, 24.3, YARD, -0.55, 24.4, 1.2); }
@@ -180,8 +183,8 @@ function build({ put, wall, leaf, thing, bar, prism, add, to, CUT, inside }) {
   const skirt = (u0, s0, u1, s1) => box('base', u0, s0, 0, u1, s1, 0.58), T = 0.06, ss = (s, side, ...r) => r.forEach(([a, b]) => skirt(a, side > 0 ? s : s - T, b, side > 0 ? s + T : s)), su = (u, side, ...r) => r.forEach(([a, b]) => skirt(side > 0 ? u : u - T, a, side > 0 ? u + T : u, b)); // along s = or u =, on that side of the wall
   ss(0, 1, [0, 7], [12.52, 31], [33.6, 51.03], [56.12, 58.33], [58.63, 59.95]); ss(11.4, -1, [2.9, 12.12]); ss(11.1, -1, [12.52, 17.26]); ss(8.4, -1, [29.7, 46.33]); ss(8.06, -1, [17.26, 18.46], [29, 29.7]); ss(9.25, -1, [46.33, 47.62], [50.83, 51.03], [51.43, 56.34], [59.35, 59.95]); ss(9.36, -1, [0, 0.12], [2.4, 2.9]); ss(1.86, 1, [58.38, 58.63]);
   su(0, 1, [0, 1.05], [4, 9.36]); su(12.12, -1, [1.96, 8], [11.02, 11.4]); su(12.52, 1, [0, 8], [11.02, 11.1]); su(17.26, -1, [8.06, 8.67]); su(2.9, 1, [9.36, 11.4]); su(29.7, 1, [8.06, 8.4]); su(46.33, 1, [8.4, 9.25]); su(51.03, -1, [0, 5.95], [8.96, 9.25]); su(51.43, 1, [1.86, 5.95], [8.96, 9.25]); su(59.95, -1, [0, 9.25]); su(58.63, 1, [0, 1.86]);
-  for (const u of [16.1, 31.8, 40.2, 47.8]) { add('base', new THREE.CylinderGeometry(0.56 * F, 0.56 * F, 0.08 * F, 36).translate(X(4.1), (HIGH - 0.04) * F, Z(u))); add('lamp', new THREE.SphereGeometry(0.52 * F, 28, 8, 0, 7, Math.PI / 2, Math.PI / 2).scale(1, 0.42, 1).translate(X(4.1), (HIGH - 0.08) * F, Z(u))); }
-  add('lamp', new THREE.SphereGeometry(0.4 * F, 24, 8, 0, 7, Math.PI / 2, Math.PI / 2).scale(1, 0.6, 1).translate(X(11.8), (BATH - 0.01) * F, Z(20)));
+  if (!edit) for (const u of [16.1, 31.8, 40.2, 47.8]) { add('base', new THREE.CylinderGeometry(0.56 * F, 0.56 * F, 0.08 * F, 36).translate(X(4.1), (HIGH - 0.04) * F, Z(u))); add('lamp', new THREE.SphereGeometry(0.52 * F, 28, 8, 0, 7, Math.PI / 2, Math.PI / 2).scale(1, 0.42, 1).translate(X(4.1), (HIGH - 0.08) * F, Z(u))); }
+  if (!edit) add('lamp', new THREE.SphereGeometry(0.4 * F, 24, 8, 0, 7, Math.PI / 2, Math.PI / 2).scale(1, 0.6, 1).translate(X(11.8), (BATH - 0.01) * F, Z(20)));
   for (const [u, s] of [[6.6, 4.6], [55.4, 5.2]]) { box('steeld', u - 0.06, s - 1.9, HIGH - 0.12, u + 0.06, s + 1.9, HIGH); for (const k of [-1.6, -0.55, 0.55, 1.6]) { const d = k < 0 ? -0.22 : 0.22; rod('steeld', [u, s + k, HIGH - 0.55], [u, s + k, HIGH - 0.1], 0.05); rod('steeld', [u + 0.12, s + k + d, HIGH - 0.8], [u, s + k, HIGH - 0.45], 0.2); add('lamp', new THREE.SphereGeometry(0.1 * F, 12, 8).translate(X(s + k + d * 1.1), (HIGH - 0.83) * F, Z(u + 0.13))); } } // track lights
   box('slot', 42.27, 8.385, 4.72, 42.58, 8.4, 5.53); box('base', 42.3, 8.28, 4.75, 42.55, 8.385, 5.5); box('slot', 41.53, 8.385, 5.63, 41.92, 8.4, 5.97); box('base', 41.55, 8.33, 5.65, 41.9, 8.385, 5.95); box('slot', 39.07, 8.385, 4.47, 40.03, 8.4, 5.93); box('cream', 39.1, 8.375, 4.5, 40, 8.385, 5.9); for (const [u, s, d] of [[51.02, 5.6, -1], [12.11, 7.6, -1]]) box('off', u - 0.02, s, 3.7, u + 0.02, s + 0.2, 4.05); // intercom, thermostat, breaker panel, switches
 
