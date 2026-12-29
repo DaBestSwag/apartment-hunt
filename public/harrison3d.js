@@ -272,7 +272,7 @@ export function mount(root, api, apt = null) {
   function seeThrough() { // Full walls, seen from outside: any wall that hides a good part of a room turns see-through
     const eye = cam.position;
     for (const q of sides) {
-      let most = 0; const low = SPLIT != null && (q.dir === 'x' ? q.a : q.c) > SPLIT, under = low && beneath.visible, c = under ? { x: eye.x + apt.drop, y: eye.y - apt.down, z: eye.z } : eye;
+      let most = 0; const low = SPLIT != null && (q.dir === 'x' ? q.a : q.c) > SPLIT, under = low && beneath.visible, c = under ? { x: eye.x - beneath.position.x, y: eye.y - beneath.position.y, z: eye.z } : eye;
       if (under || (high && pref.mode !== 'walk' && here(q.dir === 'x' ? q.a : q.c))) for (const l of spots) { if (SPLIT != null && l[0][0] > SPLIT !== low) continue;
         let n = 0; for (const [x, y, z] of l) { const [d, e, u0, u1] = q.dir === 'x' ? [q.c - c.z, z - c.z, c.x, x] : [q.c - c.x, x - c.x, c.z, z], t = d / e; if (!(t > 0 && t < 1)) continue; const u = u0 + (u1 - u0) * t, h = c.y + (y - c.y) * t; if (u > q.a && u < q.b && h > q.bottom && h < q.top) n++; }
         most = Math.max(most, n / l.length);
@@ -381,7 +381,7 @@ export function mount(root, api, apt = null) {
       if (PERSON(o)) { pose(o, o.f); if (t.pose != null && t.pose !== o.f) settleIn(id); t.pose = o.f; }
       if (t.key !== key) { t.key = key; dress(t, o, key); }
       clear(t, o); place(id);
-      const on = shown(o) && !veil.has(id) && here(o.x);
+      const on = shown(o) && !veil.has(id) && stands(o.x);
       if (t.on !== on) { const first = t.on === null && !ready; t.on = on; if (first) { t.obj.visible = on; } else pop(t, on ? 1 : 0); }
     }
     if (into && !items[into]) lookOut();
@@ -1146,9 +1146,9 @@ export function mount(root, api, apt = null) {
   /* What stands around the building: fetched the first time it is switched on. */
   let around = null, aroundP = null;
   function surround() { if (!pref.around || around) { invalidate(); return; } aroundP ||= (apt ? apt.around() : import('./h3d-surround.js')).then((m) => { around = m.makeSurround({ scene, phone, top: TOP, low: LOW }); invalidate(); }).catch(() => { aroundP = null; pref.around = false; savePref(); $('.h3-around').setAttribute('aria-checked', false); api.toast('Could not load the surroundings. Try again in a moment.'); }); }
-  const still = matchMedia('(prefers-reduced-motion: reduce)'), aroundStep = (dt) => { if (!around) return false; const jump = still.matches; seeWhole(); const near = pref.mode !== 'walk' && pref.around ? clamp(cam.position.distanceTo(ctl.target) * 0.01, 0.05, 0.6) : 0.05; if (Math.abs(near / cam.near - 1) > 0.05) { cam.near = near; cam.updateProjectionMatrix(); } /* sharper depth from far off */ return around.step(dt, cam, pref.mode, tall(), !!pref.around && (SPLIT == null || pref.floor === 'top' || pref.mode === 'walk') /* below ground, or with the floors laid out side by side, nothing stands around it */, jump, whole); };
+  const still = matchMedia('(prefers-reduced-motion: reduce)'), aroundStep = (dt) => { if (!around) return false; const jump = still.matches; seeWhole(); const near = pref.mode !== 'walk' && pref.around ? clamp(cam.position.distanceTo(ctl.target) * 0.01, 0.05, 0.6) : 0.05; if (Math.abs(near / cam.near - 1) > 0.05) { cam.near = near; cam.updateProjectionMatrix(); } /* sharper depth from far off */ return around.step(dt, cam, pref.mode, tall(), !!pref.around, jump, whole, SPLIT == null ? null : { x: lie.x, y: lie.k * (LOW + (-apt.down - LOW) * clamp((cut - LOW / TOP) / (1 - LOW / TOP), 0, 1)), floor: pref.floor }); };
   function seeWhole() { // zoomed out to where you see the house from the parking lot side or the street, or far off from anywhere: it stands there with all its floors. Closer, from above, or with something selected, it opens up again
-    const c = cam.position, [mx, my, mz] = apt ? apt.mid : [1.6, 1.3, 1], d = Math.hypot(c.x - mx, c.y - my, c.z - mz) / home(), up = Math.asin(clamp((c.y - my) / (d * homeD), -1, 1)) * 57.3, on = !!pref.around && (SPLIT == null || pref.floor === 'top') && pref.mode !== 'walk' && !into && !trial && !sel && !group.size && (((apt ? !apt.open : c.x > -0.6) && d > (whole ? 0.52 : 0.58) && up < (whole ? 40 : 35)) || d > (whole ? 1.16 : 1.24));
+    const c = cam.position, [mx, my, mz] = apt ? apt.mid : [1.6, 1.3, 1], d = Math.hypot(c.x - mx - lie.x, c.y - my, c.z - mz) / home() / (pref.floor === 'bottom' ? 1.6 : 1) /* its own view starts closer */, up = Math.asin(clamp((c.y - my) / Math.max(0.01, Math.hypot(c.x - mx - lie.x, c.y - my, c.z - mz)), -1, 1)) * 57.3, on = !!pref.around && pref.floor !== 'both' && !sliding && !tweens.has('floor') && pref.mode !== 'walk' && !into && !trial && !sel && !group.size && (((apt ? !apt.open : c.x > -0.6) && d > (whole ? 0.52 : 0.58) && up < (whole ? 40 : 35)) || d > (whole ? 1.16 : 1.24));
     if (on !== whole) { whole = on; walls(); }
   }
   function walls(first) { // they grow to full height and drop back, never jump
@@ -1179,7 +1179,7 @@ export function mount(root, api, apt = null) {
   });
   function setMode(m, first, to) {
     lookOut(m !== 'top'); /* Edit pressed while looking inside something: back out to where you were */
-    const was = pref.mode; if (SPLIT != null && was === 'walk' && m !== 'walk' && !first && pref.floor !== 'both') pref.floor = cam.position.x > SPLIT ? 'bottom' : 'top'; pref.mode = m; savePref(); floorNow();
+    const was = pref.mode; if (SPLIT != null && was === 'walk' && m !== 'walk' && !first && pref.floor !== 'both') pref.floor = cam.position.x > SPLIT ? 'bottom' : 'top'; landed(); pref.mode = m; savePref(); lie.x = pref.floor === 'bottom' ? apt?.drop : 0; lie.k = +(pref.floor === 'bottom'); floorNow();
     const seg = $('.h3-modes'); [...seg.querySelectorAll('button')].forEach((b, i) => { const on = b.dataset.m === m; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); if (on) seg.style.setProperty('--i', i); });
     const walk = m === 'walk', look0 = !VIEW && m === 'over'; if ((walk || look0) && !first) select(null); if ((walk || look0) && small.matches && stop) goStop(0); if (look0 && pref.hand) { pref.hand = false; savePref(); tools(); } lockUi(); if (ready) verBar(); ctl.enabled = !walk; paintBg(); labels.visible = !walk && !room; hint();
     cam.fov = walk ? 68 : 42; cam.updateProjectionMatrix();
@@ -1189,25 +1189,46 @@ export function mount(root, api, apt = null) {
     invalidate();
   }
   /* From the main floor the lower one stands right under it: the same walls, doors and things again, moved to where they really are. Only to look at; Bottom lifts the main floor off. */
-  let stackT = 0; const beneath = new THREE.Group(); beneath.visible = false; scene.add(beneath);
+  let stackT = 0, sliding = null; const beneath = new THREE.Group(), beneathWalls = new THREE.Group(), lie = { x: 0, k: 0 }; beneath.visible = false; scene.add(beneath); if (SPLIT != null && pref.floor === 'bottom') { lie.x = apt.drop; lie.k = 1; } // lie: how far the neighborhood is moved over, and raised (0 to 1), to stand around the lower floor
   function stack() {
-    if (SPLIT == null || stackT) return; stackT = setTimeout(() => {
-      stackT = 0; beneath.clear(); beneath.position.set(-apt.drop, apt.down, 0); beneath.visible = pref.floor === 'top' && pref.mode !== 'walk'; if (!beneath.visible) { invalidate(); return; }
-      const l = [...groups.base.children, ...groups.full.children].filter((m) => m.userData.x > SPLIT); for (const s of swing) if (s.x > SPLIT) l.push(s.o); for (const [id, t] of things) if (items[id] && items[id].x > SPLIT && shown(items[id]) && !veil.has(id)) l.push(t.obj);
-      for (const m of l) { const c = m.clone(); c.visible = true; if (things.has(m.userData.id) || !m.isMesh) c.scale.setScalar(1); if (!m.isMesh && !m.userData.id) for (const k of c.children) k.visible = true; beneath.add(c); }
-      renderer.shadowMap.needsUpdate = true; invalidate();
-    }, 60);
+    if (SPLIT == null || stackT) return; stackT = setTimeout(() => { stackT = 0; if (sliding) return; beneath.visible = pref.floor === 'top' && pref.mode !== 'walk'; if (beneath.visible) { fillStack(); lay(restOf('top')); } else beneath.clear(); redrawShadow(); }, 60);
   }
+  function fillStack() {
+    beneath.clear(); beneathWalls.clear(); beneath.add(beneathWalls); const put = (m) => { const c = m.clone(); c.visible = true; if (!m.isMesh) { c.scale.setScalar(1); if (!m.userData.id) { c.userData.door = true; for (const k of c.children) k.visible = true; } } return c; };
+    for (const m of groups.base.children) if (m.userData.x > SPLIT) beneath.add(put(m)); for (const m of groups.full.children) if (m.userData.x > SPLIT) beneathWalls.add(put(m));
+    for (const s of swing) if (s.x > SPLIT) beneath.add(put(s.o)); for (const [id, t] of things) if (items[id] && items[id].x > SPLIT && shown(items[id]) && !veil.has(id)) beneath.add(put(t.obj));
+  }
+  /* Where the lower floor stands, measured from its real place under the main one: x over to the side, y up, w how high its walls are */
+  const restOf = (f) => (f === 'top' ? { x: 0, y: apt.down, w: 1 } : { x: f === 'both' ? apt.drop : 0, y: 0, w: high ? 1 : LOW / TOP });
+  function lay(p) { beneath.position.set(p.x + (pref.floor === 'bottom' ? apt.drop : 0) - apt.drop, p.y, 0); beneathWalls.scale.y = p.w; for (const c of beneath.children) if (c.userData.door) c.scale.y = p.w < 0.95 ? 0.55 : 1; }
+  function landed() { if (!sliding) return; sliding = null; tweens.delete('floor'); lie.k = +(pref.floor === 'bottom'); beneath.visible = false; }
+  const stands = (x) => here(x) && !(sliding && x > SPLIT); // while it slides, its stand-in is what you see
   function floorNow() { // only the floor you are on can be worked on
-    if (SPLIT == null) return; for (const g of Object.values(groups)) for (const m of g.children) m.visible = here(m.userData.x); for (const s of swing) s.o.visible = here(s.x);
-    for (const [id, t] of things) if (items[id]) { const on = shown(items[id]) && !veil.has(id) && here(items[id].x); if (on !== t.on) { tweens.delete(t); t.on = on; t.obj.visible = on; t.obj.scale.setScalar(1); } }
+    if (SPLIT == null) return; for (const g of Object.values(groups)) for (const m of g.children) m.visible = stands(m.userData.x); for (const s of swing) s.o.visible = stands(s.x);
+    for (const [id, t] of things) if (items[id]) { const on = shown(items[id]) && !veil.has(id) && stands(items[id].x); if (on !== t.on) { tweens.delete(t); t.on = on; t.obj.visible = on; t.obj.scale.setScalar(1); } }
     floorBtn(); stack(); redrawShadow(); invalidate();
   }
-  function setFloor(f) { // top, bottom or both. Between the two the camera comes along, so they are seen from the same side
-    if (SPLIT == null) return; if (pref.mode === 'walk') { if (f === 'both') { pref.floor = f; markRoom(null); setMode('over'); } else if (inFloor() !== f) goRoom(f === 'bottom' ? 'rec' : 'living'); return; } if (pref.floor === f) return;
-    lookOut(true); if (sel || group.size) select(null); const was = pref.floor; pref.floor = f; savePref(); tweens.delete('cam'); if (room && (f === 'both' || !here(room.r[0]))) { markRoom(null); verBar(); chip(); } floorNow(); if (!still.matches) canvas.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 260, easing: EASE });
-    if (f === 'both' || was === 'both') { fly(overview(pref.mode, room)); return; } const d = f === 'bottom' ? apt.drop : -apt.drop; cam.position.x += d; ctl.target.x += d; ctl.update();
+  /* The picture as it is now, fading off the top of the new one: what goes away leaves without a cut. up: it lifts off toward you */
+  function fadeOld(up) {
+    draw(); const c = document.createElement('canvas'); c.className = 'h3-snap'; c.setAttribute('aria-hidden', 'true'); c.width = canvas.width; c.height = canvas.height; c.getContext('2d').drawImage(canvas, 0, 0); stage.querySelector('.h3-snap')?.remove(); canvas.after(c);
+    const move = up && !still.matches; c.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: move ? 'scale(1.12)' : 'none' }], { duration: move ? 420 : 260, easing: EASE }).onfinish = () => c.remove();
   }
+  function setFloor(f) { // top, bottom or both. The house stays where it is on screen: the lower floor slides out from under it, or back
+    if (SPLIT == null) return; if (pref.mode === 'walk') { if (f === 'both') { pref.floor = f; markRoom(null); setMode('over'); } else if (inFloor() !== f) goRoom(f === 'bottom' ? 'rec' : 'living'); return; } if (pref.floor === f) return;
+    lookOut(true); if (sel || group.size) select(null); const was = pref.floor, a = sliding ? { ...sliding } : restOf(was), k0 = lie.k, over = (f === 'bottom') - (was === 'bottom'); if (was === 'bottom' || f === 'bottom') fadeOld(f === 'bottom');
+    pref.floor = f; savePref(); tweens.delete('cam'); if (room && (f === 'both' || !here(room.r[0]))) { markRoom(null); verBar(); chip(); }
+    cam.position.x += over * apt.drop; ctl.target.x += over * apt.drop; ctl.update(); lie.x = f === 'bottom' ? apt.drop : 0;
+    if (still.matches) { landed(); lie.k = +(f === 'bottom'); floorNow(); } else {
+      const b = restOf(f), S = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }; sliding = { ...a }; fillStack(); beneath.visible = true; lay(a); floorNow();
+      tween('floor', 720, (e) => { // out from under: over first, then up. Back under: down first
+        const u = 1 - Math.cbrt(1 - e), near = a.x === b.x || a.y === b.y, x = near ? S(u) : f === 'top' ? S((u - 0.3) / 0.7) : S(u / 0.75), y = near ? S(u) : f === 'top' ? S(u / 0.55) : S((u - 0.4) / 0.6);
+        sliding.x = a.x + (b.x - a.x) * x; sliding.y = a.y + (b.y - a.y) * y; sliding.w = a.w + (b.w - a.w) * y; lie.k = k0 + ((f === 'bottom') - k0) * S(u); lay(sliding); if (!phone) redrawShadow();
+      }, () => { landed(); floorNow(); if (f !== 'top') tween('names', 220, (k) => { lowNames = k; }); else { fillStack(); beneath.visible = true; lay(restOf('top')); } });
+      lowNames = 0;
+    }
+    if (f === 'both' || was === 'both') fly(overview(pref.mode, room), 720);
+  }
+  let lowNames = 1; // the lower floor's room names come in once it has arrived
   const inFloor = () => (pref.mode === 'walk' ? (cam.position.x > SPLIT ? 'bottom' : 'top') : pref.floor), floorBtn = () => { const n = $('.h3-floors'); if (!n || n.dataset.now === inFloor()) return; n.dataset.now = inFloor(); [...n.querySelectorAll('button')].forEach((b, i) => { const on = b.dataset.floor === inFloor(); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); if (on) n.style.setProperty('--i', i); }); };
   const otherFloor = (id) => { const o = items[id]; return SPLIT != null && o && !o.b && !o.dr && !o.di && o.s !== 'tarp' && !tied(id) && !LOCKED.has(id) ? `Move ${o.x > SPLIT ? 'upstairs' : 'downstairs'}` : ''; };
   function toFloor(id) { const x0 = items[id].x, x = x0 + (x0 > SPLIT ? -apt.drop : apt.drop); change(id, { x }, true); const o = items[id]; if (o.x > SPLIT === x0 > SPLIT) return; const to = o.x > SPLIT; if (!here(o.x)) setFloor(to ? 'bottom' : 'top'); select(id); inSight(o); api.toast(`${o.n} is ${to ? 'downstairs' : 'upstairs'} now`, api.undo); }
@@ -1293,7 +1314,7 @@ export function mount(root, api, apt = null) {
   let homeKey = '', homeD = 1; const home = () => { const key = pref.mode + pref.floor + lastW + 'x' + lastH; if (key !== homeKey) { const o = overview(pref.mode, null); homeKey = key; homeD = o.p.distanceTo(o.t); } return homeD; };
   function fadeNames() { // room names are for finding your way from afar; zoomed in they would cover the furniture
     placeBolts(); if (!labels.visible) return; home();
-    const a = clamp((cam.position.distanceTo(ctl.target) / homeD - 0.6) / 0.18, 0, 1); for (const l of labels.children) { l.material.opacity = a; l.visible = a > 0.01 && !(apt && whole) && here(l.position.x); }
+    const a = clamp((cam.position.distanceTo(ctl.target) / homeD - 0.6) / 0.18, 0, 1); for (const l of labels.children) { l.material.opacity = SPLIT != null && l.position.x > SPLIT ? a * lowNames : a; l.visible = l.material.opacity > 0.01 && !(apt && whole) && here(l.position.x); }
   }
   /* Each room's square feet: as near the middle of its floor as there is room beside the sizes and the names. It stays put while that spot is free. */
   const areaAt = new Map(), SPOTS = [0.5, 0.35, 0.65, 0.22, 0.78, 0.1, 0.9].flatMap((u, i, l) => l.map((v) => [u, v])).sort((a, b) => Math.hypot(a[0] - 0.5, a[1] - 0.5) - Math.hypot(b[0] - 0.5, b[1] - 0.5));

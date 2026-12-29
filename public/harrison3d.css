@@ -240,3 +240,4 @@ section.h3-hold { position: relative; } .h3-holdedge { position: absolute; z-ind
 .h3-floors button.on { color: #fff; } .h3-floors button:active { transform: scale(.96); } .h3-floors button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .h3-stage > .h3-floors { position: absolute; left: 10px; top: 112px; } .h3-stage > .h3-floors button { min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { .h3-floors span { transition: none; } }
+.h3-stage canvas.h3-snap { pointer-events: none; }
