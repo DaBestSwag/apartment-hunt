@@ -1284,8 +1284,8 @@ export function mount(root, api, apt = null) {
     const line = (k, a, b, pre = '', kind = 'room') => list.push([k, a, b, pre + ft(a.distanceTo(b) / INCH), kind]);
     for (const q of walk ? main.filter((m) => inRoom(m, cam.position.x, cam.position.z)) : one && !main.includes(one) ? [...main, one] : main) { // every room, whichever one is picked
       const [x0, z0, x1, z1] = q.r, y = (q.id === 'yard' ? YARD : 0) + 0.02, about = q.est ? '~' : '', zw = q.id === 'back' ? -0.75 : z0 + 0.45;
-      const tv = !apt && q.id === 'living', xw = tv ? x0 + 0.1 : x1 - 0.35, cut = tv && diningEnd(q); // living room + kitchen: measured along the TV wall, whole and in its two parts
-      line(q.id + 'z', V(xw, y, z0), V(xw, y, z1), about); if (cut) { line('livpart', V(xw + 0.28, y, z0), V(xw + 0.28, y, cut), 'living room '); line('kitpart', V(xw + 0.28, y, cut), V(xw + 0.28, y, z1), 'kitchen '); } line(q.id + 'x', V(x0, y, zw), V(x1, y, zw), about); if (own(q)) list.push([q.id + 'a', q, y, `${about || (apt?.about ? '~' : '')}${Math.round(SQFT(q.r))} sq ft`, 'area']);
+      const tv = !apt && q.id === 'living', xw = tv ? x0 + 0.1 : x1 - 0.35, cut = tv && diningEnd(q); // living room + kitchen: the whole along the TV wall, its two parts along the sink wall
+      line(q.id + 'z', V(xw, y, z0), V(xw, y, z1), about); if (cut) { const xs = x1 - 0.1; line('livpart', V(xs, y, z0), V(xs, y, cut), 'living room '); line('kitpart', V(xs, y, cut), V(xs, y, z1), 'kitchen '); } line(q.id + 'x', V(x0, y, zw), V(x1, y, zw), about); if (own(q)) list.push([q.id + 'a', q, y, `${about || (apt?.about ? '~' : '')}${Math.round(SQFT(q.r))} sq ft`, 'area']);
       if (walk && q.id !== 'yard') { const z = q.look[1] < q.at[1] ? z0 + 0.06 : z1 - 0.06; line(q.id + 'y', V(x1 - 0.06, 0, z), V(x1 - 0.06, q.id === 'back' ? 2.73 : q.id === 'bath' ? 2.83 : TOP, z), about); }
       if (walk || one) DOORS.forEach(([dir, c, a, b, pre = 'door '], i) => { const x = dir === 'x' ? (a + b) / 2 : c, z = dir === 'x' ? c : (a + b) / 2; if (x > x0 - 0.25 && x < x1 + 0.25 && z > z0 - 0.25 && z < z1 + 0.25 && !list.some((l) => l[0] === 'door' + i)) line('door' + i, dir === 'x' ? V(a, 0.03, c) : V(c, 0.03, a), dir === 'x' ? V(b, 0.03, c) : V(c, 0.03, b), pre, 'door'); });
     }
@@ -1346,14 +1346,13 @@ export function mount(root, api, apt = null) {
       if (va.z > near) va.lerp(vb, (va.z - near) / (va.z - vb.z)); else if (vb.z > near) vb.lerp(va, (vb.z - near) / (vb.z - va.z));
       const [x0, y0] = px(va.applyMatrix4(cam.projectionMatrix)), [x1, y1] = px(vb.applyMatrix4(cam.projectionMatrix)), c = clip2(x0, y0, x1, y1, lastW, lastH);
       if (!c || (kind !== 'rule' && kind !== 'warn' && kind !== 'gap' && Math.hypot(c[2] - c[0], c[3] - c[1]) < (kind === 'room' && !room && pref.mode !== 'walk' ? 64 : 24))) continue;
-      if (/^(liv|kit)part$/.test(key) && Math.hypot(x1 - x0, y1 - y0) < (text.length * 7.4 + 14) * 1.5) continue; // from afar the two parts would cover the whole's number
       seen.add(key); let g = drawn.get(key);
       if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'h3-m ' + kind); g.dataset.key = key; g.innerHTML = '<path class="o"/><path class="l"/><circle r="3.5"/><circle r="3.5"/><g><rect rx="10" height="22" y="-11"/><text y="4.5" text-anchor="middle"></text></g>'; kind === 'gap' ? marksEl.prepend(g) : marksEl.append(g); drawn.set(key, g); }
       const [o, l, c0, c1, t] = g.children, path = `M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}`; o.setAttribute('d', path); l.setAttribute('d', path);
       c0.setAttribute('cx', x0); c0.setAttribute('cy', y0); c1.setAttribute('cx', x1); c1.setAttribute('cy', y1);
       if (t.lastChild.textContent !== text) { t.lastChild.textContent = text; const w = text.length * 7.4 + 14; t.firstChild.setAttribute('width', w); t.firstChild.setAttribute('x', -w / 2); }
       const live = rule && key === 'rule' + rule.id; // while dragging, the number sits above the pointer so a finger doesn't cover it
-      let tx = (c[0] + c[2]) / 2, ty = (c[1] + c[3]) / 2 - (live ? 28 : 0); const half = +t.firstChild.getAttribute('width') / 2;
+      const at = key === 'kitpart' && room ? 0.28 : 0.5; /* the kitchen's number stays off the outlets by the sink */ let tx = c[0] + (c[2] - c[0]) * at, ty = c[1] + (c[3] - c[1]) * at - (live ? 28 : 0); const half = +t.firstChild.getAttribute('width') / 2;
       if (kind === 'obj' && mid) { const dx = tx - mid[0], dy = ty - mid[1], l = Math.hypot(dx, dy) || 1, by = gripOut + 12 + (Math.abs(dx) / l) * half + (Math.abs(dy) / l) * 11; tx += (dx / l) * by; ty += (dy / l) * by; } // outside the box and its handles
       else if (kind === 'gap' && Math.hypot(c[2] - c[0], c[3] - c[1]) < half * 2 + 8) { const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1; tx = x1 + (dx / l) * (half + 8); ty = y1 + (dy / l) * 18; } // too tight for its number: put it just past the end
       if (kind === 'gap') for (let i = 0; i < 4 && taken.some((q) => Math.abs(q[0] - tx) < q[2] + half + 2 && Math.abs(q[1] - ty) < 24); i++) ty += 25; /* never on top of the size you are changing */ if (kind === 'obj' || kind === 'gap') taken.push([tx, ty, half]);
