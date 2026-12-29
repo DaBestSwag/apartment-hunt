@@ -1,4 +1,4 @@
-// Several places side by side in the 3D tab: drag a place from the row under the tabs onto the view (or press Split), up to three across.
+// Several places side by side in the 3D tab: drag a place from the row under the tabs onto the view, up to three across.
 // app.js decides which places are open and mounts them; this file is the dragging, the bar above each place, and Lock scale.
 const X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
@@ -17,7 +17,7 @@ export function splitView(main, nav, o) {
   }
   const foot = document.createElement('div'); foot.className = 'pane-foot'; foot.hidden = true;
   foot.innerHTML = `<button type="button" class="lockscale" role="switch" title="Zooming one place zooms the others to the same scale, so sizes can be compared"><span>Lock scale</span><i></i></button>`; main.append(foot);
-  const sw = foot.firstChild, add = nav.parentElement.querySelector('.split-add');
+  const sw = foot.firstChild;
   let locked = !!o.store.get('lockscale', false), before = null;
 
   const match = (s, from, glide) => { for (const id of o.open()) if (id !== from) o.of(id)?.setScale(s, glide); };
@@ -32,7 +32,6 @@ export function splitView(main, nav, o) {
   sw.addEventListener('click', () => { locked = !locked; o.store.set('lockscale', locked); showLock(); lead(true); });
 
   function close(id) { const l = o.open(), i = l.indexOf(id), rest = l.filter((x) => x !== id); if (rest.length) o.set(rest, id === o.focus() ? rest[Math.min(i, rest.length - 1)] : o.focus()); }
-  add.addEventListener('click', () => { const l = o.open(), next = Object.keys(o.names).find((id) => !l.includes(id)); if (!next || l.length >= most()) return; const i = l.indexOf(o.focus()) + 1; o.set([...l.slice(0, i), next, ...l.slice(i)], next); });
 
   /* before(): where everything stands. lay(): put the places in their columns, and slide them there. */
   const note = () => { before = new Map(o.names && Object.keys(o.names).filter((id) => !sec(id).hidden).map((id) => [id, sec(id).getBoundingClientRect().left])); };
@@ -51,7 +50,6 @@ export function splitView(main, nav, o) {
   function mark() { // which place has the keyboard, and which others are open
     const l = o.open(), f = o.focus(); for (const id of Object.keys(heads)) heads[id].classList.toggle('on', id === f);
     for (const a of nav.querySelectorAll('a')) a.classList.toggle('open', l.length > 1 && l.includes(a.dataset.v));
-    add.disabled = l.length >= Math.min(most(), Object.keys(o.names).length);
   }
 
   /* Drag a place: from the row under the tabs, or by the bar above it */

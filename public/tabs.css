@@ -5,9 +5,7 @@
 .subs .ind { left: 0; width: var(--w, 0px); transform: translateX(var(--x, 0px)); } .subs .placed .ind { transition: transform .28s var(--ease), width .28s var(--ease); }
 .subs a { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 16px; border-radius: 9px; color: var(--text); font: 600 14px var(--font); white-space: nowrap; opacity: .6; user-select: none; -webkit-user-select: none; touch-action: pan-x; transition: transform .12s var(--ease), opacity .2s, background .2s; }
 .subs a.on, .subs a.open { opacity: 1; } .subs a.open:not(.on) { background: color-mix(in srgb, var(--text) 10%, transparent); } .subs a:active { transform: scale(.97); }
-.split-add { gap: 6px; } .split-add:disabled { opacity: .4; cursor: default; }
 @media (pointer: coarse) { .subs a { min-height: 44px; } }
-@media (max-width: 860px) { .split-add { display: none; } }
 @media (max-width: 640px) { #tabs { grid-template-columns: repeat(var(--n), minmax(max-content, 1fr)); } #tabs a { min-width: 0; padding: 0 6px; font-size: 14px; } .bar .subs { order: 3; } .subs .seg { flex: 1 1 auto; } .subs a { padding: 0 7px; font-size: 13px; min-height: 40px; } }
 @media (min-width: 560px) and (max-height: 560px) and (orientation: landscape) { body.h3dmode #tabs { flex: 1 1 0; } body.h3dmode .bar .subs { flex: 1.35 1 0; } .subs a { padding: 0 8px; font-size: 13px; } }
 body.viewonly .subs { display: none; }
