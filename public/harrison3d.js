@@ -746,7 +746,7 @@ export function mount(root, api, apt = null) {
   const CHOICES = [['', 'No cover'], ['Curtains', 'Curtains'], ['Dark curtains', 'Dark curtains'], ['Window blinds', 'Blinds']], coverNow = () => { const o = items[onHole(pane)]; return !o ? '' : o.s === 'blinds' ? 'Window blinds' : o.c === '#3b4252' ? 'Dark curtains' : 'Curtains'; };
   const paneMarks = () => { const k = coverNow(); body.querySelectorAll('[data-cover]').forEach((b) => { b.classList.toggle('on', b.dataset.cover === k); b.setAttribute('aria-pressed', b.dataset.cover === k); }); };
   function showPane(q) {
-    if (sel || group.size) select(null); if (pref.gone) $('.h3-fold-tab').click(); pane = q; panel.dataset.view = 'window'; held();
+    if (sel || group.size) select(null); if (gone()) $('.h3-fold-tab').click(); pane = q; panel.dataset.view = 'window'; held();
     swap(`<div class="h3-head"><button type="button" class="btn icon" data-act="done" aria-label="Back to all objects">${I('<path d="m15 18-6-6 6-6"/>')}</button><h2>${q.t}</h2></div><div class="h3-cats" role="group" aria-label="Window cover">${CHOICES.map(([k, t]) => `<button type="button" data-cover="${k}">${t}</button>`).join('')}</div>`, 1);
     paneMarks(); if (small.matches) { sheet(true); reveal(paneBox(q)); } outline();
   }
@@ -1157,7 +1157,7 @@ export function mount(root, api, apt = null) {
     high = up; groups.ceil.visible = groups.low.visible = false; groups.full.visible = true; const a = cut, b = up ? 1 : LOW / TOP, d0 = swing[0].o.scale.y, d1 = up ? 1 : 0.55;
     tween('walls', 600, (k) => { cut = a + (b - a) * k; groups.full.scale.y = cut; doorCut(d0 + (d1 - d0) * k); }, end);
   }
-  function lockUi() { const on = VIEW ? pref.mode === 'walk' || !!trial : looking(); shell.classList.toggle('walking', on); shell.classList.toggle('looking', !VIEW && pref.mode === 'over'); document.body.classList.toggle('h3walk', on); shell.classList.toggle('trying', !!trial); for (const b of root.querySelectorAll('[data-dock="here"], [data-dock="add"]')) b.disabled = on; if (small.matches && on && stop) goStop(0); panelSize(); ui(); }
+  function lockUi() { const on = VIEW ? pref.mode === 'walk' || !!trial : looking(); shell.classList.toggle('walking', on); shell.classList.toggle('looking', !VIEW && pref.mode === 'over'); if (keyed) document.body.classList.toggle('h3walk', on); shell.classList.toggle('trying', !!trial); for (const b of root.querySelectorAll('[data-dock="here"], [data-dock="add"]')) b.disabled = on; if (small.matches && on && stop) goStop(0); panelSize(); ui(); }
   /* ---------- Try a listing: it stands where yours is, at its own size. Yours is only hidden, and nothing is saved. ---------- */
   const tryBox = $('.h3-try'), tryOn = (o, list) => {
     if (VIEW || !o || !(items[o.id] || trial)) { if (!VIEW) api.toast('That one is no longer in the 3D model'); return; } flush(); if (trial) tryOff(); if (pref.mode === 'walk') setMode('top'); lookOut(true); if (sel || group.size) select(null); showAll();
@@ -1656,7 +1656,7 @@ export function mount(root, api, apt = null) {
   };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', (e) => { tweens.delete('cam'); if (pref.mode === 'walk') { e.preventDefault(); const d = clamp(-e.deltaY, -120, 120) * 0.003; step(-Math.sin(look.yaw) * d, -Math.cos(look.yaw) * d); invalidate(); } }, { passive: false });
-  const typing = (e) => e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open], .inq-card:not([hidden])');
+  const typing = (e) => !keyed || e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open], .inq-card:not([hidden])');
   const MOVE = { w: [0, 1], s: [0, -1], a: [-1, 0], d: [1, 0], arrowup: [0, 1], arrowdown: [0, -1], arrowleft: [-1, 0], arrowright: [1, 0] };
   addEventListener('keydown', (e) => {
     if (!active || typing(e)) return; const k = e.key.toLowerCase(), o = sel && items[sel];
@@ -1709,12 +1709,18 @@ export function mount(root, api, apt = null) {
     Q.now = now; Q.run = busy; if (!busy) Q.slow = Q.n = 0;
     clearTimeout(sharpT); setRes(busy ? maxDpr * Q.level : liveT ? maxDpr : renderer.getPixelRatio()); clearTimeout(liveT); liveT = 0;
     if (SPLIT != null) floorBtn(); // up or down the stairs
-    if (lampStep(dt)) busy = true; if (aroundStep(dt)) busy = true; if (showStep(dt)) busy = true; seeThrough(); fadeNames(); cam.updateMatrixWorld(); const burning = ready && fireStep(dt), live = (ready && smokeStep(dt)) || burning; if (live && !busy && ++liveN % (phone ? 10 : 4) === 0) changes++; /* mirrors keep up at an easier pace */ const wait = reflect(); if (pref.tarp && tarps?.step(now)) invalidate(); draw(); drawGrips(); drawMarks(); stats.frames++;
+    if (lampStep(dt)) busy = true; if (aroundStep(dt)) busy = true; if (showStep(dt)) busy = true; seeThrough(); fadeNames(); cam.updateMatrixWorld(); { const s = keyed && ready && scaleNow(); if (s && Math.abs(s / scaleWas - 1) > 0.001) { scaleWas = s; api.scaled?.(s); } } const burning = ready && fireStep(dt), live = (ready && smokeStep(dt)) || burning; if (live && !busy && ++liveN % (phone ? 10 : 4) === 0) changes++; /* mirrors keep up at an easier pace */ const wait = reflect(); if (pref.tarp && tarps?.step(now)) invalidate(); draw(); drawGrips(); drawMarks(); stats.frames++;
     if (!busy && !viewT) viewT = setTimeout(keepView, 300);
     if (busy) invalidate(); else if (live) liveT = setTimeout(() => { if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); }, phone ? 26 : 22); // about 30 pictures a second, never more than it needs
     else if (wait) { if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); } else if (renderer.getPixelRatio() < maxDpr) sharpT = setTimeout(() => { if (!raf && active) { setRes(maxDpr); draw(); } }, 160);
   }
   const stats = { frames: 0 };
+  // Lock scale: pixels to a meter where the camera is looking (0 while walking or looking inside something), and going to another place's
+  let scaleWas = 1; const perM = (d) => lastH / (2 * Math.tan((cam.fov * Math.PI) / 360) * d), scaleNow = () => (pref.mode === 'walk' || into || !lastH ? 0 : perM(cam.position.distanceTo(ctl.target)));
+  function setScale(s, glide) {
+    if (!ready || !scaleNow()) return; const t = ctl.target, d0 = cam.position.distanceTo(t), d1 = clamp(perM(1) / s, ctl.minDistance, ctl.maxDistance), to = (d) => { cam.position.sub(t).setLength(d).add(t); ctl.update(); }; tweens.delete('cam'); strayed = true;
+    if (glide && Math.abs(d1 / d0 - 1) > 0.01) tween('cam', 320, (u) => to(d0 + (d1 - d0) * u)); else to(d1); invalidate();
+  }
   function resize() {
     const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h || (w === lastW && h === lastH)) return;
     const turned = lastW && (w > h) !== (lastW > lastH); if (performance.now() < steady && !small.matches) /* whatever is on screen stays at the same spot */ offMid = lift[0] + (w - lastW) / 2; lastW = w; lastH = h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); homeKey = ''; if (stop && ready) goStop(stop, true); tweens.delete('lift'); setLift(...liftGoal());
@@ -1725,7 +1731,8 @@ export function mount(root, api, apt = null) {
   /* ---------- Panel: list, edit, add ---------- */
   let steady = 0, offMid = 0 /* computer: how far the picture sits off the middle, so it holds still when the panel opens or closes with View and Edit */, lift = [0, 0], stop = 0, kind = '', optsOn = false; // phone. stop: how far up the sheet is. 0 away, 1 just the name and the quick buttons, 2 half, 3 all the way
   const shell = $('.h3'), wide = (v) => clamp(Math.round(v), 260, Math.max(260, Math.min(620, innerWidth * 0.55)));
-  function panelSize() { shell.style.setProperty('--pw', wide(pref.pw || 320) + 'px'); shell.classList.toggle('gone', !!pref.gone); panel.inert = pref.mode === 'walk' || (small.matches ? !stop : !!pref.gone); }
+  let keyed = true /* the keyboard is for this place */, beside = false /* side by side with others: the panel starts shut, and opening it there isn't remembered */, besideOpen = false; const gone = () => (beside ? !besideOpen : !!pref.gone);
+  function panelSize() { shell.style.setProperty('--pw', (beside ? Math.min(wide(pref.pw || 320), Math.round(root.clientWidth * 0.62)) : wide(pref.pw || 320)) + 'px'); shell.classList.toggle('gone', gone()); panel.inert = pref.mode === 'walk' || (small.matches ? !stop : gone()); }
   { const edge = $('.h3-edge'); let from = null; // computer: drag the panel's edge, double-click for the normal width
     edge.addEventListener('pointerdown', (e) => { if (e.button) return; e.preventDefault(); from = { x: e.clientX, w: panel.offsetWidth }; edge.setPointerCapture(e.pointerId); shell.classList.add('sizing'); });
     edge.addEventListener('pointermove', (e) => { if (!from) return; pref.pw = wide(from.w + from.x - e.clientX); panelSize(); });
@@ -1869,7 +1876,7 @@ export function mount(root, api, apt = null) {
   }
   function showPlan(id, part = '') { // name a new version, or rename one
     if (pref.mode !== 'top') setMode('top'); // the form is in the panel, which only Edit has
-    const p = id && readPlan(api.plans()[id]); saving = { id: id || '', room: p ? p.room : part, bare: '' }; if (small.matches) pref.side = panel.dataset.side = 'here'; if (sel || group.size) select(null); if (pref.gone) $('.h3-fold-tab').click(); panel.dataset.view = 'plan'; if (small.matches) sheet(true);
+    const p = id && readPlan(api.plans()[id]); saving = { id: id || '', room: p ? p.room : part, bare: '' }; if (small.matches) pref.side = panel.dataset.side = 'here'; if (sel || group.size) select(null); if (gone()) $('.h3-fold-tab').click(); panel.dataset.view = 'plan'; if (small.matches) sheet(true);
     swap(`<div class="h3-head"><button type="button" class="btn icon" data-act="back" aria-label="Back to all objects">${I('<path d="m15 18-6-6 6-6"/>')}</button><h2>${p ? 'Rename version' : 'New version'}</h2></div><form class="h3-form h3-planform" novalidate><label><span>Name</span><input name="n" maxlength="60" autocomplete="off" value="${esc(p ? p.n : '')}" placeholder="${{ yard: 'Party backyard', '': 'Party place' }[saving.room] || 'Movie night'}"></label>${p ? '' : `<div><span class="h3-lab">Version of</span><div class="h3-cats" role="group" aria-label="Version of">${[['', 'Whole place'], ...ROOMS.filter((r) => r.id !== 'kitchen' && r.id !== 'hall').reverse().map((r) => [r.id, roomName(r.id)])].map(([k, t]) => `<button type="button" data-part="${k}" class="${k === saving.room ? 'on' : ''}" aria-pressed="${k === saving.room}">${t}</button>`).join('')}</div></div><div><span class="h3-lab">Start with</span><div class="h3-cats" role="group" aria-label="Start with">${[['', 'What’s here now'], ['1', 'Empty']].map(([k, t]) => `<button type="button" data-bare="${k}" class="${k ? '' : 'on'}" aria-pressed="${!k}">${t}</button>`).join('')}</div></div><p class="h3-tip h3-count"></p>`}<button class="btn primary">${p ? 'Save name' : 'Make version'}</button></form>`, 1);
     if (!p) counted(); if (!small.matches) { const n = body.querySelector('.h3-planform input'); n.focus({ preventScroll: true }); n.select(); }
   }
@@ -2239,7 +2246,7 @@ export function mount(root, api, apt = null) {
     else if (b.classList.contains('h3-full')) { flush(); setFull(!pref.full); }
     else if (d.unpic) { change(sel, { pic: picsOf(items[sel]).filter((_, i) => i !== +d.unpic).join(' ') }, true); showEdit(0); }
     else if (d.unphoto) { const n = +d.unphoto; if (panel.dataset.view === 'own') { got = got.filter((_, i) => i !== n); showGot(); } else { change(sel, { i: photosOf(items[sel].i).filter((_, i) => i !== n).join(' ') }, true); showEdit(0); } }
-    else if (b.classList.contains('h3-fold-tab')) { pref.gone = !pref.gone; savePref(); panelSize(); }
+    else if (b.classList.contains('h3-fold-tab')) { if (beside) besideOpen = !besideOpen; else { pref.gone = !pref.gone; savePref(); } panelSize(); }
     else if (b.classList.contains('h3-grab')) { if (!grabbed) { if (stop === 1 || stop === 3) goStop(2); else if (quick()) goStop(1); else sheet(false); } }
     else if (d.id && (e.shiftKey || e.ctrlKey || e.metaKey) && !into) { const now = new Set(chosen()); if (!shown(items[d.id])) setFull(true); now.has(d.id) ? now.delete(d.id) : now.add(d.id); if (now.size === 1 && panel.dataset.view === 'list') select([...now][0], true); else selectMany(now, panel.dataset.view === 'list'); } // Shift: pick as many as you click
     else if (d.id) { const o = items[d.id]; if (!shown(o)) setFull(true); select(d.id); if (!small.matches) inSight(o); }
@@ -2422,7 +2429,10 @@ export function mount(root, api, apt = null) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { flush(); keepView(); keys.clear(); } else invalidate(); }); addEventListener('pagehide', () => { flush(); keepView(); });
   $('.h3-load').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: EASE }).onfinish = () => { $('.h3-load').hidden = true; };
   return {
-    tryOn, show() { active = true; document.body.classList.toggle('h3walk', VIEW ? pref.mode === 'walk' || !!trial : looking()); /* the other apartment's tab may have left it on */ show?.awake(true); resize(); invalidate(); },
+    tryOn, show() { active = true; if (keyed) document.body.classList.toggle('h3walk', VIEW ? pref.mode === 'walk' || !!trial : looking()); /* the other apartment's tab may have left it on */ show?.awake(true); resize(); invalidate(); },
+    scale: () => (ready ? scaleNow() : 0), setScale,
+    focus(on) { if (keyed === on) return; keyed = on; if (on) document.body.classList.toggle('h3walk', VIEW ? pref.mode === 'walk' || !!trial : looking()); else { keys.clear(); stage.classList.toggle('hand', !ruler && pref.hand); } scaleWas = scaleNow() || scaleWas; },
+    split(on) { if (beside === on) return; beside = on; besideOpen = false; panelSize(); },
     hide() { show?.awake(false); flush(); keepView(); active = false; keys.clear(); cancelAnimationFrame(raf); raf = 0; },
     flush,
     refresh() { endSpin(); if (drag || carry || grip || scrub) return; const from = poses(), was = sel && items[sel] && pack(items[sel]); items = readItems(); if (sel && !items[sel]) { sel = null; held(); showList(); } sync(); glide(from); verBar(); if (group.size || pane) outline(); if (pane) paneMarks(); if (panel.dataset.view === 'edit') { if (pack(items[sel]) !== was && !(panel.contains(document.activeElement) && document.activeElement.matches('input:not([type="range"]), textarea, select'))) { const y = body.scrollTop, y2 = panel.scrollTop; showEdit(0); body.scrollTop = y; panel.scrollTop = y2; } else fields(); const n = body.querySelector('.h3-name'); if (n && n !== document.activeElement) n.value = items[sel].n; } else if (panel.dataset.view === 'list') results(false); }, // undo, redo

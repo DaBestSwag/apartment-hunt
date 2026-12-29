@@ -8,7 +8,7 @@ Public apartment listings site. The original list is in `public/data/listings.cs
 
 - Never commit `scratch-aerial/`.
 - The daily bot scan (`scripts/BOT-SCAN.md`) writes to Cloudflare KV.
-- 14H Buy tab: the furniture finds come from `scripts/BUY-SCAN.md` (daily 7:30 AM on the Mac, KV `buy.finds`). `scripts/buy-saves.mjs` writes the same key every 3 hours (1:15, 4:15, 7:15, 10:15 AM and PM, Evan's Facebook saves). Both message nobody.
+- 14H Buy (Buy tab, "Auto scrape 14H"): the furniture finds come from `scripts/BUY-SCAN.md` (daily 7:30 AM on the Mac, KV `buy.finds`). `scripts/buy-saves.mjs` writes the same key every 3 hours (1:15, 4:15, 7:15, 10:15 AM and PM, Evan's Facebook saves). Both message nobody.
 - "Send tours": follow `scripts/TOURS.md` (P1/P2 tour requests, StreetEasy then Zillow; nothing is sent before Evan's yes to the list).
 
 ## Projector review research
@@ -26,6 +26,11 @@ Full version (spec: `~/.claude/rules/feedback.md`). The site's feedback button i
 - Runs: git worktree from origin/main, check = `node --check public/app.js` + screenshots (`feedbackShots.mjs` against `npx wrangler dev --port 8799 --ip 127.0.0.1`), push `HEAD:main`, `npx wrangler deploy`, confirm 200. Never commit `scratch-aerial/`.
 - Home chat: summaries land in `.feedback-cache/home-inbox.md`; `scripts/feedbackInboxHook.mjs` (registered in `.claude/settings.local.json`) shows unseen ones in the chat whose session id is in `.feedback-cache/home-session`. To build a held/answered note there: pull, change, `node --check`, commit explicit files, push, `npx wrangler deploy`, then `node scripts/feedbackMark.mjs <id> done --note "..."`.
 - Retry a note: remove its id from `.feedback-cache/handled.json`. Live view: `bash scripts/feedbackTail.sh`.
+
+## Tabs
+
+- Top tabs: Map, List, Inquiries, 3D, Buy. 3D holds the four places and Buy holds Auto scrape 14H / WIFI / Projector (`GROUPS` in `public/app.js`). Each one keeps its own view id and link; a new one goes in `GROUPS`, `PATHS`, `index.html`, `TAB_PATHS` in the Worker and `run_worker_first`.
+- `public/split.js`: 3D places side by side (up to three) and Lock scale. Only the place in use gets the keyboard (`focus()`), so a new key handler in `harrison3d.js` must go through `typing(e)`.
 
 ## 14 Harrison 3D tab
 

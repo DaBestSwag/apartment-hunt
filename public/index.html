@@ -16,22 +16,18 @@
 <link rel="stylesheet" href="wifi.css">
 <link rel="stylesheet" href="projector.css">
 <link rel="stylesheet" href="starr.css">
+<link rel="stylesheet" href="tabs.css">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" } }</script>
 </head>
 <body>
 <header class="bar">
-  <nav class="seg" id="tabs" role="tablist" aria-label="View" style="--n:10">
+  <nav class="seg" id="tabs" role="tablist" aria-label="View" style="--n:5">
     <span class="ind"></span>
     <a role="tab" href="/map" draggable="false" data-v="map">Map</a>
     <a role="tab" href="/list" draggable="false" data-v="list">List</a>
     <a role="tab" href="/inquiries" draggable="false" data-v="inq">Inquiries</a>
-    <a role="tab" href="/14-harrison-3d" draggable="false" data-v="h3d" aria-label="14 Harrison 3D"><span class="lg">14 Harrison 3D</span><span class="sh">14 H 3D</span></a>
-    <a role="tab" href="/22-starr-3d" draggable="false" data-v="starr" aria-label="22 Starr 3D"><span class="lg">22 Starr 3D</span><span class="sh">22 S 3D</span></a>
-    <a role="tab" href="/250-menahan-3d" draggable="false" data-v="menahan" aria-label="250 Menahan 3D"><span class="lg">250 Menahan 3D</span><span class="sh">250 M 3D</span></a>
-    <a role="tab" href="/253-stockholm-3d" draggable="false" data-v="stockholm" aria-label="253 Stockholm 3D"><span class="lg">253 Stockholm 3D</span><span class="sh">253 S 3D</span></a>
-    <a role="tab" href="/14h-buy" draggable="false" data-v="buy">14H Buy</a>
-    <a role="tab" href="/wifi" draggable="false" data-v="wifi">WIFI</a>
-    <a role="tab" href="/projector" draggable="false" data-v="projector">Projector</a>
+    <a role="tab" href="/14-harrison-3d" draggable="false" data-v="3d">3D</a>
+    <a role="tab" href="/14h-buy" draggable="false" data-v="shop">Buy</a>
   </nav>
   <div class="bar-top">
     <div class="brand vh">
@@ -51,6 +47,24 @@
       </button>
       <button type="button" class="btn primary" id="add">+ Add listing</button>
     </div>
+  </div>
+  <div class="subs" data-g="3d" hidden>
+    <nav class="seg" role="tablist" aria-label="3D places" style="--n:4">
+      <span class="ind"></span>
+      <a role="tab" href="/14-harrison-3d" draggable="false" data-v="h3d">14 Harrison</a>
+      <a role="tab" href="/22-starr-3d" draggable="false" data-v="starr">22 Starr</a>
+      <a role="tab" href="/250-menahan-3d" draggable="false" data-v="menahan">250 Menahan</a>
+      <a role="tab" href="/253-stockholm-3d" draggable="false" data-v="stockholm">253 Stockholm</a>
+    </nav>
+    <button type="button" class="btn split-add" title="Open another place beside this one. You can also drag a place onto the view.">Split</button>
+  </div>
+  <div class="subs" data-g="shop" hidden>
+    <nav class="seg" role="tablist" aria-label="Buy" style="--n:3">
+      <span class="ind"></span>
+      <a role="tab" href="/14h-buy" draggable="false" data-v="buy">Auto scrape 14H</a>
+      <a role="tab" href="/wifi" draggable="false" data-v="wifi">WIFI</a>
+      <a role="tab" href="/projector" draggable="false" data-v="projector">Projector</a>
+    </nav>
   </div>
 </header>
 

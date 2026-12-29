@@ -2,6 +2,7 @@
 import { renderPlan, planPanels, planSummary } from './floorplan.js';
 import { areaOf, areaText, measured } from './sqft.js';
 import { listingSource } from './listing-source.js';
+import { splitView, most } from './split.js';
 const PARK = [40.7031656, -73.923867];
 const PROG = ['To contact', 'Contacted', 'Touring', 'Applied', 'Pass'];
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
@@ -594,11 +595,11 @@ function setSeg(seg, attr, val) {
 }
 
 // The tabs are as wide as their names, so the highlight takes the open tab's own place and width (again whenever a tab changes size).
+const TABROWS = ['#tabs', ...$$('.subs').map((s) => `.subs[data-g="${s.dataset.g}"] nav`)].map((s) => $(s));
 function placeTab() {
-  const t = $('#tabs'), b = $('a.on', t);
-  if (b?.offsetWidth) { t.style.setProperty('--x', b.offsetLeft + 'px'); t.style.setProperty('--w', b.offsetWidth + 'px'); }
+  for (const t of TABROWS) { const b = $('a.on', t); if (b?.offsetWidth) { t.style.setProperty('--x', b.offsetLeft + 'px'); t.style.setProperty('--w', b.offsetWidth + 'px'); } }
 }
-{ const ro = new ResizeObserver(() => { placeTab(); requestAnimationFrame(() => $('#tabs').classList.add('placed')); }); [$('#tabs'), ...$$('#tabs a')].forEach((el) => ro.observe(el)); }
+{ const ro = new ResizeObserver(() => { placeTab(); requestAnimationFrame(() => TABROWS.forEach((t) => { if (t.offsetWidth) t.classList.add('placed'); })); }); [...TABROWS, ...TABROWS.flatMap((t) => $$('a', t))].forEach((el) => ro.observe(el)); }
 
 /* ---------- Header ---------- */
 function renderHeader() {
@@ -1682,7 +1683,7 @@ phoneMQ.addEventListener('change', () => {
 new ResizeObserver(() => { if (phoneMQ.matches && !sheetDrag && sheetLayout()) { cancelAnimationFrame(sheetAnim); setY(sheetPts[snap]); sheet.style.setProperty('--hid', sheetPts[snap] + 'px'); } }).observe(sheet.parentElement);
 
 /* ---------- View switching ---------- */
-let shownView = null;
+let viewTurn = 0;
 /* 14 Harrison 3D: its code (and three.js) loads the first time the tab opens. Objects are saved in edits.h3d, one JSON string each, so they sync and undo like listing edits. */
 let h3d = null, h3dP = null;
 function openH3d() {
@@ -1691,14 +1692,14 @@ function openH3d() {
   el.innerHTML ||= '<p class="empty">Loading 3D…</p>';
   h3dP ||= import('./harrison3d.js').then((m) => {
     h3d = m.mount(el, {
-      viewOnly: VIEW_ONLY, store, area: areaText(areaOf(2105345224)), undo: () => undo(), toast: (msg, un) => toast(msg, un),
+      viewOnly: VIEW_ONLY, store, scaled: (s) => side.scaled('h3d', s), area: areaText(areaOf(2105345224)), undo: () => undo(), toast: (msg, un) => toast(msg, un),
       get: () => edits.h3d || {},
       save: (patch) => { if (VIEW_ONLY) return; edits.h3d = { ...edits.h3d, ...patch }; store.set('edits', edits); },
       plans: () => edits.h3dplans || {},
       savePlan: (id, v) => { if (VIEW_ONLY) return; edits.h3dplans = { ...edits.h3dplans, [id]: v }; store.set('edits', edits); },
     });
     window.__h3d = h3d.debug; placeNames();
-    if (prefs.view !== 'h3d') h3d.hide();
+    mounted('h3d', h3d);
   }).catch((e) => { console.error(e); h3dP = null; el.innerHTML = '<p class="empty">The 3D view couldn\u2019t load. Check your connection, then open this tab again.</p>'; });
 }
 /* The other apartments in the 14 Harrison editor, one tab each: its tab name -> what it is called and the file that says what the apartment is. Its furniture is saved in edits.<tab> and its versions in edits.<tab>plans; on this device its settings are kept apart too. */
@@ -1725,12 +1726,12 @@ function openEditor(id) {
   const el = $('#view-' + id), at = id + '-', plans = id + 'plans'; el.innerHTML ||= '<p class="empty">Loading 3D…</p>';
   placeP[id] ||= Promise.all([import('./harrison3d.js'), PLACES[id].load()]).then(([m, [apt, read = (v) => v]]) => {
     placeOf[id] = m.mount(el, {
-      area: areaText(areaOf(PLACES[id].zpid)),
+      area: areaText(areaOf(PLACES[id].zpid)), scaled: (s) => side.scaled(id, s),
       viewOnly: VIEW_ONLY, store: { get: (k, d) => store.get(at + k, k === 'h3dview' && PLACES[id].first ? PLACES[id].first : d), set: (k, v) => store.set(at + k, v) }, undo: () => undo(), toast: (msg, un) => toast(msg, un),
       get: () => read(edits[id] || {}), save: (patch) => { if (VIEW_ONLY) return; edits[id] = { ...edits[id], ...patch }; store.set('edits', edits); },
       plans: () => edits[plans] || {}, savePlan: (k, v) => { if (VIEW_ONLY) return; edits[plans] = { ...edits[plans], [k]: v }; store.set('edits', edits); },
     }, apt);
-    window['__' + id] = placeOf[id].debug; placeNames(); if (prefs.view !== id) placeOf[id].hide();
+    window['__' + id] = placeOf[id].debug; placeNames(); mounted(id, placeOf[id]);
   }).catch((e) => { console.error(e); delete placeP[id]; el.innerHTML = '<p class="empty">The 3D view couldn\u2019t load. Check your connection, then open this tab again.</p>'; });
 }
 /* 14H Buy: what to buy for 14 Harrison, read from the 3D model, and the listings found for it. Saved in edits.buy (see buy.js). */
@@ -1765,38 +1766,63 @@ function openProjector() {
 }
 const VIEW_ONLY = new URLSearchParams(location.search).has('view'); // /14-harrison-3d?view: a link to share, only the 3D tab and nothing to edit (sync.js saves nothing either)
 if (VIEW_ONLY) document.body.classList.add('viewonly');
-// Every tab has its own link. A new tab goes here, in its href in index.html, in TAB_PATHS in src/worker.js and in run_worker_first in wrangler.jsonc.
+// Every tab has its own link (3D and Buy open the last one you used in them). A new tab goes here, in GROUPS, in its href in index.html, in TAB_PATHS in src/worker.js and in run_worker_first in wrangler.jsonc.
 const PATHS = { map: '/map', list: '/list', inq: '/inquiries', h3d: '/14-harrison-3d', starr: '/22-starr-3d', menahan: '/250-menahan-3d', stockholm: '/253-stockholm-3d', buy: '/14h-buy', wifi: '/wifi', projector: '/projector' };
+const GROUPS = { '3d': ['h3d', 'starr', 'menahan', 'stockholm'], shop: ['buy', 'wifi', 'projector'] }; // the tabs that hold others
+const groupOf = (v) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(v)), is3d = (v) => GROUPS['3d'].includes(v);
+const lastIn = store.get('lastin', {}); // the one last used in each
+// The 3D places side by side, left to right (split.js). This browser tab remembers its own on a reload.
+const PANES = storageKey('panes'), panesOk = (l) => (Array.isArray(l) ? [...new Set(l.filter(is3d))].slice(0, 3) : []);
+let panes = panesOk((() => { try { return JSON.parse(sessionStorage.getItem(PANES)); } catch { return null; } })() || (is3d(Object.keys(PATHS).find((v) => PATHS[v] === location.pathname)) ? null : store.get('panes', null)));
+const shownPanes = () => { // what fits: one on a phone or the share link, always with the one in use
+  const f = prefs.view; if (!is3d(f)) return []; const n = VIEW_ONLY ? 1 : most(), l = panes.includes(f) ? panes : [f]; if (l.length <= n) return l;
+  const i = Math.max(0, Math.min(l.indexOf(f), l.length - n)); return l.slice(i, i + n);
+};
+const place3d = (id) => (id === 'h3d' ? h3d : placeOf[id]);
+const mounted = (id, p) => { const l = shownPanes(); if (!l.includes(id)) { p.hide(); return; } p.split(l.length > 1); p.focus(id === prefs.view); if (l.length > 1) side.lead(true); };
+const keepPanes = () => { try { sessionStorage.setItem(PANES, JSON.stringify(panes)); } catch { /* private window */ } store.set('panes', panes); };
+const side = splitView($('main'), $('.subs[data-g="3d"] nav'), { store, names: { h3d: '14 Harrison', starr: '22 Starr', menahan: '250 Menahan', stockholm: '253 Stockholm' }, open: shownPanes, focus: () => prefs.view, of: place3d, set: (l, f) => { panes = panesOk(l); showView(f); }, use: (id) => usePlace(id) });
+function usePlace(id) { // clicking, scrolling or typing in one of the places side by side: the keyboard and the address go to it
+  if (id === prefs.view || !shownPanes().includes(id)) return;
+  history.replaceState(null, '', PATHS[id] + location.search); nowIn(id); for (const x of shownPanes()) place3d(x)?.focus(x === id); side.mark();
+}
+function nowIn(v) { // the names, the highlights and what is remembered
+  document.title = v === 'h3d' ? '14 Harrison 3D' : PLACES[v]?.t || 'Apt.ai';
+  prefs.view = v; store.set('view', v); const g = groupOf(v);
+  if (g) { lastIn[g] = v; store.set('lastin', lastIn); }
+  $$('.subs').forEach((s) => { const on = s.dataset.g === g; if (on && s.hidden) { s.hidden = false; s.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: EASE }); } else if (!on) s.hidden = true; });
+  for (const k of Object.keys(GROUPS)) { const a = $(`#tabs [data-v="${k}"]`); if (GROUPS[k].includes(lastIn[k])) a.setAttribute('href', PATHS[lastIn[k]]); }
+  setSeg($('#tabs'), 'v', g || v); if (g) setSeg($(`.subs[data-g="${g}"] nav`), 'v', v); placeTab();
+}
 const viewAt = () => Object.keys(PATHS).find((v) => PATHS[v] === location.pathname);
 function showView(v, first = false, fromBack = false) {
   const path = PATHS[v] || '/'; // in the phone preview the address is swapped, not added, so Back isn't filled with its taps
   if (!fromBack && location.pathname !== path) history[first || inMobilePreview ? 'replaceState' : 'pushState'](null, '', path + location.search);
-  document.title = v === 'h3d' ? '14 Harrison 3D' : PLACES[v]?.t || 'Apt.ai';
-  if (v !== 'h3d') h3d?.hide();
-  for (const [id, p] of Object.entries(placeOf)) if (id !== v) p.hide();
+  if (is3d(v) && !panes.includes(v)) panes = panes.length > 1 && shownPanes().length > 1 ? panes.map((x) => (x === prefs.view ? v : x)) : [v]; // side by side, a place you pick takes the spot of the one in use
+  if (is3d(v)) keepPanes();
+  side.note();
   if (v !== 'inq') inqPeek = null;
-  prefs.view = v; store.set('view', v);
-  setSeg($('#tabs'), 'v', v); placeTab();
+  nowIn(v); const want = is3d(v) ? shownPanes() : [v];
+  for (const id of GROUPS['3d']) if (!want.includes(id)) place3d(id)?.hide();
   { const t = $('#tabs'), b = $('a.on', t); if (b) t.scrollTo({ left: b.offsetLeft - (t.clientWidth - b.offsetWidth) / 2, behavior: first ? 'auto' : 'smooth' }); } // on a phone the tabs scroll sideways: keep the open one in sight
-  const next = $('#view-' + v), prev = shownView && shownView !== v ? $('#view-' + shownView) : null;
+  const next = $('#view-' + v), gone = $$('main > .view').filter((s) => !s.hidden && !want.includes(s.id.slice(5))), turn = ++viewTurn;
   const enter = () => {
-    document.body.classList.toggle('mapmode', v === 'map'); document.body.classList.toggle('inqmode', v === 'inq'); document.body.classList.toggle('h3dmode', v === 'h3d' || v in PLACES); document.body.classList.toggle('buymode', v === 'buy' || v === 'wifi' || v === 'projector');
-    next.hidden = false;
+    document.body.classList.toggle('mapmode', v === 'map'); document.body.classList.toggle('inqmode', v === 'inq'); document.body.classList.toggle('h3dmode', is3d(v)); document.body.classList.toggle('buymode', v === 'buy' || v === 'wifi' || v === 'projector');
+    for (const id of want) $('#view-' + id).hidden = false;
+    side.lay(first);
     // Map work first, then the fade, so the fade never starts on a busy frame. Pins are rebuilt only if something changed while the map was hidden
     // (rebuilding all of them on every switch made them pop in again and re-zoomed the map).
     if (v === 'board') renderBoard();
     if (v === 'inq') renderInq();
-    if (v === 'h3d') openH3d();
-    if (v in PLACES) openEditor(v);
+    if (is3d(v)) for (const id of want) { if (id === 'h3d') openH3d(); else openEditor(id); place3d(id)?.focus(id === v); }
     if (v === 'buy') openBuy();
     if (v === 'wifi') openWifi();
     if (v === 'projector') openProjector();
     if (v === 'map') { const fresh = !map; ensureMap(); sheetInit(); if (fresh || mapStale) renderMap(); else { renderMini(); syncMarkers(); } layoutPills(); setTimeout(() => map.invalidateSize(), 0); }
-    if (!first) next.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
+    if (!first && want.length === 1 && (gone.length === 1 || !is3d(v))) next.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
   };
-  shownView = v;
-  if (prev) {
-    prev.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: EASE }).onfinish = () => { prev.hidden = true; enter(); };
+  if (gone.length) {
+    const fades = gone.map((s) => s.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: EASE })); fades[0].onfinish = () => { if (turn !== viewTurn) return; gone.forEach((s) => { s.hidden = true; }); enter(); };
   } else enter();
 }
 /* ---------- Inquiries tab: every place you inquired about, with the replies under it ---------- */
@@ -2275,9 +2301,10 @@ inqCard.addEventListener('click', (e) => {
   if (e.target === inqCard || e.target.closest('[data-x]')) closeInqCard();
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !inqCard.hidden && lb.hidden && !cpopFor && !cmFor && !$('dialog[open]')) closeInqCard(); });
+function pickTab(e) { const b = e.target.closest('a'); if (!b || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); const g = GROUPS[b.dataset.v], v = g ? (g.includes(lastIn[b.dataset.v]) ? lastIn[b.dataset.v] : g[0]) : b.dataset.v; if (v !== prefs.view && !(g && g.includes(prefs.view))) { inqCard.hidden = true; showView(v); } }
 // The tabs are real links, so right-click, middle-click and Ctrl/Cmd/Shift-click open one in a new tab or window; a plain click switches here.
-$('#tabs').addEventListener('keydown', (e) => { if (e.key === ' ' && e.target.matches('a')) { e.preventDefault(); e.target.click(); } });
-$('#tabs').addEventListener('click', (e) => { const b = e.target.closest('a'); if (!b || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); if (b.dataset.v !== prefs.view) { inqCard.hidden = true; showView(b.dataset.v); } });
+TABROWS.forEach((t) => { t.addEventListener('click', pickTab); t.addEventListener('keydown', (e) => { if (e.key === ' ' && e.target.matches('a')) { e.preventDefault(); e.stopPropagation(); e.target.click(); } }); });
+{ let n = most(); addEventListener('resize', () => { if (most() === n) return; n = most(); if (is3d(prefs.view) && panes.length > 1) showView(prefs.view, false, true); else side.mark(); }); } // a smaller window fits fewer places
 
 /* ---------- Editing (saved in this browser only, in ah.edits) ---------- */
 const SNAP_F = [...Object.values(RAW), ...SZ, 'sold'];
