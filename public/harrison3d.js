@@ -1135,6 +1135,18 @@ export function mount(root, api, apt = null) {
   function keepView() { // mid-flight it keeps where the camera is headed; looking inside a cupboard isn't kept
     clearTimeout(viewT); viewT = 0; if (into || !ready) return; const go = tweens.has('cam') && bound, p = go ? go.p : cam.position, n = (q) => q.toArray() /* exact: straight down, a hair's width decides which way is up */, v = { m: pref.mode, r: room?.id || '', p: n(p), s: Math.round(offMid), ...(pref.mode === 'walk' ? { a: [go?.yaw ?? look.yaw, go?.pitch ?? look.pitch].map((x) => +x.toFixed(4)) } : { t: n(go?.t || ctl.target) }) }, k = JSON.stringify(v);
     if (k !== viewWas) { viewWas = k; api.store.set('h3dcam', v); }
+    viewed(v);
+  }
+  // Undo covers the view too: when it comes to rest somewhere else because of you, where it was goes on the undo list
+  let seen = null, hands = -1e9, movedT = -1e9; const rough = (q) => { const { tool, was, shut, ...s } = q.s; return JSON.stringify([s, q.f, q.v.r, [...q.v.p, ...(q.v.t || q.v.a)].map((x) => Math.round(x * 20))]); };
+  function viewed(v) { const q = { v, s: state(), f: pref.floor }; if (seen && api.viewed && keyed && !trial && performance.now() - hands < 2500 && rough(seen) !== rough(q)) {
+      const only = rough({ ...seen, v }) === rough(q), t = performance.now(); if (!only || t - movedT > 1200) api.viewed(seen); movedT = only ? t : -1e9; // moving on right after moving is one step
+    } seen = q; }
+  const mine = (e) => { if (e.type.startsWith('key') ? active && !typing(e) && !e.ctrlKey && !e.metaKey : true) hands = performance.now(); };
+  for (const t of ['pointerdown', 'pointerup', 'wheel', 'click', 'input']) root.addEventListener(t, mine, { capture: true, passive: true }); for (const t of ['keydown', 'keyup']) addEventListener(t, mine);
+  function goView(q) { // back to a view from the undo list
+    if (trial || !ready) return; lookOut(true); same({ ...q.s, tool: state().tool, was: pref.was || '' }); if (q.f && q.f !== pref.floor) setFloor(q.f);
+    const at = (a) => new THREE.Vector3(...a), { v } = q; markRoom(ROOMS.find((r) => r.id === v.r) || null); strayed = true; fly(v.m === 'walk' ? { p: at(v.p), yaw: v.a[0], pitch: v.a[1] } : { p: at(v.p), t: at(v.t), s: v.s }, 420); hands = movedT = -1e9; seen = q; verBar(); chip(); told = ''; tell();
   }
   function lastView() { // puts the camera back; false when there is nothing usable to go back to
     const v = api.store.get('h3dcam', null), ok = (a, n) => Array.isArray(a) && a.length === n && a.every((x) => Number.isFinite(x) && Math.abs(x) < 80); if (!v || v.m !== pref.mode || !ok(v.p, 3) || !(v.m === 'walk' ? ok(v.a, 2) : ok(v.t, 3))) return false;
@@ -2448,7 +2460,7 @@ export function mount(root, api, apt = null) {
   $('.h3-load').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: EASE }).onfinish = () => { $('.h3-load').hidden = true; };
   return {
     tryOn, show() { active = true; if (keyed) document.body.classList.toggle('h3walk', VIEW ? pref.mode === 'walk' || !!trial : looking()); /* the other apartment's tab may have left it on */ show?.awake(true); resize(); invalidate(); },
-    scale: () => (ready ? scaleNow() : 0), setScale, state, same,
+    scale: () => (ready ? scaleNow() : 0), setScale, state, same, goView, view: () => { keepView(); return seen; },
     lamps(on) { const l = lampIds(); if (l.length && l.some(lampOn) !== on) switchLamps(l, on); },
     focus(on) { if (keyed === on) return; keyed = on; told = ready ? JSON.stringify(state()) : ''; if (on) document.body.classList.toggle('h3walk', VIEW ? pref.mode === 'walk' || !!trial : looking()); else { keys.clear(); stage.classList.toggle('hand', !ruler && pref.hand); } scaleWas = scaleNow() || scaleWas; },
     split(n) { // how many places are side by side. Three: each goes to View, and back to what it was with fewer (unless you picked another one meanwhile)
