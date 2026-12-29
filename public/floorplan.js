@@ -5,7 +5,17 @@ const KINDS = ['living', 'bedroom', 'kitchen', 'bath', 'dining', 'hall', 'closet
 const n1 = (n) => String(Math.round(n * 10) / 10);
 const R = (n) => Math.round(n * 100) / 100;
 const dimsText = (r) => `${n1(r.w)}′ × ${n1(r.d)}′`;
-const sqft = (rooms) => Math.round(rooms.reduce((s, r) => s + r.w * r.d, 0));
+const sqft = (rooms) => { // the floor they cover together: where two are drawn over each other it counts once
+  const cuts = (a, b) => [...new Set(rooms.flatMap((r) => [r[a], r[a] + r[b]]))].sort((p, q) => p - q), xs = cuts('x', 'w'), ys = cuts('y', 'd'); let s = 0;
+  for (let i = 1; i < xs.length; i++) for (let j = 1; j < ys.length; j++) { const x = (xs[i] + xs[i - 1]) / 2, y = (ys[j] + ys[j - 1]) / 2; if (rooms.some((r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.d)) s += (xs[i] - xs[i - 1]) * (ys[j] - ys[j - 1]); }
+  return Math.round(s);
+};
+// "Rest of building" / neighbour blocks are drawn for context (kind other, not photographed) and don't count toward the unit; nor does a yard or laundry that isn't its own.
+const mine = (rooms) => rooms.filter((r) => !(r.kind === 'other' && r.seen === false && /building|unit|lobby|neighbo/i.test(r.name || '')) && !/not the unit|not part of (the )?unit|not private\)|other unit|^shared laundry/i.test(r.name || ''));
+/* Indoor and outdoor floor space, in square feet. */
+export function planArea(plan) {
+  const a = { in: 0, out: 0 }; for (const p of planPanels(plan)) a[p.outdoor ? 'out' : 'in'] += sqft(mine(p.rooms)); return a;
+}
 const CH = 0.56; // average glyph width as a share of font size
 const dimsW = (t) => [...t].reduce((s, c) => s + (c === '′' || c === ' ' || c === '.' ? 0.28 : 0.57), 0); // the size's real width: its marks are narrow
 const ok = (r) => ['x', 'y', 'w', 'd'].every((k) => Number.isFinite(r?.[k])) && r.w > 0 && r.d > 0;
@@ -24,8 +34,6 @@ export function planPanels(plan) {
 
 /* "Main floor 720 sq ft · Basement 300 sq ft · Backyard 360 sq ft" */
 export function planSummary(plan) {
-  // "Rest of building" / neighbour blocks are drawn for context (kind other, not photographed) and don't count toward the unit.
-  const mine = (rooms) => rooms.filter((r) => !(r.kind === 'other' && r.seen === false && /building|unit|lobby|neighbo/i.test(r.name || '')));
   return planPanels(plan).map((p) => ({ ...p, rooms: mine(p.rooms) })).filter((p) => p.rooms.length)
     .map((p) => `${p.outdoor && p.rooms.length === 1 ? p.rooms[0].name : p.title} ${sqft(p.rooms).toLocaleString('en-US')} sq ft`).join(' · ');
 }

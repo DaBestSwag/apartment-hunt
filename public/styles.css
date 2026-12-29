@@ -1045,3 +1045,4 @@ button.inq-gm { border: 0; cursor: pointer; }
 @media (pointer: coarse) { .j3-rooms button { min-height: 44px; padding: 0 15px; } .j3-walk .j3-hint { bottom: 74px; } }
 .j3-tag span { color: #7db8ff; font-weight: 600; font-size: 11px; }
 @media (max-width: 560px) { .row.has-3d h3 { padding-right: 0; } .j3-stage { height: 64dvh; } .j3-stage > .j3-hint { bottom: auto; top: 12px; } .j3-tag { font-size: 11px; padding: 2px 7px; } .j3-tag span { font-size: 10px; } }
+.sqft > span { white-space: nowrap; } .j3-area { margin-left: 8px; color: var(--muted); font-size: 13px; }

@@ -19,9 +19,10 @@ body.h3dmode .notice { position: fixed; z-index: 60; left: 10px; right: 10px; to
 .h3-modes.seg { flex: 0 1 320px; } .h3-modes button { min-height: 40px; padding: 0 2px; font-size: 14px; }
 body.h3dmode .histbar { left: auto; right: 10px; top: calc(var(--bar-h) + 10px); bottom: auto; padding: 1px 3px; box-shadow: 0 2px 12px rgba(0,0,0,.14); } body.h3dmode .histbar button { width: 42px; height: 44px; }
 body.viewonly .h3-top { right: 10px; }
-.h3-hint { top: 68px; width: max-content; }
-.h3-into { top: 66px; max-width: calc(100% - 20px); } .h3-into .btn { min-height: 44px; }
-.h3-clear { position: absolute; z-index: 1; top: 66px; left: 10px; min-height: 44px; border-radius: 999px; }
+.h3-area { position: absolute; left: 0; top: 50px; display: flex; min-height: 26px; align-items: center; padding: 0 11px; border-radius: 999px; font-size: 12px; } .h3-area span + span::before { content: "·"; margin: 0 5px; }
+.h3-hint { top: 94px; width: max-content; }
+.h3-into { top: 92px; max-width: calc(100% - 20px); } .h3-into .btn { min-height: 44px; }
+.h3-clear { position: absolute; z-index: 1; top: 92px; left: 10px; min-height: 44px; border-radius: 999px; }
 
 /* The bar */
 .h3-tools { z-index: 4; top: auto; left: 0; right: 0; bottom: 0; height: var(--dock); display: flex; gap: 0; padding: 0 max(4px, env(safe-area-inset-right)) var(--sa) max(4px, env(safe-area-inset-left)); background: var(--card); border-top: 1px solid var(--line); }

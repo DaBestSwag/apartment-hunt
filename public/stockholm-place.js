@@ -10,7 +10,7 @@ const ROOMS = [ // front to back; the room buttons run the other way
   { id: 'bed1', n: 'Front bedroom', r: R(51.43, 0, 59.95, 9.25), at: at(52.6, 7.4), look: at(60, 3) }, { id: 'living', n: 'Living room', r: R(29.7, 0, 51.03, 8.4), at: at(31, 4), look: at(51, 4) },
   { id: 'bath', n: 'Bathroom', r: R(17.66, 8.4, 22.7, 15.3), at: at(19, 10), look: at(21.5, 15) }, { id: 'cook', n: 'Kitchen', r: R(18.46, 0, 29.7, 8.06), at: at(28.6, 2), look: at(20, 7) },
   { id: 'nook', n: 'Dining nook', r: R(12.52, 0, 18.46, 11.1), at: at(13.6, 1.4), look: at(18, 9) }, { id: 'bed2', n: 'Rear bedroom', r: R(0, 0, 12.12, 11.4), at: at(10.8, 9.2), look: at(1, 3) },
-  { id: 'deck', n: 'Deck', r: R(-13.1, 0, -0.65, 9.1), at: at(-2.4, 3), look: at(-13, 6) }, { id: 'yard', n: 'Yard', r: R(-36.3, -1.1, -13.6, 24.2), at: at(-18, 8), look: at(-33, 14) },
+  { id: 'deck', n: 'Deck', r: R(-13.1, 0, -0.65, 9.1), at: at(-2.4, 3), look: at(-13, 6), air: 1 }, { id: 'yard', n: 'Yard', r: R(-36.3, -1.1, -13.6, 24.2), at: at(-18, 8), look: at(-33, 14) },
 ];
 const HALLS = [R(46.33, 0, 51.03, 9.25)], FLOOR = [...ROOMS.map((q) => q.r), ...HALLS, ...[[-0.8, 1.45, 0.1, 3.6], [12, 8.4, 12.7, 10.6], [50.9, 6.35, 51.6, 8.55], [17.1, 9.05, 17.8, 10.7], [-14, STEPS[0], -12.9, STEPS[1]]].map((r) => R(...r))]; // rooms and the doorways between them
 
@@ -31,7 +31,7 @@ const START = {
 const doors = [[X(1.43), Z(-0.25), 0.68, 1.96, 1.55, -1], [X(10.65), Z(12.32), 0.7, 2, 1.55, 1], [X(8.59), Z(51.23), 0.7, 2, -1.55, 1], [X(9.04), Z(17.46), 0.52, 2, 1.55, -1], [X(9.45), Z(50.46), 0.75, 2, -1.55, -1, -H, 'trim', true]];
 
 export const STOCKHOLM = {
-  name: '253 Stockholm', YARD, BACK: Z(-13.45), TOP: HIGH, LOW, X0: X(8.4), Z0: Z(0), ROOMS, HALLS, START, doors, glassDoor: 0, OUTLETS: [], RODS: [], rodOf: () => undefined, LOCKED: new Set(), whichRoom: () => 'hall', intoRoom: () => null, ALLR: [X(24.4), Z(-36.6), X(-1.4), Z(60.45)],
+  name: '253 Stockholm', about: true /* sizes come from photos */, YARD, BACK: Z(-13.45), TOP: HIGH, LOW, X0: X(8.4), Z0: Z(0), ROOMS, HALLS, START, doors, glassDoor: 0, OUTLETS: [], RODS: [], rodOf: () => undefined, LOCKED: new Set(), whichRoom: () => 'hall', intoRoom: () => null, ALLR: [X(24.4), Z(-36.6), X(-1.4), Z(60.45)],
   build: (tools) => drawPlace(tools, { build: draw, looks, HIGH, LOW, flat: ['turf'], walkOnly: ['cane', 'bamboo', 'bark', 'leaf'] }),
   ground: (x, z) => { const s = 5.7 - x / F, u = z / F + 12; return u > -13.45 ? 0 : s > STEPS[0] && s < STEPS[1] && u > -16.4 ? YARD * Math.min(1, Math.max(0, (-13.95 - u) / 2.45)) : YARD; }, // the steps
   doorNames: ['Deck door', 'Rear bedroom door', 'Front bedroom door', 'Bathroom door', 'Front door'],

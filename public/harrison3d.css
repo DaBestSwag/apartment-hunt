@@ -190,6 +190,9 @@ body.h3dmode.h3walk .histbar, .h3.walking .h3-panel, .h3.walking .h3-fold-tab, .
 /* one-side handles, the angle box, and the space left while something moves */
 .h3-side::before { width: 20px; height: 7px; border-radius: 4px; rotate: var(--turn, 0rad); } .h3-spin b, .h3-lift b { pointer-events: none; }
 .h3-deg { display: block; flex: 1.15; min-width: 0; } .h3-deg input { width: 100%; } .h3-deg input:disabled { opacity: .45; cursor: default !important; }
+.h3-m.area rect { fill: #fff; stroke: rgba(10,60,120,.35); stroke-width: 1; } .h3-m.area text { fill: #14406f; font-size: 12px; } /* square feet */
+.h3-area { display: grid; align-content: center; margin: 0 auto 0 0; padding: 0 14px; min-height: 44px; border-radius: 14px; background: color-mix(in srgb, var(--card) 76%, transparent); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); box-shadow: 0 2px 12px rgba(0,0,0,.14); color: var(--text); font: 600 12.5px/1.35 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.h3-top { align-items: flex-start; } @media (min-width: 861px) and (max-width: 1420px) { .h3-area { position: absolute; left: 106px; top: 52px; } } /* no room in the row: under the views, beside the tools */
 .h3-m.gap { --mc: #0b7f86; } .h3-m.gap .l { stroke-dasharray: 5 4; }
 
 /* Versions of the room you are looking at, right above the rooms */

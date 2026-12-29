@@ -1,5 +1,6 @@
 // Apt.ai (apartment hunt) dashboard — vanilla JS, no build step.
 import { renderPlan, planPanels, planSummary } from './floorplan.js';
+import { areaOf, areaText, measured } from './sqft.js';
 import { listingSource } from './listing-source.js';
 const PARK = [40.7031656, -73.923867];
 const PROG = ['To contact', 'Contacted', 'Touring', 'Applied', 'Pass'];
@@ -356,6 +357,7 @@ const editBtn = (l) => `<button type="button" class="edit-btn" data-edit="${esc(
 const fpIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M3 10h7M14 3v6h7M10 21v-6M14 15h7"/></svg>';
 /* 3D popup: only for places in MODELS */
 const d3Icon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8 20 7.3v9.4l-8 4.5-8-4.5V7.3z"/><path d="M4.3 7.5 12 12l7.7-4.5M12 12v9"/></svg>';
+const areaHtml = (l) => { const t = areaText(areaOf(l.zpid, planOf(l))); return t.length ? `<span class="sub sqft" title="Floor space inside the walls: rooms, halls and closets. The total adds the outdoor space.">${t.map((s, i) => `<span>${i ? s.replace(' sq ft', '') : s}</span>`).join(' · ')}</span>` : ''; };
 const has3d = (l) => !!MODELS[l.zpid] && !!planOf(l);
 const d3Btn = (l) => (has3d(l) ? `<button type="button" class="fp-btn d3-btn" data-d3="${esc(l.id)}" aria-label="3D model: ${esc(l.address)}" title="3D model">${d3Icon}</button>` : '');
 const fpBtn = (l) => d3Btn(l) + (planOf(l) ? `<button type="button" class="fp-btn" data-fp="${esc(l.id)}" aria-label="Floor plan: ${esc(l.address)}" title="Floor plan">${fpIcon}</button>` : '');
@@ -491,7 +493,7 @@ function rowEl(l) {
   e.className = 'row' + (l.price == null || isOff(l) ? ' off' : '') + (planOf(l) ? ' has-fp' : '') + (has3d(l) ? ' has-3d' : '') + (justAdded.has(l.id) ? ' nw' : '');
   e.dataset.id = l.id;
   e.innerHTML = `${photoHtml(l)}<div class="info"><h3 data-ed="address">${title(l)}</h3>
-    <div class="line">${priChip(l)}${priceHtml(l)}<span class="sub">${bedbath(l)}</span><span class="sub">${miHtml(l)}</span></div>
+    <div class="line">${priChip(l)}${priceHtml(l)}<span class="sub">${bedbath(l)}</span>${areaHtml(l)}<span class="sub">${miHtml(l)}</span></div>
     ${chipsRow(l)}
     ${notesHtml(l)}${listingLinks(l)}${isRemoved(l) ? restoreBtn(l) : ''}</div>${editBtn(l)}${fpBtn(l)}`;
   rowCache.set(l.id, e);
@@ -506,7 +508,7 @@ function cardEl(l) {
   e.dataset.id = l.id;
   e.innerHTML = `${photoHtml(l, mid)}<span class="handle" aria-label="Drag to move">${gripSvg}</span>
     <div class="body"><h4 data-ed="address">${title(l)}</h4>${editBtn(l)}${fpBtn(l)}
-    <div class="line">${priChip(l)}${priceHtml(l)}<span class="sub">${bedbath(l)}</span><span class="sub">${miHtml(l)}</span></div>
+    <div class="line">${priChip(l)}${priceHtml(l)}<span class="sub">${bedbath(l)}</span>${areaHtml(l)}<span class="sub">${miHtml(l)}</span></div>
     ${chipsRow(l)}${notesHtml(l)}</div>`;
   cardCache.set(l.id, e);
   return e;
@@ -1096,11 +1098,11 @@ function wireCarousel(car) {
 const plusSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 function popupHtml(l) {
   if (!isMine(l)) { // a bot find: its dropdowns work (edits stay if you add it), plus Dismiss / Add to my list
-    return `<div class="pop bot" data-lid="${esc(l.id)}">${popPhotos(l)}<h4>${esc(l.address)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
+    return `<div class="pop bot" data-lid="${esc(l.id)}">${popPhotos(l)}<h4>${esc(l.address)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span>${areaHtml(l)}</div>
     <div class="sub miline">${priChip(l)}<span class="botlbl">${l.agent ? `From ${AGENTS[l.agent].name}` : l.saved ? 'From your StreetEasy saves' : 'Found by daily scan'}</span>${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${l.notes ? `<p class="notes">${esc(l.notes)}</p>` : ''}${seNote(l)}
     ${inqGoBtn(l)}<div class="pfoot">${listingLinks(l)}${soldBtn(l.id)}${fpBtn(l)}${isRemoved(l) ? restoreBtn(l) : `<button type="button" class="unadopt" data-dismiss="${esc(l.id)}" title="Hide this find">Dismiss</button><button type="button" class="adopt" data-adopt="${esc(l.id)}">${plusSvg}Add to my list</button>`}</div></div>`;
   }
-  return `<div class="pop" data-lid="${esc(l.id)}">${popPhotos(l)}<h4 data-ed="address">${title(l)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span></div>
+  return `<div class="pop" data-lid="${esc(l.id)}">${popPhotos(l)}<h4 data-ed="address">${title(l)}</h4><div class="line">${priceHtml(l)}<span class="sub">${bedbath(l)}</span>${areaHtml(l)}</div>
     <div class="sub miline">${priChip(l)}${miHtml(l)}</div><div class="sub near"></div>${chipsRow(l)}${notesHtml(l)}${inqGoBtn(l)}<div class="pfoot">${listingLinks(l)}${isRemoved(l) ? restoreBtn(l) : `<button type="button" class="edit-btn rm-btn" data-remove="${esc(l.id)}" aria-label="Remove this listing" title="Remove this listing">${trashIcon}</button>`}${soldBtn(l.id)}${fpBtn(l)}${editBtn(l)}</div></div>`;
 }
 // "Open in Inquiries": on a map card for a place you inquired about (or that replied). Hidden on the Inquiries tab's own card.
@@ -1682,7 +1684,7 @@ function openH3d() {
   el.innerHTML ||= '<p class="empty">Loading 3D…</p>';
   h3dP ||= import('./harrison3d.js').then((m) => {
     h3d = m.mount(el, {
-      viewOnly: VIEW_ONLY, store, undo: () => undo(), toast: (msg, un) => toast(msg, un),
+      viewOnly: VIEW_ONLY, store, area: areaText(areaOf(2105345224)), undo: () => undo(), toast: (msg, un) => toast(msg, un),
       get: () => edits.h3d || {},
       save: (patch) => { if (VIEW_ONLY) return; edits.h3d = { ...edits.h3d, ...patch }; store.set('edits', edits); },
       plans: () => edits.h3dplans || {},
@@ -1694,9 +1696,9 @@ function openH3d() {
 }
 /* The other apartments in the 14 Harrison editor, one tab each: its tab name -> what it is called and the file that says what the apartment is. Its furniture is saved in edits.<tab> and its versions in edits.<tab>plans; on this device its settings are kept apart too. */
 const PLACES = {
-  starr: { t: '22 Starr 3D', load: () => import('./starr-place.js').then((m) => [m.STARR, m.read]) },
-  menahan: { t: '250 Menahan 3D', load: () => import('./menahan-place.js').then((m) => [m.MENAHAN]), first: { tall: true, around: true } },
-  stockholm: { t: '253 Stockholm 3D', load: () => import('./stockholm-place.js').then((m) => [m.STOCKHOLM]), first: { tall: true, around: true } },
+  starr: { t: '22 Starr 3D', zpid: 2079440126, load: () => import('./starr-place.js').then((m) => [m.STARR, m.read]) },
+  menahan: { t: '250 Menahan 3D', zpid: 467149310, load: () => import('./menahan-place.js').then((m) => [m.MENAHAN]), first: { tall: true, around: true } },
+  stockholm: { t: '253 Stockholm 3D', zpid: 467292612, load: () => import('./stockholm-place.js').then((m) => [m.STOCKHOLM]), first: { tall: true, around: true } },
 }; // first: the switches that are on until you change them
 const placeOf = {}, placeP = {}, eachPlace = (f) => Object.values(placeOf).forEach(f);
 function openEditor(id) {
@@ -1704,6 +1706,7 @@ function openEditor(id) {
   const el = $('#view-' + id), at = id + '-', plans = id + 'plans'; el.innerHTML ||= '<p class="empty">Loading 3D…</p>';
   placeP[id] ||= Promise.all([import('./harrison3d.js'), PLACES[id].load()]).then(([m, [apt, read = (v) => v]]) => {
     placeOf[id] = m.mount(el, {
+      area: areaText(areaOf(PLACES[id].zpid)),
       viewOnly: VIEW_ONLY, store: { get: (k, d) => store.get(at + k, k === 'h3dview' && PLACES[id].first ? PLACES[id].first : d), set: (k, v) => store.set(at + k, v) }, undo: () => undo(), toast: (msg, un) => toast(msg, un),
       get: () => read(edits[id] || {}), save: (patch) => { if (VIEW_ONLY) return; edits[id] = { ...edits[id], ...patch }; store.set('edits', edits); },
       plans: () => edits[plans] || {}, savePlan: (k, v) => { if (VIEW_ONLY) return; edits[plans] = { ...edits[plans], [k]: v }; store.set('edits', edits); },
@@ -2647,7 +2650,7 @@ function open3d(id) {
   const l = anyById(id), M = MODELS[l?.zpid]; if (!M || j3d.open) return;
   closeChipPop(); closeCmenu();
   const same = j3For === l.zpid, z = j3For = l.zpid, view = j3View();
-  $('#j3-title').textContent = l.address; $('#j3-src').textContent = M.src; $('#j3-src').classList.toggle('scan', !!M.scan);
+  $('#j3-title').textContent = l.address; $('#j3-src').textContent = M.src; $('#j3-area').textContent = areaText(areaOf(l.zpid, planOf(l))).join(' · '); $('#j3-src').classList.toggle('scan', !!M.scan);
   if (!same) { j3Tabs.style.setProperty('--n', Object.keys(M.tabs).length); $$('button', j3Tabs).forEach((b) => b.remove()); for (const [v, name] of Object.entries(M.tabs)) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.v = v; b.textContent = name; j3Tabs.append(b); } }
   setSeg(j3Tabs, 'v', view); j3d.showModal();
   if (same && j3) { j3.start(); j3.show(view); return; }
@@ -2689,8 +2692,8 @@ function openFloorplan(id, tab) {
   $('#fp-title').textContent = l.address;
   $('#fp-sub').innerHTML = ai ? aiTag(plan) : '<span class="fp-src">Floor plan from the listing</span>';
   const hasPh = panels.some((p) => p.rooms.some((r) => r.photos?.length));
-  $('#fp-info').innerHTML = ai ? `<p class="fp-sum">${esc(planSummary(plan))}</p>${plan.note ? `<p class="fp-note">${esc(plan.note)}</p>` : ''}${plan.measured ? '' : `<p class="fp-note">Sizes are estimated from the photos${hasPh ? '. Tap a room to see its photos.' : '.'}</p>`}`
-    : '<p class="fp-note">Tap the plan to zoom in or out.</p>';
+  $('#fp-info').innerHTML = ai ? `<p class="fp-sum">${esc(measured(l.zpid) ? areaText(areaOf(l.zpid)).join(' · ') + ', from the 3D model' : planSummary(plan))}</p>${plan.note ? `<p class="fp-note">${esc(plan.note)}</p>` : ''}${plan.measured ? '' : `<p class="fp-note">Sizes are estimated from the photos${hasPh ? '. Tap a room to see its photos.' : '.'}</p>`}`
+    : (measured(l.zpid) ? `<p class="fp-sum">${areaText(areaOf(l.zpid)).join(' · ')}</p>` : '') + '<p class="fp-note">Tap the plan to zoom in or out.</p>';
   fpTabs.hidden = true;
   fpTabs.style.setProperty('--n', panels.length);
   fpTabs.innerHTML = '<span class="ind"></span>' + panels.map((p) => `<button type="button" role="tab" data-t="${p.id}">${esc(p.title)}</button>`).join('');
