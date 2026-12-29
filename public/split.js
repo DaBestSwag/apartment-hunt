@@ -52,7 +52,8 @@ export function splitView(main, nav, o) {
   function plan(x, y) { // where it would land: [the new row of places, column, columns]
     const r = main.getBoundingClientRect(), l = o.open(); if (!l.length || x < r.left || x > r.right || y < r.top || y > innerHeight) return null;
     const rest = l.filter((id) => id !== d.id), u = Math.min(0.999, (x - r.left) / r.width);
-    if (!l.includes(d.id) && l.length >= most()) { const i = Math.floor(u * l.length); return [l.map((id, k) => (k === i ? d.id : id)), i, l.length, `Replace ${o.names[l[i]]}`]; }
+    // Two open: a side replaces the place there, the middle makes three
+    if (!l.includes(d.id) && l.length > 1 && (l.length >= most() || Math.abs(u - 0.5) > 0.14)) { const i = Math.floor(u * l.length); return [l.map((id, k) => (k === i ? d.id : id)), i, l.length, `Replace ${o.names[l[i]]}`]; }
     if (!rest.length) return null; const n = rest.length + 1, i = Math.floor(u * n); return [[...rest.slice(0, i), d.id, ...rest.slice(i)], i, n, o.names[d.id]];
   }
   function show(p) {
