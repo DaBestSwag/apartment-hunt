@@ -71,7 +71,11 @@ const photosOf = (v) => (typeof v === 'string' ? v.split(' ').filter((p) => p.le
 const pack = (o) => JSON.stringify(Object.fromEntries(Object.entries({ ...o, p: o.k, k: 0, x: rnd(o.x), z: rnd(o.z), y: rnd(o.y, 4), r: Math.round(o.r) % 360, ...(o.dr ? { du: rnd(o.du) } : {}), ...(o.di ? { ku: rnd(o.ku), kv: rnd(o.kv) } : { di: '', dn: '', ku: '', kv: '', ka: '' }) }).filter(([k, v]) => v !== '' && v !== undefined && !(v === 0 && 'bkfyrpt'.includes(k)))));
 
 /* root: the tab's section. api: { get() -> saved objects, save(patch) , toast(msg, undo), store } */
-export function mount(root, api) {
+/* The editor below works for any apartment that describes itself like this. Without a place it is 14 Harrison. A place (`apt` below) also brings: name, build (draws it), doors, doorNames, doorSizes, panes (windows), out / onSite / off (outdoors, where a drag may go, where you can't walk), ceilY, hide (switches that make no sense there). */
+const HARRISON = { YARD, BACK, TOP, LOW, X0, Z0, ROOMS, OUTLETS, RODS, rodOf, START, LOCKED, whichRoom, intoRoom, HALLS: [[-0.5, -1.79, 0.94, 8.28], [0.83, 8.39, 2.05, 9.52], [1.14, 7.61, 2.05, 9.52], [0.31, -3.88, 0.86, -1.9]] /* hallway, back closet */, ALLR: [-3.94, -13.05, 3.95, 13.05] };
+export function mount(root, api, apt = null) {
+  const { YARD, BACK, TOP, LOW, X0, Z0, ROOMS, OUTLETS, RODS, rodOf, START, LOCKED, whichRoom, intoRoom, HALLS, ALLR } = apt || HARRISON;
+  const out = apt?.out || ((o, e = 0) => o.z < BACK - e), isOut = (q) => q.id === 'yard' || !!q.out; // outdoors: a thing, a room
   const phone = matchMedia('(pointer: coarse)').matches || innerWidth < 700, dark = matchMedia('(prefers-color-scheme: dark)');
   const small = matchMedia('(max-width: 860px), (max-height: 500px) and (pointer: coarse)'), flat = matchMedia('(min-width: 560px) and (max-height: 560px) and (orientation: landscape)'); // small: the phone layout (h3d-phone.css is loaded for exactly this). flat: a phone on its side
   { const save = api.save; api = { ...api, save: (p) => { if ('try' in p) { p = { ...p }; delete p.try; if (!Object.keys(p).length) return; } save(p); queueMicrotask(() => { if (panel.dataset.view === 'list') results(false); }); } }; } // the list follows every change
@@ -82,7 +86,7 @@ export function mount(root, api) {
   const VIEW = !!api.viewOnly; if (VIEW) pref.hand = pref.sheet = false; // the view-only link: look around, measure, sun and doors, but nothing can be picked, moved or saved
   if (!VIEW && pref.v < 2) { if (pref.mode === 'over') { pref.mode = 'top'; const v = api.store.get('h3dcam', null); if (v?.m === 'over') api.store.set('h3dcam', { ...v, m: 'top' }); } pref.v = 2; } // Overview became View (look only) and Top became Edit: whoever was editing in Overview still is, at the same angle
   root.innerHTML = `<div class="h3">
-    <div class="h3-stage"><canvas aria-label="3D model of 14 Harrison. Drag to look around, tap an object to edit it." tabindex="0"></canvas>
+    <div class="h3-stage"><canvas aria-label="3D model of ${apt?.name || '14 Harrison'}. Drag to look around, tap an object to edit it." tabindex="0"></canvas>
       <svg class="h3-marks" aria-hidden="true"></svg><div class="h3-lasso" hidden></div>
       <div class="h3-grips">${[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => `<i class="h3-grip" data-x="${x}" data-z="${z}" title="Drag to resize · Shift keeps the proportions"></i>`).join('')}<i class="h3-grip h3-tallgrip" title="Drag to make it taller or shorter"></i><i class="h3-grip h3-lift" title="Drag up or down to raise or lower it · Shift stops it catching on what is under it"><b></b>${I('<path d="M12 4v16"/><path d="m7 9 5-5 5 5"/><path d="m7 15 5 5 5-5"/>', 15)}</i><i class="h3-grip h3-spin" title="Drag to turn · Shift for any angle"><b></b>${I('<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>', 15)}</i>${[[-1, 0], [1, 0], [0, -1], [0, 1]].map(([x, z]) => `<i class="h3-grip h3-side" data-x="${x}" data-z="${z}" title="Drag to change only the ${x ? 'width' : 'depth'}"></i>`).join('')}</div>
       <div class="h3-top">
@@ -165,6 +169,7 @@ export function mount(root, api) {
     side = '';
   }
   const W1 = [1.2, 1.87, 0.77, 2.56, 'win'], W2 = [2.87, 3.71, 0.75, 2.51, 'win'], WB = [1.0, 1.76, 0.65, 2.3, 'win'], DB = [2.45, 3.19, 0, 1.99, 'door'], DF = [1.16, 1.93, 0, 2.46, 'door'];
+  if (apt) apt.build({ mats, M, tex, rand, G, put, wall, solids }); else { // 14 Harrison itself
   wall('z', 3.76, BACK - 0.05, 9.62); wall('z', 3.9, 9.52, 13.05);
   wall('z', 0.26, BACK - 0.05, -1.8); wall('x', -1.85, 0.21, 1.05); wall('z', 1.0, -1.85, 1.0, [[0.02, 0.88, 0, 2.05, 'door']]); wall('x', 1.0, 0.95, 1.14); wall('z', 1.09, 1.0, 8.39); wall('x', 8.34, 0.73, 1.14); wall('z', 0.78, 8.34, 13.05);
   wall('x', -0.19, 1.0, 3.76, [[1.28, 2.03, 0, 2.3, 'door'], [2.2, 3.1, 2.32, 2.68, 'win']]);
@@ -218,16 +223,18 @@ export function mount(root, api) {
   // ceilings and bulbs (walking only)
   for (const [x0, z0, x1, z1, y] of [[0.73, 9.52, 3.95, 13.05, TOP], [0.73, 7.56, 3.81, 9.57, 2.83], [0.95, -0.24, 3.81, 7.6, TOP], [0.21, BACK - 0.05, 3.81, -0.19, 2.73]]) put('ceil', 'wall', x0, y, z0, x1, y + 0.05, z1);
   for (const [x, z, y] of [[2.4, 2.6, TOP], [2.4, 5.6, TOP], [2.4, -2.0, 2.73], [2.3, 11.3, TOP], [1.55, 8.6, 2.83]]) (G.ceil.bulb ||= []).push(new THREE.SphereGeometry(0.06, 12, 8).translate(x, y - 0.14, z));
+  }
   // open door leaves, drawn in place: [hinge x, hinge z, length, height, direction it points, material]
   /* Doors rest a little ajar, on the side they open to, and swing the rest of the way when you walk up to them.
      hinge x, z, width, height, how far they open, side of the hinge they hang (1 or -1), direction of the wall (0 = along x), material */
-  const AJAR = 0.3, swing = [[3.19, BACK, 0.74, 1.98, 1.65], [2.03, -0.19, 0.75, 2.29, -1.6], [1.16, 9.57, 0.77, 2.45, -1.6, 1], [2.1, 8.0, 0.7, 2.02, 1.55, 1, -Math.PI / 2], [1.0, 0.02, 0.86, 2.03, 1.55, 1, -Math.PI / 2, 'entry']].map(([x, z, w, h, turn, side = -1, wallDir = 0, m = 'trim'], i) => {
+  const AJAR = 0.3, swing = (apt?.doors || [[3.19, BACK, 0.74, 1.98, 1.65], [2.03, -0.19, 0.75, 2.29, -1.6], [1.16, 9.57, 0.77, 2.45, -1.6, 1], [2.1, 8.0, 0.7, 2.02, 1.55, 1, -Math.PI / 2], [1.0, 0.02, 0.86, 2.03, 1.55, 1, -Math.PI / 2, 'entry']]).map(([x, z, w, h, turn, side = -1, wallDir = 0, m = 'trim', shut = false], i) => {
     const o = new THREE.Group(), leafM = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.045).translate((side * w) / 2, h / 2, 0), mats[m]), knob = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8).scale(1, 1, 2.6).translate(side * (w - 0.07), 1, 0), mats.brass);
     leafM.castShadow = leafM.receiveShadow = true; o.add(leafM, knob); o.position.set(x, 0.005, z);
+    if (apt && m === 'dark') { const p = new THREE.Mesh(new THREE.BoxGeometry(w - 0.2, h - 0.3, 0.052).translate((side * w) / 2, h / 2, 0), mats.pane); p.userData.pane = true; o.add(p); } // a glass door
     if (z === BACK) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.24, 0.052).translate(-w / 2 + (i - 1) * 0.18, 1.12 + j * 0.27, 0), mats.pane); p.userData.pane = true; o.add(p); }
     if (m === 'entry') for (const [y, t] of [[0.55, 0.62], [1.42, 0.86]]) for (const q of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(w * 0.34, t, 0.062).translate((side * w) / 2 + q * w * 0.21, y, 0), mats.entryin); p.raycast = () => {}; o.add(p); } // raised panels
-    const rest = wallDir + Math.sign(turn) * AJAR; o.rotation.y = rest; scene.add(o);
-    return { o, x: x + (Math.cos(wallDir) * side * w) / 2, z: z - (Math.sin(wallDir) * side * w) / 2, rest, open: wallDir + turn, h, w, side, dir: wallDir, full: wallDir + (Math.abs(turn) > AJAR ? turn : 1.55), sign: Math.sign(turn), to: rest, n: ['Yard door', 'Evan’s Room door', 'Freddy’s Room door', 'Bathroom door', 'Front door'][i] };
+    const rest = wallDir + (shut ? 0 : Math.sign(turn) * AJAR); o.rotation.y = rest; scene.add(o);
+    return { o, x: x + (Math.cos(wallDir) * side * w) / 2, z: z - (Math.sin(wallDir) * side * w) / 2, rest, open: wallDir + turn, h, w, side, dir: wallDir, full: wallDir + (Math.abs(turn) > AJAR ? turn : 1.55), sign: Math.sign(turn), to: rest, n: (apt?.doorNames || ['Yard door', 'Evan’s Room door', 'Freddy’s Room door', 'Bathroom door', 'Front door'])[i] };
   });
   function doorCut(k) { for (const t of things.values()) if (t.hook) t.hook.visible = k > 0.95; for (const s of swing) { s.o.scale.y = k; s.o.children.forEach((c, i) => { if (i) c.visible = k > 0.95; }); } } // the overview cuts walls and doors at the same height
   let tight = []; // doors that furniture keeps from opening: { s, id, deg }
@@ -271,7 +278,7 @@ export function mount(root, api) {
     g.fillStyle = 'rgba(20,20,22,.78)'; g.beginPath(); g.roundRect(4, 4, 632, 96, 48); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'center';
     g.font = '700 58px system-ui, sans-serif'; g.fillText(r.n, 320, 73, 590);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(2.3, 0.374, 1); s.position.set((r.r[0] + r.r[2]) / 2, r.id === 'yard' ? 0.2 : 2.5, r.id === 'yard' ? -8.6 : (r.r[1] + r.r[3]) / 2); s.renderOrder = 9; labels.add(s);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(2.3, 0.374, 1); s.position.set((r.r[0] + r.r[2]) / 2, isOut(r) ? 0.2 : 2.5, r.id === 'yard' && !apt ? -8.6 : (r.r[1] + r.r[3]) / 2); s.renderOrder = 9; labels.add(s);
   }
 
   /* Outlets: a plate with a yellow edge on the wall, and a yellow lightning bolt over it that stays the same size on screen and shows through furniture. */
@@ -301,7 +308,7 @@ export function mount(root, api) {
   scene.add(objects);
   let kept = {}; // the holding zone: things that are yours but not placed in this version. They are not in `items`, so nothing in the room sees them
   let items = {}, sel = null, drag = null, carry = null, grip = null, group = new Set(); // group: two or more selected with Ctrl
-  const baseOf = (o) => (!o.dr && o.z < BACK - 0.06 ? YARD : 0), OVER = (o) => o.s === 'lights' || o.s === 'tarp', shown = (o) => !!(o.b || o.k || pref.full) && !(o.di && shutIn(o)) && (o.s === 'tarp' ? !!pref.tarp : !(pref.tarp && PERSON(o) && o.z < BACK - 0.06)); // OVER: only cloth or a cable, so nothing bumps into it. With the yard under tarps nobody is out there
+  const baseOf = (o) => (!o.dr && out(o, 0.06) ? YARD : 0), OVER = (o) => o.s === 'lights' || o.s === 'tarp', shown = (o) => !!(o.b || o.k || pref.full) && !(o.di && shutIn(o)) && (o.s === 'tarp' ? !!pref.tarp : !(pref.tarp && PERSON(o) && out(o, 0.06))); // OVER: only cloth or a cable, so nothing bumps into it. With the yard under tarps nobody is out there
   /* Things in a drawer: their place follows from the drawer, so they slide out with it, move with its furniture and are out of sight when it is shut. */
   const chestOf = (o) => { const p = o.di && items[o.di]; return p && p !== o && drawersOf(p)[o.dn] ? p : null; }, shutIn = (o) => { const p = chestOf(o); return !!p && !((p.dw >> o.dn) & 1); };
   function tuckIn(o, D) {
@@ -625,13 +632,12 @@ export function mount(root, api) {
       for (let u = -m; u <= m + 0.01; u += 0.5) { const [x, z] = spun(p, u * INCH, 0); Object.assign(o, { x, z, y: l.y, r: (p.r + turn) % 360 }); if (!clash(id)) return true; }
     } o.r = r0; return false;
   }
-  const onSite = (x, z) => (z < BACK ? { x: clamp(x, -3.84, 3.61), z: Math.max(z, -12.95) } : { x: clamp(x, -0.48, 3.7), z: Math.min(z, 13) }); // dragged past a wall: stays inside the apartment or yard
-  const HALLS = [[-0.5, -1.79, 0.94, 8.28], [0.83, 8.39, 2.05, 9.52], [1.14, 7.61, 2.05, 9.52], [0.31, -3.88, 0.86, -1.9]]; // hallway, back closet
+  const onSite = apt?.onSite || ((x, z) => (z < BACK ? { x: clamp(x, -3.84, 3.61), z: Math.max(z, -12.95) } : { x: clamp(x, -0.48, 3.7), z: Math.min(z, 13) })); // dragged past a wall: stays inside the apartment or yard
   const nearest = (l, x, z) => { let b = null, q = Infinity; for (const t of l) { const g = Math.hypot(Math.max(t[0] - x, 0, x - t[2]), Math.max(t[1] - z, 0, z - t[3])); if (g < q) { q = g; b = t; } } return b; };
   const halves = (o) => { const c = corners(o, 0), f = (i) => (Math.max(...c.map((q) => q[i])) - Math.min(...c.map((q) => q[i]))) / 2; return o.h <= 1 || o.s === 'lights' || o.s === 'hammock' ? [0, 0] : [f(0), f(1)]; };
-  const pokes = (o) => { if (o.s === 'tarp') return false; const [hx, hz] = halves(o), yard = o.z < BACK, q = ROOMS.find((q) => q.id !== 'kitchen' && q.id !== 'hall' && (q.id === 'yard') === yard && o.x >= q.r[0] && o.x <= q.r[2] && o.z >= q.r[1] && o.z <= q.r[3]); return !!q && (2 * hx + 0.008 >= q.r[2] - q.r[0] || 2 * hz + 0.008 >= q.r[3] - q.r[1]); }; // bigger than the room it stands in
+  const pokes = (o) => { if (o.s === 'tarp') return false; const [hx, hz] = halves(o), yard = out(o), q = ROOMS.find((q) => q.id !== 'kitchen' && q.id !== 'hall' && isOut(q) === yard && o.x >= q.r[0] && o.x <= q.r[2] && o.z >= q.r[1] && o.z <= q.r[3]); return !!q && (2 * hx + 0.008 >= q.r[2] - q.r[0] || 2 * hz + 0.008 >= q.r[3] - q.r[1]); }; // bigger than the room it stands in
   function stayIn(o, roam) { if (o.dr || o.di || inWindow(o)) return true; // walls are solid: slide it clear of them, and say whether all of it fits there. roam (a drop): too big for this room, it stays in the room you point at and pokes through the walls (from a hallway or closet: the nearest room it fits in)
-    const cloth = o.s === 'tarp' && !o.m, yard = cloth || o.z < BACK, [hx, hz] = halves(o), G = 0.004, l = [...ROOMS.filter((q) => q.id !== 'kitchen' && (q.id === 'yard') === yard).map((q) => q.r), ...(yard ? [] : HALLS)], poke = pokes(o), big = roam && !poke && l.filter((q) => q[2] - q[0] > 2 * (hx + G) && q[3] - q[1] > 2 * (hz + G)), t = nearest(big?.length ? big : l, o.x, o.z);
+    const cloth = o.s === 'tarp' && !o.m, yard = cloth || out(o), [hx, hz] = halves(o), G = 0.004, l = [...ROOMS.filter((q) => q.id !== 'kitchen' && isOut(q) === yard).map((q) => q.r), ...(yard ? [] : HALLS)], poke = pokes(o), big = roam && !poke && l.filter((q) => q[2] - q[0] > 2 * (hx + G) && q[3] - q[1] > 2 * (hz + G)), t = nearest(big?.length ? big : l, o.x, o.z);
     const fit = (v, a, b, h) => (b - a > 2 * h + 2 * G ? clamp(v, a + h + G, b - h - G) : poke ? clamp(v, b - h, a + h) : clamp(v, a, b)), inRect = () => o.x - hx > t[0] - 0.02 && o.x + hx < t[2] + 0.02 && o.z - hz > t[1] - 0.02 && o.z + hz < t[3] + 0.02; o.x = fit(o.x, t[0], t[2], hx); o.z = fit(o.z, t[1], t[3], hz); if (!hx) return true; if (cloth) return inRect(); // it lies over the steps and the hatch, so only the fences stop it
     const y0 = baseOf(o) + yOf(o) * INCH + 0.03, y1 = y0 + hOf(o) * INCH - 0.06, near = solids.filter((s) => s.y1 > y0 && s.y0 < y1), hit = () => { const A = areas(o); return near.find((s) => touch(A, [[[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]]])); };
     for (let i = 0; i < 4 && !poke; i++) { const s = hit(); if (!s) break; const l = [[s.x0 - hx - G, o.z], [s.x1 + hx + G, o.z], [o.x, s.z0 - hz - G], [o.x, s.z1 + hz + G]].filter(([x, z]) => x > t[0] && x < t[2] && z > t[1] && z < t[3]).sort((a, b) => Math.hypot(a[0] - o.x, a[1] - o.z) - Math.hypot(b[0] - o.x, b[1] - o.z))[0]; if (!l) break; [o.x, o.z] = l; }
@@ -691,14 +697,14 @@ export function mount(root, api) {
     } return best;
   }
   const WALL_Y = { projector: 80 }; // where the On the wall switch puts it
-  const inside = (x, z) => ROOMS.some((r) => inRoom(r, x, z)) || (x > 0.8 && x < 3.8 && z > BACK && z < 13);
+  const inside = (x, z) => ROOMS.some((r) => inRoom(r, x, z)) || (apt ? HALLS.some((r) => inRoom({ r }, x, z)) : x > 0.8 && x < 3.8 && z > BACK && z < 13);
   function wallAt(rays = ray, y) { // the wall under the pointer, seen from inside a room
     for (const h of rays.intersectObjects(wallsNow().filter((m) => !swing.some((s) => s.o.children[0] === m)), false)) { const n = h.face.normal; if (Math.abs(n.y) > 0.3 || !inside(h.point.x + n.x * 0.12, h.point.z + n.z * 0.12)) continue; return { far: h.distance, x: h.point.x, z: h.point.z, y: y ?? h.point.y, nx: n.x, nz: n.z }; }
     if (rays !== ray || tall()) return null; const g = onPlane(0); if (g && inside(g.x, g.z)) return null;
     for (const h of rays.intersectObjects(groups.full.children.filter((m) => m.userData.side), false)) { const n = h.face.normal; if (Math.abs(n.y) < 0.3 && inside(h.point.x + n.x * 0.12, h.point.z + n.z * 0.12)) return { far: 0, x: h.point.x, z: h.point.z, y: h.point.y, nx: n.x, nz: n.z }; } return null;
   }
   /* Curtains and blinds take the size of the window they are put on. A window AC keeps its size and sits on the sill, half in and half out. */
-  const COVERS = { curtains: 0.1, blinds: 0.02 }, PANES = [[W1, 12.95, -1], [W2, 12.95, -1], [WB, BACK + 0.05, 1]].map(([[a, b, y0, y1], z, n]) => ({ a, b, y0, y1, z, n })), covers = (o) => !o.m && Object.hasOwn(COVERS, o.s), forWindow = (o) => covers(o) || (o.s === 'windowac' && !o.m), midPane = (q) => (q.a + q.b) / 2;
+  const COVERS = { curtains: 0.1, blinds: 0.02 }, PANES = (apt?.panes || [[W1, 12.95, -1], [W2, 12.95, -1], [WB, BACK + 0.05, 1]]).map(([[a, b, y0, y1], z, n]) => ({ a, b, y0, y1, z, n })), covers = (o) => !o.m && Object.hasOwn(COVERS, o.s), forWindow = (o) => covers(o) || (o.s === 'windowac' && !o.m), midPane = (q) => (q.a + q.b) / 2;
   const paneBy = (x, ok) => PANES.filter((q) => x > q.a - 0.45 && x < q.b + 0.45 && ok(q)).sort((a, b) => Math.abs(x - midPane(a)) - Math.abs(x - midPane(b)))[0]; // the closest window along a wall, from a foot and a half away
   const inWindow = (o) => (covers(o) && !o.dr && PANES.some((q) => o.r === (q.n > 0 ? 0 : 180) && Math.abs(o.z - q.z) < 0.2 && Math.abs(o.x - midPane(q)) < 0.02)) || o.s === 'windowac' && !o.m && PANES.some((q) => o.r === (q.n > 0 ? 0 : 180) && Math.abs(o.z - q.z) < 0.03 && o.x - (o.w * INCH) / 2 > q.a - 0.01 && o.x + (o.w * INCH) / 2 < q.b + 0.01 && o.y * INCH > q.y0 - 0.01 && (o.y + o.h) * INCH < q.y1 + 0.01);
   function fitWindow(o, q) { // q: this window; otherwise the one it is hanging in front of
@@ -707,13 +713,13 @@ export function mount(root, api) {
     Object.assign(o, { w: rnd((q.b - q.a + 2 * m) / INCH, 10), h: rnd((q.y1 - q.y0 + 2 * m) / INCH, 10), y: rnd((q.y0 - m) / INCH, 10), x: (q.a + q.b) / 2, z: q.z + q.n * ((o.d * INCH) / 2 + 0.004), r: q.n > 0 ? 0 : 180 }); return true;
   }
   /* The windows as something to point at: the four in the walls, and the one in the yard door, which turns with it. */
-  const DOORPANE = { door: 1, t: 'Backyard door window', u: 0.255, y0: 1, y1: 1.78 }; ['Freddy’s Room, right window', 'Freddy’s Room, left window', 'Evan’s Room window'].forEach((t, i) => { PANES[i].t = t; });
+  const DOORPANE = { door: 1, t: 'Backyard door window', u: 0.255, y0: 1, y1: 1.78, ...apt?.doorPane }; (apt?.paneNames || ['Freddy’s Room, right window', 'Freddy’s Room, left window', 'Evan’s Room window']).forEach((t, i) => { PANES[i].t = t; });
   let pane = null; const probe = new THREE.Raycaster(); // pane: the window whose panel is open
   function holeAt(pad, seen, door) { // the window closest to the pointer, from pad pixels away. seen: only the part the overview leaves standing
     let best = null; const mx = ((v2.x + 1) / 2) * lastW, my = ((1 - v2.y) / 2) * lastH, s = swing[0], a = s.o.rotation.y;
     for (const q of door ? [...PANES, DOORPANE] : PANES) {
       const top = seen && !tall() ? Math.min(q.y1, LOW) : q.y1; if (q.door && seen && !tall()) continue;
-      const at = q.door ? (e, y) => { const u = -s.w / 2 + e * q.u; return new THREE.Vector3(s.o.position.x + u * Math.cos(a), y, s.o.position.z - u * Math.sin(a)); } : (e, y) => new THREE.Vector3(e < 0 ? q.a : e > 0 ? q.b : midPane(q), y, q.z);
+      const at = q.door ? (e, y) => { const u = (s.side * s.w) / 2 + e * q.u; return new THREE.Vector3(s.o.position.x + u * Math.cos(a), y, s.o.position.z - u * Math.sin(a)); } : (e, y) => new THREE.Vector3(e < 0 ? q.a : e > 0 ? q.b : midPane(q), y, q.z);
       const l = [[-1, q.y0], [1, q.y0], [1, top], [-1, top]].map(([e, y]) => at(e, y).project(cam)); if (l.some((p) => p.z > 1)) continue; const P = l.map(px); let d = Infinity, inn = false;
       P.forEach(([x, y], i) => { const [X, Y] = P[(i + 3) % 4], k = clamp(((mx - X) * (x - X) + (my - Y) * (y - Y)) / ((x - X) ** 2 + (y - Y) ** 2 || 1), 0, 1); d = Math.min(d, Math.hypot(X + (x - X) * k - mx, Y + (y - Y) * k - my)); if (y > my !== Y > my && mx < ((X - x) * (my - y)) / (Y - y) + x) inn = !inn; });
       if (inn) d = 0; if (d > pad) continue; const m = at(0, (q.y0 + (tall() ? q.y1 : Math.max(q.y0, Math.min(q.y1, LOW)))) / 2), v = m.clone().sub(cam.position), far = v.length(); probe.set(cam.position, v.normalize()); const w = probe.intersectObjects(wallsNow(), false)[0]; if (w && w.distance < far - 0.25) continue; // behind another wall
@@ -830,7 +836,7 @@ export function mount(root, api) {
       return { spots, lost, why };
     } finally { delete items[K]; if (ghost) shed.h = tall; }
   }
-  const chairFor = (p) => tplChair(ALL.find((q) => q.n === (p.h >= 35 ? 'Bar stool' : p.s === 'plastic' || p.z < BACK ? 'Folding chair' : 'Dining chair'))), tplChair = ({ n, s, w, d, h, c }) => ({ n, s, w, d, h, c });
+  const chairFor = (p) => tplChair(ALL.find((q) => q.n === (p.h >= 35 ? 'Bar stool' : p.s === 'plastic' || out(p) ? 'Folding chair' : 'Dining chair'))), tplChair = ({ n, s, w, d, h, c }) => ({ n, s, w, d, h, c });
   function arrange(t, say) { // put the chairs of one table where its switches say. True when something changed
     const p = items[t]; if (!canSeat(p) || !(p.fc || p.sc)) return false; flush(); const here = chairsAt(t).filter((q) => q.q.s !== 'bench'), mine = here.filter((q) => q.q.ft === t), move = p.sc ? here : mine, look = here.find((q) => q.q.ft !== t) || here[0], ch = look ? { ...tplChair(look.q) } : chairFor(p), rides = new Map(move.map((q) => [q.k, ridersOf([q.k])])), quiet = [...move.map((q) => q.q), ...[...rides.values()].flatMap((r) => [...r.keys()].map((k) => items[k]))], hs = quiet.map((q) => q.h), patch = {}, gone = [];
     let plan, jobs = [], fresh = []; for (const q of quiet) q.h = 0.5; // the ones about to move don't count as being in the way
@@ -990,9 +996,9 @@ export function mount(root, api) {
   function setTarp(v) { // the backyard under tarps. The first time a layout gets a guess at which ones it needs; after that they are yours to move, resize, copy and delete
     if (!!pref.tarp === v) return; if (v && into) lookOut(true); pref.tarp = v; savePref(); $('.h3-tarp').setAttribute('aria-checked', v); if (v && !pref.full) setFull(true); sync(); checkDoors(); if (panel.dataset.view === 'list') results(false);
   }
-  const tarpsFor = (l, n) => guessTarps(l.filter((o) => o.z < BACK), ROOMS.find((r) => r.id === 'yard').r).slice(0, Math.max(0, 250 - n)); // the best guess for these objects
+  const tarpsFor = (l, n) => guessTarps(l.filter((o) => out(o)), ROOMS.find((r) => r.id === 'yard').r).slice(0, Math.max(0, 250 - n)); // the best guess for these objects
   function guess() {
-    if (Object.values(items).some((o) => o.s === 'tarp' && o.z < BACK)) return; if (looking()) { api.toast('No tarps are saved in this layout'); return; }
+    if (Object.values(items).some((o) => o.s === 'tarp' && out(o))) return; if (looking()) { api.toast('No tarps are saved in this layout'); return; }
     const l = tarpsFor(Object.values(items).filter(shown), Object.keys(items).length); if (!l.length) { api.toast('Nothing in the backyard needs a tarp'); return; }
     flush(); const made = {}; for (const o of l) { const id = newId(); items[id] = unpack(JSON.stringify(o)); made[id] = pack(items[id]); } api.save(made); sync(); if (panel.dataset.view === 'list') results(false); api.toast(`${l.length} tarp${l.length === 1 ? '' : 's'} added. Pick one to move or resize it`, api.undo);
   }
@@ -1002,7 +1008,7 @@ export function mount(root, api) {
     showAll(o);
     if (Object.keys(items).length >= 250) { api.toast('That is the most objects this can hold (250)'); return null; }
     const id = newId(), look0 = pref.mode === 'walk' ? ahead(1.8) : [ctl.target.x, ctl.target.z], t = nearest(ROOMS.map((q) => q.r), ...look0), at = [clamp(look0[0], t[0] + 0.01, t[2] - 0.01), clamp(look0[1], t[1] + 0.01, t[3] - 0.01)]; // looking past a wall: the room just inside it
-    let r = ROOMS.find((q) => inRoom(q, at[0], at[1])) || ROOMS.find((q) => q.id === (at[1] < BACK ? 'yard' : 'living'));
+    let r = ROOMS.find((q) => inRoom(q, at[0], at[1])) || ROOMS.find((q) => q.id === (out({ x: at[0], z: at[1] }) ? 'yard' : 'living'));
     if (OUT.has(o.s) && pref.mode !== 'walk' && r.id !== 'yard') r = ROOMS.find((q) => q.id === 'yard');
     const inside = inRoom(r, at[0], at[1]);
     if (o.di) { o = { ...o }; leaveDrawer(o); } items[id] = { b: 0, f: 0, u: '', m: '', y: 0, r: 0, ...o, ...asNew(o), k: 0, x: inside ? at[0] : (r.r[0] + r.r[2]) / 2, z: inside ? at[1] : (r.r[1] + r.r[3]) / 2 };
@@ -1082,7 +1088,7 @@ export function mount(root, api) {
     const w = b && ray.intersectObjects(wallsNow(), false)[0]; return b && !(w && w.distance < b.far - 0.03) ? b : null;
   }
   const looking = () => VIEW || pref.mode !== 'top' || !!trial; // View and Walk are for looking around: nothing can be picked, moved or changed there
-  function hitItem(e) { if (trial && pref.mode !== 'walk' && !ruler) { const h = hitAny(e); return h?.id === 'try' ? h : null; } if (looking()) return null; const h = hitAny(e), q = h?.at && holeAt(0, true, true), z = q && (q.door ? BACK : q.z); return q && (h.at.z - z) * (cam.position.z - z) < 0 && Math.abs(h.at.z - z) > 0.1 ? null : h; } // through a window: the window, not what is out there
+  function hitItem(e) { if (trial && pref.mode !== 'walk' && !ruler) { const h = hitAny(e); return h?.id === 'try' ? h : null; } if (looking()) return null; const h = hitAny(e), q = h?.at && holeAt(0, true, true), z = q && (q.door ? swing[0].o.position.z : q.z); return q && (h.at.z - z) * (cam.position.z - z) < 0 && Math.abs(h.at.z - z) > 0.1 ? null : h; } // through a window: the window, not what is out there
   function strungAt(e, before) { // the string lights nearest to the pointer, unless something is in front of them
     const b = canvas.getBoundingClientRect(), mx = e.clientX - b.left, my = e.clientY - b.top; let best = null, far = e.pointerType === 'touch' ? 20 : 11; const p = new THREE.Vector3(), at = new THREE.Vector3();
     for (const [id, o] of Object.entries(items)) { const m = STRUNG(o) && things.get(id)?.obj; if (!m?.visible) continue; const w = o.w * INCH, h = o.h * INCH, n = Math.max(1, Math.round(w / 1.5)), top = h - 0.02, sag = Math.max(0.02, h - 0.12), k = n * 10; for (let i = 0; i <= k; i++) { const t = (i / 10) % 1; p.set((i / k - 0.5) * w, top - sag * 4 * t * (1 - t) - 0.03, 0); m.localToWorld(p); at.copy(p).project(cam); if (at.z > 1) continue; const d = Math.hypot(((at.x + 1) / 2) * b.width - mx, ((1 - at.y) / 2) * b.height - my); if (d < far) { far = d; best = { id, y: p.y, at: p.clone() }; } } }
@@ -1094,8 +1100,8 @@ export function mount(root, api) {
     let o = h.object; while (o && !o.userData.id) o = o.parent; return o?.userData.id && items[o.userData.id] ? { id: o.userData.id, y: h.point.y, at: h.point.clone() } : null;
   }
   const ahead = (d) => [cam.position.x - Math.sin(look.yaw) * d, cam.position.z - Math.cos(look.yaw) * d];
-  const blocked = (x, z) => solids.some((s) => s.y0 < baseY(z) + 1.4 && s.y1 > baseY(z) + 0.35 && x > s.x0 - 0.17 && x < s.x1 + 0.17 && z > s.z0 - 0.17 && z < s.z1 + 0.17) || (z < BACK && (x < -3.6 || x > 3.45 || z < -12.8));
-  const baseY = (z) => (z > -4.45 ? 0 : z < -5.45 ? YARD : YARD * ((-4.45 - z) / 1.0)); // the back steps
+  const blocked = (x, z) => solids.some((s) => s.y0 < baseY(z) + 1.4 && s.y1 > baseY(z) + 0.35 && x > s.x0 - 0.17 && x < s.x1 + 0.17 && z > s.z0 - 0.17 && z < s.z1 + 0.17) || (apt ? apt.off(x, z) : z < BACK && (x < -3.6 || x > 3.45 || z < -12.8));
+  const baseY = (z) => (apt || z > -4.45 ? 0 : z < -5.45 ? YARD : YARD * ((-4.45 - z) / 1.0)); // the back steps
   function step(dx, dz) { let ok = false; const p = cam.position; if (!blocked(p.x + dx, p.z)) { p.x += dx; ok ||= !!dx; } if (!blocked(p.x, p.z + dz)) { p.z += dz; ok ||= !!dz; } return ok; }
   const shot = (dir, tx, tz, pts, fov = 42) => { // the closest camera along dir that keeps every point in view
     const [t0, b0] = small.matches ? resting() : [0, 0], free = small.matches && lastH ? ((lastH - t0 - b0) / lastH) * 0.96 : 0; // phone: only what is clear of the bars counts, and the picture is centered in it
@@ -1105,7 +1111,7 @@ export function mount(root, api) {
   };
   const rect = ([a, b, c, d], y0 = 0, y1 = 1.2) => [[a, y0, b], [c, y0, b], [a, y0, d], [c, y0, d], [a, y1, b], [c, y1, b], [a, y1, d], [c, y1, d]];
   function overview(mode, r) {
-    const wide = cam.aspect > 1, top = mode === 'top', R = r ? r.r : [-3.94, -13.05, 3.95, 13.05];
+    const wide = cam.aspect > 1, top = mode === 'top', R = r ? r.r : ALLR;
     return shot(top ? (wide ? [-0.02, 1, 0] : [0, 1, 0.02]) : r ? (wide ? [-0.17, 1, 0] : [0, 1, 0.17]) /* one room: from above, almost a floor plan */ : wide ? [-1, 1.1, -0.1] : small.matches ? [-0.17, 1.45, 1] /* nearly end on, so the long side runs up the screen */ : [-0.42, 1.25, 1], (R[0] + R[2]) / 2, (R[1] + R[3]) / 2, rect(R, r?.id === 'yard' ? YARD : 0));
   }
   function fly(to, ms = 650) { // { p, t } or { p, yaw, pitch }
@@ -1206,7 +1212,7 @@ export function mount(root, api) {
   function hint() { const h = $('.h3-hint'); h.textContent = ruler ? (phone ? 'Drag between two points · a second finger turns the view' : 'Drag between two points to measure · Shift for any angle · Esc when done') : pref.hand ? (pref.mode === 'walk' ? 'Drag to look around' : 'Drag to slide the view · V to go back to selecting') : pref.mode === 'walk' ? (phone ? 'Drag to look · two fingers to slide · tap the floor to walk there' : 'Drag empty space to look · click the floor or use W A S D to walk') : VIEW || pref.mode === 'over' ? (phone ? 'Drag to turn · pinch to zoom' : 'Drag to turn · Shift-drag to slide · scroll to zoom') : phone ? 'Drag to turn · two fingers to slide or zoom · tap an object to edit' : 'Drag to turn · Shift-drag to slide · drag furniture to move · Alt-drag to copy · Shift-click to pick several · Shift while dragging ignores walls and snapping'; h.classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.remove('on'), 4200); }
 
   /* ---------- Sizes and ruler: lines drawn over the picture, so they stay thin and sharp at any zoom ---------- */
-  const DOORS = [['z', 1.0, 0.02, 0.88], ['x', BACK, 2.45, 3.19], ['x', -0.19, 1.28, 2.03], ['x', 7.56, 1.15, 1.98, 'opening '], ['z', 2.1, 8.0, 8.7], ['x', 9.57, 1.16, 1.93], ['z', 3.46, 9.78, 10.98, 'closet '], ['z', 0.9, -3.55, -2.05, 'closet ~']];
+  const DOORS = apt?.doorSizes || [['z', 1.0, 0.02, 0.88], ['x', BACK, 2.45, 3.19], ['x', -0.19, 1.28, 2.03], ['x', 7.56, 1.15, 1.98, 'opening '], ['z', 2.1, 8.0, 8.7], ['x', 9.57, 1.16, 1.93], ['z', 3.46, 9.78, 10.98, 'closet '], ['z', 0.9, -3.55, -2.05, 'closet ~']];
   const ftHalf = (m) => { const t = Math.round((m / INCH) * 2) / 2, f = Math.floor(t / 12), i = t - f * 12, n = Math.floor(i); return `${f ? f + '′ ' : ''}${n || i === n ? n : ''}${i === n ? '' : '½'}″`; };
   const ruled = (m) => { const t = Math.round((m / INCH) * 2) / 2; return ftHalf(m) + (t < 12 ? '' : ` · ${Math.floor(t)}${t % 1 ? '½' : ''}″`); }; // the ruler also says it all in inches: 2′ 3″ · 27″
   const V = (x, y, z) => new THREE.Vector3(x, y, z), marksEl = $('.h3-marks'), drawn = new Map();
@@ -1689,7 +1695,7 @@ export function mount(root, api) {
     else { sws.append(one('tarp'), one('tall:not(.h3-around)'), one('around'), one('full')); one('select').after(one('hand')); one('ruler').after(one('dims')); if (one('lamps')) one('sun').after(one('lamps')); dock.append(one('clear')); stop = 0; optsOn = false; opts.classList.remove('on'); panel.classList.remove('open', 'peek'); }
   }
   small.addEventListener('change', () => { fold(); if (!small.matches) $('.h3-dropin').before(holdBox); tray(); panelSize(); if (panel.dataset.view === 'list') showList(0); else again(); if (small.matches && (sel || group.size)) goStop(1); ui(true); invalidate(); }); flat.addEventListener('change', () => { if (stop) goStop(stop); else ui(); });
-  const roomOf = (o) => (ROOMS.find((r) => r.id !== 'kitchen' && inRoom(r, o.x, o.z)) || { n: o.z < BACK ? 'Backyard' : 'Hall + closets' }).n;
+  const roomOf = (o) => (ROOMS.find((r) => r.id !== 'kitchen' && inRoom(r, o.x, o.z)) || { n: out(o) ? 'Backyard' : 'Hall + closets' }).n;
   const ALL = Object.entries(CATALOG).flatMap(([cat, list]) => list.map((t) => ({ ...t, cat }))), CATS = Object.keys(CATALOG);
   const catOf = (o) => (ALL.find((t) => t.n === o.n) || ALL.find((t) => t.s === laidDown(o).s))?.cat || ({ sinkcounter: 'Appliances', upper: 'Storage', toilet: 'Other', tub: 'Other', vanity: 'Other', tvstandup: 'Decor' })[o.s] || 'Other';
   let query = '', listTop = 0;
@@ -1721,7 +1727,7 @@ export function mount(root, api) {
   const roomName = (id) => ({ living: 'Living room + kitchen' })[id] || ROOMS.find((r) => r.id === id)?.n || 'Whole place';
   const partOf = (id, o) => { if (!id) return true; const [a, b, c, d] = ROOMS.find((r) => r.id === id).r; return o.x > (id === 'back' && o.z < -1.85 ? 0.2 : a - 0.06) && o.x < c + 0.06 && o.z > b - 0.06 && o.z < d + 0.06; };
   function planPic(p) { // seen from above, front of the building on the right
-    const [a, b, c, d] = p.room ? ROOMS.find((r) => r.id === p.room).r : [-3.94, -13.05, 3.95, 13.05], m = 0.12, l = Object.values(p.items).map(unpack).filter((o) => o && !o.hz && !OVER(o)).sort((u, v) => u.y + u.h - v.y - v.h);
+    const [a, b, c, d] = p.room ? ROOMS.find((r) => r.id === p.room).r : ALLR, m = 0.12, l = Object.values(p.items).map(unpack).filter((o) => o && !o.hz && !OVER(o)).sort((u, v) => u.y + u.h - v.y - v.h);
     return `<svg viewBox="${b - m} ${a - m} ${d - b + 2 * m} ${c - a + 2 * m}" aria-hidden="true">${(p.room ? [ROOMS.find((r) => r.id === p.room)] : ROOMS.filter((r) => r.id !== 'kitchen')).map(({ r }) => `<rect class="rm" x="${r[1]}" y="${r[0]}" width="${r[3] - r[1]}" height="${r[2] - r[0]}"/>`).join('')}${l.map((o) => `<rect x="${rnd((-o.d * INCH) / 2)}" y="${rnd((-o.w * INCH) / 2)}" width="${rnd(o.d * INCH)}" height="${rnd(o.w * INCH)}" rx=".05" fill="${esc(o.c)}" transform="translate(${rnd(o.z)} ${rnd(o.x)}) rotate(${-o.r})"/>`).join('')}</svg>`;
   }
   function planRows() {
@@ -1765,7 +1771,7 @@ export function mount(root, api) {
     const all = { ...kept, ...items }; want = Object.fromEntries(Object.entries(want).filter(([k]) => !all[k] || !stays(all[k]))); const there = new Set(Object.entries(all).filter(([k, o]) => !LOCKED.has(k) && !stays(o) && partOf(part, o)).map(([k]) => k)), patch = Object.fromEntries([...there].map((k) => [k, START[k] ? 'x' : null])), as = Object.fromEntries(Object.keys(want).map((k) => [k, all[k] && !there.has(k) ? newId() : k])); // it lives in another room now: this one gets a copy
     for (const [k, v] of Object.entries(want)) { const o = !LOCKED.has(k) && linked(v, as); if (o) patch[as[k]] = o; } if (Object.keys(items).filter((k) => !there.has(k)).length + Object.values(patch).filter((v) => v !== 'x' && isPlaced(v)).length > 250) { api.toast('That would be more than 250 objects'); return false; }
     if (pref.tarp && (!part || part === 'yard')) { // each version has its own tarps: one that never had any gets a guess that fits its furniture
-      const l = [...Object.entries(items).filter(([k]) => !there.has(k)).map(([, o]) => o), ...Object.values(patch).filter((v) => v && v !== 'x' && isPlaced(v)).map(unpack)].filter(Boolean); if (!l.some((o) => o.s === 'tarp' && o.z < BACK)) for (const o of tarpsFor(l.filter((o) => !o.di), l.length)) patch[newId()] = pack(unpack(JSON.stringify(o)));
+      const l = [...Object.entries(items).filter(([k]) => !there.has(k)).map(([, o]) => o), ...Object.values(patch).filter((v) => v && v !== 'x' && isPlaced(v)).map(unpack)].filter(Boolean); if (!l.some((o) => o.s === 'tarp' && out(o))) for (const o of tarpsFor(l.filter((o) => !o.di), l.length)) patch[newId()] = pack(unpack(JSON.stringify(o)));
     }
     d.all[USE] = JSON.stringify({ on }); if (Object.values(d.all).reduce((n, v) => n + (typeof v === 'string' ? v.length : 0), 0) > 300000) { api.toast('Versions are full. Delete one first'); return false; }
     for (const k of Object.keys(patch)) if (patch[k] && patch[k] !== 'x' && all[k] && pack(all[k]) === patch[k]) delete patch[k]; const was = api.plans(), from = poses(); if (sel || group.size) select(null);
@@ -2196,7 +2202,7 @@ export function mount(root, api) {
     else if (d.act) ({ zoom: () => { if (small.matches) focusOn(items[sel]); else zoomTo(items[sel]); }, fc: () => { tableSwitch(sel, 'fc'); b.setAttribute('aria-checked', !!items[sel]?.fc); }, sc: () => { tableSwitch(sel, 'sc'); b.setAttribute('aria-checked', !!items[sel]?.sc); }, drawers: () => slide(sel, items[sel].dw ? 0 : 2 ** drawersIn(items[sel]) - 1), savePlan: () => showPlan('', small.matches ? verRoom() : ''), more: () => goStop(stop === 1 ? 2 : 1), feedback: () => document.getElementById('fb-open')?.click(), done: () => (sel || group.size ? select(null) : showList()), back: () => showList(), own: () => showOwn(), file: () => file.click(), photo: () => { photoFile.dataset.art = ''; photoFile.click(); }, pic: () => { photoFile.dataset.art = 1; photoFile.click(); }, plink: () => linkPic(b), lookup: () => lookup(b), flip: () => change(sel, { f: items[sel].f ? 0 : 1 }), lineup: () => { const t = tableOf(sel); if (t) lineChairs(t); }, flag: () => flag(b), copy, copyMany: () => pasteMany([...group].map((id) => items[id])), delMany: removeMany, del: () => remove(sel), hold: () => putAway([sel]), holdMany: () => putAway(group), holdAll: () => putAway(Object.keys(items).filter((k) => partOf(verRoom(), items[k])), room ? roomName(verRoom()) : 'the whole place'), backAll, reset,
       into: () => lookInto(sel), out: () => lookOut(), un: () => { const t = seatOf(sel); if (t) { unlockChairs(t); b.setAttribute('aria-checked', !!items[t].un); } }, keep: () => { const v = items[sel].k ? 0 : 1; b.setAttribute('aria-checked', !!v); if (!v && !pref.full) { pref.full = true; savePref(); $('.h3-full').setAttribute('aria-checked', true); } change(sel, { k: v }, true); } })[d.act]?.();
   });
-  const tpl = ({ n, s, w, d, h, c, y, f, t }) => ({ n, s, w, d, h, c, y, ...(f ? { f } : {}), ...(t ? { t } : {}) }); // f: starts open, t: see-through
+  const tpl = ({ n, s, w, d, h, c, y, f, t }) => ({ n, s, w, d, h, c, y: apt ? apt.ceilY(s, y) : y, ...(f ? { f } : {}), ...(t ? { t } : {}) }); // f: starts open, t: see-through
   const chosen = () => (group.size ? [...group] : sel ? [sel] : []);
   function picked() { const l = new Set(chosen()); body.querySelectorAll('.h3-row > .h3-pick[data-id]').forEach((b) => { b.classList.toggle('on', l.has(b.dataset.id)); b.setAttribute('aria-pressed', l.has(b.dataset.id)); }); }
   function marks() { body.querySelectorAll('.h3-row').forEach((r) => { const id = r.querySelector('.h3-pick').dataset.id, o = items[id], k = r.querySelector('.h3-keep'); if (!o) return; r.classList.toggle('off', !shown(o)); k?.classList.toggle('on', !!o.k); k?.setAttribute('aria-pressed', !!o.k); }); }
@@ -2242,7 +2248,7 @@ export function mount(root, api) {
     if (k === 'scale') return sizeBy(o, v);
     if (k === 'r') return { r: ((Math.round(v) % 360) + 360) % 360 };
     if (k === 'sold') { const q = clamp(v, 15, 300), name = /^(TV|Projector screen|Monitor)( [\d.]+")?$/.exec(o.n); return { ...soldDims(q, o.s), d: o.d, ...(name ? { n: name[1] + ' ' + q + '"' } : {}) }; }
-    return k === 'x' ? { x: clamp(X0 + v * INCH, -5, 5) } : k === 'z' ? { z: clamp(Z0 + v * INCH, -14, 14) } : k === 'y' ? { y: clamp(v, 0, 200) } : k === 'h' && PERSON(o) ? (([h, d]) => ({ h, d }))(bodySize(o.f, clamp(v, 12, 100))) : { [k]: clamp(v, 0.5, 400) };
+    return k === 'x' ? { x: clamp(X0 + v * INCH, apt ? ALLR[0] : -5, apt ? ALLR[2] : 5) } : k === 'z' ? { z: clamp(Z0 + v * INCH, -14, 14) } : k === 'y' ? { y: clamp(v, 0, 200) } : k === 'h' && PERSON(o) ? (([h, d]) => ({ h, d }))(bodySize(o.f, clamp(v, 12, 100))) : { [k]: clamp(v, 0.5, 400) };
   };
   const nameNow = () => { const n = body.querySelector('.h3-name'); if (n && sel && n !== document.activeElement) n.value = items[sel].n; };
   const valueOf = (o, k) => (k === 'x' ? (o.x - X0) / INCH : k === 'z' ? (o.z - Z0) / INCH : k === 'sold' ? soldAs(o) : k === 'h' ? tallOf(o) : o[k]);
@@ -2321,13 +2327,14 @@ export function mount(root, api) {
   }
 
   /* ---------- Start ---------- */
+  for (const s of apt?.hide || []) $(s).hidden = true;
   items = readItems(); $('.h3-full').setAttribute('aria-checked', pref.full); if (![...CATS, 'Here now', 'To add'].includes(pref.cat)) pref.cat = 'All'; fold(); tools(); showList(0); if (small.matches) goStop(pref.list && pref.mode !== 'walk' ? pref.stop || 2 : 0, true);
   resize(); setMode(['over', 'top', 'walk'].includes(pref.mode) ? pref.mode : 'over', true); lastView(); sync(); ready = true; verBar(); if (stop) goStop(stop, true); ui(true); chip(); if (pref.around) surround(); if (pref.sun.on) setSun(true);
   new ResizeObserver(resize).observe(stage); small.addEventListener('change', tray); dark.addEventListener('change', () => { paintBg(); invalidate(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { flush(); keepView(); keys.clear(); } else invalidate(); }); addEventListener('pagehide', () => { flush(); keepView(); });
   $('.h3-load').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: EASE }).onfinish = () => { $('.h3-load').hidden = true; };
   return {
-    tryOn, show() { active = true; show?.awake(true); resize(); invalidate(); },
+    tryOn, show() { active = true; document.body.classList.toggle('h3walk', VIEW ? pref.mode === 'walk' || !!trial : looking()); /* the other apartment's tab may have left it on */ show?.awake(true); resize(); invalidate(); },
     hide() { show?.awake(false); flush(); keepView(); active = false; keys.clear(); cancelAnimationFrame(raf); raf = 0; },
     flush,
     refresh() { endSpin(); if (drag || carry || grip || scrub) return; const from = poses(), was = sel && items[sel] && pack(items[sel]); items = readItems(); if (sel && !items[sel]) { sel = null; held(); showList(); } sync(); glide(from); verBar(); if (group.size || pane) outline(); if (pane) paneMarks(); if (panel.dataset.view === 'edit') { if (pack(items[sel]) !== was && !(panel.contains(document.activeElement) && document.activeElement.matches('input:not([type="range"]), textarea, select'))) { const y = body.scrollTop, y2 = panel.scrollTop; showEdit(0); body.scrollTop = y; panel.scrollTop = y2; } else fields(); const n = body.querySelector('.h3-name'); if (n && n !== document.activeElement) n.value = items[sel].n; } else if (panel.dataset.view === 'list') results(false); }, // undo, redo

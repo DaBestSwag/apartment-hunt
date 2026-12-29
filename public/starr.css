@@ -1,80 +1,11 @@
-/* 22 Starr 3D tab: the picture fills the page under the floor switch, furniture beside it (a sheet over it on a phone) */
-body.starrmode { --side: 16px; overflow: hidden; }
-body.starrmode main { padding-top: 12px; padding-bottom: 12px; }
-body.starrmode .histbar { right: auto; left: 28px; bottom: 28px; top: auto; }
-body.starrmode .toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); } /* above the buttons for what is selected */
+/* 22 Starr 3D uses the 14 Harrison tab's looks (harrison3d.css, h3d-phone.css) */
 #view-starr { min-height: 0; }
-.starr { display: flex; flex-direction: column; gap: 12px; height: calc(100vh - var(--bar-h) - 24px); height: calc(100dvh - var(--bar-h) - 24px); min-height: 300px; }
-.starr-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex: none; }
-.starr-name { min-width: 0; } .starr-name h2 { margin: 0; font-size: 20px; line-height: 1.25; letter-spacing: -.02em; } .starr-name span { color: var(--muted); font-weight: 600; font-size: 14px; }
-.starr-floors { flex: 0 1 420px; }
-.starr-main { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 14px; }
-.starr-stage.j3-stage { height: auto; min-height: 0; border-radius: 20px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.starr-stage.sf-drag canvas, .starr-stage.sf-drag canvas:active { cursor: move; }
-
-/* What is selected: its name and what you can do with it */
-.sf-dock { position: absolute; z-index: 2; inset: 0; display: grid; pointer-events: none; }
-.sf-dock > div { grid-area: 1 / 1; place-self: end center; margin-bottom: 14px; display: flex; align-items: center; gap: 4px; max-width: calc(100% - 20px); transition: opacity .2s var(--ease), transform .28s var(--ease); }
-.sf-dock button { pointer-events: auto; }
-.sf-sel { padding: 5px 5px 5px 16px; border-radius: 18px; background: color-mix(in srgb, var(--card) 82%, transparent); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); box-shadow: 0 4px 20px rgba(0,0,0,.24); opacity: 0; transform: translateY(12px); visibility: hidden; }
-.sf-dock.on .sf-sel { opacity: 1; transform: none; visibility: visible; pointer-events: auto; }
-.sf-dn { min-width: 0; max-width: 220px; margin-right: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
-.sf-sel button { flex: none; width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 13px; background: none; color: var(--text); cursor: pointer; transition: background-color .15s, transform .12s var(--ease), opacity .2s; }
-.sf-sel button:hover { background: var(--fill); } .sf-sel button:disabled { opacity: .3; cursor: default; } .sf-sel .sf-del { color: var(--no); }
-.sf-dock .sf-go, .sf-sel .sf-more { display: none; }
-
-.sf-panel { display: flex; flex-direction: column; min-height: 0; border-radius: 20px; background: var(--card); box-shadow: var(--shadow); overflow: hidden; }
-.sf-top { flex: none; display: flex; gap: 8px; padding: 12px 12px 0; } .sf-tabs { flex: 1 1 auto; min-width: 0; } .sf-top .sf-shut { display: none; }
-.sf-n { opacity: .7; }
-.sf-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px; }
-.sf-body input:not([type="color"]) { width: 100%; min-width: 0; min-height: 38px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--fill); color: var(--text); font: 500 15px var(--font); outline: 2px solid transparent; transition: outline-color .15s; }
-.sf-body input:focus { outline-color: var(--accent); }
-.sf-cats { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
-.sf-cats button { min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--fill); color: var(--text); font: 600 13px var(--font); cursor: pointer; transition: background-color .2s, color .2s, transform .12s var(--ease); }
-.sf-cats .on { background: var(--accent); color: #fff; }
-.sf-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.sf-card { min-width: 0; padding: 8px; border: 0; border-radius: 14px; background: var(--fill); color: var(--text); font: 13px var(--font); text-align: left; cursor: pointer; transition: transform .12s var(--ease); }
-.sf-pic { display: block; aspect-ratio: 176 / 120; margin-bottom: 4px; } .sf-pic img { display: block; width: 100%; height: 100%; object-fit: contain; animation: j3-in .25s var(--ease); }
-.sf-card b, .sf-card small, .sf-row b, .sf-row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sf-card small, .sf-row small { color: var(--muted); font-size: 12px; }
-.sf-none { grid-column: 1 / -1; color: var(--muted); }
-.sf-h { width: 100%; min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 6px; border: 0; background: none; color: var(--text); font: 15px var(--font); cursor: pointer; } .sf-h span { color: var(--muted); } .sf-h svg { margin-left: auto; transition: transform .28s var(--ease); } .shut .sf-h svg { transform: rotate(-90deg); }
-.sf-fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .28s var(--ease); } .sf-fold > div { min-height: 0; overflow: hidden; } .shut .sf-fold { grid-template-rows: 0fr; } .shut .sf-fold > div { visibility: hidden; transition: visibility 0s .28s; }
-.sf-row { width: 100%; min-height: 46px; display: flex; align-items: center; gap: 10px; padding: 4px 6px; border: 0; border-radius: 10px; background: none; color: var(--text); font: 14px var(--font); text-align: left; cursor: pointer; transition: background-color .15s, transform .12s var(--ease); } .sf-row:hover { background: var(--fill); } .sf-row.on { background: color-mix(in srgb, var(--accent) 24%, transparent); }
-.sf-row i { flex: none; width: 22px; height: 22px; border-radius: 7px; border: 1px solid var(--line); } .sf-row span { min-width: 0; }
-.sf-empty { padding: 34px 10px; text-align: center; color: var(--muted); } .sf-empty .btn { margin-top: 12px; }
-.sf-back { min-height: 36px; display: inline-flex; align-items: center; gap: 4px; margin: -4px 0 6px -4px; padding: 0 8px 0 0; border: 0; background: none; color: var(--accent); font: 600 14px var(--font); cursor: pointer; }
-.sf-body .sf-name { font-size: 17px; font-weight: 700; } .sf-where { margin: 6px 2px 14px; color: var(--muted); font-size: 13px; }
-.sf-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .sf-grid span { display: block; margin-bottom: 4px; font-size: 12px; color: var(--muted); }
-.sf-colors { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 5px; margin: 16px 0; }
-.sf-colors button, .sf-any { position: relative; aspect-ratio: 1; padding: 0; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; overflow: hidden; transition: transform .12s var(--ease), box-shadow .15s; } .sf-colors [aria-pressed="true"] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
-.sf-any { background: conic-gradient(#ff5f57, #ffbd2e, #28c840, #2aa9ff, #b45cff, #ff5f57); } .sf-any input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.sf-acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .sf-acts .btn { justify-content: center; padding: 0 6px; } .sf-acts .btn:disabled { opacity: .35; } .sf-acts .sf-del { color: var(--no); }
-.sf-card:active, .sf-row:active, .sf-cats button:active, .sf-sel button:active { transform: scale(.97); } .sf-colors button:active { transform: scale(.88); }
-
-/* Phone and small windows: the panel is a sheet over the picture */
-@media (max-width: 860px) {
-  .starr-main { grid-template-columns: minmax(0, 1fr); position: relative; overflow: hidden; border-radius: 20px; }
-  .sf-panel { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; height: min(74%, 560px); box-shadow: 0 -6px 30px rgba(0,0,0,.28); transform: translateY(104%); visibility: hidden; transition: transform .36s cubic-bezier(.3, 1.08, .4, 1), visibility 0s .36s; }
-  .sf-panel.open { transform: none; visibility: visible; transition: transform .36s cubic-bezier(.3, 1.08, .4, 1); }
-  .sf-top .sf-shut { display: inline-flex; flex: none; } .sf-dock .sf-go { display: flex; gap: 8px; place-self: start; margin: 10px; } .sf-sel .sf-more { display: grid; } /* Add and Placed stay put whatever is selected */
-  body.starrmode:has(.sf-panel.open) .toast { bottom: auto; top: calc(var(--bar-h) + 76px); } /* above the open sheet */
-  .sf-go .btn { box-shadow: 0 2px 12px rgba(0,0,0,.18); } .sf-go .btn:not(.primary) { background: color-mix(in srgb, var(--card) 86%, transparent); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); }
-  .sf-sel { gap: 0; padding-left: 14px; } .sf-sel button { width: 44px; height: 44px; } .sf-dn { max-width: 100px; margin-right: 2px; font-size: 14px; }
-  .sf-body input:not([type="color"]) { min-height: 44px; font-size: 16px; } .sf-cats button { min-height: 44px; } .sf-row, .sf-h, .sf-back { min-height: 48px; }
-  .sf-cats { flex-wrap: nowrap; overflow-x: auto; margin-inline: -12px; padding-inline: 12px; scrollbar-width: none; } .sf-cats button { flex: none; } .sf-cats::-webkit-scrollbar { display: none; }
-  .sf-colors { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; } .sf-colors button, .sf-any { aspect-ratio: auto; height: 44px; border-radius: 12px; }
-  body.starrmode .histbar { left: auto; right: 18px; bottom: auto; top: calc(var(--bar-h) + 74px); }
-}
 
 /* Eight tabs in the header. On a phone they scroll sideways, five and a half to a screen, so the cut-off one shows there are more. */
 @media (min-width: 641px) { #tabs { flex-basis: 860px; } }
+@media (max-width: 880px) { #tabs .lg { display: none; } #tabs .sh { display: inline; } }
 @media (max-width: 640px) {
   #tabs { --tw: calc((100vw - 26px) / 5.5); flex-basis: 100%; grid-template-columns: repeat(var(--n), var(--tw)); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
   #tabs::-webkit-scrollbar { display: none; }
   #tabs .ind { width: var(--tw); }
-}
-@media (max-width: 560px) {
-  .starr { gap: 8px; height: calc(100vh - var(--bar-h) - 16px); height: calc(100dvh - var(--bar-h) - 16px); }
-  body.starrmode main { padding: 8px 10px; }
-  .starr-name { display: none; } .starr-floors { flex: 1 1 100%; }
 }
