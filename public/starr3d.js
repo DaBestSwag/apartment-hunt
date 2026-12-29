@@ -19,12 +19,14 @@ export const looks = ({ tex, tiles, rand }) => {
   gtile: { map: tiles('#6f6a64', '#59544f', 0.6) }, barn: '#68727c', brace: '#4f5861', tank: '#8f9598', copper: '#b06a43', tan: '#cdbf9f', mulch: '#5d5345', green: '#6f8f3f',
   slab: { map: tex(256, 2.4, 2.4, (g, s) => { g.fillStyle = '#b4b0a6'; g.fillRect(0, 0, s, s); blots(g, s, 300, 14, 0.09, '90,86,74', '235,232,222'); g.fillStyle = 'rgba(80,76,64,.55)'; g.fillRect(0, 0, s, 2); g.fillRect(0, 0, 2, s); }) },
   stained: { map: tex(256, 3.7, 3.7, (g, s) => { g.fillStyle = '#b3a07c'; g.fillRect(0, 0, s, s); blots(g, s, 340, 20, 0.13, '92,74,48', '205,196,172'); }) },
-  boards: { map: tex(256, 2.4, 1.2, (g, s) => { for (let i = 0; i < 8; i++) { g.fillStyle = `hsl(38 5% ${41 + rand() * 9}%)`; g.fillRect(0, (i * s) / 8, s, s / 8); g.fillStyle = 'rgba(30,28,24,.55)'; g.fillRect(0, (i * s) / 8, s, 2.5); } }) },
+  gray: '#8f9194',
+  boards: { map: tex(256, 2.4, 1.2, (g, s) => { for (let i = 0; i < 8; i++) { g.fillStyle = `hsl(20 1% ${41 + rand() * 9}%)`; g.fillRect(0, (i * s) / 8, s, s / 8); g.fillStyle = 'rgba(30,28,24,.55)'; g.fillRect(0, (i * s) / 8, s, 2.5); } }) },
   deck: { map: tex(256, 1.2, 2.4, (g, s) => { for (let i = 0; i < 9; i++) { g.fillStyle = `hsl(40 15% ${36 + rand() * 12}%)`; g.fillRect((i * s) / 9, 0, s / 9, s); g.fillStyle = 'rgba(10,8,6,.6)'; g.fillRect((i * s) / 9, 0, 2, s); } }) },
   stripe: { map: tex(64, 0.09, 0.09, (g, s) => { g.fillStyle = '#e4ddd0'; g.fillRect(0, 0, s, s); g.fillStyle = '#6d645a'; g.fillRect(0, 0, s / 2, s); }) },
  };
 };
 
+export const BACK = [[-4.27, -3.33, 0], [-3.25, -2.22, 0.92], [-1.39, 0.65, 0.92]]; // the openings toward the yard: from, to, sill
 export function build({ to, put, wall, leaf, thing, bar, prism, CUT }) {
   /* An iron railing from one point to another, standing on the height set by to(). Black outside, cream by the indoor stairs. */
   const rail = (x0, z0, x1, z1, y0 = 0, y1 = y0, h = 0.95, m = 'dark') => {
@@ -36,6 +38,10 @@ export function build({ to, put, wall, leaf, thing, bar, prism, CUT }) {
   wall('z', -4.605, -3.48, 7.3); wall('z', 0.935, -3.48, 4.68);
   wall('x', -3.275, -4.655, 0.985, [[-4.27, -3.33, 0, 2.45, 'door'], [-3.25, -2.22, 0.92, 2.45, 'win'], [-1.39, 0.65, 0.92, 2.45, 'win']], { t: 0.41 });
   for (const x of [-2.735, -0.37]) put('dark', x - 0.03, 0.92, -3.3, x + 0.03, CUT, -3.25);
+  // from the yard: dark frames, a black vent under each window for the unit behind it, and the gray panel beside the pink house
+  for (const [a, b, y] of BACK) { for (const [x0, x1] of [[a - 0.06, a + 0.004], [b - 0.004, b + 0.06]]) put('dark', x0, Math.max(0, y - 0.05), -3.545, x1, CUT, -3.4965); if (y) put('dark', a + 0.004, y - 0.05, -3.545, b - 0.004, y + 0.012, -3.4965); }
+  for (const x of [-2.75, 0.155]) put('dark', x - 0.305, 0.2, -3.545, x + 0.305, 0.66, -3.48);
+  wall('x', -3.5125, 0.72, 1.3, [], { t: 0.065, mat: 'gray' });
   wall('x', 0.18, -4.555, 0.885, [[-2.45, -1.63, 0, 2.05, 'door'], [-1.36, -0.5, 0, 2.05, 'door']]); wall('z', -1.48, -3.07, 0.13);
   wall('x', -1.63, -2.23, -1.53, [], { t: 0.08 }); wall('z', -2.19, -3.07, -1.67, [[-2.71, -1.8, 0, 2.05, 'door']], { t: 0.08 });
   wall('z', -4.4575, 0.23, 2.72, [], { t: 0.195 }); wall('z', -4.2, 0.23, 1.05, [], { t: 0.32 });
@@ -59,12 +65,12 @@ export function build({ to, put, wall, leaf, thing, bar, prism, CUT }) {
   put('slab', -5.1, -0.12, -12.46, 4.6, 0, -7.24); put('slab', 1.31, -0.12, -7.24, 4.6, 0, -7.14); put('slab', -4.78, -0.12, -7.24, -3.06, 0.02, -3.48); put('deck', -7.6, -0.12, -12.46, -5.1, 0.01, -7.24); // the scan stops at x -5.9; the video shows the deck and the fence going on past it, behind the next building
   put('mulch', -0.35, 0, -12.42, 1.74, 0.05, -10.6); for (const [x, z, r] of [[0.1, -11.7, 0.34], [0.8, -11.2, 0.26], [1.3, -11.9, 0.3]]) for (let i = 0; i < 9; i++) bar('green', [x, 0.05, z], [x + Math.cos(i * 0.7) * r, 0.12 + (i % 3) * 0.09, z + Math.sin(i * 0.7) * r], 0.035);
   const FENCE = { t: 0.08, mat: 'boards', cut: 1.35 };
-  wall('x', -12.5, -7.6, 4.6, [], FENCE); wall('x', -7.18, 2.2, 4.34, [], FENCE); wall('z', 4.38, -8.65, -7.14, [], FENCE); wall('z', 1.35, -7.24, -3.48, [], FENCE); wall('z', -4.77, -7.3, -3.48, [], { cut: 1.35 });
+  wall('x', -12.5, -7.6, 4.6, [], FENCE); wall('x', -7.18, 2.2, 4.34, [], FENCE); wall('z', 4.38, -12.46, -7.14, [], FENCE); /* seen as far as z -8.65; past that the scan only shows the ground ending in a straight line */ wall('z', 1.35, -7.24, -3.48, [], FENCE); wall('z', -4.77, -7.3, -3.48, [], { cut: 1.35 });
   rail(1.43, -7.18, 2.16, -7.18, 0, 0, 1.3); // the neighbor's gate
   rail(-2.985, -7.16, -2.985, -3.55, 0.02); rail(-2.12, -7.165, 1.0, -7.165); rail(-2.93, -7.165, -2.17, -7.165); rail(1.02, -7.16, 1.02, -3.55, 0.12);
   const HOLES = [[-2.33, -0.95, 0.62, 2.13, 'win'], [-0.95, -0.21, 0, 2.13, 'door']], TOP = { from: CUT, cut: 2.905 };
   to('main', DOWN); // the patio's walls and the back of the house down there: the part above CUT leaves with the main floor
-  wall('x', -3.39, -3.06, 1.31, HOLES, { t: 0.22, ...TOP }); put('dark', -2.33, CUT, -3.25, -0.21, 2.13, -3.24);
+  wall('x', -3.39, -3.06, 1.31, HOLES, { t: 0.22, ...TOP }); put('dark', -2.33, 0, -3.25, -0.21, 2.13, -3.24);
   wall('z', -2.985, -7.09, -3.5, [], { t: 0.15, ...TOP }); wall('x', -7.165, -3.06, 1.31, [], { t: 0.15, ...TOP }); wall('z', 1.045, -7.09, -3.5, [], { t: 0.53, from: CUT, cut: 3.09 });
 
   /* ---------- Always there: the sunken patio, its iron stairs, and the stairs indoors ---------- */

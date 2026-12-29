@@ -2,7 +2,7 @@
    The lower level is laid out next to the main floor, DX metres to the side, so both floors are in sight and every spot has one floor under it; drag a thing across the gap to move it between floors.
    The main floor still shows the sunken patio and the stairs going down. Metres: x across, z toward the street, y = 0 is the floor of either level and the yard. */
 import * as THREE from 'three';
-import { build as draw, looks } from './starr3d.js';
+import { build as draw, looks, BACK } from './starr3d.js';
 
 const DX = 10, DOWN = -2.91, CUT = 1.1, TOP = 2.62, H = Math.PI / 2; // TOP: the ceilings, about 8'7" on both floors in the scan
 const low = (r) => [r[0] + DX, r[1], r[2] + DX, r[3]];
@@ -62,6 +62,7 @@ function build({ mats, M, tex, rand, G, put, wall, solids }) {
     for (const [dx, dy, pit] of spots()) { add(m, new THREE.ExtrudeGeometry(s, { depth: y1 - y0, bevelEnabled: false }).rotateX(-H).translate(dx, y0 + dy, 0)); if (!pit) block(Math.min(...X) + dx, y0, Math.min(...Z), Math.max(...X) + dx, y1, Math.max(...Z)); }
   };
   draw({ to: (p, y = 0) => { part = p; base = y; }, put: box, wall: walls, bar, prism, CUT, leaf() {}, thing() {} }); // the doors and what is built in are real ones here: doors and START
+  for (const [a, b] of BACK) put('full', 'dark', a - 0.06, 2.45, -3.545, b + 0.06, 2.51, -3.4965); // the tops of the dark frames, gone when the walls are cut
   for (const [x0, z0, x1, z1] of [[-4.65, -3.4, 0.98, 4.68], [-4.65, 4.68, -3.51, 7.3], low([-4.6, -3.45, 0.56, 7.3])]) put('ceil', 'wall', x0, TOP, z0, x1, TOP + 0.05, z1);
 }
 
