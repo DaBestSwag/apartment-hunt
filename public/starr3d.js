@@ -8,7 +8,7 @@ const VIEWS = { main: [-4.6, -3.5, 0.95, 7.2, 0], low: [-4.6, -8, 1.1, 7.3, DOWN
 const ROOMS = [
   ['Living + kitchen', 'main', -2.455, 0.23, 0.89, 4.32], ['Bedroom 1', 'main', -4.555, -3.12, -1.53, 0.13], ['Bedroom 2', 'main', -1.43, -3.07, 0.885, 0.13], ['Bathroom', 'main', -4.36, 0.3, -2.56, 2.72], ['Entry', 'main', -4.555, 3.017, -1.91, 4.585], ['Stairs down', 'main', -4.555, 3.95, -3.61, 7.2, 1], ['Closet', 'main', -2.14, -3.07, -1.53, -1.68, 1],
   ['Rec room', 'low', -4.5, -3.28, 0.466, 2.53], ['Sunken patio', 'low', -2.91, -7.09, 0.78, -3.52], ['Lower hall', 'low', -4.5, 4.11, -2.37, 7.2], ['Half bath', 'low', -1.05, 1.56, 0.46, 3.12], ['Passage', 'low', -3.09, 2.97, -1.17, 4.8], ['Water heaters', 'low', -4.5, 2.63, -3.19, 4.01, 1], ['Storage under stairs', 'low', -4.5, 4.1, -3.74, 5.3, 1], ['Building hallway (locked)', 'low', -3.45, 7.0, -2.53, 7.5, 1],
-  ['Backyard (shared)', 'yard', -5.85, -12.42, 4.2, -7.1], ['Sunken patio', 'yard', -2.91, -7.09, 0.78, -3.52], ['Terrace', 'yard', -4.72, -7.1, -2.95, -3.5],
+  ['Backyard (shared)', 'yard', -5.85, -12.42, 4.2, -7.1], ['Sunken patio', 'yard', -2.91, -7.09, 0.78, -3.52],
 ];
 export const looks = ({ tex, tiles, rand }) => {
  const blots = (g, s, n, r, a, c0, c1) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${rand() < 0.5 ? c0 : c1},${rand() * a})`; g.beginPath(); g.ellipse(rand() * s, rand() * s, 2 + rand() * r, 2 + rand() * r * 0.7, rand() * 3, 0, 7); g.fill(); } }; // stains on concrete

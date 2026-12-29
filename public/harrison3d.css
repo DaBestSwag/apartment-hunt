@@ -233,3 +233,10 @@ section.h3-hold { position: relative; } .h3-holdedge { position: absolute; z-ind
 .h3-seats button::after { content: ""; position: absolute; border-radius: 6px; background: color-mix(in srgb, var(--accent) 45%, transparent); opacity: 0; transition: opacity .3s, transform .4s var(--ease); }
 .h3-seats [data-side="b"]::after { left: 8%; right: 8%; top: calc(100% + 3px); height: 22px; transform: translateY(-20px); } .h3-seats [data-side="l"]::after { top: 8%; bottom: 8%; left: calc(100% + 3px); width: 22px; transform: translateX(-20px); } .h3-seats [data-side="r"]::after { top: 8%; bottom: 8%; right: calc(100% + 3px); width: 22px; transform: translateX(20px); }
 .h3-seats [aria-pressed="true"] { background: var(--accent); color: #fff; } .h3-seats [aria-pressed="true"]::after { opacity: 1; transform: none; }
+/* Which floor is shown: a small column under the tools (on a phone, under the size) */
+.h3-floors { position: relative; display: grid; grid-auto-rows: 1fr; padding: 3px; border-radius: 14px; background: color-mix(in srgb, var(--card) 76%, transparent); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); box-shadow: 0 2px 12px rgba(0,0,0,.14); }
+.h3-floors span { position: absolute; left: 3px; right: 3px; top: 3px; height: calc((100% - 6px) / 3); border-radius: 11px; background: var(--accent); transform: translateY(calc(var(--i, 0) * 100%)); transition: transform .28s var(--ease); }
+.h3-floors button { position: relative; min-height: 34px; padding: 0 14px; border: 0; border-radius: 11px; background: none; color: var(--text); font: 600 13px var(--font); cursor: pointer; white-space: nowrap; transition: color .2s, transform .12s var(--ease); }
+.h3-floors button.on { color: #fff; } .h3-floors button:active { transform: scale(.96); } .h3-floors button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.h3-stage > .h3-floors { position: absolute; left: 10px; top: 112px; } .h3-stage > .h3-floors button { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) { .h3-floors span { transition: none; } }

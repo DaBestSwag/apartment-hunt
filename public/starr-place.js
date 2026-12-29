@@ -1,5 +1,5 @@
 /* 22 Starr St #1B for the 14 Harrison editor (harrison3d.js says what a place is). The walls, stairs and yard come from starr3d.js, the same drawing as the 3D popup.
-   The lower level is laid out next to the main floor, DX metres to the side, so both floors are in sight and every spot has one floor under it; drag a thing across the gap to move it between floors.
+   The lower level is laid out next to the main floor, DX metres to the side, so every spot has one floor under it. It is drawn under the main floor, where it is (split / drop / down below), and by itself when you are on it: Top / Bottom / Both, a room button or picking something changes floors.
    The main floor still shows the sunken patio and the stairs going down. Metres: x across, z toward the street, y = 0 is the floor of either level and the yard. */
 import * as THREE from 'three';
 import { build as draw, looks, BACK } from './starr3d.js';
@@ -13,7 +13,7 @@ const ROOMS = [
   { id: 'passage', n: 'Passage', r: low([-3.09, 2.97, -1.17, 4.8]), at: [8.1, 4.3], look: [8.1, 1] }, { id: 'rec', n: 'Rec room', r: low([-4.5, -3.28, 0.466, 2.53]), at: [8, 1.8], look: [8, -3] }, { id: 'patio', n: 'Sunken patio', r: low([-2.91, -7.09, 0.78, -3.5]), at: [9.8, -4.2], look: [8.6, -7], out: 1 },
   { id: 'entry', n: 'Entry', r: [-4.555, 3.017, -1.91, 3.9], at: [-2.4, 3.45], look: [-4.4, 3.45] }, { id: 'living', n: 'Living room + kitchen', r: [-2.455, 0.23, 0.885, 4.32], at: [-1.2, 3.7], look: [-0.6, 0.3] }, { id: 'bathroom', n: 'Bathroom', r: [-4.36, 0.23, -2.555, 2.72], at: [-2.9, 2.1], look: [-4, 1.1] },
   { id: 'bed2', n: 'Bedroom 2', r: [-1.43, -3.07, 0.885, 0.13], at: [-0.9, -0.3], look: [-0.2, -3] }, { id: 'bed1', n: 'Bedroom 1', r: [-4.555, -3.07, -1.53, 0.13], at: [-2.1, -0.3], look: [-3.6, -3] },
-  { id: 'terrace', n: 'Terrace', r: [-4.72, -7.24, -3.06, -3.48], at: [-3.8, -4.1], look: [-3.8, -9], out: 1 }, { id: 'yard', n: 'Backyard', r: [-7.6, -12.42, 4.34, -7.24], at: [-3.8, -8], look: [0, -12], est: 1 }, // the scan covers 33 ft of it; how far the deck goes on is a guess
+  { id: 'yard', n: 'Backyard', r: [-7.6, -12.42, 4.34, -7.24], at: [-3.8, -8], look: [0, -12], est: 1 }, { id: 'terrace', n: 'Backyard', as: 'yard', nolab: 1, r: [-4.72, -12.42, -3.06, -3.48], at: [-3.8, -4.1], look: [-3.8, -9], out: 1 } /* the strip up to bedroom 1's door is the same yard; it runs on into it, so a thing can stand across the line */, // the scan covers 33 ft of it; how far the deck goes on is a guess
 ];
 const HALLS = [[-2.14, -3.07, -1.53, -1.68] /* closet */, [-3.5, 3.9, -1.91, 4.58] /* inside the front door */, low([-2.37, 2.53, -1.17, 2.97]), low([-4.5, 2.63, -3.19, 4.01]) /* water heaters */];
 const WAYS = [[-2.45, 0.1, -1.63, 0.26], [-1.36, 0.1, -0.5, 0.26], [-2.58, 1.69, -2.43, 2.52], [-4.27, -3.52, -3.33, -3.04], [-2.24, -2.71, -2.1, -1.8], low([-0.95, -3.54, -0.21, -3.24]), low([-0.39, 1.44, 0.32, 1.58]), low([-3.2, 3.1, -3.06, 3.88])]; // doorways
@@ -70,13 +70,14 @@ function build({ mats, M, tex, rand, G, put, wall, solids }) {
 export const read = (saved) => Object.fromEntries(Object.entries(saved).map(([id, v]) => { if (typeof v !== 'string' || !v.includes('"l":1')) return [id, v]; try { const { l, ...o } = JSON.parse(v); return [id, l === 1 ? JSON.stringify({ ...o, x: o.x + DX }) : v]; } catch { return [id, v]; } }));
 
 export const STARR = {
-  name: '22 Starr', YARD: 0, BACK: -3.48, TOP, LOW: CUT, X0: -4.555, Z0: -3.07, ROOMS, HALLS, START, build, doors, OUTLETS: [], RODS: [], rodOf: () => undefined, LOCKED: new Set(), whichRoom: () => 'hall', intoRoom: () => null, ALLR: [-7.6, -12.5, 0.99 + DX, 7.3],
+  name: '22 Starr', YARD: 0, BACK: -3.48, TOP, LOW: CUT, X0: -4.555, Z0: -3.07, ROOMS, HALLS, START, build, doors, OUTLETS: [], RODS: [], rodOf: () => undefined, LOCKED: new Set(), whichRoom: () => 'hall', intoRoom: () => null, ALLR: [-7.6, -12.5, 0.99 + DX, 7.3], split: 4.95, drop: DX, down: DOWN, floors: { top: [-7.6, -12.5, 4.4, 7.3], bottom: low([-4.6, -7.2, 0.8, 7.3]) }, // floors: what All shows
+ 
   doorNames: ['Yard door', 'Bedroom 1 door', 'Bathroom door', 'Front door', 'Closet door', 'Second closet door', 'Patio door', 'Half bath door', 'Water heater door', 'Locked hallway door'],
   doorSizes: [['x', -3.275, -4.27, -3.33], ['x', 0.18, -2.45, -1.63], ['x', 0.18, -1.36, -0.5, 'sliding door '], ['z', -2.505, 1.69, 2.52], ['x', 4.63, -3.25, -2.32], ['z', -2.19, -2.71, -1.8, 'closet '], ['x', -3.39, -0.95 + DX, -0.21 + DX], ['x', 1.51, -0.39 + DX, 0.32 + DX], ['z', -3.14 + DX, 3.1, 3.88], ['x', 7.25, -3.45 + DX, -2.53 + DX]],
   panes: [[[-3.25, -2.22, 0.92, 2.45], -3.07, 1], [[-1.39, 0.65, 0.92, 2.45], -3.07, 1], [[-2.33 + DX, -0.95 + DX, 0.62, 2.13], -3.28, 1]], paneNames: ['Bedroom 1 window', 'Bedroom 2 window', 'Rec room window'], doorPane: { t: 'Yard door window', u: 0.36, y0: 0.2, y1: 2.2 },
   out: (o) => within(OUTSIDE, o.x, o.z), off: (x, z) => !within(FLOOR, x, z),
   onSite: (x, z) => (x > 4.95 ? { x: clamp(x, 5.52, 10.76), z: clamp(z, -7.07, 7.18) } : z < -3.27 ? { x: clamp(x, -7.58, 4.32), z: Math.max(z, -12.4) } : { x: clamp(x, -4.53, 0.86), z: Math.min(z, 7.18) }),
   ceilY: (s, y) => (['ceillight', 'pendant', 'watertube', 'rippler'].includes(s) ? Math.round((y - (3.04 - TOP) / 0.0254) * 10) / 10 : y), // the catalog hangs these from 14 Harrison's ceiling
-  around: () => import('./starr-around.js'), mid: [1.7, 1.3, -2.6], // what stands around it, and the middle of both floors and the yard
+  around: () => import('./starr-around.js'), mid: [-1.6, 1.3, -2.6], // what stands around it, and the middle of the main floor and the yard
   hide: ['[data-tool="sun"]'], // the sunlight is worked out for 14 Harrison's address
 };
