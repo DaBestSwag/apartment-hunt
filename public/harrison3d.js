@@ -84,7 +84,8 @@ export function mount(root, api, apt = null) {
   /* Two floors: the lower one has its own stretch of x, but that is never where you see it: from the main floor it stands underneath, and with pref.floor bottom it is alone; both puts them side by side. Walk goes through both. */
   const SPLIT = apt?.split, here = (x) => SPLIT == null || pref.mode === 'walk' || pref.floor === 'both' || (x > SPLIT) === (pref.floor === 'bottom'); if (SPLIT != null && !['top', 'bottom', 'both'].includes(pref.floor)) pref.floor = 'top';
   let trial = null; // a listing standing where yours is: only on this screen, never saved
-  const savePref = () => api.store.set('h3dview', pref);
+  let tell = () => {}; // side by side: the other places follow this one's buttons (set at the end)
+  const savePref = () => { api.store.set('h3dview', pref); tell(); };
   const VIEW = !!api.viewOnly; if (VIEW) pref.hand = pref.sheet = false; // the view-only link: look around, measure, sun and doors, but nothing can be picked, moved or saved
   if (!VIEW && pref.v < 2) { if (pref.mode === 'over') { pref.mode = 'top'; const v = api.store.get('h3dcam', null); if (v?.m === 'over') api.store.set('h3dcam', { ...v, m: 'top' }); } pref.v = 2; } // Overview became View (look only) and Top became Edit: whoever was editing in Overview still is, at the same angle
   root.innerHTML = `<div class="h3">
@@ -1400,7 +1401,7 @@ export function mount(root, api, apt = null) {
   function switchLamps(ids, on) {
     const l = ids.filter((id) => items[id] && lampOn(id) !== on); if (!l.length) return; const was = l.map((id) => things.get(id)?.obj.children[0]?.geometry); for (const id of l) { items[id].lo = on ? '' : 1; later(id); } sync(); l.forEach((id, i) => fadeBulb(id, was[i])); flush(); fields(); lampButton();
   }
-  function allLamps() { const l = lampIds(), on = !l.some(lampOn); switchLamps(l, on); api.toast(on ? 'Lights on' : 'Lights off'); }
+  function allLamps() { const l = lampIds(), on = !l.some(lampOn); switchLamps(l, on); api.toast(on ? 'Lights on' : 'Lights off'); if (beside && keyed) api.lamps?.(on); }
   function lampStep(dt) {
     glowing ||= makeLamps(solids, apt?.ALLR); dayOn(!!light?.on); const dark = light?.on ? 1 - clamp((light.alt + 6) / 18, 0, 1) : 0; LAMP.uLampOn.value = light?.on ? 0.2 + 0.6 * dark : 0.16; // strongest after sunset, just a hint by day
     const l = []; for (const id in items) if (isLamp(items[id])) l.push([id, items[id], shown(items[id]) && !veil.has(id) && here(items[id].x) && lampOn(id) ? ((items[id].br || 100) / 100) ** 1.4 : 0]); return glowing.step(l, dt, !ready);
@@ -1440,7 +1441,7 @@ export function mount(root, api, apt = null) {
   const oclock = (m) => `${((Math.floor(m / 60) + 11) % 12) + 1}:${String(Math.floor(m) % 60).padStart(2, '0')} ${m < 720 ? 'AM' : 'PM'}`, sunDay = () => { const t = clock().day; return pref.sun.day === 'today' ? t : [t[0], ...DAYS[pref.sun.day]]; };
   function shine() { // put the sun where it is at the chosen time
     light ||= makeSun({ scene, sun, hemi, solids, walls: groups.full.children, ceil: groups.ceil.children, swing, rooms: [...ROOMS.filter((r) => r.id !== 'yard' && r.id !== 'hall').map((r) => r.r), ...HALLS] });
-    light.set(moment(sunDay(), pref.sun.min)); sunBar.value = pref.sun.min; const t = oclock(pref.sun.min); $('.h3-suntime').textContent = t; sunBar.setAttribute('aria-valuetext', t);
+    tell(); light.set(moment(sunDay(), pref.sun.min)); sunBar.value = pref.sun.min; const t = oclock(pref.sun.min); $('.h3-suntime').textContent = t; sunBar.setAttribute('aria-valuetext', t);
     clearTimeout(sayT); if (performance.now() - said > 160) sunSay(); else sayT = setTimeout(sunSay, 170);
     paintBg(); redrawShadow();
   }
@@ -1469,7 +1470,7 @@ export function mount(root, api, apt = null) {
   function foldSun() { sunBox.classList.toggle('min', !!pref.sunShut); sunBox.querySelector('.h3-sunfold').setAttribute('aria-expanded', !pref.sunShut); if (ready) ui(); } sunBox.classList.toggle('min', !!pref.sunShut);
   function setSun(on) { pref.sun.on = on; savePref(); sunBox.classList.toggle('on', on); stage.classList.toggle('sunny', on); sunBox.inert = !on; if (on) { play(false); shine(); sunHours(); } else { play(false); light?.off(); paintBg(); redrawShadow(); } tools(); ui(); }
   sunBar.addEventListener('input', () => { if (playing) play(false); pref.sun.min = +sunBar.value; shine(); }); sunBar.addEventListener('change', savePref);
-  function setTool(k) { ruler = k === 'ruler'; rule = null; if (!ruler) { pref.hand = k === 'hand'; savePref(); } tools(); hint(); }
+  function setTool(k) { ruler = k === 'ruler'; rule = null; if (!ruler) { pref.hand = k === 'hand'; savePref(); } tools(); hint(); tell(); }
   addEventListener('keydown', (e) => { if (active && e.key === 'Shift' && !typing(e)) stage.classList.add('hand'); });
   addEventListener('keyup', (e) => { if (e.key === 'Shift') stage.classList.toggle('hand', !ruler && pref.hand); });
 
@@ -1715,6 +1716,20 @@ export function mount(root, api, apt = null) {
     else if (wait) { if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); } else if (renderer.getPixelRatio() < maxDpr) sharpT = setTimeout(() => { if (!raf && active) { setRes(maxDpr); draw(); } }, 160);
   }
   const stats = { frames: 0 };
+  // Side by side, the buttons go together: state() is how this place's stand, same() sets them like another's
+  let told = '', telling = false; const state = () => ({ m: pref.mode, was: pref.was || '', tool: ruler ? 'ruler' : pref.hand ? 'hand' : 'select', dims: !!pref.dims, tall: !!pref.tall, around: !!pref.around, full: !!pref.full, tarp: !!pref.tarp, sun: apt ? null : { ...pref.sun } /* only 14 Harrison knows its sun */, shut: !!pref.sunShut });
+  tell = () => { if (!beside || !keyed || !ready || trial || telling) return; telling = true; queueMicrotask(() => { telling = false; const s = state(), k = JSON.stringify(s); if (k === told) return; told = k; api.same?.(s); }); };
+  function same(s) {
+    if (!ready || trial || VIEW) return; told = JSON.stringify(s); const now = state(), check = (c, v) => $(c).setAttribute('aria-checked', v); pref.was = s.was;
+    if (s.m !== now.m) setMode(s.m); if (s.tool !== now.tool) setTool(s.tool);
+    if (s.dims !== now.dims) { pref.dims = s.dims; tools(); }
+    if (s.tall !== now.tall) { pref.tall = s.tall; check('.h3-tall:not(.h3-around)', s.tall); walls(); }
+    if (s.around !== now.around) { pref.around = s.around; check('.h3-around', s.around); surround(); }
+    if (s.tarp !== now.tarp) { flush(); setTarp(s.tarp); if (s.tarp) guess(); } if (s.full !== !!pref.full) { flush(); setFull(s.full); }
+    if (s.shut !== now.shut) { pref.sunShut = s.shut; foldSun(); }
+    if (s.sun && now.sun && JSON.stringify(s.sun) !== JSON.stringify(now.sun)) { const day = s.sun.day !== now.sun.day; Object.assign(pref.sun, s.sun, { on: now.sun.on }); if (s.sun.on !== now.sun.on) setSun(s.sun.on); else if (s.sun.on) { shine(); if (day) sunHours(); } }
+    savePref();
+  }
   // Lock scale: pixels to a meter where the camera is looking (0 while walking or looking inside something), and going to another place's
   let scaleWas = 1; const perM = (d) => lastH / (2 * Math.tan((cam.fov * Math.PI) / 360) * d), scaleNow = () => (pref.mode === 'walk' || into || !lastH ? 0 : perM(cam.position.distanceTo(ctl.target)));
   function setScale(s, glide) {
@@ -2430,8 +2445,9 @@ export function mount(root, api, apt = null) {
   $('.h3-load').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: EASE }).onfinish = () => { $('.h3-load').hidden = true; };
   return {
     tryOn, show() { active = true; if (keyed) document.body.classList.toggle('h3walk', VIEW ? pref.mode === 'walk' || !!trial : looking()); /* the other apartment's tab may have left it on */ show?.awake(true); resize(); invalidate(); },
-    scale: () => (ready ? scaleNow() : 0), setScale,
-    focus(on) { if (keyed === on) return; keyed = on; if (on) document.body.classList.toggle('h3walk', VIEW ? pref.mode === 'walk' || !!trial : looking()); else { keys.clear(); stage.classList.toggle('hand', !ruler && pref.hand); } scaleWas = scaleNow() || scaleWas; },
+    scale: () => (ready ? scaleNow() : 0), setScale, state, same,
+    lamps(on) { const l = lampIds(); if (l.length && l.some(lampOn) !== on) switchLamps(l, on); },
+    focus(on) { if (keyed === on) return; keyed = on; told = ready ? JSON.stringify(state()) : ''; if (on) document.body.classList.toggle('h3walk', VIEW ? pref.mode === 'walk' || !!trial : looking()); else { keys.clear(); stage.classList.toggle('hand', !ruler && pref.hand); } scaleWas = scaleNow() || scaleWas; },
     split(n) { // how many places are side by side. Three: each goes to View, and back to what it was with fewer (unless you picked another one meanwhile)
       const on = n > 1; if (beside !== on) { beside = on; besideOpen = false; panelSize(); } if (VIEW) return;
       if (n > 2 && !pref.was) { pref.was = pref.mode; if (pref.mode !== 'over') setMode('over'); else savePref(); }

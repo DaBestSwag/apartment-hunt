@@ -21,6 +21,9 @@ export function splitView(main, nav, o) {
   const match = (s, from, glide) => { for (const id of o.open()) if (id !== from) o.of(id)?.setScale(s, glide); };
   const lead = (glide) => { const f = o.focus(), s = o.of(f)?.scale(); if (locked && o.open().length > 1 && s) match(s, f, glide); };
   const scaled = (id, s) => { if (locked && id === o.focus() && o.open().length > 1) match(s, id); };
+  // The buttons go together: pressed in one, the others follow. A place that joins takes on how the ones already there are set (not the lights: switching those is saved for everyone).
+  const others = (id) => o.open().filter((x) => x !== id).map(o.of).filter(Boolean), same = (id, s) => { for (const p of others(id)) p.same(s); }, lamps = (id, on) => { for (const p of others(id)) p.lamps(on); };
+  const join = (id) => { const f = o.focus(), from = (f !== id && o.of(f)) || others(id)[0]; if (from) o.of(id)?.same(from.state()); };
   const showLock = () => sw.setAttribute('aria-checked', locked); showLock();
   sw.addEventListener('click', () => { locked = !locked; o.store.set('lockscale', locked); showLock(); lead(true); });
 
@@ -38,6 +41,7 @@ export function splitView(main, nav, o) {
       if (was == null) el.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: EASE });
       else if (Math.abs(was - now) > 1) el.animate([{ transform: `translateX(${was - now}px)` }, { transform: 'none' }], { duration: 320, easing: EASE });
     }
+    if (before && many) for (const id of l) if (!before.has(id)) join(id);
     before = null; mark(); requestAnimationFrame(() => lead(true));
   }
   function mark() { // which place has the keyboard, and which others are open
@@ -78,5 +82,5 @@ export function splitView(main, nav, o) {
   const lift = (e, id) => { if (e.button || d || most() < 2 || e.ctrlKey || e.metaKey || e.shiftKey) return; d = { id, pid: e.pointerId, x: e.clientX, y: e.clientY }; addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', cancel); addEventListener('keydown', esc, true); };
   nav.addEventListener('pointerdown', (e) => { const a = e.target.closest('a'); if (a) lift(e, a.dataset.v); });
   for (const id of Object.keys(heads)) heads[id].addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) lift(e, id); });
-  return { note, lay, mark, scaled, lead };
+  return { note, lay, mark, scaled, lead, same, lamps, join };
 }
