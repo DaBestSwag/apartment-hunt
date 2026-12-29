@@ -593,6 +593,13 @@ function setSeg(seg, attr, val) {
   btns.forEach((b, i) => { const on = b.dataset[attr] === val; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); if (on) seg.style.setProperty('--i', i); });
 }
 
+// The tabs are as wide as their names, so the highlight takes the open tab's own place and width (again whenever a tab changes size).
+function placeTab() {
+  const t = $('#tabs'), b = $('button.on', t);
+  if (b?.offsetWidth) { t.style.setProperty('--x', b.offsetLeft + 'px'); t.style.setProperty('--w', b.offsetWidth + 'px'); }
+}
+{ const ro = new ResizeObserver(() => { placeTab(); requestAnimationFrame(() => $('#tabs').classList.add('placed')); }); [$('#tabs'), ...$$('#tabs button')].forEach((el) => ro.observe(el)); }
+
 /* ---------- Header ---------- */
 function renderHeader() {
   $('#count').textContent = `${listings.length} listing${listings.length === 1 ? '' : 's'}`;
@@ -1757,7 +1764,7 @@ function showView(v, first = false, fromBack = false) {
   for (const [id, p] of Object.entries(placeOf)) if (id !== v) p.hide();
   if (v !== 'inq') inqPeek = null;
   prefs.view = v; store.set('view', v);
-  setSeg($('#tabs'), 'v', v);
+  setSeg($('#tabs'), 'v', v); placeTab();
   { const t = $('#tabs'), b = $('button.on', t); if (b) t.scrollTo({ left: b.offsetLeft - (t.clientWidth - b.offsetWidth) / 2, behavior: first ? 'auto' : 'smooth' }); } // on a phone the tabs scroll sideways: keep the open one in sight
   const next = $('#view-' + v), prev = shownView && shownView !== v ? $('#view-' + shownView) : null;
   const enter = () => {
