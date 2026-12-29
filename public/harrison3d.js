@@ -2043,21 +2043,27 @@ export function mount(root, api, apt = null) {
     };
     setTimeout(next, ready ? 0 : 400);
   }
-  /* Drag straight from the Objects panel into the room (mouse; on a phone, tap to add): a card adds a new one, a row moves the one that's there. */
-  let hold = null, dropped = 0;
-  root.addEventListener('pointerdown', (e) => { const g = e.target.closest('.h3-holdgrip'), el = g ? g.nextElementSibling : e.target.closest('.h3-card, .h3-pick'), q = el?.dataset; if (el && (q.t || q.id || q.kept) && (e.pointerType === 'mouse' || g) && !e.button) hold = { el, x: e.clientX, y: e.clientY }; });
+  /* Drag straight from the Objects panel into the room: a card adds a new one, a row moves the one that's there. With a finger, press and hold first (a quick swipe still scrolls, a tap still adds). */
+  let hold = null, press = null, dropped = 0; const letUp = () => { clearTimeout(press?.t); press = null; };
+  root.addEventListener('pointerdown', (e) => { const g = e.target.closest('.h3-holdgrip'), el = g ? g.nextElementSibling : e.target.closest('.h3-card, .h3-pick'), q = el?.dataset; if (!el || !(q.t || q.id || q.kept) || e.button || hold) return; const at = { el, x: e.clientX, y: e.clientY, pid: e.pointerId };
+    if (e.pointerType === 'mouse' || g) { hold = at; return; }
+    letUp(); if (!VIEW && e.isPrimary && !LOCKED.has(q.id)) press = Object.assign(at, { t: setTimeout(() => { press = null; if (grabbed || !el.isConnected) return; hold = { ...at, long: true }; el.classList.add('lifted'); navigator.vibrate?.(12); }, 350) }); });
+  for (const n of ['pointerdown', 'touchstart']) root.addEventListener(n, (e) => { if (carry?.long && e.pointerId !== hold?.pid) e.stopPropagation(); }, { capture: true, passive: true }); // a second finger does nothing while one is carrying
+  root.addEventListener('contextmenu', (e) => { if (press || hold?.long) { e.preventDefault(); e.stopPropagation(); } }, true); // Android opens a menu on a long press
   addEventListener('pointermove', (e) => {
-    if (!hold) return;
+    if (press && e.pointerId === press.pid && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) letUp();
+    if (!hold || e.pointerId !== hold.pid) return;
     if (!carry) {
       if (Math.hypot(e.clientX - hold.x, e.clientY - hold.y) < 7) return;
       const { t, id, kept: kid } = hold.el.dataset; if (LOCKED.has(id) || (kid && !kept[kid])) { hold = null; return; } if ((t || kid) && Object.keys(items).length >= 250) { hold = null; return; }
       showAll();
       root.classList.add('editing'); const ghost = document.createElement('div'); ghost.className = 'h3-ghost'; ghost.textContent = t ? ALL[+t].n : (kept[kid] || items[id]).n; document.body.append(ghost); document.body.classList.add('h3-carry');
-      carry = { key: id ? facing(items[id])?.key || '' : '-', id: id || kid || newId(), kid, t: t && ALL[+t], was: id && { r: items[id].r, x: items[id].x, y: items[id].y, z: items[id].z, ...(PERSON(items[id]) ? { f: items[id].f, h: items[id].h, d: items[id].d } : {}) }, ghost };
+      carry = { key: id ? facing(items[id])?.key || '' : '-', id: id || kid || newId(), kid, t: t && ALL[+t], was: id && { r: items[id].r, x: items[id].x, y: items[id].y, z: items[id].z, ...(PERSON(items[id]) ? { f: items[id].f, h: items[id].h, d: items[id].d } : {}) }, ghost, long: hold.long };
     }
-    if (carry.kid && !inBox(panel, e)) panel.classList.add('tucked'); // phone: the sheet steps aside so the whole room shows
-    carry.ghost.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 10}px)`;
-    const b = canvas.getBoundingClientRect(), over = e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom && !inBox(panel, e); carry.ghost.classList.toggle('in', over); carry.over = false; carry.tray = !carry.kid && !over && !items[carry.id]?.b && inBox(holdBox, e); holdBox.classList.toggle('over', carry.tray);
+    const tuck = carry.long && small.matches, bar = tuck && inBox(dock, e);
+    if (tuck || (carry.kid && !inBox(panel, e))) panel.classList.add('tucked'); // phone: the sheet steps aside so the whole room shows
+    carry.ghost.style.transform = carry.long ? `translate(${e.clientX}px, ${e.clientY - 62}px) translateX(-50%)` : `translate(${e.clientX + 14}px, ${e.clientY + 10}px)`; // above a finger, beside a mouse
+    const b = canvas.getBoundingClientRect(), over = e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom && !(tuck ? bar : inBox(panel, e)); carry.ghost.classList.toggle('in', over); carry.over = false; carry.tray = !carry.kid && !over && !items[carry.id]?.b && (tuck ? bar && !carry.t : inBox(holdBox, e)); holdBox.classList.toggle('over', carry.tray); if (tuck) { dock.classList.toggle('taking', bar); dock.classList.toggle('nope', !carry.tray && !carry.kid); } // the bar at the bottom: hold it, or change your mind
     if (!over) { putBack(); return; }
     aim(e); let p = onPlane(0); if (p && p.z < BACK - 0.06) p = onPlane(YARD); if (!p && into) p = new THREE.Vector3(items[into].x, 0, items[into].z); if (!p || p.distanceTo(cam.position) > 60) return;
     if (!items[carry.id]) { items[carry.id] = carry.kid ? { ...kept[carry.kid], hz: '' } : { b: 0, f: 0, u: '', m: '', r: 0, ...tpl(carry.t), k: 0 }; const o = items[carry.id]; if (o.di) leaveDrawer(o); if (o.dr) unhook(o); Object.assign(o, { ft: '', x: p.x, z: p.z }); sync(); }
@@ -2069,8 +2075,8 @@ export function mount(root, api, apt = null) {
   const planMenu = (e, id) => openMenu(e, [['Rename', () => planDo(id, 'rename')], ['Delete', () => planDo(id, 'drop'), 'danger']]);
   root.addEventListener('contextmenu', (e) => { const id = e.target.closest?.('.h3-plan')?.dataset.pid || e.target.closest?.('[data-ver]')?.dataset.ver; if (!id || id === '+' || VIEW || !api.plans()[id]) return; e.preventDefault(); planMenu(e, id); });
   holdBox.addEventListener('contextmenu', (e) => { const id = e.target.closest('.h3-row')?.dataset.hid; if (!id || !kept[id] || VIEW) return; e.preventDefault(); openMenu(e, [['Put back in the room', () => takeOut(id)], ['Remove', () => dropKept(id), 'danger']]); });
-  const drop = (ok) => { hold = null; if (!carry) return; const c = carry; if (!ok || !c.over) putBack(); carry = null; held(); dropped = performance.now(); c.ghost.remove(); document.body.classList.remove('h3-carry'); holdBox.classList.remove('over'); panel.classList.remove('tucked'); const open = c.kid && small.matches && pref.sheet; if (ok && c.tray) { if (!c.t) putAway([c.id]); else { const q = (room || ROOMS.find((r) => r.id === (OUT.has(c.t.s) ? 'yard' : 'living'))).r, o = { b: 0, f: 0, u: '', m: '', r: 0, ...tpl(c.t), k: 0, x: (q[0] + q[2]) / 2, z: (q[1] + q[3]) / 2, hz: '1' }; kept[c.id] = o; api.save({ [c.id]: pack(o) }); tray(); } } else if (ok && c.over && c.kid) { const was = kept[c.id], l = kidsOf(c.id), load = new Map(l.map((k) => [k, { ...kept[k], hz: '' }])); for (const [k, o] of load) { items[k] = { ...o }; delete kept[k]; } delete kept[c.id]; sync(); if (!c.raw || loose) makeRoom(c.id); follow(was, items[c.id], load); sync(); for (const k of [c.id, ...l]) later(k); flush(); placed(c.id); if (open && tops0().length) { sheet(true); reveal(items[c.id]); } } else if (ok && c.over) { const n = c.t && SEATS[c.t.n]; if (n) withSeats(c.id, n); else { if (!c.raw || loose) makeRoom(c.id); later(c.id); flush(); placed(c.id); } } };
-  addEventListener('pointerup', () => drop(true)); addEventListener('pointercancel', () => drop(false));
+  const drop = (ok) => { letUp(); hold?.el.classList.remove('lifted'); hold = null; if (!carry) return; const c = carry; if (!ok || !c.over) putBack(); carry = null; held(); dropped = performance.now(); c.ghost.remove(); document.body.classList.remove('h3-carry'); holdBox.classList.remove('over'); panel.classList.remove('tucked'); dock.classList.remove('taking'); const open = c.kid && small.matches && pref.sheet; if (ok && c.tray) { if (!c.t) putAway([c.id]); else { const q = (room || ROOMS.find((r) => r.id === (OUT.has(c.t.s) ? 'yard' : 'living'))).r, o = { b: 0, f: 0, u: '', m: '', r: 0, ...tpl(c.t), k: 0, x: (q[0] + q[2]) / 2, z: (q[1] + q[3]) / 2, hz: '1' }; kept[c.id] = o; api.save({ [c.id]: pack(o) }); tray(); } } else if (ok && c.over && c.kid) { const was = kept[c.id], l = kidsOf(c.id), load = new Map(l.map((k) => [k, { ...kept[k], hz: '' }])); for (const [k, o] of load) { items[k] = { ...o }; delete kept[k]; } delete kept[c.id]; sync(); if (!c.raw || loose) makeRoom(c.id); follow(was, items[c.id], load); sync(); for (const k of [c.id, ...l]) later(k); flush(); placed(c.id); if (open && tops0().length) { sheet(true); reveal(items[c.id]); } } else if (ok && c.over) { const n = c.t && SEATS[c.t.n]; if (n) withSeats(c.id, n); else { if (!c.raw || loose) makeRoom(c.id); later(c.id); flush(); placed(c.id); } if (c.long && small.matches && sel && !group.size) select(sel); /* its strip, as after a tap */ } };
+  const upped = (ok) => (e) => { if (press?.pid === e.pointerId) letUp(); if (hold?.pid === e.pointerId) drop(ok); }; addEventListener('pointerup', upped(true)); addEventListener('pointercancel', upped(false));
   const GUESS_H = { bed: 40, softbed: 43, sofa: 33, sectional: 33, consolesectional: 41, reclinesectional: 39, armchair: 33, patiosofa: 32, patiosectional: 33, patiochair: 32, chair: 34, table: 30, round: 30, desk: 29, rug: 0.5, dresser: 32, tv: 28, wallmirror: 36, roundmirror: 28 };
   function showOwn(pre = {}) {
     panel.dataset.view = 'own'; if (small.matches) { sheet(true); goStop(3); } // a form: all of it at once
@@ -2315,6 +2321,7 @@ export function mount(root, api, apt = null) {
     g.addEventListener('pointerup', (e) => { if (!q) end(e.timeStamp); }); g.addEventListener('pointercancel', (e) => { if (!q) end(e.timeStamp, true); });
     body.addEventListener('touchstart', (e) => { const f = e.touches[0]; q = small.matches && !flat.matches && stop && e.touches.length === 1 && !e.target.closest('input[type="range"], .h3-holdgrip') ? { x: f.clientX, y: f.clientY, t: e.timeStamp } : null; }, { passive: true });
     body.addEventListener('touchmove', (e) => {
+      if (hold?.long) { q = null; if (e.cancelable) e.preventDefault(); return; } // carrying something: no scrolling
       if (!q) return; const f = e.touches[0], dx = f.clientX - q.x, dy = f.clientY - q.y; if (!q.go) { if (!dx && !dy) return; if (Math.abs(dx) > Math.abs(dy) || !(stop === 1 || (dy > 0 && body.scrollTop <= 0)) || !e.cancelable) { q = null; return; } q.go = true; begin(q.y, q.t); }
       e.preventDefault(); move(f.clientY, e.timeStamp);
     }, { passive: false });

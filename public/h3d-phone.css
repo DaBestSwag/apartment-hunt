@@ -32,6 +32,7 @@ body.viewonly .h3-top { right: 10px; }
 .h3-tools > .h3-tool:disabled { opacity: .35; cursor: default; }
 .h3-tools > .h3-select { display: none; } .h3-tools > .h3-sun { order: 1; } .h3-tools > .h3-ruler { order: 2; }
 .h3-tools::after { content: "Drop to hold"; position: absolute; z-index: 1; inset: 0; display: grid; place-items: center; padding-bottom: var(--sa); background: var(--accent); color: #fff; font: 700 17px var(--font); opacity: 0; pointer-events: none; transition: opacity .18s var(--ease); } .h3-tools.taking::after { opacity: 1; } .h3:has(.h3-panel.open) .h3-tools::after { content: ""; } /* the sheet says it already */
+.h3:has(.h3-panel.tucked) .h3-tools.taking::after { content: "Drop to hold"; } .h3:has(.h3-panel.tucked) .h3-tools.taking.nope::after { content: "Drop to cancel"; background: #6b6e75; } /* dragged out of the sheet, which has stepped aside */
 .h3.trying .h3-tools { translate: 0 100%; visibility: hidden; } .h3-tools { transition: translate var(--up), visibility 0s; }
 
 /* Places, and the versions of the place you are looking at */
