@@ -15,5 +15,5 @@
 @media (max-width: 800px) { #tabs button { padding: 0 2px; } }
 @media (max-width: 640px) {
   #tabs { --tw: calc((100vw - 26px) / 5.5); flex-basis: 100%; grid-template-columns: repeat(var(--n), minmax(max-content, var(--tw))); }
-  #tabs button { padding: 0 6px; }
+  #tabs button { padding: 0 6px; min-width: var(--tw); } /* five and a half to a screen, wider only for a longer name */
 }
