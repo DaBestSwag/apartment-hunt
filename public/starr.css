@@ -8,12 +8,12 @@
 /* A tab name never wraps: a tab is at least as wide as its name, and the row scrolls if they can't all fit. app.js moves the highlight. */
 #tabs { grid-template-columns: repeat(var(--n), minmax(max-content, 1fr)); min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 #tabs::-webkit-scrollbar { display: none; }
-#tabs button { white-space: nowrap; padding: 0 10px; }
+#tabs a { white-space: nowrap; padding: 0 10px; }
 #tabs .ind { left: 0; width: var(--w, 0px); transform: translateX(var(--x, 0px)); }
 #tabs.placed .ind { transition: transform .28s var(--ease), width .28s var(--ease); }
 @media (prefers-reduced-motion: reduce) { #tabs.placed .ind { transition: none; } }
-@media (max-width: 800px) { #tabs button { padding: 0 2px; } }
+@media (max-width: 800px) { #tabs a { padding: 0 2px; } }
 @media (max-width: 640px) {
   #tabs { --tw: calc((100vw - 26px) / 5.5); flex-basis: 100%; grid-template-columns: repeat(var(--n), minmax(max-content, var(--tw))); }
-  #tabs button { padding: 0 6px; min-width: var(--tw); } /* five and a half to a screen, wider only for a longer name */
+  #tabs a { padding: 0 6px; min-width: var(--tw); } /* five and a half to a screen, wider only for a longer name */
 }

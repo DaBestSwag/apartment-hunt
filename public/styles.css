@@ -60,7 +60,7 @@ a { color: var(--accent); text-decoration: none; }
 .btn.spin svg { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (pointer: coarse) { .btn { min-height: 44px; } .btn.icon { width: 44px; } }
-button:active, .btn:active, .chip-btn:active, .seg button:active, .collapse:active, .mini:active, .lb-btn:active { transform: scale(.97); }
+button:active, .btn:active, .chip-btn:active, .seg button:active, #tabs a:active, .collapse:active, .mini:active, .lb-btn:active { transform: scale(.97); }
 .ph[data-lb]:active { transform: scale(.97); }
 
 /* Segmented control */
@@ -73,13 +73,14 @@ button:active, .btn:active, .chip-btn:active, .seg button:active, .collapse:acti
   background: var(--card); border-radius: 9px; box-shadow: 0 1px 4px rgba(0,0,0,.18);
   transform: translateX(calc(var(--i, 0) * 100%)); transition: transform .28s var(--ease);
 }
-.seg button {
+.seg button, #tabs a {
   position: relative; z-index: 1; min-height: 34px; border: 0; background: none; color: var(--text);
   font: 600 14px var(--font); border-radius: 9px; cursor: pointer; transition: transform .12s var(--ease), opacity .2s; opacity: .6;
 }
-.seg button.on { opacity: 1; }
+.seg button.on, #tabs a.on { opacity: 1; }
+#tabs a { display: flex; align-items: center; justify-content: center; min-width: 0; user-select: none; -webkit-user-select: none; }
 .seg.small { flex: 0 1 300px; }
-@media (pointer: coarse) { .seg button { min-height: 44px; } }
+@media (pointer: coarse) { .seg button, #tabs a { min-height: 44px; } }
 
 /* Notice */
 .notice { margin: 12px max(16px, env(safe-area-inset-left)); padding: 12px 14px; border-radius: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }

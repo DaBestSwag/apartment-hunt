@@ -589,16 +589,16 @@ $$('[data-collapse]').forEach((b) => { const n = b.dataset.collapse; setCollapse
 
 /* ---------- Segmented controls ---------- */
 function setSeg(seg, attr, val) {
-  const btns = $$('button', seg);
+  const btns = $$('button, a', seg);
   btns.forEach((b, i) => { const on = b.dataset[attr] === val; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); if (on) seg.style.setProperty('--i', i); });
 }
 
 // The tabs are as wide as their names, so the highlight takes the open tab's own place and width (again whenever a tab changes size).
 function placeTab() {
-  const t = $('#tabs'), b = $('button.on', t);
+  const t = $('#tabs'), b = $('a.on', t);
   if (b?.offsetWidth) { t.style.setProperty('--x', b.offsetLeft + 'px'); t.style.setProperty('--w', b.offsetWidth + 'px'); }
 }
-{ const ro = new ResizeObserver(() => { placeTab(); requestAnimationFrame(() => $('#tabs').classList.add('placed')); }); [$('#tabs'), ...$$('#tabs button')].forEach((el) => ro.observe(el)); }
+{ const ro = new ResizeObserver(() => { placeTab(); requestAnimationFrame(() => $('#tabs').classList.add('placed')); }); [$('#tabs'), ...$$('#tabs a')].forEach((el) => ro.observe(el)); }
 
 /* ---------- Header ---------- */
 function renderHeader() {
@@ -1117,7 +1117,7 @@ const inqGoBtn = (l) => (prefs.view !== 'inq' && (inqOf(l) || replies.has(addrKe
   ? `<button type="button" class="inq-go" data-inqgo="${esc(l.id)}">${INQ_IC.email.replace('width="13" height="13"', 'width="15" height="15"')}Open in Inquiries</button>` : '');
 let inqPeek = null; // a card the filters would hide, shown anyway after "Open in Inquiries"
 function goToInq(id) {
-  map?.closePopup(); inqPeek = id;
+  map?.closePopup(); inqCard.hidden = true; inqPeek = id;
   if (inqFold[id] === 1 || (inqFold[id] == null && phoneMQ.matches)) { inqFold[id] = 0; store.set('inqfold', inqFold); } // open the card you came for
   if (prefs.view !== 'inq') showView('inq'); else renderInq();
   setTimeout(() => {
@@ -1697,7 +1697,7 @@ function openH3d() {
       plans: () => edits.h3dplans || {},
       savePlan: (id, v) => { if (VIEW_ONLY) return; edits.h3dplans = { ...edits.h3dplans, [id]: v }; store.set('edits', edits); },
     });
-    window.__h3d = h3d.debug;
+    window.__h3d = h3d.debug; placeNames();
     if (prefs.view !== 'h3d') h3d.hide();
   }).catch((e) => { console.error(e); h3dP = null; el.innerHTML = '<p class="empty">The 3D view couldn\u2019t load. Check your connection, then open this tab again.</p>'; });
 }
@@ -1707,6 +1707,18 @@ const PLACES = {
   menahan: { t: '250 Menahan 3D', zpid: 467149310, load: () => import('./menahan-place.js').then((m) => [m.MENAHAN]), first: { tall: true, around: true } },
   stockholm: { t: '253 Stockholm 3D', zpid: 467292612, load: () => import('./stockholm-place.js').then((m) => [m.STOCKHOLM]), first: { tall: true, around: true } },
 }; // first: the switches that are on until you change them
+/* The apartment's full address beside its square feet in each 3D tab. Clicking it opens the listing's card there (not on the view-only link, which is for looking around). */
+function placeNames() {
+  for (const [v, z] of [['h3d', 2105345224], ...Object.entries(PLACES).map(([k, p]) => [k, p.zpid])]) {
+    const b = $(`#view-${v} .h3-name`); if (!b) continue;
+    const l = [listings, bots, alls, removed].flat().find((x) => String(x.zpid) === String(z));
+    b.hidden = !l; if (!l) continue;
+    const [street, ...city] = l.address.split(/,\s*/), html = `<span>${esc(street)}</span>${city.length ? `<span>${esc(city.join(', '))}</span>` : ''}${chev('M9 5l7 7-7 7')}`;
+    if (b.dataset.was !== html) { b.innerHTML = html; b.dataset.was = html; }
+    b.dataset.card3d = l.id; b.disabled = VIEW_ONLY; b.setAttribute('aria-label', `${l.address}: open its card`);
+  }
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-card3d]'); if (b) openInqCard(b.dataset.card3d); });
 const placeOf = {}, placeP = {}, eachPlace = (f) => Object.values(placeOf).forEach(f);
 function openEditor(id) {
   if (placeOf[id]) { placeOf[id].show(); return; }
@@ -1718,7 +1730,7 @@ function openEditor(id) {
       get: () => read(edits[id] || {}), save: (patch) => { if (VIEW_ONLY) return; edits[id] = { ...edits[id], ...patch }; store.set('edits', edits); },
       plans: () => edits[plans] || {}, savePlan: (k, v) => { if (VIEW_ONLY) return; edits[plans] = { ...edits[plans], [k]: v }; store.set('edits', edits); },
     }, apt);
-    window['__' + id] = placeOf[id].debug; if (prefs.view !== id) placeOf[id].hide();
+    window['__' + id] = placeOf[id].debug; placeNames(); if (prefs.view !== id) placeOf[id].hide();
   }).catch((e) => { console.error(e); delete placeP[id]; el.innerHTML = '<p class="empty">The 3D view couldn\u2019t load. Check your connection, then open this tab again.</p>'; });
 }
 /* 14H Buy: what to buy for 14 Harrison, read from the 3D model, and the listings found for it. Saved in edits.buy (see buy.js). */
@@ -1753,7 +1765,7 @@ function openProjector() {
 }
 const VIEW_ONLY = new URLSearchParams(location.search).has('view'); // /14-harrison-3d?view: a link to share, only the 3D tab and nothing to edit (sync.js saves nothing either)
 if (VIEW_ONLY) document.body.classList.add('viewonly');
-// Every tab has its own link. A new tab goes here, in TAB_PATHS in src/worker.js and in run_worker_first in wrangler.jsonc.
+// Every tab has its own link. A new tab goes here, in its href in index.html, in TAB_PATHS in src/worker.js and in run_worker_first in wrangler.jsonc.
 const PATHS = { map: '/map', list: '/list', inq: '/inquiries', h3d: '/14-harrison-3d', starr: '/22-starr-3d', menahan: '/250-menahan-3d', stockholm: '/253-stockholm-3d', buy: '/14h-buy', wifi: '/wifi', projector: '/projector' };
 const viewAt = () => Object.keys(PATHS).find((v) => PATHS[v] === location.pathname);
 function showView(v, first = false, fromBack = false) {
@@ -1765,7 +1777,7 @@ function showView(v, first = false, fromBack = false) {
   if (v !== 'inq') inqPeek = null;
   prefs.view = v; store.set('view', v);
   setSeg($('#tabs'), 'v', v); placeTab();
-  { const t = $('#tabs'), b = $('button.on', t); if (b) t.scrollTo({ left: b.offsetLeft - (t.clientWidth - b.offsetWidth) / 2, behavior: first ? 'auto' : 'smooth' }); } // on a phone the tabs scroll sideways: keep the open one in sight
+  { const t = $('#tabs'), b = $('a.on', t); if (b) t.scrollTo({ left: b.offsetLeft - (t.clientWidth - b.offsetWidth) / 2, behavior: first ? 'auto' : 'smooth' }); } // on a phone the tabs scroll sideways: keep the open one in sight
   const next = $('#view-' + v), prev = shownView && shownView !== v ? $('#view-' + shownView) : null;
   const enter = () => {
     document.body.classList.toggle('mapmode', v === 'map'); document.body.classList.toggle('inqmode', v === 'inq'); document.body.classList.toggle('h3dmode', v === 'h3d' || v in PLACES); document.body.classList.toggle('buymode', v === 'buy' || v === 'wifi' || v === 'projector');
@@ -2263,7 +2275,9 @@ inqCard.addEventListener('click', (e) => {
   if (e.target === inqCard || e.target.closest('[data-x]')) closeInqCard();
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !inqCard.hidden && lb.hidden && !cpopFor && !cmFor && !$('dialog[open]')) closeInqCard(); });
-$('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.v !== prefs.view) { inqCard.hidden = true; showView(b.dataset.v); } });
+// The tabs are real links, so right-click, middle-click and Ctrl/Cmd/Shift-click open one in a new tab or window; a plain click switches here.
+$('#tabs').addEventListener('keydown', (e) => { if (e.key === ' ' && e.target.matches('a')) { e.preventDefault(); e.target.click(); } });
+$('#tabs').addEventListener('click', (e) => { const b = e.target.closest('a'); if (!b || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); if (b.dataset.v !== prefs.view) { inqCard.hidden = true; showView(b.dataset.v); } });
 
 /* ---------- Editing (saved in this browser only, in ah.edits) ---------- */
 const SNAP_F = [...Object.values(RAW), ...SZ, 'sold'];
@@ -2340,6 +2354,7 @@ function updateListing(l, chipOnly) {
   });
   renderList(); renderBoard(); renderMini(); updateMarker(l, chipOnly); syncMarkers();
   if (cmFor === l.id) cmSync();
+  placeNames();
   if (prefs.view === 'inq') renderInq(true);
   if (!inqCard.hidden && inqCard.dataset.id === l.id) openInqCard(l.id); // the card open over the Inquiries tab shows the edit too
   [rowCache, cardCache].forEach((c, i) => animSizeChips(c.get(l.id), was[i]));
@@ -3126,6 +3141,7 @@ pform.addEventListener('submit', async (e) => {
 
 /* ---------- Data loading ---------- */
 function renderAll() {
+  placeNames();
   renderHeader(); renderList(); renderBoard(); renderMap();
   if (prefs.view === 'inq') renderInq(true);
 }

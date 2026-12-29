@@ -95,7 +95,7 @@ try {
       await evaluate(extraJs)
       await sleep(1200)
     }
-    const drawn = await evaluate(`document.body?.children.length ? document.querySelectorAll('#tabs button').length : 0`)
+    const drawn = await evaluate(`document.body?.children.length ? document.querySelectorAll('#tabs a').length : 0`)
     if (!drawn.result.value) problems.push(`${s.key}: the page drew nothing (blank screen)`)
     const { data } = await send('Page.captureScreenshot', { format: 'png' })
     const file = join(out, `${name}-${s.key}.png`)

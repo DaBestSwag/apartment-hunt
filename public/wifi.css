@@ -32,4 +32,4 @@
   .wifi-row.wifi-g { grid-template-columns: repeat(2, minmax(0, 1fr)) 44px; padding: 14px; } .wifi-g > div { grid-column: 1 / 3; } .wifi-g .wifi-cell { grid-column: auto; } .wifi-g .wifi-cell[data-c="price"], .wifi-g .wifi-cell[data-c="needs"] { grid-column: 1 / -1; } .wifi-g .wifi-cell[data-c="far"] { grid-column: 2 / -1; } .wifi-g .wifi-pick { grid-area: 1 / 3; }
 }
 @media (max-width: 560px) { .wifi-ctl, .wifi-ctl .fsel { width: 100%; } .wifi-spot { flex-basis: 100%; max-width: none; } .wifi-tools [data-addgear] { margin-left: 0; } }
-@media (max-width: 400px) { #tabs button { font-size: 12px; letter-spacing: -.01em; } }
+@media (max-width: 400px) { #tabs a { font-size: 12px; letter-spacing: -.01em; } }

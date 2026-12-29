@@ -31,7 +31,7 @@
   .buy-tabs { flex: 1 1 100%; } .buy-tools { grid-template-columns: minmax(0, 1fr); }
   .buy-row:not(.buy-lst) { grid-template-columns: 92px minmax(0, 1fr); } .buy-thing .buy-ctl { grid-column: 1 / -1; } .buy-tools.inq .lsearch { max-width: none; } .buy-sels { display: grid; grid-template-columns: 1fr 1fr; } .buy-sels .fsel { min-width: 0; width: 100%; min-height: 44px; } .buy-max input { height: 44px; }
 }
-@media (max-width: 560px) { #tabs button { font-size: 13px; padding: 0 2px; } }
+@media (max-width: 560px) { #tabs a { font-size: 13px; padding: 0 2px; } }
 @media (max-width: 860px) { body.buymode .histbar { top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); } }
 /* Shortlist: P1 to P4 on the things you need */
 .buy-pri { display: flex; gap: 6px; margin-top: 8px; } .buy-pri button { flex: 1; min-width: 44px; height: 36px; border: 0; border-radius: 10px; background: var(--fill); color: var(--text); font: 700 13px var(--font); cursor: pointer; transition: background .2s, color .2s, transform .1s; } .buy-pri button:active { transform: scale(.95); } .buy-pri button.on { background: var(--c); color: #fff; }
