@@ -1748,8 +1748,8 @@ export function mount(root, api, apt = null) {
   // Lock scale: pixels to a meter where the camera is looking (0 while walking or looking inside something), and going to another place's
   let scaleWas = 1; const perM = (d) => lastH / (2 * Math.tan((cam.fov * Math.PI) / 360) * d), scaleNow = () => (pref.mode === 'walk' || into || !lastH ? 0 : perM(cam.position.distanceTo(ctl.target)));
   function setScale(s, glide) {
-    if (!ready || !scaleNow()) return; const t = ctl.target, d0 = cam.position.distanceTo(t), d1 = clamp(perM(1) / s, ctl.minDistance, ctl.maxDistance), to = (d) => { cam.position.sub(t).setLength(d).add(t); ctl.update(); }; tweens.delete('cam'); strayed = true;
-    if (glide && Math.abs(d1 / d0 - 1) > 0.01) tween('cam', 320, (u) => to(d0 + (d1 - d0) * u)); else to(d1); invalidate();
+    if (!ready || !scaleNow()) return; const t = ctl.target, d0 = cam.position.distanceTo(t), d1 = clamp(perM(1) / s, ctl.minDistance, ctl.maxDistance), to = (d) => { cam.position.sub(t).setLength(d).add(t); ctl.update(); }; if (bound?.t && tweens.has('cam')) { bound.p.sub(bound.t).setLength(d1).add(bound.t); return; } /* on its way to a room: it arrives at that scale */ tweens.delete('cam'); strayed = true;
+    if (glide && Math.abs(d1 / d0 - 1) > 0.01) bound = null, tween('cam', 320, (u) => to(d0 + (d1 - d0) * u)); else to(d1); invalidate();
   }
   function resize() {
     const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h || (w === lastW && h === lastH)) return;
@@ -2268,7 +2268,7 @@ export function mount(root, api, apt = null) {
     else if (small.matches && d.tool && d.tool === (ruler ? 'ruler' : pref.hand ? 'hand' : '')) setTool('select'); // the same button again puts it down
     else if (d.tool === 'dims') { pref.dims = !pref.dims; savePref(); tools(); } else if (d.tool === 'clear') { rules = []; tools(); } else if (d.tool === 'sun') { if (small.matches) { away(); showOpts(false); } setSun(!pref.sun.on); } else if (d.tool === 'lamps') allLamps(); else if (d.tool) { if (small.matches && d.tool === 'ruler') { away(); showOpts(false); } setTool(d.tool); }
     else if (d.sun === 'fold') { pref.sunShut = !pref.sunShut; savePref(); foldSun(); } else if (d.sun) play(!playing); else if (d.day) { pref.sun.day = d.day; savePref(); shine(); sunHours(); } else if (d.sunat) { play(false); pref.sun.min = +d.sunat; savePref(); shine(); }
-    else if (d.m) setMode(d.m); else if (d.room) goRoom(d.room);
+    else if (d.m) setMode(d.m); else if (d.room) { goRoom(d.room); if (beside && keyed) api.room?.(room?.id || 'all'); }
     else if (b.classList.contains('h3-around')) { pref.around = !pref.around; b.setAttribute('aria-checked', pref.around); savePref(); surround(); }
     else if (d.floor) setFloor(d.floor);
     else if (b.classList.contains('h3-tall')) { pref.tall = !pref.tall; b.setAttribute('aria-checked', pref.tall); savePref(); walls(); }
@@ -2460,7 +2460,8 @@ export function mount(root, api, apt = null) {
   $('.h3-load').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: EASE }).onfinish = () => { $('.h3-load').hidden = true; };
   return {
     tryOn, show() { active = true; if (keyed) document.body.classList.toggle('h3walk', VIEW ? pref.mode === 'walk' || !!trial : looking()); /* the other apartment's tab may have left it on */ show?.awake(true); resize(); invalidate(); },
-    scale: () => (ready ? scaleNow() : 0), setScale, state, same, goView, view: () => { keepView(); return seen; },
+    scale: () => (ready ? scaleNow() : 0), setScale, state, same, goView, room(k) { if (!ready || trial) return; strayed = true; goRoom(k); }, // to the room like the one picked in another place
+    view: () => { keepView(); return seen; },
     lamps(on) { const l = lampIds(); if (l.length && l.some(lampOn) !== on) switchLamps(l, on); },
     focus(on) { if (keyed === on) return; keyed = on; told = ready ? JSON.stringify(state()) : ''; if (on) document.body.classList.toggle('h3walk', VIEW ? pref.mode === 'walk' || !!trial : looking()); else { keys.clear(); stage.classList.toggle('hand', !ruler && pref.hand); } scaleWas = scaleNow() || scaleWas; },
     split(n) { // how many places are side by side. Three: each goes to View, and back to what it was with fewer (unless you picked another one meanwhile)

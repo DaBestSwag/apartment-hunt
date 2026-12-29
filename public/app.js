@@ -1692,7 +1692,7 @@ function openH3d() {
   el.innerHTML ||= '<p class="empty">Loading 3D…</p>';
   h3dP ||= import('./harrison3d.js').then((m) => {
     h3d = m.mount(el, {
-      viewOnly: VIEW_ONLY, store, scaled: (s) => side.scaled('h3d', s), same: (s) => side.same('h3d', s), viewed: (q) => viewStep('h3d', q), lamps: (on) => side.lamps('h3d', on), area: areaText(areaOf(2105345224)), undo: () => undo(), toast: (msg, un) => toast(msg, un),
+      viewOnly: VIEW_ONLY, store, scaled: (s) => side.scaled('h3d', s), same: (s) => side.same('h3d', s), viewed: (q) => viewStep('h3d', q), room: (k) => { alongside = side.go('h3d', k); }, lamps: (on) => side.lamps('h3d', on), area: areaText(areaOf(2105345224)), undo: () => undo(), toast: (msg, un) => toast(msg, un),
       get: () => edits.h3d || {},
       save: (patch) => { if (VIEW_ONLY) return; edits.h3d = { ...edits.h3d, ...patch }; store.set('edits', edits); },
       plans: () => edits.h3dplans || {},
@@ -1726,7 +1726,7 @@ function openEditor(id) {
   const el = $('#view-' + id), at = id + '-', plans = id + 'plans'; el.innerHTML ||= '<p class="empty">Loading 3D…</p>';
   placeP[id] ||= Promise.all([import('./harrison3d.js'), PLACES[id].load()]).then(([m, [apt, read = (v) => v]]) => {
     placeOf[id] = m.mount(el, {
-      area: areaText(areaOf(PLACES[id].zpid)), scaled: (s) => side.scaled(id, s), same: (s) => side.same(id, s), viewed: (q) => viewStep(id, q), lamps: (on) => side.lamps(id, on),
+      area: areaText(areaOf(PLACES[id].zpid)), scaled: (s) => side.scaled(id, s), same: (s) => side.same(id, s), viewed: (q) => viewStep(id, q), room: (k) => { alongside = side.go(id, k); }, lamps: (on) => side.lamps(id, on),
       viewOnly: VIEW_ONLY, store: { get: (k, d) => store.get(at + k, k === 'h3dview' && PLACES[id].first ? PLACES[id].first : d), set: (k, v) => store.set(at + k, v) }, undo: () => undo(), toast: (msg, un) => toast(msg, un),
       get: () => read(edits[id] || {}), save: (patch) => { if (VIEW_ONLY) return; edits[id] = { ...edits[id], ...patch }; store.set('edits', edits); },
       plans: () => edits[plans] || {}, savePlan: (k, v) => { if (VIEW_ONLY) return; edits[plans] = { ...edits[plans], [k]: v }; store.set('edits', edits); },
@@ -2972,13 +2972,14 @@ function unsetAdded(k, prev, cur) {
 }
 // In the 3D tabs a change of view is a step too (moving around, View / Edit / Walk, the switches). Those only count while their place
 // is on screen, and only they do where nothing can be edited (View and Walk).
-function viewStep(id, view) { undoStack.push({ id, view }); if (undoStack.length > 200) undoStack.splice(Math.max(0, undoStack.findIndex((s) => s.view)), 1); histBtns(); }
+let alongside = []; // where the other places were when a room picked in one took them along
+function viewStep(id, view) { undoStack.push({ id, view, also: alongside }); alongside = []; if (undoStack.length > 200) undoStack.splice(Math.max(0, undoStack.findIndex((s) => s.view)), 1); histBtns(); }
 const lookOnly = () => document.body.matches('.h3dmode.h3walk');
 const nextStep = (l) => l.findLastIndex((s) => (s.view ? shownPanes().includes(s.id) && !!place3d(s.id) : !lookOnly()));
 function histGo(from, to, msg) {
   const i = nextStep(from); if (i < 0) return;
   const [step] = from.splice(i, 1);
-  if (step.view) { usePlace(step.id); const p = place3d(step.id); to.push({ id: step.id, view: p.view() }); p.goView(step.view); histBtns(); return; }
+  if (step.view) { usePlace(step.id); const p = place3d(step.id); const also = (step.also || []).filter((x) => shownPanes().includes(x.id) && place3d(x.id)); to.push({ id: step.id, view: p.view(), also: also.map((x) => ({ id: x.id, view: place3d(x.id).view() })) }); p.goView(step.view); for (const x of also) place3d(x.id).goView(x.view); histBtns(); return; }
   const back = {}, parse = (v) => { try { return JSON.parse(v) || {}; } catch { return {}; } };
   quiet(() => { for (const k in step) { back[k] = rawGet(k); store.set(k, unsetAdded(k, parse(step[k]), parse(back[k]))); } });
   to.push(back);

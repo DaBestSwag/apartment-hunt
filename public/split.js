@@ -2,6 +2,8 @@
 // app.js decides which places are open and mounts them; this file is the dragging, the bar above each place, and Lock scale.
 const X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
+const LIKE = [['yard', 'yard', 'yard', 'yard'], ['yard', 'yard', 'porch', 'deck'], ['yard', 'patio', 'yard', 'yard'], ['living', 'living', 'living', 'living'], ['living', 'rec', 'living', 'living'], ['kitchen', 'living', 'cook', 'cook'],
+  ['bath', 'bathroom', 'bath', 'bath'], ['bath', 'halfbath', 'bath', 'bath'], ['back', 'bed1', 'bed1', 'bed2'], ['front', 'bed2', 'bed2', 'bed1'], ['', 'entry', 'entry', '']].map(([h3d, starr, menahan, stockholm]) => ({ h3d, starr, menahan, stockholm })); // room ids, a new place gets a column
 export const most = () => (innerWidth >= 1400 ? 3 : innerWidth > 860 ? 2 : 1); // a place needs about 420px
 
 /* o: names {id: name}, open() the places on screen left to right, focus() the one the keyboard goes to, set(ids, focus) opens exactly these, use(id) gives one the keyboard, of(id) its 3D view, store */
@@ -24,6 +26,8 @@ export function splitView(main, nav, o) {
   // The buttons go together: pressed in one, the others follow. A place that joins takes on how the ones already there are set (not the lights: switching those is saved for everyone).
   const others = (id) => o.open().filter((x) => x !== id).map(o.of).filter(Boolean), same = (id, s) => { for (const p of others(id)) p.same(s); }, lamps = (id, on) => { for (const p of others(id)) p.lamps(on); };
   const join = (id) => { const f = o.focus(), from = (f !== id && o.of(f)) || others(id)[0]; if (from) o.of(id)?.same(from.state()); };
+  // A room picked in one takes the others to the one like it: the biggest bedroom with the biggest, and so on. Nothing like it there: that place stays put.
+  const go = (id, k) => { const row = k !== 'all' && LIKE.find((r) => r[id] === k), was = []; if (k !== 'all' && !row) return was; for (const x of o.open()) { const to = row ? row[x] : 'all', p = o.of(x); if (x === id || !to || !p) continue; was.push({ id: x, view: p.view() }); p.room(to); } return was; };
   const showLock = () => sw.setAttribute('aria-checked', locked); showLock();
   sw.addEventListener('click', () => { locked = !locked; o.store.set('lockscale', locked); showLock(); lead(true); });
 
@@ -82,5 +86,5 @@ export function splitView(main, nav, o) {
   const lift = (e, id) => { if (e.button || d || most() < 2 || e.ctrlKey || e.metaKey || e.shiftKey) return; d = { id, pid: e.pointerId, x: e.clientX, y: e.clientY }; addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', cancel); addEventListener('keydown', esc, true); };
   nav.addEventListener('pointerdown', (e) => { const a = e.target.closest('a'); if (a) lift(e, a.dataset.v); });
   for (const id of Object.keys(heads)) heads[id].addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) lift(e, id); });
-  return { note, lay, mark, scaled, lead, same, lamps, join };
+  return { note, lay, mark, scaled, lead, same, lamps, join, go };
 }
