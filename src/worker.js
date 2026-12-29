@@ -291,6 +291,9 @@ async function lookups(req, env, url) {
   return json({ ok: true });
 }
 
+// Every tab's own link (PATHS in public/app.js; also run_worker_first in wrangler.jsonc).
+const TAB_PATHS = ['/map', '/list', '/inquiries', '/14-harrison-3d', '/22-starr-3d', '/250-menahan-3d', '/253-stockholm-3d', '/14h-buy', '/wifi', '/projector'];
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -380,8 +383,9 @@ export default {
       }
       return json({ error: 'method' }, 405);
     }
-    if (url.pathname === '/14-harrison-3d/') return Response.redirect(url.origin + '/14-harrison-3d' + url.search, 301); // the page's files load relative to the top folder
-    const res = await env.ASSETS.fetch(url.pathname === '/14-harrison-3d' ? new Request(new URL('/', url), req) : req); // the 3D tab's own link serves the same page
+    const tab = url.pathname.replace(/\/$/, ''), isTab = TAB_PATHS.includes(tab);
+    if (isTab && tab !== url.pathname) return Response.redirect(url.origin + tab + url.search, 301); // the page's files load relative to the top folder
+    const res = await env.ASSETS.fetch(isTab ? new Request(new URL('/', url), req) : req); // each tab's own link serves the same page
     if (!(res.headers.get('content-type') || '').includes('text/html')) return res;
     return new HTMLRewriter().on('head', { element(e) { e.append('<script src="sync.js"></script>', { html: true }); } }).transform(res);
   },

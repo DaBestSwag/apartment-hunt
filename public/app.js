@@ -1746,15 +1746,16 @@ function openProjector() {
 }
 const VIEW_ONLY = new URLSearchParams(location.search).has('view'); // /14-harrison-3d?view: a link to share, only the 3D tab and nothing to edit (sync.js saves nothing either)
 if (VIEW_ONLY) document.body.classList.add('viewonly');
-const H3D_PATH = '/14-harrison-3d'; // the 3D tab's own link; every other tab lives at /
+// Every tab has its own link. A new tab goes here, in TAB_PATHS in src/worker.js and in run_worker_first in wrangler.jsonc.
+const PATHS = { map: '/map', list: '/list', inq: '/inquiries', h3d: '/14-harrison-3d', starr: '/22-starr-3d', menahan: '/250-menahan-3d', stockholm: '/253-stockholm-3d', buy: '/14h-buy', wifi: '/wifi', projector: '/projector' };
+const viewAt = () => Object.keys(PATHS).find((v) => PATHS[v] === location.pathname);
 function showView(v, first = false, fromBack = false) {
-  const path = v === 'h3d' ? H3D_PATH : '/';
-  if (!fromBack && location.pathname !== path && (v === 'h3d' || location.pathname === H3D_PATH)) history[first ? 'replaceState' : 'pushState'](null, '', path + location.search);
+  const path = PATHS[v] || '/'; // in the phone preview the address is swapped, not added, so Back isn't filled with its taps
+  if (!fromBack && location.pathname !== path) history[first || inMobilePreview ? 'replaceState' : 'pushState'](null, '', path + location.search);
   document.title = v === 'h3d' ? '14 Harrison 3D' : PLACES[v]?.t || 'Apt.ai';
   if (v !== 'h3d') h3d?.hide();
   for (const [id, p] of Object.entries(placeOf)) if (id !== v) p.hide();
   if (v !== 'inq') inqPeek = null;
-  if (!first && v !== 'h3d') lastTab = v;
   prefs.view = v; store.set('view', v);
   setSeg($('#tabs'), 'v', v);
   { const t = $('#tabs'), b = $('button.on', t); if (b) t.scrollTo({ left: b.offsetLeft - (t.clientWidth - b.offsetWidth) / 2, behavior: first ? 'auto' : 'smooth' }); } // on a phone the tabs scroll sideways: keep the open one in sight
@@ -3482,10 +3483,9 @@ new ResizeObserver(() => document.documentElement.style.setProperty('--bar-h', $
 }
 buildFilters();
 setSeg($('#group-seg'), 'g', prefs.group);
-if (location.pathname === H3D_PATH || VIEW_ONLY) prefs.view = 'h3d';
+prefs.view = viewAt() || (VIEW_ONLY ? 'h3d' : prefs.view); // a tab's link opens that tab; / opens the one you were on
 showView(prefs.view, true);
-let lastTab = prefs.view === 'h3d' ? 'map' : prefs.view; // what Back returns to from the 3D tab
-addEventListener('popstate', () => { const v = location.pathname === H3D_PATH ? 'h3d' : lastTab; if (v !== prefs.view) showView(v, false, true); });
+addEventListener('popstate', () => { const v = viewAt() || 'map'; if (v !== prefs.view) showView(v, false, true); });
 renderHeader();
 load();
 
