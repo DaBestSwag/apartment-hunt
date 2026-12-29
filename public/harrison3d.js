@@ -2432,7 +2432,11 @@ export function mount(root, api, apt = null) {
     tryOn, show() { active = true; if (keyed) document.body.classList.toggle('h3walk', VIEW ? pref.mode === 'walk' || !!trial : looking()); /* the other apartment's tab may have left it on */ show?.awake(true); resize(); invalidate(); },
     scale: () => (ready ? scaleNow() : 0), setScale,
     focus(on) { if (keyed === on) return; keyed = on; if (on) document.body.classList.toggle('h3walk', VIEW ? pref.mode === 'walk' || !!trial : looking()); else { keys.clear(); stage.classList.toggle('hand', !ruler && pref.hand); } scaleWas = scaleNow() || scaleWas; },
-    split(on) { if (beside === on) return; beside = on; besideOpen = false; panelSize(); },
+    split(n) { // how many places are side by side. Three: each goes to View, and back to what it was with fewer (unless you picked another one meanwhile)
+      const on = n > 1; if (beside !== on) { beside = on; besideOpen = false; panelSize(); } if (VIEW) return;
+      if (n > 2 && !pref.was) { pref.was = pref.mode; if (pref.mode !== 'over') setMode('over'); else savePref(); }
+      else if (n < 3 && pref.was) { const m = pref.was; pref.was = ''; if (pref.mode === 'over' && m !== 'over') setMode(m); else savePref(); }
+    },
     hide() { show?.awake(false); flush(); keepView(); active = false; keys.clear(); cancelAnimationFrame(raf); raf = 0; },
     flush,
     refresh() { endSpin(); if (drag || carry || grip || scrub) return; const from = poses(), was = sel && items[sel] && pack(items[sel]); items = readItems(); if (sel && !items[sel]) { sel = null; held(); showList(); } sync(); glide(from); verBar(); if (group.size || pane) outline(); if (pane) paneMarks(); if (panel.dataset.view === 'edit') { if (pack(items[sel]) !== was && !(panel.contains(document.activeElement) && document.activeElement.matches('input:not([type="range"]), textarea, select'))) { const y = body.scrollTop, y2 = panel.scrollTop; showEdit(0); body.scrollTop = y; panel.scrollTop = y2; } else fields(); const n = body.querySelector('.h3-name'); if (n && n !== document.activeElement) n.value = items[sel].n; } else if (panel.dataset.view === 'list') results(false); }, // undo, redo

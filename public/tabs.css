@@ -35,3 +35,4 @@ body.split .h3 { grid-template-columns: minmax(0, 1fr); } body.split .h3-panel {
 /* Room for it: the places share the header's row, in the middle, so the page keeps its height */
 @media (min-width: 1420px) { .bar .subs { flex: 1 1 0; order: 1; } .bar .bar-top { order: 2; flex: 0 0 auto; margin-left: auto; } }
 @media (min-width: 1600px) { .bar .subs { flex: none; position: absolute; left: 50%; translate: -50% 0; } }
+body.split .h3-hint { top: auto; bottom: 122px; }

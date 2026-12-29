@@ -1779,7 +1779,7 @@ const shownPanes = () => { // what fits: one on a phone or the share link, alway
   const i = Math.max(0, Math.min(l.indexOf(f), l.length - n)); return l.slice(i, i + n);
 };
 const place3d = (id) => (id === 'h3d' ? h3d : placeOf[id]);
-const mounted = (id, p) => { const l = shownPanes(); if (!l.includes(id)) { p.hide(); return; } p.split(l.length > 1); p.focus(id === prefs.view); if (l.length > 1) side.lead(true); };
+const mounted = (id, p) => { const l = shownPanes(); if (!l.includes(id)) { p.hide(); return; } p.split(l.length); p.focus(id === prefs.view); if (l.length > 1) side.lead(true); };
 const keepPanes = () => { try { sessionStorage.setItem(PANES, JSON.stringify(panes)); } catch { /* private window */ } store.set('panes', panes); };
 const side = splitView($('main'), $('.subs[data-g="3d"] nav'), { store, names: { h3d: '14 Harrison', starr: '22 Starr', menahan: '250 Menahan', stockholm: '253 Stockholm' }, open: shownPanes, focus: () => prefs.view, of: place3d, set: (l, f) => { panes = panesOk(l); showView(f); }, use: (id) => usePlace(id) });
 function usePlace(id) { // clicking, scrolling or typing in one of the places side by side: the keyboard and the address go to it

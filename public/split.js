@@ -32,7 +32,7 @@ export function splitView(main, nav, o) {
   function lay(first) {
     const l = o.open(), many = l.length > 1;
     document.body.classList.toggle('split', many); main.style.setProperty('--panes', l.length || 1); foot.hidden = !many;
-    for (const id of Object.keys(o.names)) { const i = l.indexOf(id), s = sec(id), h = heads[id]; h.hidden = !many || i < 0; for (const el of [s, h]) el.style.gridColumn = many && i >= 0 ? i + 1 : ''; if (i >= 0) o.of(id)?.split(many); }
+    for (const id of Object.keys(o.names)) { const i = l.indexOf(id), s = sec(id), h = heads[id]; h.hidden = !many || i < 0; for (const el of [s, h]) el.style.gridColumn = many && i >= 0 ? i + 1 : ''; if (i >= 0) o.of(id)?.split(l.length); }
     if (before && !first && (many || before.size > 1)) for (const id of l) for (const el of [sec(id), heads[id]]) {
       if (el.hidden) continue; const was = before.get(id), now = el.getBoundingClientRect().left;
       if (was == null) el.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: EASE });
