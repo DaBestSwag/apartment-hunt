@@ -241,6 +241,7 @@ const MODELS = {
   467027611: { file: 'jefferson3d', src: 'Rebuilt from your 3D scan', scan: true, tabs: { main: 'Main floor', low: 'Lower level', yard: 'Backyard' } }, // 259 Jefferson #1A
   2079440126: { file: 'starr3d', src: 'Rebuilt from your 3D scan', scan: true, tabs: { main: 'Main floor', low: 'Lower level', yard: 'Backyard' } }, // 22 Starr #1B
   467149310: { file: 'menahan3d', src: 'Built from the listing’s floor plan and photos', tabs: { in: 'Walk inside', main: 'From above' } }, // 248 Menahan #2R
+  467292612: { file: 'stockholm3d', src: 'Built from the listing’s photos, sizes are estimates', tabs: { in: 'Walk inside', main: 'From above', yard: 'Yard' } }, // 253 Stockholm #1B
 };
 /* A StreetEasy add whose lookup only found the building, not the apartment: the apartment's own Zillow ID. Its photos are in extra.json. */
 const UNIT = { 'se:/building/248-menahan-street-brooklyn/2r': '467149310' };

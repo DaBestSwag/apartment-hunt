@@ -1,13 +1,14 @@
 /* Walking around inside a place that scan3d.js shows from above: drag to look, tap the floor or a room's name to go there, arrow keys or WASD on a keyboard.
    place.WALK: high (ceiling, metres), bounds [x0, z0, x1, z1] you can stand in, sun { from: [x, y, z], color, power }, light (file made by scripts/bake3d.mjs: how much light reaches each corner of the model),
-   lamps [[x, y, z, power]...] and tint (only used by that script) and spots { room: [x, z, turn, tilt] } in degrees: turn 0 looks to the street (+z), 90 to -x; tilt up is +. */
+   lamps [[x, y, z, power]...] and tint (only used by that script) and spots { room: [x, z, turn, tilt] } in degrees: turn 0 looks to the street (+z), 90 to -x; tilt up is +.
+   ground(x, z), only where it isn't flat: how high the floor is there (steps down to a yard). */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const EYE = 1.58, BODY = 0.19, CELL = 0.1, RAD = Math.PI / 180, turnTo = (a, b) => ((((b - a) % 360) + 540) % 360) - 180;
 
 export async function makeWalk({ stage, renderer, place, LOOK, phone, built: { parts, solids } }) {
-  const { WALK, ROOMS } = place, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, 0.05, 220); scene.background = new THREE.Color('#dfe8ef');
+  const { WALK, ROOMS } = place, ground = WALK.ground || (() => 0), scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, 0.05, 220); scene.background = new THREE.Color('#dfe8ef');
 
   /* ---------- The model, one mesh per look. Its light was worked out beforehand and sits in the corners of the mesh ---------- */
   const meshes = [];
@@ -33,7 +34,8 @@ export async function makeWalk({ stage, renderer, place, LOOK, phone, built: { p
 
   /* ---------- Where you can stand: a grid of 10 cm squares, minus everything solid at body height ---------- */
   const [X0, Z0, X1, Z1] = WALK.bounds, NX = Math.ceil((X1 - X0) / CELL), NZ = Math.ceil((Z1 - Z0) / CELL), shut = new Uint8Array(NX * NZ), cx = (x) => Math.floor((x - X0) / CELL), cz = (z) => Math.floor((z - Z0) / CELL), mx = (i) => X0 + (i + 0.5) * CELL, mz = (j) => Z0 + (j + 0.5) * CELL;
-  for (const [a, y0, b, c, y1, d] of solids) if (y0 < 1.3 && y1 > 0.12) for (let i = Math.max(0, cx(a - BODY)); i <= Math.min(NX - 1, cx(c + BODY)); i++) for (let j = Math.max(0, cz(b - BODY)); j <= Math.min(NZ - 1, cz(d + BODY)); j++) { const dx = Math.max(a - mx(i), 0, mx(i) - c), dz = Math.max(b - mz(j), 0, mz(j) - d); if (dx * dx + dz * dz < BODY * BODY) shut[i * NZ + j] = 1; }
+  const lay = Float32Array.from({ length: NX * NZ }, (_, k) => ground(mx((k / NZ) | 0), mz(k % NZ))), [lo, hi] = lay.reduce(([a, b], v) => [Math.min(a, v), Math.max(b, v)], [0, 0]);
+  for (const [a, y0, b, c, y1, d] of solids) if (y0 < hi + 1.3 && y1 > lo + 0.12) for (let i = Math.max(0, cx(a - BODY)); i <= Math.min(NX - 1, cx(c + BODY)); i++) for (let j = Math.max(0, cz(b - BODY)); j <= Math.min(NZ - 1, cz(d + BODY)); j++) { const y = lay[i * NZ + j]; if (y0 >= y + 1.3 || y1 <= y + 0.12) continue; const dx = Math.max(a - mx(i), 0, mx(i) - c), dz = Math.max(b - mz(j), 0, mz(j) - d); if (dx * dx + dz * dz < BODY * BODY) shut[i * NZ + j] = 1; }
   const free = (x, z) => { const i = cx(x), j = cz(z); return i >= 0 && j >= 0 && i < NX && j < NZ && !shut[i * NZ + j]; };
   function nearest(x, z, r = 14) { let best = null, bd = 1e9; const i0 = cx(x), j0 = cz(z); for (let i = i0 - r; i <= i0 + r; i++) for (let j = j0 - r; j <= j0 + r; j++) { const d = (i - i0) ** 2 + (j - j0) ** 2; if (d < bd && free(mx(i), mz(j))) { bd = d; best = [mx(i), mz(j)]; } } return best; }
   const clear = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.05); for (let i = 1; i < n; i++) if (!free(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n)) return false; return true; };
@@ -47,11 +49,11 @@ export async function makeWalk({ stage, renderer, place, LOOK, phone, built: { p
   }
 
   /* ---------- You ---------- */
-  const me = { x: 0, z: 0, turn: 0, tilt: 0 }, keys = new Set(); let trip = null, spin = [0, 0], vel = [0, 0], last = 0, on = false, W = 1, H = 1, hot = false, placed = false;
+  const me = { x: 0, z: 0, y: 0, turn: 0, tilt: 0 }, keys = new Set(); let trip = null, spin = [0, 0], vel = [0, 0], last = 0, on = false, W = 1, H = 1, hot = false, placed = false;
   const D = new THREE.Vector3(), look = (px, py) => D.set((px / W) * 2 - 1, 1 - (py / H) * 2, 0.5).unproject(cam).sub(cam.position).normalize();
   function hit(px, py) { // what a tap at this point of the picture lands on: the floor there, or the floor in front of a wall
     look(px, py); const o = cam.position, d = [D.x, D.y, D.z], p = [o.x, o.y, o.z]; let best = 40, ax = -1, flat = false;
-    for (const s of solids) { let t0 = 0.02, t1 = best, a = -1; for (let k = 0; k < 3 && t0 < t1; k++) { const i = 1 / d[k]; let u = (s[k] - p[k]) * i, v = (s[k + 3] - p[k]) * i; if (u > v) [u, v] = [v, u]; if (u > t0) { t0 = u; a = k; } if (v < t1) t1 = v; } if (t0 < t1 && a >= 0) { best = t0; ax = a; flat = a === 1 && d[1] < 0 && s[4] < 0.12; } }
+    for (const s of solids) { let t0 = 0.02, t1 = best, a = -1; for (let k = 0; k < 3 && t0 < t1; k++) { const i = 1 / d[k]; let u = (s[k] - p[k]) * i, v = (s[k + 3] - p[k]) * i; if (u > v) [u, v] = [v, u]; if (u > t0) { t0 = u; a = k; } if (v < t1) t1 = v; } if (t0 < t1 && a >= 0) { best = t0; ax = a; flat = a === 1 && d[1] < 0 && s[4] < ground(p[0] + d[0] * t0, p[2] + d[2] * t0) + 0.12; } }
     if (ax < 0) return null; const b = flat ? 0 : 0.4, l = Math.hypot(d[0], d[2]) || 1, x = p[0] + d[0] * best - (d[0] / l) * b, z = p[2] + d[2] * best - (d[2] / l) * b, n = nearest(x, z); return n && { x: n[0], z: n[1], flat };
   }
   function go(x, z, end) { // end: [turn, tilt] to finish on (a room's name was tapped); without it you keep looking where you look
@@ -61,7 +63,7 @@ export async function makeWalk({ stage, renderer, place, LOOK, phone, built: { p
   }
   const along = ({ pts, L, len }, s) => { s = Math.min(len, Math.max(0, s)); let i = 1; while (i < L.length - 1 && L[i] < s) i++; const k = L[i] > L[i - 1] ? (s - L[i - 1]) / (L[i] - L[i - 1]) : 1; return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k]; };
   function step(dx, dz) { const x = me.x + dx, z = me.z + dz; if (free(x, z) || !free(me.x, me.z)) { me.x = x; me.z = z; } else if (free(x, me.z)) me.x = x; else if (free(me.x, z)) me.z = z; }
-  function aim() { const a = me.turn * RAD, b = me.tilt * RAD; cam.position.set(me.x, EYE, me.z); cam.lookAt(me.x - Math.sin(a) * Math.cos(b), EYE + Math.sin(b), me.z + Math.cos(a) * Math.cos(b)); cam.updateMatrixWorld(); }
+  function aim() { const a = me.turn * RAD, b = me.tilt * RAD; cam.position.set(me.x, me.y + EYE, me.z); cam.lookAt(me.x - Math.sin(a) * Math.cos(b), me.y + EYE + Math.sin(b), me.z + Math.cos(a) * Math.cos(b)); cam.updateMatrixWorld(); }
   const wide = () => { cam.aspect = W / H; cam.fov = Math.min(76, (2 * Math.atan(Math.tan(45 * RAD) / cam.aspect)) / RAD); cam.updateProjectionMatrix(); };
 
   /* ---------- Over the picture: the rooms, a small map, a hint ---------- */
@@ -87,14 +89,14 @@ export async function makeWalk({ stage, renderer, place, LOOK, phone, built: { p
   canvas.addEventListener('pointerdown', (e) => { if (!on || (e.pointerType === 'mouse' && e.button)) return; canvas.setPointerCapture(e.pointerId); down.set(e.pointerId, [...local(e), e.timeStamp]); spin = [0, 0]; if (trip) trip.end = null; if (down.size === 1) { moved = 0; t0 = e.timeStamp; } else { moved = 99; pinch = 0; } }, opt);
   canvas.addEventListener('pointermove', (e) => {
     if (!on) return; const p = down.get(e.pointerId), [x, y] = local(e);
-    if (!p) { if (e.pointerType === 'mouse') { const h = hit(x, y); hot = !!h?.flat; if (hot) ring.position.set(h.x, 0.012, h.z); } return; }
+    if (!p) { if (e.pointerType === 'mouse') { const h = hit(x, y); hot = !!h?.flat; if (hot) ring.position.set(h.x, ground(h.x, h.z) + 0.012, h.z); } return; }
     const dx = x - p[0], dy = y - p[1], dt = Math.max(1, e.timeStamp - p[2]); p[0] = x; p[1] = y; p[2] = e.timeStamp; hot = false;
     if (down.size > 1) { const [a, b] = [...down.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) forward((d - pinch) * 0.012); pinch = d; return; } // two fingers apart: walk forward
     moved += Math.abs(dx) + Math.abs(dy); const k = cam.fov / H; me.turn -= dx * k; me.tilt = Math.max(-75, Math.min(75, me.tilt + dy * k)); spin = [0.7 * spin[0] + 0.3 * ((-dx * k) / dt) * 1000, 0.7 * spin[1] + 0.3 * ((dy * k) / dt) * 1000]; if (moved > 6) bye(); wake = true;
   }, opt);
   const lift = (e) => {
     const p = down.get(e.pointerId); if (!p) return; down.delete(e.pointerId); if (e.timeStamp - p[2] > 60) spin = [0, 0];
-    if (e.type === 'pointerup' && !down.size && moved < 7 && e.timeStamp - t0 < 450) { spin = [0, 0]; const h = hit(...local(e)); if (h) { go(h.x, h.z); ring.position.set(h.x, 0.012, h.z); ring.material.opacity = 0.95; } }
+    if (e.type === 'pointerup' && !down.size && moved < 7 && e.timeStamp - t0 < 450) { spin = [0, 0]; const h = hit(...local(e)); if (h) { go(h.x, h.z); ring.position.set(h.x, ground(h.x, h.z) + 0.012, h.z); ring.material.opacity = 0.95; } }
   };
   canvas.addEventListener('pointerup', lift, opt); canvas.addEventListener('pointercancel', lift, opt); canvas.addEventListener('pointerleave', () => { hot = false; }, opt);
   const forward = (d) => { const a = me.turn * RAD; trip = null; step(-Math.sin(a) * d, Math.cos(a) * d); wake = true; };
@@ -116,11 +118,12 @@ export async function makeWalk({ stage, renderer, place, LOOK, phone, built: { p
     vel[0] += (f * q - vel[0]) * ease(9); vel[1] += (r * q - vel[1]) * ease(9); if (Math.abs(vel[0]) + Math.abs(vel[1]) > 0.01) { const a = me.turn * RAD; step((-Math.sin(a) * vel[0] - Math.cos(a) * vel[1]) * dt, (Math.cos(a) * vel[0] - Math.sin(a) * vel[1]) * dt); busy = true; }
     if (w) { spin[0] += (w * 95 - spin[0]) * ease(10); spin[1] = 0; } // keys turn; a let-go drag glides on and slows down
     if (!down.size && Math.abs(spin[0]) + Math.abs(spin[1]) > 0.6) { me.turn += spin[0] * dt; me.tilt = Math.max(-75, Math.min(75, me.tilt + spin[1] * dt)); if (!w) { const z = Math.exp(-dt * 4.2); spin[0] *= z; spin[1] *= z; } busy = true; }
+    { const d = ground(me.x, me.z) - me.y; if (Math.abs(d) > 0.002) { me.y += d * ease(9); busy = true; } } // up and down steps
     const o = trip && !trip.end ? 0.95 : hot ? 0.7 : 0; if (Math.abs(ring.material.opacity - o) > 0.01) { ring.material.opacity += (o - ring.material.opacity) * ease(12); busy = true; }
     if (hot) busy = true; if (busy) { aim(); tell(); } return busy;
   }
   const size = (w, h) => { W = w; H = h; wide(); wake = true; };
-  function stand(room) { if (room || !placed) { const [x, z, turn, tilt = 0] = WALK.spots[room || WALK.first], n = nearest(x, z) || [x, z]; Object.assign(me, { x: n[0], z: n[1], turn, tilt }); placed = true; } trip = null; return me; } // put down there at once
+  function stand(room) { if (room || !placed) { const [x, z, turn, tilt = 0] = WALK.spots[room || WALK.first], n = nearest(x, z) || [x, z]; Object.assign(me, { x: n[0], z: n[1], y: ground(...n), turn, tilt }); placed = true; } trip = null; return me; } // put down there at once
   return {
     scene, cam, tick, size, stand, me, go: visit,
     enter(w, h) { on = true; keys.clear(); down.clear(); size(w, h); aim(); stage.append(ui); here = -1; tell(); if (!hinted) requestAnimationFrame(() => hint.classList.add('on')); },

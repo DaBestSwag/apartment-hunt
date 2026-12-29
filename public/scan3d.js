@@ -87,9 +87,9 @@ export function mountPlace(stage, place, { view = 'main', onView } = {}) {
 
   /* ---------- Labels: name and size, always the same size on screen ---------- */
   const labels = ROOMS.map(([n, v, x0, z0, x1, z1, plain]) => { const el = document.createElement('div'); el.className = 'j3-tag'; const b = document.createElement('b'); b.textContent = n; el.append(b); if (plain !== 1) { const s = document.createElement('span'); s.textContent = plain || `${ftin(x1 - x0)} × ${ftin(z1 - z0)}`; el.append(s); } tags.append(el); return { el, n, v, at: new THREE.Vector3((x0 + x1) / 2, VIEWS[v][4] + 0.3, (z0 + z1) / 2) }; });
-  const P = new THREE.Vector3(), STEPS = Array.from({ length: 12 }, (_, i) => 0.4 + i * 0.1).flatMap((k) => [k, -k]); let W = 1, H = 1;
+  const P = new THREE.Vector3(), STEPS = Array.from({ length: 12 }, (_, i) => 0.4 + i * 0.1).flatMap((k) => [k, -k]); let W = 1, H = 1, sign = null; // sign: where the hint sits on a phone (at the top), so no label ends up under it
   function placeLabels() {
-    const taken = [], put = (l, k) => { // k: how far the label sits from the middle of its room, in label heights
+    const taken = sign ? [sign] : [], put = (l, k) => { // k: how far the label sits from the middle of its room, in label heights
       const y = l.y + k * (l.h + 7), r = [l.x - l.w / 2 - 2, y - l.h / 2 - 2, l.x + l.w / 2 + 2, y + l.h / 2 + 2];
       if (!l.here || r[0] <= 0 || r[2] >= W || r[1] <= 0 || r[3] >= H || taken.some((q) => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1])) return false;
       l.r = r; l.k = k; taken.push(r); l.el.style.transform = `translate(${l.x}px, ${y}px) translate(-50%, -50%)`; return true;
@@ -146,7 +146,7 @@ export function mountPlace(stage, place, { view = 'main', onView } = {}) {
       const room = ROOMS.find((r) => r[0] in place.WALK.spots && (tag ? r[0] === tag.n : x > r[2] - 0.1 && x < r[4] + 0.1 && z > r[3] - 0.1 && z < r[5] + 0.1)); if (room) { onView?.('in'); stepIn(room[0]); }
     });
   }
-  function size() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h || (w === W && h === H)) return; W = w; H = h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (!touched) { const f = framed(now); anim = null; ctl.enabled = true; up = now === 'low' ? 0 : 1; fade(up); cam.position.copy(f.p); ctl.target.copy(f.t); } walk?.size(W, H); shade(); }
+  function size() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h || (w === W && h === H)) return; W = w; H = h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); sign = null; if (hint && W < H) { const a = hint.getBoundingClientRect(), b = stage.getBoundingClientRect(); sign = [a.left - b.left, a.top - b.top, a.right - b.left, a.bottom - b.top]; } if (!touched) { const f = framed(now); anim = null; ctl.enabled = true; up = now === 'low' ? 0 : 1; fade(up); cam.position.copy(f.p); ctl.target.copy(f.t); } walk?.size(W, H); shade(); }
   const paint = () => { scene.background = new THREE.Color(dark.matches ? '#22252a' : '#e6e9ed'); dirty = true; }; paint(); dark.addEventListener('change', paint);
   ctl.addEventListener('start', () => { touched = true; }); ctl.addEventListener('change', () => { dirty = true; });
   const ro = new ResizeObserver(size); ro.observe(stage);

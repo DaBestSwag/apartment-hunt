@@ -1,0 +1,206 @@
+{
+ "zpid": "467292612",
+ "source": "ai",
+ "confidence": 0.75,
+ "note": "There is no floor plan on this listing. This one was worked out from its photos: 11 of them were matched up so every wall lands where the pictures show it, then scaled by things with a known size (dishwasher, range, doors) and the city's depth for the building, 60 ft. The layout is solid; sizes are estimates, good to about half a foot. The apartment runs the whole depth of the building. Both bedrooms have a closet. The rear bedroom opens onto the deck, and the deck has steps down to the yard. The apartment next door has steps into the same yard, so it looks shared.",
+ "confidenceWhy": "Layout is clear from the photos; sizes are estimates because no plan or square footage is listed.",
+ "anchors": {
+  "bldg": "25x60 (city records)",
+  "lot": "25x100",
+  "yard": "about 25x36 behind the house, looks shared"
+ },
+ "floors": [
+  {
+   "level": 1,
+   "label": "First floor",
+   "rooms": [
+    {
+     "name": "Front bedroom",
+     "kind": "bedroom",
+     "x": 0,
+     "y": 0,
+     "w": 9.3,
+     "d": 8.5,
+     "seen": true,
+     "photos": [
+      1,
+      5,
+      12
+     ]
+    },
+    {
+     "name": "Closet",
+     "kind": "closet",
+     "x": 0,
+     "y": 1.3,
+     "w": 1.9,
+     "d": 2.6,
+     "seen": true,
+     "photos": [
+      1,
+      5
+     ]
+    },
+    {
+     "name": "Living room",
+     "kind": "living",
+     "x": 0,
+     "y": 8.9,
+     "w": 8.4,
+     "d": 21.3,
+     "seen": true,
+     "photos": [
+      0,
+      9,
+      17
+     ]
+    },
+    {
+     "name": "Kitchen",
+     "kind": "kitchen",
+     "x": 0,
+     "y": 30.2,
+     "w": 8.1,
+     "d": 11.3,
+     "seen": true,
+     "photos": [
+      13,
+      14
+     ]
+    },
+    {
+     "name": "Dining nook",
+     "kind": "dining",
+     "x": 0,
+     "y": 41.5,
+     "w": 11.1,
+     "d": 5.9,
+     "seen": true,
+     "photos": [
+      0,
+      13
+     ]
+    },
+    {
+     "name": "Bathroom",
+     "kind": "bath",
+     "x": 8.4,
+     "y": 37.2,
+     "w": 6.9,
+     "d": 5,
+     "seen": true,
+     "photos": [
+      11
+     ]
+    },
+    {
+     "name": "Rear bedroom",
+     "kind": "bedroom",
+     "x": 0,
+     "y": 47.8,
+     "w": 11.4,
+     "d": 12.1,
+     "seen": true,
+     "photos": [
+      6,
+      10,
+      19
+     ]
+    },
+    {
+     "name": "Closet",
+     "kind": "closet",
+     "x": 9.4,
+     "y": 57,
+     "w": 2,
+     "d": 2.9,
+     "seen": true,
+     "photos": [
+      10
+     ]
+    }
+   ],
+   "doors": [
+    {
+     "x": 6.3,
+     "y": 8.7,
+     "len": 2.4,
+     "dir": "h"
+    },
+    {
+     "x": 9.4,
+     "y": 9.5,
+     "len": 2.5,
+     "dir": "v"
+    },
+    {
+     "x": 8.3,
+     "y": 47.6,
+     "len": 2.4,
+     "dir": "h"
+    },
+    {
+     "x": 9,
+     "y": 42.4,
+     "len": 1.8,
+     "dir": "h"
+    },
+    {
+     "x": 1.4,
+     "y": 60,
+     "len": 2.3,
+     "dir": "h"
+    }
+   ],
+   "windows": [
+    {
+     "x": 0.9,
+     "y": 0,
+     "len": 2.1,
+     "dir": "h"
+    },
+    {
+     "x": 6,
+     "y": 0,
+     "len": 2.1,
+     "dir": "h"
+    },
+    {
+     "x": 6.3,
+     "y": 60,
+     "len": 2.2,
+     "dir": "h"
+    }
+   ]
+  }
+ ],
+ "outdoor": [
+  {
+   "name": "Deck",
+   "kind": "patio",
+   "x": 0,
+   "y": 60.5,
+   "w": 9.5,
+   "d": 12.8,
+   "seen": true,
+   "photos": [
+    7,
+    8
+   ]
+  },
+  {
+   "name": "Yard (looks shared)",
+   "kind": "yard",
+   "x": 0,
+   "y": 73.3,
+   "w": 24,
+   "d": 23,
+   "seen": true,
+   "photos": [
+    2,
+    3,
+    4
+   ]
+  }
+ ]
+}
