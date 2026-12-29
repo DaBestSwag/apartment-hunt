@@ -79,5 +79,5 @@ export const STARR = {
   onSite: (x, z) => (x > 4.95 ? { x: clamp(x, 5.52, 10.76), z: clamp(z, -7.07, 7.18) } : z < -3.27 ? { x: clamp(x, -7.58, 4.32), z: Math.max(z, -12.4) } : { x: clamp(x, -4.53, 0.86), z: Math.min(z, 7.18) }),
   ceilY: (s, y) => (['ceillight', 'pendant', 'watertube', 'rippler'].includes(s) ? Math.round((y - (3.04 - TOP) / 0.0254) * 10) / 10 : y), // the catalog hangs these from 14 Harrison's ceiling
   around: () => import('./starr-around.js'), mid: [-1.6, 1.3, -2.6], // what stands around it, and the middle of the main floor and the yard
-  hide: ['[data-tool="sun"]'], // the sunlight is worked out for 14 Harrison's address
+  sun: (top) => import('./h3d-sites.js').then((m) => m.starr(top)), WAYS,
 };

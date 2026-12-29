@@ -71,7 +71,7 @@ const photosOf = (v) => (typeof v === 'string' ? v.split(' ').filter((p) => p.le
 const pack = (o) => JSON.stringify(Object.fromEntries(Object.entries({ ...o, p: o.k, k: 0, x: rnd(o.x), z: rnd(o.z), y: rnd(o.y, 4), r: Math.round(o.r) % 360, ...(o.dr ? { du: rnd(o.du) } : {}), ...(o.di ? { ku: rnd(o.ku), kv: rnd(o.kv) } : { di: '', dn: '', ku: '', kv: '', ka: '' }) }).filter(([k, v]) => v !== '' && v !== undefined && !(v === 0 && 'bkfyrpt'.includes(k)))));
 
 /* root: the tab's section. api: { get() -> saved objects, save(patch) , toast(msg, undo), store } */
-/* The editor below works for any apartment that describes itself like this. Without a place it is 14 Harrison. A place (`apt` below) also brings: name, build (draws it), doors, doorNames, doorSizes, panes (windows), out / onSite / off (outdoors, where a drag may go, where you can't walk), split / drop / down (two floors: past x = split everything is the lower floor, kept drop metres to the side; it is shown down metres under the main floor, or by itself, see `here` and `stack`), ceilY, hide (switches that make no sense there). */
+/* The editor below works for any apartment that describes itself like this. Without a place it is 14 Harrison. A place (`apt` below) also brings: name, build (draws it), doors, doorNames, doorSizes, panes (windows), out / onSite / off (outdoors, where a drag may go, where you can't walk), split / drop / down (two floors: past x = split everything is the lower floor, kept drop metres to the side; it is shown down metres under the main floor, or by itself, see `here` and `stack`), ceilY, sun (what the sunlight needs to know, see h3d-sites.js), WAYS (doorways). */
 const HARRISON = { YARD, BACK, TOP, LOW, X0, Z0, ROOMS, OUTLETS, RODS, rodOf, START, LOCKED, whichRoom, intoRoom, HALLS: [[-0.5, -1.79, 0.94, 8.28], [0.83, 8.39, 2.05, 9.52], [1.14, 7.61, 2.05, 9.52], [0.31, -3.88, 0.86, -1.9]] /* hallway, back closet */, ALLR: [-3.94, -13.05, 3.95, 13.05] };
 export function mount(root, api, apt = null) {
   const { YARD, BACK, TOP, LOW, X0, Z0, ROOMS, OUTLETS, RODS, rodOf, START, LOCKED, whichRoom, intoRoom, HALLS, ALLR } = apt || HARRISON;
@@ -261,7 +261,7 @@ export function mount(root, api, apt = null) {
     for (const [m, all] of Object.entries(by)) for (const low of SPLIT == null ? [false] : [false, true]) {
       const list = SPLIT == null ? all : all.filter((x) => { x.computeBoundingBox(); return (x.boundingBox.min.x + x.boundingBox.max.x) / 2 > SPLIT === low; }); if (!list.length) continue;
       const [mat, id] = m.split('|'), own = id && mat !== 'glass' ? mats[mat].clone() : mats[mat], mesh = new THREE.Mesh(mergeGeometries(list), own); mesh.userData.glass = mat === 'glass' || mat === 'see'; mesh.userData.x = low ? SPLIT + 1 : SPLIT - 1; if (id && mat !== 'glass') { const q = sides.find((w) => w.id === id); q.mats.push(own); mesh.userData.side = q; } list.forEach((x) => x.dispose());
-      mesh.castShadow = !mesh.userData.glass && g !== 'ceil'; mesh.receiveShadow = mat !== 'glass'; mesh.matrixAutoUpdate = false; o.add(mesh);
+      mesh.castShadow = !mesh.userData.glass && mat !== 'gap' && g !== 'ceil'; mesh.receiveShadow = mat !== 'glass'; mesh.matrixAutoUpdate = false; o.add(mesh);
     }
     scene.add(o);
   }
@@ -1418,7 +1418,7 @@ export function mount(root, api, apt = null) {
   }
   function allLamps() { const l = lampIds(), on = !l.some(lampOn); switchLamps(l, on); api.toast(on ? 'Lights on' : 'Lights off'); if (beside && keyed) api.lamps?.(on); }
   function lampStep(dt) {
-    glowing ||= makeLamps(solids, apt?.ALLR); dayOn(!!light?.on); const dark = light?.on ? 1 - clamp((light.alt + 6) / 18, 0, 1) : 0; LAMP.uLampOn.value = light?.on ? 0.2 + 0.6 * dark : 0.16; // strongest after sunset, just a hint by day
+    glowing ||= makeLamps(solids, apt?.ALLR); dayOn(light); const dark = light?.on ? 1 - clamp((light.alt + 6) / 18, 0, 1) : 0; LAMP.uLampOn.value = light?.on ? 0.2 + 0.6 * dark : 0.16; // strongest after sunset, just a hint by day
     const l = []; for (const id in items) if (isLamp(items[id])) l.push([id, items[id], shown(items[id]) && !veil.has(id) && here(items[id].x) && lampOn(id) ? ((items[id].br || 100) / 100) ** 1.4 : 0]); return glowing.step(l, dt, !ready);
   }
   let fire = null;
@@ -1443,7 +1443,7 @@ export function mount(root, api, apt = null) {
   const theShow = () => (show ||= makeShow({ stage, canvas, scene, items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id) && here(items[id].x), blocked: (...a) => !!glowing?.blocked(...a), phone, kick: () => invalidate() }));
   const showStep = (dt) => { if (sel && items[sel]?.s === 'projector') { const n = body.querySelector('.h3-shownote'), t = n && showNote(sel); if (n && n.textContent !== t) n.textContent = t; } return show || Object.values(items).some((o) => o.pj) ? theShow().step(dt) : false; };
   const stepped = (o, id) => { const s = o && doers?.shift(id); return s ? { ...o, x: o.x + s.x, z: o.z + s.z, r: o.r + s.r } : o; }; // where someone busy is right now
-  function draw() { if (sel && box.visible && PERSON(items[sel])) { const o = stepped(items[sel], sel); box.position.x = o.x; box.position.z = o.z; box.rotation.y = (o.r * Math.PI) / 180; } show?.place(cam); renderer.render(scene, cam); show?.done(); }
+  function draw() { dayOn(light); if (sel && box.visible && PERSON(items[sel])) { const o = stepped(items[sel], sel); box.position.x = o.x; box.position.z = o.z; box.rotation.y = (o.r * Math.PI) / 180; } show?.place(cam); renderer.render(scene, cam); show?.done(); }
   const showNote = (id) => { const k = theShow().faces(id); return k ? items[k].f ? `${items[k].n} is rolled up` : `${items[id].pj ? 'Playing on' : 'Points at'} ${items[k].n}` : 'No screen in front of it. Turn it to face a projector screen.'; };
   function runShow(id, on) { // on: a rolled up screen in front of it comes down first
     const beams = items[id].s === 'projector', k = on && beams && theShow().faces(id); if (k && items[k].f) openUp(k, 0); change(id, { pj: on ? 1 : '' }, true); if (on && beams && !k) api.toast('No projector screen in front of it'); showFields();
@@ -1451,26 +1451,30 @@ export function mount(root, api, apt = null) {
   function showFields() { const o = sel && items[sel], n = body.querySelector('.h3-shownote'); if (!plays(o)) return; if (n) n.textContent = showNote(sel); body.querySelector('[data-act="pj"]')?.setAttribute('aria-checked', !!o.pj); body.querySelector('[data-act="loud"]')?.setAttribute('aria-checked', !!show?.loud); const f = body.querySelector('[data-yt]'); if (f && document.activeElement !== f) f.value = o.yt ? 'https://youtu.be/' + o.yt : ''; body.querySelector('[data-act="yt0"]')?.toggleAttribute('hidden', !o.yt); }
   function setVideo(f) { const o = items[sel], t = f.value.trim(), v = videoId(t); if (!plays(o)) return; if (t && !v) { api.toast("That isn't a YouTube video link"); showFields(); return; } if (v !== (o.yt || '')) change(sel, { yt: v }, true); f.blur(); if (v && !o.pj) runShow(sel, true); showFields(); }
   /* ---------- Sunlight ---------- */
-  const DAYS = { spring: [3, 20], summer: [6, 21], fall: [9, 22], winter: [12, 21] }, sunBox = $('.h3-sunbox'), sunBar = $('.h3-sunbar'), ALLDAY = ROOMS.filter((r) => r.id !== 'kitchen' && r.id !== 'hall').reverse().map((r) => [r.id === 'living' ? 'Living room' : r.n, r.r, r.id === 'yard' ? YARD : 0]);
-  let playing = 0, said = 0, sayT = 0, hrsKey = '';
+  const outside = (r) => r.id === 'yard' || !!r.out || !!r.air, DAYS = { spring: [3, 20], summer: [6, 21], fall: [9, 22], winter: [12, 21] }, sunBox = $('.h3-sunbox'), sunBar = $('.h3-sunbar'), ALLDAY = ROOMS.filter((r) => r.id !== 'kitchen' && r.id !== 'hall').filter((r) => !r.nolab).reverse().map((r) => [r.id === 'living' && !apt ? 'Living room' : r.n, r.r, r.id === 'yard' ? YARD : 0, outside(r)]);
+  let ajarWas = '', playing = 0, said = 0, sayT = 0, hrsKey = '';
   const oclock = (m) => `${((Math.floor(m / 60) + 11) % 12) + 1}:${String(Math.floor(m) % 60).padStart(2, '0')} ${m < 720 ? 'AM' : 'PM'}`, sunDay = () => { const t = clock().day; return pref.sun.day === 'today' ? t : [t[0], ...DAYS[pref.sun.day]]; };
+  let site = null, siteP = null; // what stands around another place: fetched the first time its sun is on
   function shine() { // put the sun where it is at the chosen time
-    light ||= makeSun({ scene, sun, hemi, solids, walls: groups.full.children, ceil: groups.ceil.children, swing, rooms: [...ROOMS.filter((r) => r.id !== 'yard' && r.id !== 'hall').map((r) => r.r), ...HALLS] });
+    if (apt && !site) { siteP ||= apt.sun(TOP).then((s) => { site = s; if (pref.sun.on) setSun(true); }).catch(() => { siteP = null; if (pref.sun.on) setSun(false); api.toast('Could not load the sunlight. Try again in a moment.'); }); return; }
+    light ||= makeSun({ scene, sun, hemi, solids, walls: groups.full.children, ceil: groups.ceil.children, swing, rooms: [...ROOMS.filter((r) => !outside(r) && r.id !== 'hall').map((r) => r.r), ...HALLS, ...(apt?.WAYS || [])],
+      ...(apt && { site, panes: PANES, things: objects, split: SPLIT, drop: apt.drop, down: apt.down, all: ALLR, top: TOP, ground: apt.ground, floor: () => (pref.mode === 'walk' ? 'both' : pref.floor) }) });
     tell(); light.set(moment(sunDay(), pref.sun.min)); sunBar.value = pref.sun.min; const t = oclock(pref.sun.min); $('.h3-suntime').textContent = t; sunBar.setAttribute('aria-valuetext', t);
     clearTimeout(sayT); if (performance.now() - said > 160) sunSay(); else sayT = setTimeout(sunSay, 170);
     paintBg(); redrawShadow();
   }
   function sunSay() {
-    said = performance.now(); if (!light?.on) return; const l = light.alt < -0.8 ? [] : ALLDAY.filter(([, r, y]) => light.share(r, y + 0.03) + light.share(r, y + 0.8) > (y ? 0.04 : 0)).map((q) => q[0]);
+    said = performance.now(); if (!light?.on) return; const l = light.alt < -0.8 ? [] : ALLDAY.filter(([, r, y, o]) => light.share(r, y + 0.03) + light.share(r, y + 0.8) > (o ? 0.04 : 0)).map((q) => q[0]);
     $('.h3-sunsay').textContent = light.alt < -6 ? 'Dark out' : light.alt < -0.8 ? 'Sun is below the horizon' : (l.length ? `Direct sun: ${l.join(', ')}` : 'Sun is up, but nothing here gets it directly') + (light.soft > 0.05 && !l.includes('Living room') ? ' · Soft light: Living room' : '');
     $('.h3-sunhrs').querySelectorAll('button').forEach((x) => x.classList.toggle('on', l.includes(x.dataset.n)));
   }
   function sunHours() { // when each room gets sun that day
-    const day = sunDay(), key = day.join() + (Math.abs(swing[0].to - swing[0].dir) > 1), [a, b] = dayEnds(day), at = (m) => ((m - 270) / 1020) * 100; sunBox.style.setProperty('--rise', at(a) + '%'); sunBox.style.setProperty('--set', at(b) + '%');
+    if (!light) return;
+    const day = sunDay(), key = day.join() + light.ajar(), [a, b] = dayEnds(day), at = (m) => ((m - 270) / 1020) * 100; sunBox.style.setProperty('--rise', at(a) + '%'); sunBox.style.setProperty('--set', at(b) + '%');
     sunBox.querySelectorAll('[data-day]').forEach((x) => { const on = x.dataset.day === pref.sun.day; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); }); if (key === hrsKey) return; hrsKey = key;
     $('.h3-sunup').textContent = `Sun up ${oclock(a)} – ${oclock(b)}`; const el = $('.h3-sunhrs'), none = [], l = [], todo = [...ALLDAY]; let q = null, run = null; el.classList.add('wait');
     const next = () => { // one room at a time, so the page never stalls
-      if (key !== hrsKey) return; if (!run) { q = todo.shift(); run = q && light.hours(day, q[1], q[2]); }
+      if (key !== hrsKey) return; if (!run) { q = todo.shift(); run = q && light.hours(day, q[1], q[2], q[3]); }
       if (q) { const t0 = performance.now(); let g; do g = run.next(); while (!g.done && performance.now() - t0 < 10); if (!g.done) { setTimeout(next); return; } const h = g.value; run = null; if (!h.length) none.push(q[0].toLowerCase()); l.push(...h.map(([f, t]) => `<button type="button" data-sunat="${Math.round((f + t) / 10) * 5}" data-n="${q[0]}" title="Show the middle of it">${q[0]} <b>${oclock(f)} – ${oclock(t)}</b></button>`)); setTimeout(next); return; }
       el.innerHTML = l.join('') + `<span>${l.length ? `${none.length ? `No direct sun in the ${none.join(', ').replace(/, ([^,]*)$/, ' or $1')}` : ''}` : 'No direct sun anywhere this day'}</span>`; el.classList.remove('wait'); sunSay();
     };
@@ -1705,7 +1709,7 @@ export function mount(root, api, apt = null) {
   const tweens = new Map(); let lastW = 0, lastH = 0, raf = 0, active = true, ready = false, sharpT = 0;
   function tween(key, ms, fn, done) { tweens.set(key, { t: performance.now(), ms, fn, done }); invalidate(); }
   function invalidate() { changes++; if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); }
-  function redrawShadow() { if (light?.on) light.follow(); renderer.shadowMap.needsUpdate = true; invalidate(); }
+  function redrawShadow() { if (light?.on) { light.follow(); const a = light.ajar(); if (a !== ajarWas && pref.mode !== 'walk') { ajarWas = a; sunHours(); } } renderer.shadowMap.needsUpdate = true; invalidate(); }
   function setRes(v) { if (Math.abs(renderer.getPixelRatio() - v) > 0.01) renderer.setPixelRatio(v); }
   function frame(now) {
     raf = 0; let busy = false; const dt = Math.min(0.05, (now - Q.now) / 1000 || 0.016);
@@ -1732,7 +1736,7 @@ export function mount(root, api, apt = null) {
   }
   const stats = { frames: 0 };
   // Side by side, the buttons go together: state() is how this place's stand, same() sets them like another's
-  let told = '', telling = false; const state = () => ({ m: pref.mode, was: pref.was || '', tool: ruler ? 'ruler' : pref.hand ? 'hand' : 'select', dims: !!pref.dims, tall: !!pref.tall, around: !!pref.around, full: !!pref.full, tarp: !!pref.tarp, sun: apt ? null : { ...pref.sun } /* only 14 Harrison knows its sun */, shut: !!pref.sunShut });
+  let told = '', telling = false; const state = () => ({ m: pref.mode, was: pref.was || '', tool: ruler ? 'ruler' : pref.hand ? 'hand' : 'select', dims: !!pref.dims, tall: !!pref.tall, around: !!pref.around, full: !!pref.full, tarp: !!pref.tarp, sun: { ...pref.sun }, shut: !!pref.sunShut });
   tell = () => { if (!beside || !keyed || !ready || trial || telling) return; telling = true; queueMicrotask(() => { telling = false; const s = state(), k = JSON.stringify(s); if (k === told) return; told = k; api.same?.(s); }); };
   function same(s) {
     if (!ready || trial || VIEW) return; told = JSON.stringify(s); const now = state(), check = (c, v) => $(c).setAttribute('aria-checked', v); pref.was = s.was;
@@ -2452,7 +2456,6 @@ export function mount(root, api, apt = null) {
   }
 
   /* ---------- Start ---------- */
-  for (const s of apt?.hide || []) $(s).hidden = true;
   items = readItems(); $('.h3-full').setAttribute('aria-checked', pref.full); if (![...CATS, 'Here now', 'To add'].includes(pref.cat)) pref.cat = 'All'; fold(); tools(); showList(0); if (small.matches) goStop(pref.list && pref.mode !== 'walk' ? pref.stop || 2 : 0, true);
   resize(); setMode(['over', 'top', 'walk'].includes(pref.mode) ? pref.mode : 'over', true); lastView(); sync(); ready = true; verBar(); if (stop) goStop(stop, true); ui(true); chip(); if (pref.around) surround(); if (pref.sun.on) setSun(true);
   new ResizeObserver(resize).observe(stage); small.addEventListener('change', tray); dark.addEventListener('change', () => { paintBg(); invalidate(); });

@@ -14,7 +14,7 @@ export const looks = ({ tex, tiles, rand }) => {
  const blots = (g, s, n, r, a, c0, c1) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${rand() < 0.5 ? c0 : c1},${rand() * a})`; g.beginPath(); g.ellipse(rand() * s, rand() * s, 2 + rand() * r, 2 + rand() * r * 0.7, rand() * 3, 0, 7); g.fill(); } }; // stains on concrete
  /* Floor boards: how many across, how wide that is in metres, then hue, saturation and lightness. */
  const floor = (n, wide, h, sat, l) => ({ map: tex(512, wide, 2.4, (g, s) => { for (let i = 0; i < n; i++) for (let j = -1; j < 3; j++) { const w = s / n, y = (j + ((i * 0.37) % 1)) * s * 0.5; g.fillStyle = `hsl(${h + rand() * 5} ${sat + rand() * 5}% ${l + rand() * 8}%)`; g.fillRect(i * w, y, w, s * 0.5); g.fillStyle = 'rgba(35,25,18,.35)'; g.fillRect(i * w, y, w, 2); g.fillRect(i * w, y, 1.5, s * 0.5); for (let k = 0; k < 6; k++) { g.fillStyle = `rgba(40,28,20,${rand() * 0.16})`; g.fillRect(i * w + rand() * w, y, 1.5, s * 0.5); } } }) });
- return {
+ return { gap: '#3a3836',
   plank: floor(7, 1.26, 28, 9, 43), wood: floor(9, 0.8, 31, 22, 40),
   gtile: { map: tiles('#6f6a64', '#59544f', 0.6) }, barn: '#68727c', brace: '#4f5861', tank: '#8f9598', copper: '#b06a43', tan: '#cdbf9f', mulch: '#5d5345', green: '#6f8f3f',
   slab: { map: tex(256, 2.4, 2.4, (g, s) => { g.fillStyle = '#b4b0a6'; g.fillRect(0, 0, s, s); blots(g, s, 300, 14, 0.09, '90,86,74', '235,232,222'); g.fillStyle = 'rgba(80,76,64,.55)'; g.fillRect(0, 0, s, 2); g.fillRect(0, 0, 2, s); }) },
@@ -70,7 +70,7 @@ export function build({ to, put, wall, leaf, thing, bar, prism, CUT }) {
   rail(-2.985, -7.16, -2.985, -3.55, 0.02); rail(-2.12, -7.165, 1.0, -7.165); rail(-2.93, -7.165, -2.17, -7.165); rail(1.02, -7.16, 1.02, -3.55, 0.12);
   const HOLES = [[-2.33, -0.95, 0.62, 2.13, 'win'], [-0.95, -0.21, 0, 2.13, 'door']], TOP = { from: CUT, cut: 2.905 };
   to('main', DOWN); // the patio's walls and the back of the house down there: the part above CUT leaves with the main floor
-  wall('x', -3.39, -3.06, 1.31, HOLES, { t: 0.22, ...TOP }); put('dark', -2.33, 0, -3.25, -0.21, 2.13, -3.24);
+  wall('x', -3.39, -3.06, 1.31, HOLES, { t: 0.22, ...TOP }); put('gap', -2.33, 0, -3.25, -0.21, 2.13, -3.24); // gap: the dark behind the glass, which must not keep the sun out
   wall('z', -2.985, -7.09, -3.5, [], { t: 0.15, ...TOP }); wall('x', -7.165, -3.06, 1.31, [], { t: 0.15, ...TOP }); wall('z', 1.045, -7.09, -3.5, [], { t: 0.53, from: CUT, cut: 3.09 });
 
   /* ---------- Always there: the sunken patio, its iron stairs, and the stairs indoors ---------- */
