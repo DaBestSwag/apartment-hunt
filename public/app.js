@@ -1710,7 +1710,7 @@ const PLACES = {
 /* The apartment's full address beside its square feet in each 3D tab. Clicking it opens the listing's card there (not on the view-only link, which is for looking around). */
 function placeNames() {
   for (const [v, z] of [['h3d', 2105345224], ...Object.entries(PLACES).map(([k, p]) => [k, p.zpid])]) {
-    const b = $(`#view-${v} .h3-name`); if (!b) continue;
+    const b = $(`#view-${v} .h3-addr`); if (!b) continue;
     const l = [listings, bots, alls, removed].flat().find((x) => String(x.zpid) === String(z));
     b.hidden = !l; if (!l) continue;
     const [street, ...city] = l.address.split(/,\s*/), html = `<span>${esc(street)}</span>${city.length ? `<span>${esc(city.join(', '))}</span>` : ''}${chev('M9 5l7 7-7 7')}`;
