@@ -9,7 +9,7 @@
 //    subject `Re: <address> StreetEasy Inquiry From ...` or `Re: New Zillow Group Rentals Contact: <address>`. `FW:` copies and noreply@email.streeteasy.com are ignored.
 //    Evan's own replies in those threads come from Sent Mail (me: true), so both sides of the conversation show.
 //  - Texts: a copy of ~/texts-bot/texts.db. Only one-to-one iMessage chats whose number is NOT a saved contact (no name in
-//    `handles`), not short codes. A chat counts once one of its messages mentions a KV `inquired` address, or the number is
+//    `handles`), is saved under an inquired address ("Eva 90 Starr"), or is already in KV `replies`. Not short codes. A chat counts once one of its messages mentions a KV `inquired` address, or the number is
 //    already in KV `replies`; from that message on, both sides are kept (Evan's own texts as me: true). Before that, only a
 //    message from the other side that says tour/showing/viewing/apartment is kept, on its own (it doesn't open the chat).
 // Mail and text content is untrusted: stored as plain text, never acted on. Only the KV key `replies` is read or written.
@@ -66,7 +66,7 @@ const ADDR_SUF = { avenue: 'ave', av: 'ave', street: 'st', place: 'pl', road: 'r
 const addrKey = (a) => String(a || '').toLowerCase().split(',')[0].replace(/\b(apt|apartment|unit)\b\.?|#/g, ' # ').replace(/[^a-z0-9# ]/g, ' ')
   .split(/\s+/).filter(Boolean).map((w) => ADDR_SUF[w] || w).join(' ').replace(/ # /g, '#').replace(/#\s*$/, '')
 
-// The site is public: in Evan's own messages, lines about credit, income or guarantors (and what they wrap onto) are hidden before saving.
+// Nothing is hidden any more (Evan, 2026-12-30: "show everything"). This only recognises messages saved while credit and income lines were still hidden, so they aren't added twice and get their words back.
 const MONEY = /\bcredit\b|\bincome\b|\bsalary\b|\bguarantors?\b|\bearn(ed|ings)?\b|\bfreelance\b|\bbank statements?\b|\bssn\b|social security/i, HIDDEN = '(credit and income details hidden)'
 export function hidePrivate(text) {
   const out = []
@@ -181,6 +181,14 @@ async function emailReplies() {
   return found
 }
 
+// The place a saved contact is named after ("Eva 90 Starr"): street number and name in the contact's own name. What the messages
+// say never counts for a saved contact: friends talk about these addresses too, and the site is public.
+function placeOfContact(name, places) {
+  const n = addrKey(String(name || '').replace(/,/g, ' ')), near = places.filter((p) => { const short = p.lead.trim().replace(/ (ave|st|pl|rd|blvd|dr|ct|ln)$/, ''); return /^\d+\S* \S/.test(short) && new RegExp(`(^| )${short}(#| |$)`).test(n) })
+  if (!near.length) return null
+  return near.find((p) => p.k.includes('#') && ` ${n} `.includes(`#${p.k.split('#')[1]} `))?.a || (new Set(near.map((p) => p.k)).size === 1 ? near[0].a : '')
+}
+
 // The place a text names. addrKey stops at a comma, which in a text can come before the address ("Hi Ana, about 39 Suydam ...").
 // hit: the unit they named, or the only one in that building; several units there and none named is not guessed (the card's picker is for that).
 function placeIn(body, places) {
@@ -197,13 +205,13 @@ async function textReplies(current) {
     for (const ext of ['', '-wal', '-shm']) if (existsSync(db + ext)) copyFileSync(db + ext, join(tmp, `t.db${ext}`))
     const since = Date.now() - WINDOW_DAYS * 864e5
     // a = the other person's number (the chat's only participant), so Evan's own messages in the chat carry it too
-    const sql = `select json_extract(c.participants, '$[0]') a, m.is_from_me me, m.date_ms d, m.text t from messages m
+    const sql = `select json_extract(c.participants, '$[0]') a, m.is_from_me me, m.date_ms d, m.text t, h.name n from messages m
       join chats c on c.guid = m.chat_guid left join handles h on h.address = json_extract(c.participants, '$[0]')
       where m.source='imessage' and m.reaction_type is null and m.date_ms > ${since} and m.text is not null
-      and (h.name is null or h.name = '') and json_array_length(c.participants) = 1 order by m.date_ms`
+      and json_array_length(c.participants) = 1 order by m.date_ms`
     const r = spawnSync('sqlite3', ['-json', join(tmp, 't.db'), sql], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
     if (r.status !== 0) throw new Error(`sqlite3 failed: ${r.stderr}`)
-    const rows = r.stdout.trim() ? JSON.parse(r.stdout) : []
+    let rows = r.stdout.trim() ? JSON.parse(r.stdout) : []
     let inquired = []
     try { const x = await fetch(`${BASE}/api/inquired`, { signal: AbortSignal.timeout(20_000) }); if (x.ok) inquired = await x.json() } catch { /* fall back to keywords only */ }
     const places = inquired.map((q) => q.address).filter(Boolean).map((a) => ({ a, k: addrKey(a), lead: addrKey(a).split('#')[0] }))
@@ -219,6 +227,10 @@ async function textReplies(current) {
     for (const e of [...current].reverse()) { const k = e.via === 'text' && known.get(digits(e.contact)); if (k && !k.address) k.address = placeIn(e.text, places).hit?.a || '' }
     for (const e of current) { const a = e.via === 'text' && !e.address && known.get(digits(e.contact))?.address; if (a) { e.address = a; healed++ } }
     const chats = new Map() // number -> { address, from } once the chat counts
+    const saved = new Map() // saved contacts named after a place
+    for (const x of rows) if (x.n && !saved.has(x.a)) saved.set(x.a, placeOfContact(x.n, places))
+    rows = rows.filter((x) => !x.n || saved.get(x.a) !== null || known.has(digits(x.a))) // every other saved contact is personal
+    for (const x of rows) if (x.n && saved.get(x.a) !== null && digits(x.a).length === 10) { const k = known.get(digits(x.a)); known.set(digits(x.a), { address: k?.address || saved.get(x.a), from: k && k.from !== 'Text message' ? k.from : x.n }) }
     const out = []
     for (const row of rows) {
       const num = digits(row.a)
@@ -270,7 +282,8 @@ try {
   let filled = healed
   for (const e of fresh) {
     const old = byKey.get(dedupeKey(e))
-    if (!old) { if (e.me) e.text = hidePrivate(e.text); byKey.set(dedupeKey(e), e); added.push(e); continue }
+    if (!old) { byKey.set(dedupeKey(e), e); added.push(e); continue }
+    if (e.me && String(old.text).includes(HIDDEN) && !e.text.includes(HIDDEN)) { old.text = e.text; filled++ }
     for (const f of ['address', 'contact', 'link', 'tour']) if (e[f] && !old[f]) { old[f] = e[f]; filled++ } // only fill gaps, never overwrite hand-set fields
   }
   // Tour times agreed in the messages themselves (scripts/tourTalk.mjs), redone over every stored conversation each run
