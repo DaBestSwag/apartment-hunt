@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { limbs, buildShape, foosPlan, poolPlan, INCH } from './h3d-furniture.js';
 import { bend, via, clear } from './h3d-smoke.js';
 import { danceAt, bendyLegs } from './h3d-dance.js';
+import { makeNets } from './h3d-net.js';
 import { poolGame, SIDE, GRIP } from './h3d-pool.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = (x = 0, y = 0, z = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ')), UP = V(0, 1, 0), PI = Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, rnd = (a, b) => a + Math.random() * (b - a), turnTo = (a) => ((((a + PI) % (2 * PI)) + 2 * PI) % (2 * PI)) - PI, near = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-dt * k));
@@ -14,7 +15,7 @@ const HOOPS = (q) => q.s === 'sportsball' && !/soccer|football|volley|tennis/i.t
 const person = (o) => !!o && !o.m && (o.s === 'person' || o.s === 'freddy');
 
 export function makeDoers({ items, things, seen, blocked, still, floor, lit, busy, puff, mat }) {
-  const all = new Map(), stages = new Map(), eye = new THREE.Frustum(), m4 = new THREE.Matrix4(), ball = new THREE.Sphere(V(), 1.8), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const nets = makeNets({ items, things }), all = new Map(), stages = new Map(), eye = new THREE.Frustum(), m4 = new THREE.Matrix4(), ball = new THREE.Sphere(V(), 1.8), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const at = (id) => things.get(id).obj.position, facing = (id) => things.get(id).obj.rotation.y, world = (id, v) => v.clone().applyAxisAngle(UP, facing(id)).add(at(id)), within = (id, v) => v.clone().sub(at(id)).applyAxisAngle(UP, -facing(id));
   const toEdge = (id, o, P) => { const q = within(id, P); return Math.hypot(Math.max(0, Math.abs(q.x) - (o.w * INCH) / 2), Math.max(0, Math.abs(q.z) - (o.d * INCH) / 2)); }, FT3 = 0.9144, WITHIN = new Set(['beerpong', 'arcade']); // these two: anyone within 3 ft of its edge
   const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), mesh = (g, m = mat) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; }, paint = (c) => new THREE.MeshLambertMaterial({ color: c });
@@ -240,7 +241,7 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
         const a = t - 2.2, G = C.clone().setY(me.y + r); D.shot ||= high.clone(); if (a < fly) { const u = a / fly; ball = D.shot.clone().lerp(D.aim, u); ball.y += 4 * arc * u * (1 - u); }
         else { const land = D.good ? G : G.clone().addScaledVector(v, -0.7).addScaledVector(x, (D.aim.clone().sub(C).dot(x) > 0 ? 1 : -1) * 0.6), H = D.aim.y - me.y - r, w = D.c ? 0 : 4.43 * Math.sqrt(arc), f = (Math.sqrt(w * w + 2 * 9.8 * H) - w) / 9.8, b = a - fly; if (b < f) { ball = D.aim.clone().lerp(land, b / f); ball.y = D.aim.y - w * b - 4.9 * b * b; } else { const u = Math.min(1, (b - f) / Math.max(0.5, T - 2.2 - fly - f)), two = u < 0.5 ? u * 2 : u * 2 - 1; ball = land.clone().lerp(drib, u); ball.y = u < 0.5 ? me.y + r + 4 * 0.5 * two * (1 - two) : me.y + r + (drib.y - 0.1 - me.y - r) * two + 4 * 0.25 * two * (1 - two); if (u > 0.6) h = grab(drib, 1.2); } }
         if (a < 0.5) h = grab(high.clone().addScaledVector(v, 0.12), 0.9); }
-      return { h, lean: t < 0 ? 0.3 * Math.sin(PI * (1 + t / 0.75)) : t < 1.5 ? 0.14 : 0.02, look: t < 1.5 ? null : D.c || D.aim, fast: 16, after: () => { const m = hold(D, 'ball', () => mesh(own ? buildShape('sportsball', own.w, own.h, own.d, own.c).translate(0, -r, 0) : buildShape('sportsball', 9.45, 9.45, 9.45, '#d9742b').translate(0, -0.12, 0))); if (own) D.props.ball.k = 1; m.position.lerp(ball, D.set ? 1 : (D.set = 1)); m.rotation.x = D.t * 5; } };
+      return { h, lean: t < 0 ? 0.3 * Math.sin(PI * (1 + t / 0.75)) : t < 1.5 ? 0.14 : 0.02, look: t < 1.5 ? null : D.c || D.aim, fast: 16, after: () => { const m = hold(D, 'ball', () => mesh(own ? buildShape('sportsball', own.w, own.h, own.d, own.c).translate(0, -r, 0) : buildShape('sportsball', 9.45, 9.45, 9.45, '#d9742b').translate(0, -0.12, 0))); if (own) D.props.ball.k = 1; m.position.lerp(ball, D.set ? 1 : (D.set = 1)); m.rotation.x = D.t * 5; if (D.c) nets.ball(own ? D.hoop : D.item, D.id, ball, r); } };
     },
     dance(D, dt) {
       const { F } = D, m = (D.move = danceAt(D.da, clock * 1.6 + (D.late ??= rnd(-0.12, 0.12)))); D.elbow = true; D.mix = near(D.mix || 0, 1, 4, dt); dancePose(D, m, D.mix);
@@ -316,12 +317,12 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
     for (const id in l) if (person(l[id]) && (!l[id].jo || wants(id)) && !all.has(id) && !(asked.get(id) > clock) && things.has(id) && seen(id) && !busy(id) && !still(id) && things.get(id).obj.scale.x > 0.99) { const a = find(id); looked.delete(id); if (a) start(id, a); }
     for (const D of [...all.values()]) { ball.center.copy(at(D.id)); if (D.k === 'pool') D.rig.getWorldPosition(ball.center); ball.center.y += 0.8; if (!eye.intersectsSphere(ball) && !D.ending) continue; live = true; act(D, dt); }
     for (const st of [...stages.values()]) { live = true; run(st, dt); }
-    return live;
+    if (nets.step(dt)) live = true; return live;
   }
   /* How far someone has stepped from where they were put (metres and degrees), and an instant end to it when they are picked up. */
   const shift = (id) => { const D = all.get(id); if (!D) return null; const v = D.off.clone().applyAxisAngle(UP, facing(id)); return { x: v.x, z: v.z, r: (D.r * 180) / PI }; }, lift = (id) => { const s = shift(id); if (s) { drop(all.get(id)); looked.delete(id); } return s; };
   const court = (id) => { // for the switch: is there a hoop or a ball to play with, and are they playing
     const l = items(), o = l[id]; if (!person(o) || o.f || !things.has(id)) return null; const P = at(id), y = floor(id), h = hoopFor(P, y), b = Object.keys(l).some((k) => HOOPS(l[k]) && things.has(k) && seen(k) && flat(P, at(k)) < 1.5 && Math.abs(floor(k) - y) < 0.3); return h || b ? { on: o.bb ? o.bb === 1 : b || flat(P, h.c) <= FT6 } : null;
   };
-  return { step, wants, court, ask, shift, lift, using: (k) => [...all.values()].some((D) => D.item === k && D.here && !D.ending), spots: (id) => { const o = items()[id], f = o && things.has(id) && SPOTS[GAME(o)]; return f ? f(id, o).map((s) => s.p && { x: s.p.x, z: s.p.z, look: at(id) }).filter(Boolean) : []; }, now: () => [...all.values()].map((D) => ({ id: D.id, k: D.k, item: D.item, here: !!D.here, ending: !!D.ending, off: D.off.length(), prop: D.prop, lean: D.lean, hands: D.hand.map((v) => D.rig.localToWorld(v.clone()).toArray()) })), stages: () => [...stages.values()].map((s) => ({ id: s.id, open: s.open, ball: s.ball?.position.toArray(), pool: s.game && { left: s.game.balls.filter((b) => b.n && !b.in).length, shots: s.game.shots, total: s.game.total, turn: s.game.turn?.id, balls: s.game.balls.map((b) => [b.x, b.z, b.in ? 1 : 0]) }, food: s.food?.map((b) => [b.up, ...b.done, b.grow, b.m.position.y]) })) };
+  return { nets: nets.now, step, wants, court, ask, shift, lift, using: (k) => [...all.values()].some((D) => D.item === k && D.here && !D.ending), spots: (id) => { const o = items()[id], f = o && things.has(id) && SPOTS[GAME(o)]; return f ? f(id, o).map((s) => s.p && { x: s.p.x, z: s.p.z, look: at(id) }).filter(Boolean) : []; }, now: () => [...all.values()].map((D) => ({ id: D.id, k: D.k, item: D.item, here: !!D.here, ending: !!D.ending, off: D.off.length(), prop: D.prop, lean: D.lean, hands: D.hand.map((v) => D.rig.localToWorld(v.clone()).toArray()) })), stages: () => [...stages.values()].map((s) => ({ id: s.id, open: s.open, ball: s.ball?.position.toArray(), pool: s.game && { left: s.game.balls.filter((b) => b.n && !b.in).length, shots: s.game.shots, total: s.game.total, turn: s.game.turn?.id, balls: s.game.balls.map((b) => [b.x, b.z, b.in ? 1 : 0]) }, food: s.food?.map((b) => [b.up, ...b.done, b.grow, b.m.position.y]) })) };
 }
