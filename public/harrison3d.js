@@ -21,6 +21,7 @@ import { DANCES } from './h3d-dance.js';
 import { makeSmokers, OWN, holds } from './h3d-smoke.js';
 import { makeDoers } from './h3d-doing.js';
 import { makeTarps, guessTarps } from './h3d-tarp.js';
+import { yardFences } from './h3d-yard.js';
 import { makeBurns } from './h3d-burn.js';
 import { makeShow, videoId, plays } from './h3d-show.js';
 import { dayOn, makeSun, moment, now as clock, dayEnds, plain } from './h3d-sun.js';
@@ -215,10 +216,10 @@ export function mount(root, api, apt = null) {
   put('base', 'wood', 0.73, -0.06, 8.34, 3.95, 0, 13.05); put('base', 'wood', 0.95, -0.06, -1.9, 3.81, 0, 8.4); put('base', 'wood', 0.21, -0.06, BACK - 0.03, 3.81, 0, -1.8); put('base', 'btile', 2.15, 0, 7.61, 3.71, 0.008, 9.52);
   put('base', 'leaves', -3.94, YARD - 0.08, -13.05, 3.71, YARD, BACK - 0.05);
   // fences, steps, cellar hatch
-  const F = { t: 0.08, mat: 'fence', bottom: YARD, low: 1.35 };
+  const F = { t: 0.08, mat: 'plain', bottom: YARD, low: 1.35 };
   wall('z', 3.66, -13.05, BACK - 0.07, [], { ...F, top: YARD + 2.3 }); wall('x', -13.0, -3.94, 3.7, [], { ...F, top: YARD + 2.2 }); wall('z', -3.89, -13.05, BACK - 0.07, [], { ...F, top: YARD + 2.1 });
-  for (const g of ['low', 'full']) put(g, 'pale', -3.85, YARD, -13, -3.78, YARD + 0.85, BACK - 0.07);
-  for (const [x, z, k, n, L] of [[3.6, -8.48, 0, 6, 8.94], [-3.83, -8.48, 0, 6, 8.94]]) for (let i = 0; i <= n; i++) { const t = clamp(-L / 2 + (i * L) / n, 0.03 - L / 2, L / 2 - 0.03), a = x + (k ? t : 0), b = z + (k ? 0 : t); put('low', 'fence', a - 0.02, YARD + 1, b - 0.02, a + 0.02, YARD + 2.05, b + 0.02); } // with the fences drawn low, posts still hold up the string lights
+  yardFences({ M, mats, G, phone, YARD, low: F.low, named: (dir, c) => sides.find((q) => q.dir === dir && q.bottom === YARD && Math.abs(q.c - c) < 0.1).id });
+  for (const [x, z, k, n, L] of [[3.6, -8.48, 0, 6, 8.94], [-3.83, -8.48, 0, 6, 8.94]]) for (let i = 0; i <= n; i++) { const t = clamp(-L / 2 + (i * L) / n, 0.03 - L / 2, L / 2 - 0.03), a = x + (k ? t : 0), b = z + (k ? 0 : t); put('low', 'ydark2', a - 0.02, YARD + 1, b - 0.02, a + 0.02, YARD + 2.05, b + 0.02); } // with the fences drawn low, posts still hold up the string lights
   put('base', 'conc', 2.35, YARD, -4.42, 3.3, -0.04, BACK - 0.05);
   for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) put('base', 'dark', 2.35, -0.23 - i * 0.2, -4.5 - i * 0.26 - k * 0.085, 3.3, -0.2 - i * 0.2, -4.43 - i * 0.26 - k * 0.085);
   for (const x of [2.32, 3.3]) { put('base', 'dark', x, YARD, -5.42, x + 0.04, YARD + 0.95, -5.38); put('base', 'dark', x, YARD, -4.44, x + 0.04, 0.85, -4.4); }
@@ -260,7 +261,7 @@ export function mount(root, api, apt = null) {
     const o = groups[g] = new THREE.Group();
     for (const [m, all] of Object.entries(by)) for (const low of SPLIT == null ? [false] : [false, true]) {
       const list = SPLIT == null ? all : all.filter((x) => { x.computeBoundingBox(); return (x.boundingBox.min.x + x.boundingBox.max.x) / 2 > SPLIT === low; }); if (!list.length) continue;
-      const [mat, id] = m.split('|'), own = id && mat !== 'glass' ? mats[mat].clone() : mats[mat], mesh = new THREE.Mesh(mergeGeometries(list), own); mesh.userData.glass = mat === 'glass' || mat === 'see'; mesh.userData.x = low ? SPLIT + 1 : SPLIT - 1; if (id && mat !== 'glass') { const q = sides.find((w) => w.id === id); q.mats.push(own); mesh.userData.side = q; } list.forEach((x) => x.dispose());
+      const [mat, id] = m.split('|'), own = id && mat !== 'glass' ? mats[mat].clone() : mats[mat], mesh = new THREE.Mesh(mergeGeometries(list), own); mesh.userData.glass = mat === 'glass' || mat === 'see' || mat === 'yvine' || mat === 'ylink' /* full of holes: no solid shadow */; mesh.userData.x = low ? SPLIT + 1 : SPLIT - 1; if (/^y/.test(mat)) mesh.raycast = () => {}; /* the look of a yard fence: the plain wall in it takes the clicks */ if (id && mat !== 'glass') { const q = sides.find((w) => w.id === id); q.mats.push(own); mesh.userData.side = q; } list.forEach((x) => x.dispose());
       mesh.castShadow = !mesh.userData.glass && mat !== 'gap' && g !== 'ceil'; mesh.receiveShadow = mat !== 'glass'; mesh.matrixAutoUpdate = false; o.add(mesh);
     }
     scene.add(o);
