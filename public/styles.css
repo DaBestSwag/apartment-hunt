@@ -405,6 +405,8 @@ body.mapmode main { padding-bottom: 16px; }
 .lb-stage img { cursor: zoom-in; touch-action: none; transform-origin: center; will-change: transform; } /* pinch/pan handled in app.js */
 #lb, #lb .lb-stage { touch-action: none; } #lb .lb-plan { touch-action: pan-x pan-y; } /* the viewer handles every touch itself */
 .lb-stage img.zoomed { cursor: grab; } .lb-stage img.zoomed:active { cursor: grabbing; }
+.lb-vid { position: absolute; inset: 0; margin: auto; height: 100%; max-width: 100%; border-radius: 10px; background: #000; touch-action: manipulation; } .lb-vid[hidden] { display: none; }
+.vidph { position: relative; } .vidph i { position: absolute; inset: 0; margin: auto; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.55); color: #fff; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); pointer-events: none; }
 .lb-btn { position: absolute; width: 48px; height: 48px; border-radius: 50%; border: 0; background: rgba(255,255,255,.16); color: #fff; display: grid; place-items: center; cursor: pointer;
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); transition: transform .12s var(--ease), background-color .2s; }
 .lb-btn:hover { background: rgba(255,255,255,.28); }

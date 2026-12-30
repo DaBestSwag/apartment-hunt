@@ -253,15 +253,20 @@ const photosOf = (l) => {
   const p = extra[l.zpid]?.photos || [], pl = planOf(l), i = pl?.source === 'listing' ? pl.photoIndex : -1;
   return i >= 0 && i < p.length - 1 ? [...p.slice(0, i), ...p.slice(i + 1), p[i]] : p;
 };
+/* The walkthrough videos the 3D was checked against (zpid -> video, still, shape). The files are in Cloudflare KV, not in this repo: scripts/putVideo.mjs. */
+const VIDEOS = {
+  2105345224: { src: '/api/video/c3f09cdde00571d276111820', pic: '/api/photo/1da6517b13c009e4ca35a9c0', ar: 0.75 },
+  2079440126: { src: '/api/video/274a0341b4cd926b41195aed', pic: '/api/photo/b93c67f1788a9ec3e1adf0de', ar: 0.5625 },
+};
 // Photos plus, for an AI plan, a final { plan } slide. .fp marks that the last slide is the floor plan.
-// Order: the listing's own photos, then photos from other listings (extra.json "outside"), then the floor plan, always last.
+// Order: the listing's own photos, then its walkthrough video ({ vid }), then photos from other listings (extra.json "outside"), then the floor plan, always last.
 const slidesOf = (l) => {
   let p = photosOf(l);
   const pl = planOf(l), own = extra[l.zpid]?.photos?.length || 0;
   const tail = pl?.source === 'listing' && pl.photoIndex < own ? p.slice(-1) : [];
   if (tail.length) p = p.slice(0, -1);
   const out = (extra[l.zpid]?.outside || []).filter((o) => o?.url).map((o) => ({ url: o.url, label: o.label || '' }));
-  const s = [...p, ...out, ...tail, ...(pl?.source === 'ai' && p.length ? [{ plan: pl }] : [])];
+  const s = [...p, ...(p.length && VIDEOS[l.zpid] ? [{ vid: VIDEOS[l.zpid] }] : []), ...out, ...tail, ...(pl?.source === 'ai' && p.length ? [{ plan: pl }] : [])];
   s.fp = !!tail.length || (pl?.source === 'ai' && p.length > 0);
   s.fpAt = s.fp ? s.length - 1 : -1; // where the floor plan is
   if (prefs.view === 'inq' && posOf(l)) s.push({ map: l }); // on the Inquiries tab, the last slide is where the place is on the map
@@ -856,16 +861,17 @@ $('#group-seg').addEventListener('click', (e) => {
 
 /* ---------- Lightbox ---------- */
 const lb = $('#lb'), lbStage = $('.lb-stage', lb), lbImg = $('img', lb);
-const lbPlan = $('.lb-plan', lb), lbCap = $('.lb-cap', lb), lbMap = $('.lb-map', lb);
+const lbPlan = $('.lb-plan', lb), lbCap = $('.lb-cap', lb), lbMap = $('.lb-map', lb), lbVid = $('.lb-vid', lb);
 let lbPhotos = [], lbIdx = 0, lbOrigin = null, lbReturn = null; // lbReturn: reopen this floor plan popup when the gallery closes
 const aiTag = (p) => p.measured ? '<span class="fp-ai scan">Measured from your 3D scan</span>' : `<span class="fp-ai">AI estimate · confidence ${Math.round((p.confidence || 0) * 100)}%</span>`;
 function lbShow(i, dir = 0) {
   lbIdx = (i + lbPhotos.length) % lbPhotos.length;
   zReset(); lbTap = null;
-  const h = lbPhotos[lbIdx], isPlan = typeof h !== 'string' && !!h.plan, isMap = typeof h !== 'string' && !!h.map, other = typeof h !== 'string' && !isPlan && !isMap;
-  lbImg.hidden = isPlan || isMap; lbPlan.hidden = !isPlan; lbMap.hidden = !isMap;
+  const h = lbPhotos[lbIdx], isPlan = typeof h !== 'string' && !!h.plan, isMap = typeof h !== 'string' && !!h.map, isVid = typeof h !== 'string' && !!h.vid, other = typeof h !== 'string' && !isPlan && !isMap && !isVid;
+  lbImg.hidden = isPlan || isMap || isVid; lbPlan.hidden = !isPlan; lbMap.hidden = !isMap; lbVid.hidden = !isVid; lbVid.pause();
   if (lbLeaf && !isMap) { lbLeaf.remove(); lbLeaf = null; }
   if (isMap) lbMapShow(h.map);
+  else if (isVid) { if (lbVid.getAttribute('src') !== h.vid.src) { lbVid.style.aspectRatio = h.vid.ar; lbVid.poster = h.vid.pic; lbVid.src = h.vid.src; } lbVid.play().catch(() => {}); }
   else if (isPlan) lbPlan.innerHTML = `${renderPlan(h.plan, undefined, narrowMQ.matches)}<div class="fp-meta">${aiTag(h.plan)}<span>${esc(planSummary(h.plan))}</span></div>`;
   else if (other) lbImg.src = h.url;
   else {
@@ -876,10 +882,10 @@ function lbShow(i, dir = 0) {
   }
   [1, -1].forEach((d) => { const s = lbPhotos[(lbIdx + d + lbPhotos.length) % lbPhotos.length]; if (typeof s === 'string' || s.url) new Image().src = typeof s === 'string' ? full(s) : s.url; });
   lbCap.hidden = !other; if (other) lbCap.innerHTML = `<b>From another listing</b>${h.label ? ` \u00b7 ${esc(h.label)}` : ''}`;
-  $('.lb-count', lb).textContent = `${lbIdx + 1} / ${lbPhotos.length}${lbIdx === lbPhotos.fpAt ? ' · Floor plan' : isMap ? ' · Map' : ''}`;
+  $('.lb-count', lb).textContent = `${lbIdx + 1} / ${lbPhotos.length}${lbIdx === lbPhotos.fpAt ? ' · Floor plan' : isMap ? ' · Map' : isVid ? ' · Video' : ''}`;
   const multi = lbPhotos.length > 1;
   $('.lb-prev', lb).style.visibility = $('.lb-next', lb).style.visibility = multi ? 'visible' : 'hidden';
-  if (dir) (isPlan ? lbPlan : isMap ? lbMap : lbImg).animate([{ opacity: 0.2, transform: `translateX(${dir * 40}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE });
+  if (dir) (isPlan ? lbPlan : isMap ? lbMap : isVid ? lbVid : lbImg).animate([{ opacity: 0.2, transform: `translateX(${dir * 40}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: EASE });
 }
 // The gallery's map slide is a real map: drag, pinch or scroll to move and zoom (the arrows still change slide).
 // Subway lines come from subway.js, which adds them (and their on/off button) to every map.
@@ -916,7 +922,7 @@ function openLightbox(photos, idx, origin, ret = null) {
 let lbClosing = false;
 function closeLightbox() {
   if (lb.hidden || lbClosing) return;
-  lbClosing = true;
+  lbClosing = true; lbVid.pause();
   const t = originTransform() || 'scale(.9)';
   const a = lbStage.animate([{ transform: 'none', opacity: 1 }, { transform: t, opacity: 0 }], { duration: 240, easing: EASE, fill: 'forwards' });
   $('.lb-bg', lb).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: EASE, fill: 'forwards' });
@@ -966,7 +972,7 @@ let g = null, lbTap = null, lbMoved = false;
 const pinchOf = () => { const [a, b] = [...ptrs.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
 // Listens on the whole viewer, so a pinch works wherever the fingers land (iPhone: fingers just outside the photo used to zoom the page instead).
 lb.addEventListener('pointerdown', (e) => {
-  if (e.button > 0 || e.target.closest('.lb-btn, .lb-plan, .lb-map')) return; // the map slide pans and zooms itself
+  if (e.button > 0 || e.target.closest('.lb-btn, .lb-plan, .lb-map, .lb-vid')) return; // the map slide pans and zooms itself, the video has its own controls
   if (e.isPrimary) ptrs.clear(); // first finger of a new touch: drop any pointer whose "up" got lost
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   lbMoved = false;
@@ -1022,7 +1028,7 @@ lb.addEventListener('pointerup', lbUp);
 lb.addEventListener('pointercancel', lbUp);
 // iPhone Safari zooms the page on a pinch unless told not to, even with touch-action: none on the viewer.
 ['gesturestart', 'gesturechange'].forEach((t) => lb.addEventListener(t, (e) => e.preventDefault()));
-lb.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || !e.target.closest('.lb-plan')) e.preventDefault(); }, { passive: false });
+lb.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || !e.target.closest('.lb-plan, .lb-vid')) e.preventDefault(); }, { passive: false });
 // Two fingers on a listing photo (popup, list, board) open it full screen, ready to pinch, instead of zooming the map or page.
 document.addEventListener('touchstart', (e) => {
   const p = e.touches.length === 2 && lb.hidden && e.target.closest?.('.ph[data-lb]');
@@ -1077,6 +1083,7 @@ function popPhotos(l) {
   // The floor plan comes after the photos (an AI plan is drawn as SVG, a listing plan is the listing's own photo); on the Inquiries tab a map comes last.
   const slide = (s, i, clone) => {
     if (s.map) return `<div class="ph mapph" data-lb="${id}" data-i="${i}" role="button" tabindex="${clone ? -1 : 0}"${clone ? ' aria-hidden="true"' : ''} aria-label="Open the map of ${esc(l.address)}">${mapSlideHtml(l)}<span class="fp-tag">Map</span></div>`;
+    if (s.vid) return `<div class="ph vidph" data-lb="${id}" data-i="${i}" role="button" tabindex="${clone ? -1 : 0}"${clone ? ' aria-hidden="true"' : ''} aria-label="Play the walkthrough video of ${esc(l.address)}"><img src="${s.vid.pic}" alt="" loading="lazy" decoding="async" draggable="false"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 4.5v15l12-7.5z"/></svg></i><span class="fp-tag">Video</span></div>`;
     const plan = typeof s !== 'string' && !!s.plan, other = typeof s !== 'string' && !plan, tag = plan ? (s.plan.measured ? 'Measured' : 'AI estimate') : other ? 'From another listing' : listingPlan && i === p.fpAt ? 'Floor plan' : '';
     return `<div class="ph${plan ? ' plan' : ''}${plan && s.plan.measured ? ' scan' : ''}"${other && s.label ? ` title="${esc(s.label)}"` : ''} data-lb="${id}" data-i="${i}" role="button" tabindex="${clone ? -1 : 0}"${clone ? ' aria-hidden="true"' : ''} aria-label="${plan || (tag && !other) ? 'Open floor plan' : `Open photo ${i + 1}`} of ${esc(l.address)}">`
       + (plan ? renderPlan(s.plan) : `<img src="${other ? esc(s.url) : mid(s)}" alt="${other ? esc(s.label) : ''}" loading="${clone ? 'eager' : 'lazy'}" decoding="async" draggable="false">`) + (tag ? `<span class="fp-tag${other ? ' other' : ''}">${tag}</span>` : '') + '</div>';
@@ -1708,11 +1715,6 @@ const PLACES = {
   menahan: { t: '250 Menahan 3D', zpid: 467149310, load: () => import('./menahan-place.js').then((m) => [m.MENAHAN]), first: { tall: true, around: true } },
   stockholm: { t: '253 Stockholm 3D', zpid: 467292612, load: () => import('./stockholm-place.js').then((m) => [m.STOCKHOLM]), first: { tall: true, around: true } },
 }; // first: the switches that are on until you change them
-/* The walkthrough videos the 3D was checked against (zpid -> video, still, shape). The files are in Cloudflare KV, not in this repo: scripts/putVideo.mjs. */
-const VIDEOS = {
-  2105345224: { src: '/api/video/c3f09cdde00571d276111820', pic: '/api/photo/1da6517b13c009e4ca35a9c0', ar: 0.75 },
-  2079440126: { src: '/api/video/274a0341b4cd926b41195aed', pic: '/api/photo/b93c67f1788a9ec3e1adf0de', ar: 0.5625 },
-};
 const vidDlg = $('#vid-dlg'), vidEl = $('#vid-play');
 let vidClosing = false;
 function openVideo(z) {
