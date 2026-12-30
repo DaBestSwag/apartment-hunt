@@ -16,8 +16,10 @@ const EVERY = 4000; // ms between checks (each check is one storage read on the 
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 const isOffStatus = (s) => !/^(FOR_RENT|FOR_SALE|UNKNOWN)$/.test(s);
 // Zillow starts refusing (403) when it's asked too much, and then pasted links fail too. So each listing's status is read about once a day
-// between the PC and the Mac together (off market -> red X on the map), and a round stops at the third refusal in a row.
-const STATUS_EVERY = 3600 * 1000, FRESH = 20 * 3600 * 1000, STOP_AFTER = 3;
+// between the PC and the Mac together (off market -> red X on the map), an off-market one once a week, and a round stops at the third refusal
+// in a row. After such a round this computer leaves Zillow alone for 6 hours, then 12, then 24, until a round gets an answer again.
+const HOUR = 3600 * 1000, STATUS_EVERY = HOUR, FRESH = 20 * HOUR, FRESH_OFF = 7 * 24 * HOUR, STOP_AFTER = 3;
+const waitAfter = (refusedRounds) => (refusedRounds ? Math.min(6 * 2 ** (refusedRounds - 1), 24) * HOUR : STATUS_EVERY);
 const refused = (r) => /answered (403|429)|robot check/.test(r?.error || '');
 const again = (r) => refused(r) || /Could not reach/.test(r?.error || ''); // worth another try later
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -77,16 +79,17 @@ async function tick() {
 }
 
 // Every listing on the site (sheet, added through the form, bot finds): is it still for rent on Zillow?
+// Returns { stopped: Zillow was refusing, answered: listings it did read }.
 async function checkStatuses() {
   const get = async (p) => { const r = await fetch(SITE + p, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error(`${p} answered ${r.status}`); return p.endsWith('.csv') ? r.text() : r.json(); };
   const [csv, added, bot, old] = await Promise.all([get('/data/listings.csv'), get('/api/listings'), get('/api/bot'), get('/api/status')]);
   const ids = new Set([...csv.matchAll(/(\d+)_zpid/g)].map((m) => m[1]));
-  let no = 0; // refusals in a row
+  let no = 0, answered = 0; // refusals in a row; listings really read
   for (const r of added) {
     let lk = {}; try { lk = await get(`/api/lookup/${encodeURIComponent(r.id)}`); } catch { continue; }
     // Added while Zillow was refusing, so it has no photos or pin yet: read it now.
     if (!lk.zpid && no < STOP_AFTER && (again(lk) || lk.state === 'none' || (lk.state === 'pending' && Date.now() - lk.t > 300000))) {
-      lk = await readAny(r.id, r.url); no = refused(lk) ? no + 1 : 0; log('late', r.id, lk.error || lk.address);
+      lk = await readAny(r.id, r.url); no = refused(lk) ? no + 1 : 0; if (!lk.error) answered++; log('late', r.id, lk.error || lk.address);
       if (!again(lk)) await save(r.id, lk);
       await pause(1500);
     }
@@ -95,10 +98,10 @@ async function checkStatuses() {
   for (const b of bot) if (/^\d+$/.test(String(b.zpid))) ids.add(String(b.zpid));
   const out = {}; let read = 0;
   for (const id of ids) {
-    if (no >= STOP_AFTER || Date.now() - (old[id]?.t || 0) < FRESH) { if (old[id]) out[id] = old[id]; continue; } // read lately, or Zillow is refusing: keep the last answer
+    if (no >= STOP_AFTER || Date.now() - (old[id]?.t || 0) < (old[id] && isOffStatus(old[id].s) ? FRESH_OFF : FRESH)) { if (old[id]) out[id] = old[id]; continue; } // read lately, or Zillow is refusing: keep the last answer
     let s = '', r = {};
     try { r = await readZillow(id); s = r.status || ''; if (r.error) log('status', id, r.error); } catch (e) { r = { error: `Could not reach Zillow (${e.message})` }; log('status', id, e.message); }
-    no = refused(r) ? no + 1 : 0; read++;
+    no = refused(r) ? no + 1 : 0; read++; if (!r.error) answered++;
     const prev = old[id] || {}, now = Date.now();
     if (!s) { if (old[id]) out[id] = old[id]; else if (!again(r)) out[id] = { s: 'UNKNOWN', t: now }; } // a failed read keeps the last answer
     else if (isOffStatus(s)) out[id] = { s, t: now, off: prev.off || now, ...(prev.back ? { back: prev.back } : {}) };
@@ -108,22 +111,29 @@ async function checkStatuses() {
     else out[id] = { s, t: now, ...(prev.off ? { back: prev.off } : prev.back ? { back: prev.back } : {}) };
     await pause(1500); // gentle: one page every 1.5 s
   }
-  if (!read) return; // everything is fresh
-  if (no >= STOP_AFTER) log('Zillow is refusing: the rest waits for the next round');
+  const result = { stopped: no >= STOP_AFTER || (no > 0 && !answered), answered }; // also when only one or two were due and all were refused
+  if (!read) return result; // everything is fresh
   const last = await get('/api/status'); // the other computer may have saved meanwhile: the newest reading of each listing wins
   for (const id of ids) if ((last[id]?.t || 0) > (out[id]?.t || 0)) out[id] = last[id];
   const r = await fetch(`${SITE}/api/status`, { method: 'PUT', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(out) });
   const off = Object.entries(out).filter(([, v]) => isOffStatus(v.s)).map(([k]) => k);
   const back = Object.entries(out).filter(([k, v]) => v.back && v.back !== old[k]?.back).map(([k]) => k);
   log(`status check: read ${read} of ${ids.size} listings, ${off.length} off market${off.length ? ' (' + off.join(', ') + ')' : ''}, ${back.length} back on market${back.length ? ' (' + back.join(', ') + ')' : ''}, saved ${r.status}`);
+  return result;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { // run directly (not imported)
   log('lookup helper started for', SITE);
-  let lastStatus = 0; // the first round starts right away
+  let nextStatus = 0, refusedRounds = 0; // the first round starts right away
   for (;;) {
     try { await tick(); } catch (e) { log('check failed:', e.message); }
-    if (Date.now() - lastStatus > STATUS_EVERY) { lastStatus = Date.now(); checkStatuses().catch((e) => log('status check failed:', e.message)); }
+    if (Date.now() > nextStatus) {
+      nextStatus = Date.now() + STATUS_EVERY;
+      checkStatuses().then(({ stopped, answered }) => {
+        refusedRounds = !stopped ? 0 : answered ? 1 : refusedRounds + 1;
+        if (stopped) { nextStatus = Date.now() + waitAfter(refusedRounds); log(`Zillow is refusing: next round in ${waitAfter(refusedRounds) / HOUR} hours`); }
+      }).catch((e) => log('status check failed:', e.message));
+    }
     await new Promise((r) => setTimeout(r, EVERY));
   }
 }
