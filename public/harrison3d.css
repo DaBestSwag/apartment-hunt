@@ -241,3 +241,4 @@ section.h3-hold { position: relative; } .h3-holdedge { position: absolute; z-ind
 .h3-stage > .h3-floors { position: absolute; left: 10px; top: 112px; } .h3-stage > .h3-floors button { min-height: 44px; }
 @media (prefers-reduced-motion: reduce) { .h3-floors span { transition: none; } }
 .h3-stage canvas.h3-snap { pointer-events: none; }
+.h3-tvs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .h3-tvs .btn { min-width: 0; padding-inline: 4px; } .h3-tvsize { margin-top: 8px; }
