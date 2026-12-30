@@ -1,15 +1,16 @@
-/* What people do next to things, for the 14 Harrison 3D tab: play foosball, ping pong, beer pong, darts and basketball (with the ball beside them, hoop or not), flip burgers, cook, wash dishes, warm their hands at a fire, use the computer,
+/* What people do next to things, for the 14 Harrison 3D tab: play foosball, pool, ping pong, beer pong, darts and basketball (with the ball beside them, hoop or not), flip burgers, cook, wash dishes, warm their hands at a fire, use the computer,
    play the piano or a video game, box, lift, snack and drink.
    Only the picture moves: nothing here is saved and every object stays where it was put. Someone standing takes a small step to the right spot and turns to it. Smoking (h3d-smoke.js) comes first. */
 import * as THREE from 'three';
-import { limbs, buildShape, foosPlan, INCH } from './h3d-furniture.js';
+import { limbs, buildShape, foosPlan, poolPlan, INCH } from './h3d-furniture.js';
 import { bend, via, clear } from './h3d-smoke.js';
 import { danceAt, bendyLegs } from './h3d-dance.js';
+import { poolGame, SIDE, GRIP } from './h3d-pool.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = (x = 0, y = 0, z = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ')), UP = V(0, 1, 0), PI = Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, rnd = (a, b) => a + Math.random() * (b - a), turnTo = (a) => ((((a + PI) % (2 * PI)) + 2 * PI) % (2 * PI)) - PI, near = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-dt * k));
 const STEP = 0.95, FIRE = 1.524 /* 5 ft from the edge of the fire */, DESKS = new Set(['desk', 'ldesk', 'standing', 'deskset']), FLAT = new Set(['lights', 'tarp', 'rug', 'roundrug', 'hammock', 'hoop', 'umbrella', 'curtains', 'blinds', 'sconce', 'globe', 'ceillight', 'pendant', 'watertube', 'rippler']);
 const NECK = 0.14, BOTTLED = new Set(['beers', 'cooler', 'minifridge']), DRINK = { beers: '#c9a227', cooler: '#c33b2e', sodabox: '#c33b2e', keg: '#d2342f', partycups: '#d2342f', watercase: '#7fb8d6', minifridge: '#3a7f4c' }, EAT = new Set(['chips', 'popcorn', 'cookies', 'pizza', 'snackjar']), HIDES = new Set(['dumbbells', 'gamepad', 'sportsball']);
-const HOOPS = (q) => q.s === 'sportsball' && !/soccer|football|volley|tennis/i.test(q.n), GAME = (q) => (q.bp ? 'beerpong' : q.s);
+const HOOPS = (q) => q.s === 'sportsball' && !/soccer|football|volley|tennis/i.test(q.n), GAME = (q) => (q.bp ? 'beerpong' : q.s === 'multigame' && q.pl ? 'minipool' : q.s);
 const person = (o) => !!o && !o.m && (o.s === 'person' || o.s === 'freddy');
 
 export function makeDoers({ items, things, seen, blocked, still, floor, lit, busy, puff, mat }) {
@@ -37,12 +38,13 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
   }
   const SPOTS = {
     pingpong: atEnds, beerpong: (id, o) => atEnds(id, o).flatMap((e) => [0, 0.5, -0.5].map((z) => { if (!e.p) return e; const p = e.p.clone().add(V(0, 0, z).applyAxisAngle(UP, facing(id))); return { ...e, z, p: z && standsIn(p) ? null : p, look: world(id, V(0, 0, z * 0.5)), step: 2.6 }; })), piano: (id) => [{ p: outFrom(id, 0, 1, 0.24), look: at(id), solo: true }], arcade: (id) => [{ p: outFrom(id, 0, 1, 0.2), look: at(id), solo: true, step: 2.6 }], // whoever is within 3 ft of it, on any side
+    minipool: (id, o) => { const P = poolPlan(o), z = P.b / 2 + SIDE, x = P.w / 2 + SIDE; return [[0, z], [0, -z], [-0.36, z], [0.36, -z], [0.36, z], [-0.36, -z], [x, 0], [-x, 0]].map(([a, b]) => { const p = world(id, V(a, 0, b)); p.y = floor(id); return { p: standsIn(p, id) ? null : p, look: world(id, V(Math.abs(b) > 0.01 ? a : 0, 0, 0)), step: 1.4 }; }); },
     multigame: (id, o) => SPOTS.foosball(id, o), foosball: (id, o) => [1, -1].flatMap((s) => [0, -0.24, 0.24].map((k) => ({ p: outFrom(id, k * o.w * INCH, s, 0.2), look: world(id, V(k * o.w * INCH, 0, 0)), side: s }))),
     djdeck: (id, o) => { const h = at(id).y - floor(id); return h > 0.4 && h < 1.35 ? [{ p: outFrom(id, 0, 1, 0.2), look: world(id, V(0, o.h * INCH, 0)), solo: true, step: 1.3 }] : []; }, // on a table, from the side with the controls
     grill: (id) => [{ p: outFrom(id, 0, 1), look: at(id), solo: true }], griddle: (id) => [{ p: outFrom(id, 0, 1), look: at(id), solo: true }], stove: (id, o) => (o.f ? [] : [{ p: outFrom(id, 0, 1), look: at(id), solo: true }]), // not with the oven door down
     sinkcounter: (id, o) => (o.f ? [] : [{ p: outFrom(id, o.w * INCH * 0.12, 1), look: world(id, V(o.w * INCH * 0.12, o.h * INCH, 0)), solo: true }]), // the kitchen sink, not with the doors under it open
   };
-  const PLAY = { foosball: 'foos', multigame: 'foos', grill: 'cook', griddle: 'cook', stove: 'cook', sinkcounter: 'wash', pingpong: 'pong', beerpong: 'toss', piano: 'type', arcade: 'arcade', djdeck: 'dj' };
+  const PLAY = { minipool: 'pool', foosball: 'foos', multigame: 'foos', grill: 'cook', griddle: 'cook', stove: 'cook', sinkcounter: 'wash', pingpong: 'pong', beerpong: 'toss', piano: 'type', arcade: 'arcade', djdeck: 'dj' };
 
   /* Sitting by the fire: half the time warming hands, half the time a beer, and not everyone at once */
   let clock = 0; const TURN = 15, beerTurn = (id) => Math.floor(clock / TURN + ([...id].reduce((n, c) => n * 31 + c.charCodeAt(0), 7) * 377 % 997) / 498.5) % 2 === 1;
@@ -105,6 +107,7 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
     else if (o.s === 'punchbag') { part('foot'); st.bag = new THREE.Group(); const m = part('bag'), y = o.h * INCH * 0.2; g.remove(m); m.position.y = -y; st.bag.position.y = y; st.bag.add(m); g.add(st.bag); st.tip = V(); st.v = V(); st.base.visible = false; }
     else if (o.s === 'pingpong') { st.w = (o.w * INCH) / 2; st.h = o.h * INCH; st.d = o.d * INCH; st.ball = mesh(new THREE.SphereGeometry(0.02, 14, 10), paint('#fff7ea')); g.add(st.ball); st.from = { s: -1, z: 0 }; st.to = { s: 1, z: rnd(-0.25, 0.25) * st.d }; st.u = 0; st.hit = { 1: 0, '-1': 0 }; st.ball.position.set(0, st.h + 0.02, 0); }
     else if (o.s === 'beerpong') st.t = 0;
+    else if (GAME(o) === 'minipool') { part('poolbare'); st.game = poolGame(poolPlan(o), (n) => part({ ball: n })); st.base.visible = false; }
     else if (o.s === 'foosball' || o.s === 'multigame') {
       const F = st.F = foosPlan(o); part('bare'); st.rods = F.rods.map((r, i) => { const m = part({ rod: i }); m.position.set(r.x, r.y, 0); return { ...r, m, z: 0, a: 0, spin: 0, to: 0 }; }); st.ball = mesh(new THREE.SphereGeometry(0.017, 14, 10), paint('#f6f4ea')); st.ball.position.set(0, F.y + 0.017, 0); g.add(st.ball); st.v = V(rnd(-0.5, 0.5), 0, rnd(-0.4, 0.4)); st.wait = 0.8; st.base.visible = false;
     } else if (o.s === 'stove') {
@@ -145,7 +148,7 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
       if (st.goal && st.wait < 0.7) { p.x = near(p.x, 0, 14, dt); p.z = near(p.z, 0, 14, dt); if (st.wait <= 0) st.goal = 0; } st.ball.rotation.x += v.z * dt * 40; st.ball.rotation.z -= v.x * dt * 40;
       for (const q of st.rods) { if (on && mine.has(q.s)) { const best = q.men.reduce((a, z) => (Math.abs(z + q.z - p.z) < Math.abs(a + q.z - p.z) ? z : a), q.men[0]), close = Math.abs(p.x - q.x) < F.w * 0.3; q.to = close ? clamp(p.z - best, -q.room, q.room) : q.to * (1 - dt); } else q.to = 0; q.z = near(q.z, q.to, 9, dt); q.spin *= Math.exp(-dt * 7); q.a = (q.a + q.spin * dt) * Math.exp(-dt * 3.2); q.m.position.z = q.z; q.m.rotation.z = -q.a + (on && mine.has(q.s) ? Math.sin(st.t * 5 + q.x * 9) * 0.1 : 0); }
     }
-    if (!on && st.open < 0.03) shut(st);
+    st.game?.step(dt, [...st.users].filter((D) => D.here && !D.ending)); if (!on && st.open < 0.03) shut(st);
   }
 
   /* ---------- The things they do. Each says where the hands go (in the room), and how far to lean ---------- */
@@ -162,6 +165,16 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
     foos(D, dt) {
       const st = stages.get(D.item); if (!st) return { h: [] }; const own = st.rods.filter((q) => q.s === D.spot.side), x = within(D.item, D.rig.getWorldPosition(V())).x, b = st.ball.position.x * 0.6 + x * 0.4; D.hold = (D.hold ?? 0) - dt; if (!D.pair || D.hold < 0) { const l = own.slice(1).map((q, i) => [own[i], q]).sort((p, q) => Math.abs((p[0].x + p[1].x) / 2 - b) - Math.abs((q[0].x + q[1].x) / 2 - b))[0]; if (l[0] !== D.pair?.[0]) { D.pair = l; D.hold = 1.4; } }
       const h = D.pair.map((q) => world(D.item, V(q.x + Math.sin(q.a) * 0.014, q.y + 0.012, q.grip + q.z))), X = right(D); if (h[0].clone().sub(h[1]).dot(X) > 0) h.reverse(); return { h, lean: 0.1, look: world(D.item, st.ball.position), fast: 13 };
+    },
+    pool(D, dt) { // wait for a turn with the cue upright; then walk to the shot, bend down over it, a few easy strokes, and hit
+      const st = stages.get(D.item), G = st?.game; if (!G) return { h: [] }; const { F } = D, S = F.S, P = G.P, me = F.main, off = 1 - me, side = F.side[me], here = within(D.item, D.rig.getWorldPosition(V()));
+      if (G.turn === D && !D.shot && G.ready()) { const folk = Object.keys(items()).filter((k) => k !== D.id && person(items()[k]) && things.has(k) && seen(k)).map((k) => within(D.item, all.get(k)?.rig.getWorldPosition(V()) || at(k))).filter((p) => flat(p, here) > 0.3), C = at(D.item), free = (p) => { const q = world(D.item, V(p.x, 0, p.z)).setY(floor(D.item)); return !folk.some((f) => Math.hypot(f.x - p.x, f.z - p.z) < 0.46) && !standsIn(q, D.item) && !blocked(C.x, C.z, q.x, q.z); }; const s = (D.shot = G.pick(side, G.ways(here, free), here)); D.beat = 0; D.path = s.l.map((p) => within(D.id, world(D.item, V(p.x, 0, p.z))).setY(0)); D.goR = turnTo(Math.atan2(s.x, s.z) + facing(D.item) - facing(D.id) + side * 0.7); }
+      if (D.shot && G.turn !== D && !D.shot.hit) D.shot = null; const s = D.shot, walking = !!D.path?.length; if (s && !walking && Math.abs(turnTo(D.r - D.goR)) < 0.2) D.beat += dt; const t = D.beat || 0;
+      if (s && !s.hit && t > 2.62) { s.hit = true; G.strike(s); } D.aim = near(D.aim || 0, s && t > 0 && t < 3.15 ? 1 : 0, 6, dt); if (s && t > 3.5) D.shot = null; const k = ease(D.aim * 1.04);
+      const X = right(D), nose = V(-X.z, 0, X.x), base = D.rig.getWorldPosition(V()), carry = base.clone().addScaledVector(X, side * 0.17 * S).addScaledVector(nose, 0.15 * S).add(V(0, 0.55 * S, 0)), h = [null, null]; h[me] = carry; if (s) D.last = s; const a = D.last; let tip, back;
+      if (a && k > 0.001) { const gap = t < 0.8 ? 0.03 : t < 2.2 ? 0.03 + 0.035 * (1 - Math.cos((t - 0.8) * 9)) : t < 2.52 ? 0.03 + 0.12 * ease((t - 2.2) / 0.32) : 0.15 - 0.24 * ease((t - 2.52) / 0.13), on = (d) => V(a.c.x - a.x * d, P.y + P.r + a.up * d, a.c.z - a.z * d); tip = world(D.item, on(P.r + gap)); back = on(1).sub(on(0)).normalize().applyAxisAngle(UP, facing(D.item)); const front = on(a.b).add(V(0, -0.03, 0)); front.y = Math.max(front.y, P.y + (Math.abs(front.x) > P.X || Math.abs(front.z) > P.Z ? P.rh : 0) + 0.024); h[me] = carry.clone().lerp(world(D.item, on(a.b + GRIP + gap)), k); if (k > 0.12) h[off] = D.rig.localToWorld(F.idle[off].clone()).lerp(world(D.item, front), k); }
+      return { h, lean: 0.5 * k, most: 0.5 * k, look: walking ? null : world(D.item, V(G.cue.x, P.y, G.cue.z)), fast: 15, after: (ends) => {
+        const L = 1.3, m = hold(D, 'cue', () => { const g = new THREE.Group(), rod = (r1, r2, y, l, c) => g.add(mesh(new THREE.CylinderGeometry(r1, r2, l, 10).translate(0, y + l / 2, 0), paint(c))); rod(0.0105, 0.0125, 0.92, L - 0.92, '#2a1a14'); rod(0.0055, 0.0105, 0.02, 0.9, '#d9b27a'); rod(0.0052, 0.0055, 0, 0.02, '#2f6fae'); return g; }), hand = D.rig.localToWorld(ends[me].clone()), down = V(0, -1, 0).addScaledVector(nose, 0.05).normalize(), B = back ? down.clone().lerp(back, k).normalize() : down, up = L - Math.max(0.3, hand.y - base.y) + (walking ? 0.05 : 0.01), T = hand.clone().addScaledVector(B, -(up + ((a?.b ?? 0) + GRIP - up) * k)); if (tip) T.lerp(tip, k * k); m.position.copy(T); m.quaternion.setFromUnitVectors(UP, B); } };
     },
     cook(D, dt) {
       const st = stages.get(D.item); if (!st) return { h: [] }; const hand = D.F.side[0] < 0 ? 0 : 1; D.beat = (D.beat ?? -0.9) + dt; let b = D.b; if (D.beat > 0 && !b) { const l = st.food.filter((q) => q.grow > 0.9 && !q.gone && !q.air); if (l.length) { b = D.b = l.sort((p, q) => q.done[q.up] - p.done[p.up])[0]; D.beat = 0; D.tossed = 0; } }
@@ -278,8 +291,9 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
   function stop(D) { if (D.ending) return; D.ending = true; D.end = 0; leave(D); D.b = null; }
   function act(D, dt) {
     const { F, rig } = D; D.t += dt; if (D.ending) D.end += dt;
-    const goal = D.ending || !D.to ? V() : D.via?.[0] || D.to, r = D.ending || !D.to ? 0 : D.toR, k = D.ending ? 9 : 4.5; D.off.lerp(goal, 1 - Math.exp(-dt * k)); D.r = near(D.r, r, k, dt); const left = D.off.distanceTo(goal); rig.position.copy(D.off); if (D.seat) roll(D, D.off); rig.position.y = D.sit ? 0 : Math.min(0.02, left * 0.12) * Math.abs(Math.sin(D.t * 11)); rig.rotation.y = D.r; rig.scale.copy(D.base.scale); rig.updateWorldMatrix(true, false);
-    if (!D.ending && D.via?.length && left < 0.16) D.via.shift(); const here = !D.ending && !D.via?.length && left < 0.1 && Math.abs(D.r - r) < 0.25; if (here && !D.here) { D.here = true; if (PLAYED.has(D.k)) stage(D.item).users.add(D); } const p = here ? ACTS[D.k](D, dt) : { h: [], lean: 0, fast: 9 }; if (!here && D.move) { D.mix = near(D.mix, 0, 11, dt); D.move.spin = turnTo(D.move.spin); dancePose(D, D.move, D.mix); }
+    const roams = D.k === 'pool' && D.here && !D.ending; if (D.k === 'pool' && D.ending && D.legs) steps(D, dt, F.S);
+    const goal = roams ? D.off.clone() : D.ending || !D.to ? V() : D.via?.[0] || D.to, r = D.ending || !D.to ? 0 : D.toR, k = D.ending ? 9 : 4.5; if (roams) stroll(D, dt); else { D.off.lerp(goal, 1 - Math.exp(-dt * k)); D.r = near(D.r, r, k, dt); } const left = roams ? 0 : D.off.distanceTo(goal); rig.position.copy(D.off); if (D.seat) roll(D, D.off); rig.position.y = D.sit ? 0 : Math.min(0.02, left * 0.12) * Math.abs(Math.sin(D.t * 11)); rig.rotation.y = D.r; rig.scale.copy(D.base.scale); rig.updateWorldMatrix(true, false);
+    if (!D.ending && D.via?.length && left < 0.16) D.via.shift(); const here = roams || (!D.ending && !D.via?.length && left < 0.1 && Math.abs(D.r - r) < 0.25); if (here && !D.here) { D.here = true; if (PLAYED.has(D.k)) stage(D.item).users.add(D); } const p = here ? ACTS[D.k](D, dt) : { h: [], lean: 0, fast: 9 }; if (!here && D.move) { D.mix = near(D.mix, 0, 11, dt); D.move.spin = turnTo(D.move.spin); dancePose(D, D.move, D.mix); }
     const aim = p.h.map((v) => v && rig.worldToLocal(v.clone())), look = p.look && rig.worldToLocal(p.look.clone()), dir = look ? clamp(Math.atan2(look.x - F.hip.x, look.z - F.hip.z), -1, 1) : 0; let lean = p.lean || 0, reach = 0; const up = V(0, 1, 0);
     for (const i of [0, 1]) if (aim[i]) { const s = F.shoulder[i].clone().sub(F.hip).applyQuaternion(Q(lean, dir * 0.6).multiply(Q(F.sit * D.up))).add(F.hip); reach = Math.max(reach, (aim[i].distanceTo(s) - (F.L1 + F.L2) * 0.93) / (0.27 * F.S)); } if (!p.turn) lean += clamp(reach, 0, p.most ?? 0.62);
     D.lean = near(D.lean, here ? lean : 0, D.ending ? 11 : 4.5, dt); D.tw = near(D.tw, here ? dir * 0.6 : 0, D.ending ? 11 : 4, dt); D.up = near(D.up, D.ending || F.sit > 0.3 ? 0 : 1, 5, dt); D.turn.setFromAxisAngle(V(Math.cos(dir), 0, -Math.sin(dir)), D.lean).multiply(Q(0, D.tw)).multiply(Q(F.sit * D.up)); if (D.move) D.turn.multiply(Q().slerp(p.turn || Q(D.move.bend, D.move.twist, D.move.tip), D.mix)); D.torso.quaternion.copy(D.turn);
@@ -287,7 +301,11 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
     const ends = [bend(D, 0), bend(D, 1)]; p.after?.(ends); for (const q of Object.values(D.props || {})) { q.k = near(q.k, D.ending ? 0 : q.want, D.ending ? 16 : 11, dt); q.m.scale.setScalar(Math.max(1e-3, q.k)); } if (D.gear) { D.size = near(D.size || 0, D.ending ? 0 : 1, 9, dt); D.gear.scale.setScalar(Math.max(1e-3, D.size)); } if (D.ending && D.tool) { D.size = near(D.size, 0, 14, dt); D.tool.scale.setScalar(Math.max(1e-3, D.size)); }
     for (const m of rig.children) if (m.isMesh) m.material = D.base.material; D.torso.children[0].material = D.base.material; if (D.ending && D.end > 0.55) drop(D);
   }
-  const PLAYED = new Set(['foos', 'cook', 'pong', 'box', 'lift', 'pad', 'ball']);
+  function stroll(D, dt) { // walking round the table, a stride at a time. D.path: where to go next
+    const p = D.path?.[0], v = p ? p.clone().sub(D.off) : V(), d = v.length(), S = D.F.S, rest = p ? d + D.path.slice(1).reduce((n, q, i) => n + q.distanceTo(D.path[i]), 0) : 0; D.pace = near(D.pace || 0, p ? clamp(rest * 3, 0.35, 1.05) : 0, 7, dt); if (p) { const go = Math.min(d, D.pace * dt); if (d > 1e-4) D.off.addScaledVector(v, go / d); if (d - go < (D.path.length > 1 ? 0.06 : 0.004)) D.path.shift(); }
+    const to = rest > 0.4 && d > 0.02 ? Math.atan2(v.x, v.z) : D.goR ?? D.toR; D.r += turnTo(to - D.r) * (1 - Math.exp(-dt * 7)); steps(D, dt, S); }
+  function steps(D, dt, S) { D.stride = near(D.stride || 0, D.ending ? 0 : Math.min(1, (D.pace || 0) / 0.7), 9, dt); if (D.stride < 0.004 && !D.legs) return; D.phase = (D.phase || 0) + dt * 7.4; D.legs ||= bendyLegs(D.rig.children[0].geometry, S, D.F.hip.y); D.rig.children[0].frustumCulled = false; const k = D.stride; if (k > 0.004 || D.moved) D.legs([0, PI].map((q) => V(0, 0.055 * S * k * Math.max(0, Math.cos(D.phase + q)), 0.12 * S * k * Math.sin(D.phase + q))), 0); D.moved = k > 0.004; }
+  const PLAYED = new Set(['pool', 'foos', 'cook', 'pong', 'box', 'lift', 'pad', 'ball']);
 
   /* Once a frame, after the smokers. True while somebody in view is busy. */
   function step(dt, cam) {
@@ -296,7 +314,7 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
     for (const D of all.values()) if (!D.ending && (D.look = (D.look ?? 1.5) - dt) < 0) { D.look = 1.5; if (D.k === 'ball' && D.hoop) continue; const a = find(D.id); if (a?.k === 'ball' && (D.k === 'ball' ? a.hoop : a.d < D.d)) stop(D); } // a ball or a hoop was put down next to them meanwhile
     for (const st of [...stages.values()]) { const t = things.get(st.id); if (!t || !l[st.id] || t.key !== st.key || st.base.parent !== t.obj) { for (const D of [...st.users]) drop(D); shut(st); } }
     for (const id in l) if (person(l[id]) && (!l[id].jo || wants(id)) && !all.has(id) && !(asked.get(id) > clock) && things.has(id) && seen(id) && !busy(id) && !still(id) && things.get(id).obj.scale.x > 0.99) { const a = find(id); looked.delete(id); if (a) start(id, a); }
-    for (const D of [...all.values()]) { ball.center.copy(at(D.id)); ball.center.y += 0.8; if (!eye.intersectsSphere(ball) && !D.ending) continue; live = true; act(D, dt); }
+    for (const D of [...all.values()]) { ball.center.copy(at(D.id)); if (D.k === 'pool') D.rig.getWorldPosition(ball.center); ball.center.y += 0.8; if (!eye.intersectsSphere(ball) && !D.ending) continue; live = true; act(D, dt); }
     for (const st of [...stages.values()]) { live = true; run(st, dt); }
     return live;
   }
@@ -305,5 +323,5 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
   const court = (id) => { // for the switch: is there a hoop or a ball to play with, and are they playing
     const l = items(), o = l[id]; if (!person(o) || o.f || !things.has(id)) return null; const P = at(id), y = floor(id), h = hoopFor(P, y), b = Object.keys(l).some((k) => HOOPS(l[k]) && things.has(k) && seen(k) && flat(P, at(k)) < 1.5 && Math.abs(floor(k) - y) < 0.3); return h || b ? { on: o.bb ? o.bb === 1 : b || flat(P, h.c) <= FT6 } : null;
   };
-  return { step, wants, court, ask, shift, lift, using: (k) => [...all.values()].some((D) => D.item === k && D.here && !D.ending), spots: (id) => { const o = items()[id], f = o && things.has(id) && SPOTS[GAME(o)]; return f ? f(id, o).map((s) => s.p && { x: s.p.x, z: s.p.z, look: at(id) }).filter(Boolean) : []; }, now: () => [...all.values()].map((D) => ({ id: D.id, k: D.k, item: D.item, here: !!D.here, ending: !!D.ending, off: D.off.length(), prop: D.prop, lean: D.lean, hands: D.hand.map((v) => D.rig.localToWorld(v.clone()).toArray()) })), stages: () => [...stages.values()].map((s) => ({ id: s.id, open: s.open, ball: s.ball?.position.toArray(), food: s.food?.map((b) => [b.up, ...b.done, b.grow, b.m.position.y]) })) };
+  return { step, wants, court, ask, shift, lift, using: (k) => [...all.values()].some((D) => D.item === k && D.here && !D.ending), spots: (id) => { const o = items()[id], f = o && things.has(id) && SPOTS[GAME(o)]; return f ? f(id, o).map((s) => s.p && { x: s.p.x, z: s.p.z, look: at(id) }).filter(Boolean) : []; }, now: () => [...all.values()].map((D) => ({ id: D.id, k: D.k, item: D.item, here: !!D.here, ending: !!D.ending, off: D.off.length(), prop: D.prop, lean: D.lean, hands: D.hand.map((v) => D.rig.localToWorld(v.clone()).toArray()) })), stages: () => [...stages.values()].map((s) => ({ id: s.id, open: s.open, ball: s.ball?.position.toArray(), pool: s.game && { left: s.game.balls.filter((b) => b.n && !b.in).length, shots: s.game.shots, total: s.game.total, turn: s.game.turn?.id, balls: s.game.balls.map((b) => [b.x, b.z, b.in ? 1 : 0]) }, food: s.food?.map((b) => [b.up, ...b.done, b.grow, b.m.position.y]) })) };
 }
