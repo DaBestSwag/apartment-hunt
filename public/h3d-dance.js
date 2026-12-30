@@ -35,21 +35,20 @@ export function bendyLegs(geometry, S, hipY) {
   const pos = geometry.attributes.position, nor = geometry.attributes.normal, rest = pos.array.slice(), restN = nor.array.slice(), n = pos.count, foot = 0.05 * S, top = hipY - 0.015 * S, knee = foot + (top - foot) * 0.5, l1 = top - knee, l2 = knee - foot; let a = 0, m = 0;
   for (let i = 0; i < n; i++) if (Math.abs(rest[i * 3 + 1] - knee) < 0.12 * S) { a += Math.abs(rest[i * 3]); m++; } a = m ? a / m : 0.05 * S;
   const step = (y, at, r) => ease((y - at + r) / (2 * r)), W = Array.from({ length: n }, (_, i) => { const y = rest[i * 3 + 1], hip = step(y, top - 0.01 * S, 0.045 * S), th = step(y, knee, 0.045 * S), sh = step(y, foot, 0.022 * S); return [hip, (1 - hip) * th, (1 - th) * sh, (1 - th) * (1 - sh)]; });
-  const down = V(0, -1, 0), v = V(), u = V(), p = V(), q = V(), Y = V(0, 1, 0);
+  const down = V(0, -1, 0), Y = V(0, 1, 0), move = W.flatMap((w, i) => (w[0] < 1 ? [i] : [])), first = move[0] ?? 0, many = (move.at(-1) ?? -1) + 1 - first; // the hips never move
+  const part = (q, x, y, to) => { const e = new THREE.Matrix4().makeRotationFromQuaternion(q).elements; return [e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10], to.x - (e[0] * x + e[4] * y), to.y - (e[1] * x + e[5] * y), to.z - (e[2] * x + e[6] * y)]; }; // turned about (x, y, 0), then put at `to`
   return (feet, yaw) => { // feet: where each ankle goes, as the body sees it; yaw: which way the feet point
     const legs = [0, 1].map((i) => {
       const x = (i ? 1 : -1) * a, A = V(x, top, 0), F = feet[i].clone().add(V(x, foot, 0)), d = F.clone().sub(A), l = clamp(d.length(), 0.3 * (l1 + l2), (l1 + l2) * 0.9995); d.normalize(); const pole = V((i ? 1 : -1) * 0.2, 0, 1).applyAxisAngle(Y, yaw * 0.6); pole.addScaledVector(d, -pole.dot(d)).normalize();
       const c = (l * l + l1 * l1 - l2 * l2) / (2 * l), K = A.clone().addScaledVector(d, c).addScaledVector(pole, Math.sqrt(Math.max(0, l1 * l1 - c * c))), E = A.clone().addScaledVector(d, l); // out of reach: the foot comes along
-      return { A, K, E, x, Q1: new THREE.Quaternion().setFromUnitVectors(down, K.clone().sub(A).normalize()), Q2: new THREE.Quaternion().setFromUnitVectors(down, E.clone().sub(K).normalize()), Q3: new THREE.Quaternion().setFromAxisAngle(Y, yaw).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), clamp(feet[i].y / S, 0, 0.12) * 4)) };
+      return [part(new THREE.Quaternion().setFromUnitVectors(down, K.clone().sub(A).normalize()), x, top, A), part(new THREE.Quaternion().setFromUnitVectors(down, E.clone().sub(K).normalize()), x, knee, K), part(new THREE.Quaternion().setFromAxisAngle(Y, yaw).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), clamp(feet[i].y / S, 0, 0.12) * 4)), x, foot, E)];
     });
-    for (let i = 0; i < n; i++) {
-      const j = i * 3, x = rest[j], y = rest[j + 1], z = rest[j + 2], L = legs[x < 0 ? 0 : 1], w = W[i]; p.set(0, 0, 0); u.set(0, 0, 0); q.fromArray(restN, j);
-      if (w[0]) { p.addScaledVector(v.set(x, y, z), w[0]); u.addScaledVector(q, w[0]); }
-      if (w[1]) { p.addScaledVector(v.set(x - L.x, y - top, z).applyQuaternion(L.Q1).add(L.A), w[1]); u.addScaledVector(v.copy(q).applyQuaternion(L.Q1), w[1]); }
-      if (w[2]) { p.addScaledVector(v.set(x - L.x, y - knee, z).applyQuaternion(L.Q2).add(L.K), w[2]); u.addScaledVector(v.copy(q).applyQuaternion(L.Q2), w[2]); }
-      if (w[3]) { p.addScaledVector(v.set(x - L.x, y - foot, z).applyQuaternion(L.Q3).add(L.E), w[3]); u.addScaledVector(v.copy(q).applyQuaternion(L.Q3), w[3]); }
-      p.toArray(pos.array, j); u.normalize().toArray(nor.array, j);
+    const P = pos.array, N = nor.array;
+    for (const i of move) { // thousands of points for each picture: plain numbers only
+      const j = i * 3, x = rest[j], y = rest[j + 1], z = rest[j + 2], a = restN[j], b = restN[j + 1], c = restN[j + 2], L = legs[x < 0 ? 0 : 1], w = W[i], h = w[0]; let px = x * h, py = y * h, pz = z * h, nx = a * h, ny = b * h, nz = c * h;
+      for (let k = 0; k < 3; k++) { const s = w[k + 1]; if (!s) continue; const m = L[k]; px += s * (m[0] * x + m[1] * y + m[2] * z + m[9]); py += s * (m[3] * x + m[4] * y + m[5] * z + m[10]); pz += s * (m[6] * x + m[7] * y + m[8] * z + m[11]); nx += s * (m[0] * a + m[1] * b + m[2] * c); ny += s * (m[3] * a + m[4] * b + m[5] * c); nz += s * (m[6] * a + m[7] * b + m[8] * c); }
+      const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; P[j] = px; P[j + 1] = py; P[j + 2] = pz; N[j] = nx / l; N[j + 1] = ny / l; N[j + 2] = nz / l;
     }
-    pos.needsUpdate = nor.needsUpdate = true;
+    for (const q of [pos, nor]) { q.clearUpdateRanges(); q.addUpdateRange(first * 3, many * 3); q.needsUpdate = true; }
   };
 }

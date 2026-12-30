@@ -14,7 +14,7 @@ export function videoId(text) { // the 11 characters that name a video, out of a
 const FAR = 9, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), HOST = 'https://www.youtube-nocookie.com';
 const picture = (o) => { if (o.s === 'tv') return { w: o.w * INCH - 0.02, h: o.h * INCH - 0.024, y: (o.h * INCH) / 2, z: o.d * INCH * 0.36 + 0.0025 }; const h = o.h * INCH, H = Math.min(0.1, h * 0.3), len = h - H, m = Math.min(0.05, len / 3); return { w: o.w * INCH - 0.16, h: len - m, y: m + (len - m) / 2, z: -o.d * INCH * 0.1 + 0.0115 }; }; // the white part of a screen that is down
 
-export function makeShow({ stage, canvas, scene, items, things, seen, blocked, phone, kick }) {
+export function makeShow({ stage, size, canvas, scene, items, things, seen, blocked, phone, kick }) {
   const back = document.createElement('div'); back.className = 'h3-show'; stage.insertBefore(back, canvas); const all = new Map(), m4 = new THREE.Matrix4(), fit = new THREE.Matrix4(); let loud = false, on = true;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   /* The screen a projector points at (rolled up or not), or null. */
@@ -45,7 +45,7 @@ export function makeShow({ stage, canvas, scene, items, things, seen, blocked, p
   }
   /* Bends the players into place and opens the holes; call right before drawing, and done() right after. */
   function place(cam) {
-    const w = stage.clientWidth, h = stage.clientHeight; for (const S of all.values()) {
+    if (!all.size) return; const [w, h] = size(); for (const S of all.values()) {
       const t = things.get(S.k), p = things.get(S.by); if (!t) continue; t.obj.updateWorldMatrix(true, false); S.hole.matrix.copy(t.obj.matrixWorld).multiply(m4.makeTranslation(0, S.pic.y, S.pic.z)); S.hole.matrixWorldNeedsUpdate = true; S.hole.material.opacity = S.up; S.hole.visible = S.up > 0;
       fit.set(w / 2, 0, 0, w / 2, 0, -h / 2, 0, h / 2, 0, 0, 1, 0, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse).multiply(S.hole.matrix).multiply(m4.set(S.pic.w / S.W, 0, 0, -S.pic.w / 2, 0, -S.pic.h / S.H, 0, S.pic.h / 2, 0, 0, 1, 0, 0, 0, 0, 1));
       const front = V().setFromMatrixPosition(cam.matrixWorld).applyMatrix4(m4.copy(S.hole.matrix).invert()).z > 0; S.frame.style.zIndex = String(9999 - Math.round(Math.min(90, V().setFromMatrixPosition(S.hole.matrix).distanceTo(cam.position)) * 100)); S.frame.style.visibility = front && S.up > 0 ? 'visible' : 'hidden'; const n = fit.elements, k = 1 / (Math.max(...n.map(Math.abs)) || 1) > 1e-9 ? 1 / (n[15] || 1e-6) : 1; S.frame.style.transform = `matrix3d(${n.map((v) => (v * k).toFixed(9)).join()})`;

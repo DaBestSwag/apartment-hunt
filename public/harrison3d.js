@@ -147,6 +147,7 @@ export function mount(root, api, apt = null) {
   };
   const solids = []; // every wall piece (full height): snapping, "does it fit" and walking into walls
   const G = { base: {}, low: {}, full: {}, ceil: {} }, sides = []; let side = ''; // sides: each full-height wall on its own, so the ones in the way can turn see-through
+  const wallsOf = new Map(), plainWalls = (q) => wallsOf.get(q) || wallsOf.set(q, []).get(q); // side -> [mesh, the shared material, its own for while it is see-through]. Not kept on the side itself: copying a mesh copies what hangs on it
   function put(g, m, x0, y0, z0, x1, y1, z1) {
     if (x1 - x0 < 0.002 || y1 - y0 < 0.002 || z1 - z0 < 0.002) return;
     const b = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), p = b.attributes.position, n = b.attributes.normal, uv = b.attributes.uv;
@@ -261,14 +262,14 @@ export function mount(root, api, apt = null) {
     const o = groups[g] = new THREE.Group();
     for (const [m, all] of Object.entries(by)) for (const low of SPLIT == null ? [false] : [false, true]) {
       const list = SPLIT == null ? all : all.filter((x) => { x.computeBoundingBox(); return (x.boundingBox.min.x + x.boundingBox.max.x) / 2 > SPLIT === low; }); if (!list.length) continue;
-      const [mat, id] = m.split('|'), own = id && mat !== 'glass' ? mats[mat].clone() : mats[mat], mesh = new THREE.Mesh(mergeGeometries(list), own); mesh.userData.glass = mat === 'glass' || mat === 'see' || mat === 'yvine' || mat === 'ylink' /* full of holes: no solid shadow */; mesh.userData.x = low ? SPLIT + 1 : SPLIT - 1; if (/^y/.test(mat)) mesh.raycast = () => {}; /* the look of a yard fence: the plain wall in it takes the clicks */ if (id && mat !== 'glass') { const q = sides.find((w) => w.id === id); q.mats.push(own); mesh.userData.side = q; } list.forEach((x) => x.dispose());
+      const [mat, id] = m.split('|'), own = id && mat !== 'glass' ? mats[mat].clone() : mats[mat], mesh = new THREE.Mesh(mergeGeometries(list), own); mesh.userData.glass = mat === 'glass' || mat === 'see' || mat === 'yvine' || mat === 'ylink' /* full of holes: no solid shadow */; mesh.userData.x = low ? SPLIT + 1 : SPLIT - 1; mesh.material = mats[mat]; if (/^y/.test(mat)) mesh.raycast = () => {}; /* the look of a yard fence: the plain wall in it takes the clicks */ if (id && mat !== 'glass') { const q = sides.find((w) => w.id === id); q.mats.push(own); plainWalls(q).push([mesh, mats[mat], own]); mesh.userData.side = q; } list.forEach((x) => x.dispose());
       mesh.castShadow = !mesh.userData.glass && mat !== 'gap' && g !== 'ceil'; mesh.receiveShadow = mat !== 'glass'; mesh.matrixAutoUpdate = false; o.add(mesh);
     }
     scene.add(o);
   }
   for (const w of swing) { // a door fades with its wall
     const { x, z } = w.o.position, q = sides.find((v) => (v.dir === 'x' ? Math.abs(v.c - z) < 0.1 && x > v.a - 0.1 && x < v.b + 0.1 : Math.abs(v.c - x) < 0.1 && z > v.a - 0.1 && z < v.b + 0.1)); if (!q) continue;
-    for (const c of w.o.children) { c.material = c.material.clone(); c.userData.side = q; q.mats.push(c.material); }
+    for (const c of w.o.children) { const own = c.material.clone(); plainWalls(q).push([c, c.material, own]); c.userData.side = q; q.mats.push(own); }
   }
   const SEE = 0.2, spots = ROOMS.filter((q) => q.id !== 'kitchen').map((q) => { const l = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) l.push([q.r[0] + ((i + 0.5) * (q.r[2] - q.r[0])) / 4, (q.id === 'yard' ? YARD : 0) + 0.3, q.r[1] + ((j + 0.5) * (q.r[3] - q.r[1])) / 4]); return l; });
   function seeThrough() { // Full walls, seen from outside: any wall that hides a good part of a room turns see-through
@@ -280,8 +281,8 @@ export function mount(root, api, apt = null) {
         most = Math.max(most, n / l.length);
       }
       const on = most > (q.on ? 0.12 : 0.24); if (on === q.on) continue; q.on = on;
-      const a = q.k, b = on ? SEE : 1; for (const m of q.mats) if (!m.transparent) { m.transparent = true; m.needsUpdate = true; }
-      tween('see' + q.id, 260, (k) => { q.k = a + (b - a) * k; for (const m of q.mats) { m.opacity = q.k; m.depthWrite = q.k > 0.9; } }, () => { if (!q.on) for (const m of q.mats) { m.transparent = false; m.needsUpdate = true; } });
+      const a = q.k, b = on ? SEE : 1; for (const [m, , own] of plainWalls(q)) m.material = own; /* its own material only while it is see-through: a shared one is quicker to draw */ for (const m of q.mats) if (!m.transparent) { m.transparent = true; m.needsUpdate = true; }
+      tween('see' + q.id, 260, (k) => { q.k = a + (b - a) * k; for (const m of q.mats) { m.opacity = q.k; m.depthWrite = q.k > 0.9; } }, () => { if (!q.on) { for (const m of q.mats) { m.transparent = false; m.needsUpdate = true; } for (const [m, plain] of plainWalls(q)) m.material = plain; } });
     }
   }
   const labels = new THREE.Group(); scene.add(labels);
@@ -1237,7 +1238,7 @@ export function mount(root, api, apt = null) {
     if (SPLIT == null || stackT) return; stackT = setTimeout(() => { stackT = 0; if (sliding) return; beneath.visible = pref.floor === 'top' && pref.mode !== 'walk'; if (beneath.visible) { fillStack(); lay(restOf('top')); } else beneath.clear(); redrawShadow(); }, 60);
   }
   function fillStack() {
-    beneath.clear(); beneathWalls.clear(); beneath.add(beneathWalls); const put = (m) => { const c = m.clone(); c.visible = true; if (!m.isMesh) { c.scale.setScalar(1); if (!m.userData.id) { c.userData.door = true; for (const k of c.children) k.visible = true; } } return c; };
+    beneath.clear(); beneathWalls.clear(); beneath.add(beneathWalls); const put = (m) => { const c = m.clone(); c.visible = true; if (!m.isMesh) { c.scale.setScalar(1); if (!m.userData.id) { c.userData.door = true; for (const k of c.children) k.visible = true; } } const to = m.isMesh ? [c] : c.children; (m.isMesh ? [m] : m.children).forEach((k, i) => { const w = k.userData.side && plainWalls(k.userData.side).find((q) => q[0] === k); if (w) to[i].material = w[2]; }); /* these fade along with the real ones */ return c; };
     for (const m of groups.base.children) if (m.userData.x > SPLIT) beneath.add(put(m)); for (const m of groups.full.children) if (m.userData.x > SPLIT) beneathWalls.add(put(m));
     for (const s of swing) if (s.x > SPLIT) beneath.add(put(s.o)); for (const [id, t] of things) if (items[id] && items[id].x > SPLIT && shown(items[id]) && !veil.has(id)) beneath.add(put(t.obj));
   }
@@ -1365,7 +1366,7 @@ export function mount(root, api, apt = null) {
   /* Each room's square feet: as near the middle of its floor as there is room beside the sizes and the names. It stays put while that spot is free. */
   const areaAt = new Map(), SPOTS = [0.5, 0.35, 0.65, 0.22, 0.78, 0.1, 0.9].flatMap((u, i, l) => l.map((v) => [u, v])).sort((a, b) => Math.hypot(a[0] - 0.5, a[1] - 0.5) - Math.hypot(b[0] - 0.5, b[1] - 0.5));
   function placeAreas(list, seen, pills) {
-    const [t0, b0] = small.matches ? resting() : [46, 46], top = t0 + (flat.matches ? 10 : 24), low = lastH - b0 - 14; // clear of the buttons
+    const [t0, b0] = small.matches ? resting(dockH || undefined) : [46, 46], top = t0 + (flat.matches ? 10 : 24), low = lastH - b0 - 14; // clear of the buttons
     const put = (x, y, z) => { va.set(x, y, z).applyMatrix4(cam.matrixWorldInverse); return va.z > -0.08 ? null : px(va.applyMatrix4(cam.projectionMatrix)); };
     if (labels.visible) { const e = cam.matrixWorld.elements; for (const l of labels.children) if (l.visible) { const p = l.position, c = put(p.x, p.y, p.z), s = c && put(p.x + e[0] * 1.15, p.y + e[1] * 1.15, p.z + e[2] * 1.15); if (s) { const h = Math.hypot(s[0] - c[0], s[1] - c[1]); pills.push([c[0], c[1], h, h * 0.16, true]); } } }
     for (const [key, q, y, text] of list) {
@@ -1447,31 +1448,33 @@ export function mount(root, api, apt = null) {
     const l = ids.filter((id) => items[id] && lampOn(id) !== on); if (!l.length) return; const was = l.map((id) => things.get(id)?.obj.children[0]?.geometry); for (const id of l) { items[id].lo = on ? '' : 1; later(id); } sync(); l.forEach((id, i) => fadeBulb(id, was[i])); flush(); fields(); lampButton();
   }
   function allLamps() { const l = lampIds(), on = !l.some(lampOn); switchLamps(l, on); api.toast(on ? 'Lights on' : 'Lights off'); if (beside && keyed) api.lamps?.(on); }
+  let lampRest = -1; // nothing about the lamps can have changed since then
+  const known = new Map(), any = (name, is) => { const q = known.get(name); if (q?.n === asks) return q.v; const v = Object.values(items).some(is); known.set(name, { n: asks, v }); return v; }; // is there one of these? Counted again only after a change
   function lampStep(dt) {
     glowing ||= makeLamps(solids, apt?.ALLR); dayOn(light); const dark = light?.on ? 1 - clamp((light.alt + 6) / 18, 0, 1) : 0; LAMP.uLampOn.value = light?.on ? 0.2 + 0.6 * dark : 0.16; // strongest after sunset, just a hint by day
-    const l = []; for (const id in items) if (isLamp(items[id])) l.push([id, items[id], shown(items[id]) && !veil.has(id) && here(items[id].x) && lampOn(id) ? ((items[id].br || 100) / 100) ** 1.4 : 0]); return glowing.step(l, dt, !ready);
+    if (lampRest === asks) { glowing.use(); return false; } const l = []; for (const id in items) if (isLamp(items[id])) l.push([id, items[id], shown(items[id]) && !veil.has(id) && here(items[id].x) && lampOn(id) ? ((items[id].br || 100) / 100) ** 1.4 : 0]); const easing = glowing.step(l, dt, !ready); lampRest = easing || !ready ? -1 : asks; return easing;
   }
   let fire = null;
   function fireStep(dt) { fire ||= makeFire({ scene, items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id) && here(items[id].x) }); return fire.step(dt, cam, renderer.domElement.height, lampOn, light?.on ? 0.75 + 1.1 * (1 - clamp((light.alt + 6) / 18, 0, 1)) : 0.8); }
   /* ---------- People busy with what is next to them: smoking first, then games, cooking, the fire, the computer ---------- */
   let smokers = null, doers = null, burns = null, arcade = null, music = null, frames = null, water = null, rippling = null, liveT = 0, liveN = 0;
   function smokeStep(dt) {
-    const held = (id) => (drag?.id === id && (pd.moved || !PERSON(items[id]))) || carry?.id === id || grip?.id === id || grip?.set?.has(id) || ((drag || grip) && (group.has(id) || !!riding?.has(items[id]))) || (sel === id && !PERSON(items[id])) || tweens.has('face' + id) || !!burns?.on(id);
-    smokers ||= makeSmokers({ scene, items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id) && here(items[id].x), blocked: glowing.blocked, still: held, floor: (id) => baseOf(items[id]), mat: itemMat, phone, away: (id) => !!burns?.on(id) || !!doers?.wants(id), free: (id) => doers?.ask(id) ?? true });
+    const held = (id) => ((drag || carry || grip) && ((drag?.id === id && (pd.moved || !PERSON(items[id]))) || carry?.id === id || grip?.id === id || grip?.set?.has(id) || ((drag || grip) && (group.has(id) || !!riding?.has(items[id]))))) || (sel === id && !PERSON(items[id])) || (tweens.size > 0 && tweens.has('face' + id)) || !!burns?.on(id), changed = () => asks;
+    smokers ||= makeSmokers({ scene, items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id) && here(items[id].x), blocked: glowing.blocked, still: held, changes: changed, floor: (id) => baseOf(items[id]), mat: itemMat, phone, away: (id) => !!burns?.on(id) || !!doers?.wants(id), free: (id) => doers?.ask(id) ?? true });
     const a = smokers.step(dt, cam, renderer.domElement.height, light?.on ? 0.4 + 0.6 * clamp((light.alt + 6) / 18, 0, 1) : 1);
-    doers ||= makeDoers({ items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id) && here(items[id].x), blocked: glowing.blocked, still: held, floor: (id) => baseOf(items[id]), lit: lampOn, busy: smokers.has, puff: smokers.puff, mat: itemMat }); const c = doers.step(dt, cam);
+    doers ||= makeDoers({ items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id) && here(items[id].x), blocked: glowing.blocked, still: held, changes: changed, floor: (id) => baseOf(items[id]), lit: lampOn, busy: smokers.has, puff: smokers.puff, mat: itemMat }); const c = doers.step(dt, cam);
     burns ||= makeBurns({ items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id) && here(items[id].x), walled: glowing.blocked, solid: blocked, floor: (id) => baseOf(items[id]), lit: lampOn, busy: (id) => smokers.has(id) || doers.now().some((d) => d.id === id), puff: smokers.puff, torch: fire.torch, mat: itemMat }); const f = burns.step(dt, cam); burnField();
     arcade ||= makeArcade({ scene, items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id) && here(items[id].x) }); const g = arcade.step(dt, cam, doers.using);
     music ||= makeMusic({ scene, items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id) && here(items[id].x) }); const h = music.step(dt, cam);
-    const p = Object.values(items).some(isFrame) || frames ? (frames ||= makeFrames({ scene, items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id) && here(items[id].x), picsOf, phone, kick: () => invalidate() })).step(dt, cam) : false;
-    water ||= makeWater({ items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id) && here(items[id].x), blocked: glowing.blocked, floor: (id) => baseOf(items[id]), on: (id) => (lampOn(id) ? ((items[id].br || 100) / 100) ** 1.4 : 0) }); const w = water.step(dt, cam), r = Object.values(items).some(isRippler) || rippling ? ripples().step(dt, cam) : false; return a || c || f || g || h || p || w || r;
+    const p = frames || any('frame', isFrame) ? (frames ||= makeFrames({ scene, items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id) && here(items[id].x), picsOf, phone, kick: () => invalidate() })).step(dt, cam) : false;
+    water ||= makeWater({ items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id) && here(items[id].x), blocked: glowing.blocked, floor: (id) => baseOf(items[id]), on: (id) => (lampOn(id) ? ((items[id].br || 100) / 100) ** 1.4 : 0) }); const w = water.step(dt, cam), r = rippling || any('rippler', isRippler) ? ripples().step(dt, cam) : false; return a || c || f || g || h || p || w || r;
   }
   const ripples = () => { glowing ||= makeLamps(solids, apt?.ALLR); return (rippling ||= makeRipples({ scene, items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id) && here(items[id].x), blocked: glowing.blocked, floor: (id) => baseOf(items[id]), on: (o) => (o.lo ? 0 : ((o.br || 100) / 100) ** 1.4), dark: () => (light?.on ? 1 - clamp((light.alt + 6) / 18, 0, 1) : null), mat: itemMat, kick: () => invalidate() })); };
   const burnField = () => { const b = body.querySelector('[data-act="burn"]'); if (!b || !sel) return; const on = !!burns?.on(sel), can = on || !!burns?.fireFor(sel); b.parentElement.hidden = !can; const t = on ? 'Bring back' : 'Walk into the fire'; if (b.textContent !== t) { b.textContent = t; b.classList.toggle('danger', !on); outline(); } };
   /* ---------- The projector ---------- */
   let show = null;
-  const theShow = () => (show ||= makeShow({ stage, canvas, scene, items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id) && here(items[id].x), blocked: (...a) => !!glowing?.blocked(...a), phone, kick: () => invalidate() }));
-  const showStep = (dt) => { if (sel && items[sel]?.s === 'projector') { const n = body.querySelector('.h3-shownote'), t = n && showNote(sel); if (n && n.textContent !== t) n.textContent = t; } return show || Object.values(items).some((o) => o.pj) ? theShow().step(dt) : false; };
+  const theShow = () => (show ||= makeShow({ stage, size: () => [lastW, lastH] /* measuring the page for every picture is slow */, canvas, scene, items: () => items, things, seen: (id) => shown(items[id]) && !veil.has(id) && here(items[id].x), blocked: (...a) => !!glowing?.blocked(...a), phone, kick: () => invalidate() }));
+  const showStep = (dt) => { if (sel && items[sel]?.s === 'projector') { const n = body.querySelector('.h3-shownote'), t = n && showNote(sel); if (n && n.textContent !== t) n.textContent = t; } return show || any('show', (o) => o.pj) ? theShow().step(dt) : false; };
   const stepped = (o, id) => { const s = o && doers?.shift(id); return s ? { ...o, x: o.x + s.x, z: o.z + s.z, r: o.r + s.r } : o; }; // where someone busy is right now
   function draw() { dayOn(light); if (sel && box.visible && PERSON(items[sel])) { const o = stepped(items[sel], sel); box.position.x = o.x; box.position.z = o.z; box.rotation.y = (o.r * Math.PI) / 180; } show?.place(cam); renderer.render(scene, cam); show?.done(); }
   const showNote = (id) => { const k = theShow().faces(id); return k ? items[k].f ? `${items[k].n} is rolled up` : `${items[id].pj ? 'Playing on' : 'Points at'} ${items[k].n}` : 'No screen in front of it. Turn it to face a projector screen.'; };
@@ -1738,11 +1741,12 @@ export function mount(root, api, apt = null) {
   /* ---------- Drawing ---------- */
   const tweens = new Map(); let lastW = 0, lastH = 0, raf = 0, active = true, ready = false, sharpT = 0;
   function tween(key, ms, fn, done) { tweens.set(key, { t: performance.now(), ms, fn, done }); invalidate(); }
-  function invalidate() { changes++; if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); }
+  let asks = 0, asksWas = -1; // asks: how often a new picture was asked for, so it stays put while only people, fire and smoke move
+  function invalidate() { changes++; asks++; if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); }
   function redrawShadow() { if (light?.on) { light.follow(); const a = light.ajar(); if (a !== ajarWas && pref.mode !== 'walk') { ajarWas = a; sunHours(); } } renderer.shadowMap.needsUpdate = true; invalidate(); }
   function setRes(v) { if (Math.abs(renderer.getPixelRatio() - v) > 0.01) renderer.setPixelRatio(v); }
   function frame(now) {
-    raf = 0; let busy = false; const dt = Math.min(0.05, (now - Q.now) / 1000 || 0.016);
+    raf = 0; let busy = false; const calm = asks === asksWas; asksWas = asks; const dt = Math.min(0.05, (now - Q.now) / 1000 || 0.016);
     for (const [k, t] of [...tweens]) { const u = clamp((now - t.t) / t.ms, 0, 1); t.fn(1 - (1 - u) ** 3); if (u >= 1) { if (tweens.get(k) === t) tweens.delete(k); t.done?.(); } else busy = true; }
     if (pref.mode === 'walk') {
       const p = cam.position;
@@ -1759,8 +1763,8 @@ export function mount(root, api, apt = null) {
     Q.now = now; Q.run = busy; if (!busy) Q.slow = Q.n = 0;
     clearTimeout(sharpT); setRes(busy ? maxDpr * Q.level : liveT ? maxDpr : renderer.getPixelRatio()); clearTimeout(liveT); liveT = 0;
     if (SPLIT != null) floorBtn(); // up or down the stairs
-    if (lampStep(dt)) busy = true; if (aroundStep(dt)) busy = true; if (showStep(dt)) busy = true; seeThrough(); fadeNames(); cam.updateMatrixWorld(); { const s = keyed && ready && scaleNow(); if (s && Math.abs(s / scaleWas - 1) > 0.001) { scaleWas = s; api.scaled?.(s); } } const burning = ready && fireStep(dt), live = (ready && smokeStep(dt)) || burning; if (live && !busy && ++liveN % (phone ? 10 : 4) === 0) changes++; /* mirrors keep up at an easier pace */ const wait = reflect(); if (pref.tarp && tarps?.step(now)) invalidate(); draw(); drawGrips(); drawMarks(); stats.frames++;
-    if (!busy && !viewT) viewT = setTimeout(keepView, 300);
+    if (lampStep(dt)) busy = true; if (aroundStep(dt)) busy = true; if (showStep(dt)) busy = true; const same = calm && !busy; /* nothing but people, fire and smoke moves: walls, names and numbers are where they were */ if (!same) { seeThrough(); fadeNames(); } cam.updateMatrixWorld(); { const s = keyed && ready && scaleNow(); if (s && Math.abs(s / scaleWas - 1) > 0.001) { scaleWas = s; api.scaled?.(s); } } const burning = ready && fireStep(dt), live = (ready && smokeStep(dt)) || burning; if (live && !busy && ++liveN % (phone ? 10 : 4) === 0) changes++; /* mirrors keep up at an easier pace */ const wait = reflect(); if (pref.tarp && tarps?.step(now)) invalidate(); draw(); if (!same || (items[sel] && PERSON(items[sel]))) { drawGrips(); drawMarks(); } stats.frames++;
+    if (!busy && !viewT && !same) viewT = setTimeout(keepView, 300);
     if (busy) invalidate(); else if (live) liveT = setTimeout(() => { if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); }, phone ? 26 : 22); // about 30 pictures a second, never more than it needs
     else if (wait) { if (!raf && active && !document.hidden) raf = requestAnimationFrame(frame); } else if (renderer.getPixelRatio() < maxDpr) sharpT = setTimeout(() => { if (!raf && active) { setRes(maxDpr); draw(); } }, 160);
   }
@@ -1808,7 +1812,8 @@ export function mount(root, api, apt = null) {
   }
   /* Phone: a bar along the bottom, one short sheet at a time coming up out of it, and the picture centered in what is left. */
   const dock = $('.h3-tools'), opts = $('.h3-opts'), chips = $('.h3-rooms'), taking = (on) => { panel.classList.toggle('taking', on); dock.classList.toggle('taking', on); };
-  const quick = () => body.querySelector('.h3-quick'), resting = () => (flat.matches ? [62, dock.offsetHeight] : [66, dock.offsetHeight + 60]);
+  let dockH = 0; new ResizeObserver(() => { const h = dock.offsetHeight; if (h !== dockH) { dockH = h; invalidate(); } }).observe(dock); // measured when it changes, not for every picture
+  const quick = () => body.querySelector('.h3-quick'), resting = (h = dock.offsetHeight) => (flat.matches ? [62, h] : [66, h + 60]);
   function stopH(n) { if (!n) return 0; const most = panel.offsetHeight; if (n === 3 || flat.matches) return most; const half = Math.min(most, Math.round(lastH * (quick() ? 0.5 : 0.56))), q = n === 1 && quick(); return q ? Math.min(half, Math.round(q.getBoundingClientRect().bottom + body.scrollTop - panel.getBoundingClientRect().top + 10)) : half; }
   function cover() { // how much of the picture is behind something: top, bottom, right
     if (!small.matches || pref.mode === 'walk') return [0, 0, 0]; const [t, b] = resting(), d = dock.offsetHeight; if (trial) return [t, tryBox.offsetHeight + 10, 0];
@@ -2178,18 +2183,20 @@ export function mount(root, api, apt = null) {
   }
   const placed = (id) => { select(id, true); const hit = clash(id), door = doorNote(id); if (hit) api.toast(`${items[id].n} overlaps ${hit}`); else if (door) api.toast(door); };
   function copy() { const o = items[sel]; if (o) add({ ...o, b: 0, ln: '' }); }
-  const thumbs = new Map(); let snapR = null, snapT = 0, picN = 0;
-  function pics() { // small pictures of each template, drawn once by a second tiny renderer that is thrown away when idle
+  const thumbs = new Map(); let snapR = null, snapT = 0, picN = 0, sight = null;
+  function pics() { // small pictures of each template, drawn once by a second tiny renderer that is thrown away when idle. The ones you can see come first; the rest wait until the room stands still
     const todo = [...body.querySelectorAll('.h3-card')], run = ++picN; clearTimeout(snapT);
     const show = (el, src) => { const im = new Image(); im.src = src; im.alt = ''; im.draggable = false; el.firstChild.append(im); };
     const left = todo.filter((el) => { const src = thumbs.get(+el.dataset.t); if (src) show(el, src); return !src; });
+    const seen = new Set(); sight?.disconnect(); sight = new IntersectionObserver((l) => { for (const e of l) if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target); }); for (const el of left) sight.observe(el);
     const next = () => {
       if (run !== picN) return;
-      const el = left.shift(); if (!el) { snapT = setTimeout(() => { snapR?.r.dispose(); snapR?.r.forceContextLoss(); snapR = null; }, 4000); return; }
+      const moving = Q.run || drag || pd.id !== null, first = left.findIndex((q) => seen.has(q)); if (left.length && first < 0 && moving) { setTimeout(next, 200); return; }
+      const el = left.splice(Math.max(0, first), 1)[0]; if (!el) { sight.disconnect(); snapT = setTimeout(() => { snapR?.r.dispose(); snapR?.r.forceContextLoss(); snapR = null; }, 4000); return; }
       const t = ALL[+el.dataset.t];
       if (!snapR) { const q = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); q.setSize(168, 120, false); const s = new THREE.Scene(), l = new THREE.DirectionalLight('#fff', 2.2); l.position.set(-2, 4, 3); s.add(new THREE.HemisphereLight('#fff', '#998', 2), l); snapR = { r: q, s, c: new THREE.PerspectiveCamera(28, 1.4, 0.05, 50) }; }
       const g = buildShape(t.s, t.w, t.h, t.d, t.c, t.s === 'utensildrawer' ? 0.8 : undefined), m = new THREE.Mesh(g, itemMat); g.computeBoundingSphere(); const b = g.boundingSphere, { r: q, s, c } = snapR; s.add(m); c.position.set(b.center.x - b.radius * 1.9, b.center.y + b.radius * 1.7, b.center.z + b.radius * 3); c.lookAt(b.center); plain(() => q.render(s, c)); const src = q.domElement.toDataURL(); thumbs.set(+el.dataset.t, src); s.remove(m); g.dispose();
-      show(el, src); setTimeout(next, drag || pd.id !== null ? 120 : 0);
+      show(el, src); sight.unobserve(el); seen.delete(el); setTimeout(next, moving ? 120 : seen.size ? 0 : phone ? 120 : 50);
     };
     setTimeout(next, ready ? 0 : 400);
   }

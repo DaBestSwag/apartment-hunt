@@ -62,8 +62,9 @@ export function makeLamps(solids, [X0, Z0, X1, Z1] = [-4.2, -13.4, 4.2, 13.4]) {
     const out = new Float32Array(used.length * 4); used.forEach((id, i) => { out.set([id, pad[id * 3], pad[id * 3 + 1], pad[id * 3 + 2]], i * 4); mark[id] = pad[id * 3] = pad[id * 3 + 1] = pad[id * 3 + 2] = 0; }); return out;
   }
   /* Call once a frame with the lamps there are: [id, object, how bright from 0 (off) to 1]. Lamps ease on and off. True while something is still easing. */
+  const use = () => { L.uLamp.value = tex; L.uLampBox.value = box; }; // two places side by side share the drawing
   function step(list, dt, jump) {
-    L.uLamp.value = tex; L.uLampBox.value = box; let dirty = false, busy = false; const seen = new Set();
+    use(); let dirty = false, busy = false; const seen = new Set();
     const ease = (l, to) => { if (l.v === to) return; const d = jump ? 1 : dt * 4; l.v = to > l.v ? Math.min(to, l.v + d) : Math.max(to, l.v - d); dirty = true; if (l.v !== to) busy = true; };
     for (const [id, o, on] of list) {
       seen.add(id); let l = all.get(id); if (!l) { if (!on) continue; all.set(id, (l = { v: 0, key: '' })); }
@@ -76,5 +77,5 @@ export function makeLamps(solids, [X0, Z0, X1, Z1] = [-4.2, -13.4, 4.2, 13.4]) {
     }
     return busy;
   }
-  return { step, blocked, at: (x, z) => [...data.subarray((Math.floor((z - Z0) / S) * NX + Math.floor((x - X0) / S)) * 4)].slice(0, 3), get count() { return all.size; } };
+  return { step, use, blocked, at: (x, z) => [...data.subarray((Math.floor((z - Z0) / S) * NX + Math.floor((x - X0) / S)) * 4)].slice(0, 3), get count() { return all.size; } };
 }

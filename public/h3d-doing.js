@@ -3,7 +3,7 @@
    Only the picture moves: nothing here is saved and every object stays where it was put. Someone standing takes a small step to the right spot and turns to it. Smoking (h3d-smoke.js) comes first. */
 import * as THREE from 'three';
 import { limbs, buildShape, foosPlan, poolPlan, INCH } from './h3d-furniture.js';
-import { bend, via, clear } from './h3d-smoke.js';
+import { bend, via, clear, takeTurns } from './h3d-smoke.js';
 import { danceAt, bendyLegs } from './h3d-dance.js';
 import { makeNets } from './h3d-net.js';
 import { poolGame, SIDE, GRIP } from './h3d-pool.js';
@@ -14,15 +14,18 @@ const NECK = 0.14, BOTTLED = new Set(['beers', 'cooler', 'minifridge']), DRINK =
 const HOOPS = (q) => q.s === 'sportsball' && !/soccer|football|volley|tennis/i.test(q.n), GAME = (q) => (q.bp ? 'beerpong' : q.s === 'multigame' && q.pl ? 'minipool' : q.s);
 const person = (o) => !!o && !o.m && (o.s === 'person' || o.s === 'freddy');
 
-export function makeDoers({ items, things, seen, blocked, still, floor, lit, busy, puff, mat }) {
-  const nets = makeNets({ items, things }), all = new Map(), stages = new Map(), eye = new THREE.Frustum(), m4 = new THREE.Matrix4(), ball = new THREE.Sphere(V(), 1.8), calm = matchMedia('(prefers-reduced-motion: reduce)');
+export function makeDoers({ items, things, seen, blocked, still, floor, lit, busy, puff, mat, changes = () => 0 }) {
+  const turns = takeTurns(changes), nets = makeNets({ items, things }), all = new Map(), stages = new Map(), eye = new THREE.Frustum(), m4 = new THREE.Matrix4(), ball = new THREE.Sphere(V(), 1.8), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const at = (id) => things.get(id).obj.position, facing = (id) => things.get(id).obj.rotation.y, world = (id, v) => v.clone().applyAxisAngle(UP, facing(id)).add(at(id)), within = (id, v) => v.clone().sub(at(id)).applyAxisAngle(UP, -facing(id));
   const toEdge = (id, o, P) => { const q = within(id, P); return Math.hypot(Math.max(0, Math.abs(q.x) - (o.w * INCH) / 2), Math.max(0, Math.abs(q.z) - (o.d * INCH) / 2)); }, FT3 = 0.9144, WITHIN = new Set(['beerpong', 'arcade']); // these two: anyone within 3 ft of its edge
   const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), mesh = (g, m = mat) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; }, paint = (c) => new THREE.MeshLambertMaterial({ color: c });
 
   /* ---------- Where someone would stand ---------- */
   function standsIn(p, skip) { // is this spot on the floor taken by something?
-    const l = items(); for (const id in l) { const o = l[id]; if (id === skip || person(o) || o.s === 'shed' || FLAT.has(o.s) || !things.has(id) || !seen(id) || o.h * INCH < 0.2 || (o.y || 0) * INCH > 1.2 || (o.y || 0) > 2) continue; const q = within(id, p); if (Math.abs(q.x) < (o.w * INCH) / 2 + 0.06 && Math.abs(q.z) < (o.d * INCH) / 2 + 0.06) return true; } return false;
+    const l = items(); for (const id in l) { // asked very often: plain numbers, and what is too far away is out first
+      const o = l[id], t = things.get(id); if (!t || id === skip) continue; const c = t.obj.position, x = p.x - c.x, z = p.z - c.z, w = (o.w * INCH) / 2 + 0.06, d = (o.d * INCH) / 2 + 0.06; if (x * x + z * z > w * w + d * d) continue;
+      if (person(o) || o.s === 'shed' || FLAT.has(o.s) || !seen(id) || o.h * INCH < 0.2 || (o.y || 0) * INCH > 1.2 || (o.y || 0) > 2) continue; const a = t.obj.rotation.y, s = Math.sin(a), k = Math.cos(a); if (Math.abs(x * k - z * s) < w && Math.abs(x * s + z * k) < d) return true;
+    } return false;
   }
   function outFrom(id, x, side, first = 0.22) { // in front of it (side 1) or behind it (-1), past whatever it stands on
     const o = items()[id], y = floor(id); for (let g = first; g < 0.85; g += 0.06) { const p = world(id, V(x, 0, side * ((o.d * INCH) / 2 + g))); p.y = y; if (!standsIn(p)) return p; } return null;
@@ -312,12 +315,12 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
   function step(dt, cam) {
     const l = items(); let live = false; clock += dt; if (calm.matches) return false; eye.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (const D of [...all.values()]) { const t = things.get(D.id), o = l[D.id], q = l[D.item]; if (!t || !o || !seen(D.id) || busy(D.id) || t.key !== D.key || D.base.parent !== t.obj || !q || !things.has(D.item)) { drop(D); continue; } if (!D.ending && (still(D.id) || still(D.item) || (o.bb || 0) !== D.bb || (o.da || 0) !== D.da || (D.seat && still(D.seat)) || !seen(D.item) || (o.jo && !wants(D.id)) || place(D.id, D.item, D.hoop) !== D.was || (D.hoop && (!l[D.hoop] || !seen(D.hoop) || still(D.hoop))) || ((D.k === 'warm' || D.beer) && !lit(D.item)) || ((D.turns || D.beer) && beerTurn(D.id) !== !!D.beer))) stop(D); }
-    for (const D of all.values()) if (!D.ending && (D.look = (D.look ?? 1.5) - dt) < 0) { D.look = 1.5; if (D.k === 'ball' && D.hoop) continue; const a = find(D.id); if (a?.k === 'ball' && (D.k === 'ball' ? a.hoop : a.d < D.d)) stop(D); } // a ball or a hoop was put down next to them meanwhile
+    for (const D of all.values()) if (!D.ending && (D.look = (D.look ?? rnd(0.9, 1.7)) - dt) < 0) { D.look = 1.5; if (D.k === 'ball' && D.hoop) continue; const a = find(D.id); if (a?.k === 'ball' && (D.k === 'ball' ? a.hoop : a.d < D.d)) stop(D); } // a ball or a hoop was put down next to them meanwhile
     for (const st of [...stages.values()]) { const t = things.get(st.id); if (!t || !l[st.id] || t.key !== st.key || st.base.parent !== t.obj) { for (const D of [...st.users]) drop(D); shut(st); } }
-    for (const id in l) if (person(l[id]) && (!l[id].jo || wants(id)) && !all.has(id) && !(asked.get(id) > clock) && things.has(id) && seen(id) && !busy(id) && !still(id) && things.get(id).obj.scale.x > 0.99) { const a = find(id); looked.delete(id); if (a) start(id, a); }
+    for (const id in l) { if (!person(l[id]) || all.has(id)) continue; if (still(id)) { turns.forget(id); continue; } if ((!l[id].jo || wants(id)) && !(asked.get(id) > clock) && things.has(id) && seen(id) && !busy(id) && things.get(id).obj.scale.x > 0.99 && turns.due(id, clock)) { const a = find(id); looked.delete(id); if (a) { turns.forget(id); start(id, a); } } }
     for (const D of [...all.values()]) { ball.center.copy(at(D.id)); if (D.k === 'pool') D.rig.getWorldPosition(ball.center); ball.center.y += 0.8; if (!eye.intersectsSphere(ball) && !D.ending) continue; live = true; act(D, dt); }
     for (const st of [...stages.values()]) { live = true; run(st, dt); }
-    if (nets.step(dt)) live = true; return live;
+    if (nets.step(dt)) live = true; return turns.owed() || live;
   }
   /* How far someone has stepped from where they were put (metres and degrees), and an instant end to it when they are picked up. */
   const shift = (id) => { const D = all.get(id); if (!D) return null; const v = D.off.clone().applyAxisAngle(UP, facing(id)); return { x: v.x, z: v.z, r: (D.r * 180) / PI }; }, lift = (id) => { const s = shift(id); if (s) { drop(all.get(id)); looked.delete(id); } return s; };

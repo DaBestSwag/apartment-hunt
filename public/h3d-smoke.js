@@ -30,8 +30,15 @@ export function bend(S, i) { // shoulder, elbow, hand
 }
 export { via, clear };
 
-export function makeSmokers({ scene, items, things, seen, blocked, still, floor, mat, phone, away = () => false, free = () => true }) {
-  const all = new Map(), taken = new Map(), eye = new THREE.Frustum(), m4 = new THREE.Matrix4(), ball = new THREE.Sphere(), flameMat = new THREE.MeshBasicMaterial({ color: '#ffb03a' }), emberMat = new THREE.MeshBasicMaterial({ color: '#ff5a1c' }), dot = new THREE.IcosahedronGeometry(1, 1), kit = {};
+/* Looking for something to do means going through every object, so nobody does it for every picture: once something changed everybody looks again, spread over a third of a second, and otherwise only now and then.
+   changes: a number that goes up whenever something was changed. owed: somebody still has to look, so keep drawing. */
+export function takeTurns(changes) {
+  const l = new Map(); let late = false;
+  return { due(id, now) { const q = l.get(id), n = changes(); if (q && now < (q.n === n ? q.idle : q.soon)) { if (q.n !== n) late = true; return false; } l.set(id, { n, soon: now + 0.12 + Math.random() * 0.2, idle: now + 1 + Math.random() * 0.8 }); return true; }, forget: (id) => l.delete(id), owed() { const was = late; late = false; return was; } };
+}
+
+export function makeSmokers({ scene, items, things, seen, blocked, still, floor, mat, phone, changes = () => 0, away = () => false, free = () => true }) {
+  const turns = takeTurns(changes), all = new Map(), taken = new Map(), eye = new THREE.Frustum(), m4 = new THREE.Matrix4(), ball = new THREE.Sphere(), flameMat = new THREE.MeshBasicMaterial({ color: '#ffb03a' }), emberMat = new THREE.MeshBasicMaterial({ color: '#ff5a1c' }), dot = new THREE.IcosahedronGeometry(1, 1), kit = {};
 
   /* ---------- Smoke: one cloud of soft puffs for everybody ---------- */
   const N = phone ? 150 : 260, pos = new Float32Array(N * 3), look = new Float32Array(N * 3), puffs = Array.from({ length: N }, () => ({ t: 9, life: 1 })), cloud = new THREE.BufferGeometry(); let next = 0, air = 0;
@@ -166,9 +173,9 @@ export function makeSmokers({ scene, items, things, seen, blocked, still, floor,
   function step(dt, cam, px, bright = 1) {
     const l = items(); tone.value = bright; view.value = px / (2 * Math.tan((cam.fov * Math.PI) / 360)); let live = false; clock += dt; share(); eye.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (const S of [...all.values()]) { const t = things.get(S.id), q = l[S.item]; if (!t || !l[S.id] || !seen(S.id) || t.key !== S.key || S.base.parent !== t.obj || (!S.own && ownOf(S.id)) || (!S.own && (!q || !things.has(S.item) || q.m))) { if (t && things.has(S.item)) home(S.item); drop(S); continue; } if (S.taking) continue; if (S.own) { if (!S.ending && (ownOf(S.id) !== S.own || away(S.id))) stop(S); } else if (!S.ending && (still(S.id) || l[S.id].da || (S.step?.n !== 'wait' && gap(S.id, S.item) === Infinity))) stop(S); }
-    for (const id in l) { const own = ownOf(id); if (lent.has(id)) continue; if ((!calm.matches || own) && holds(l[id]) && (own || !BEASTS.has(l[id].s)) && !all.has(id) && seen(id) && things.has(id) && (own || !still(id)) && things.get(id).obj.scale.x > 0.99) { if (own) { if (away(id)) continue; const S = start(id, null); if (calm.matches) { S.size = 1; begin(S, { n: 'rest', ms: 1, x: toHold, now: true }); S.t = 0.5; } } /* less motion: they just hold it */ else { const k = !l[id].da && pick(id); if (k) start(id, k); } } }
+    for (const id in l) { if (!holds(l[id]) || lent.has(id) || all.has(id)) continue; const own = ownOf(id); if (!own && still(id)) { turns.forget(id); continue; } if ((!calm.matches || own) && (own || !BEASTS.has(l[id].s)) && seen(id) && things.has(id) && things.get(id).obj.scale.x > 0.99) { if (own) { if (away(id)) continue; const S = start(id, null); if (calm.matches) { S.size = 1; begin(S, { n: 'rest', ms: 1, x: toHold, now: true }); S.t = 0.5; } } /* less motion: they just hold it */ else { const k = !l[id].da && turns.due(id, clock) && pick(id); if (k) { turns.forget(id); start(id, k); } } } }
     for (const S of [...all.values()]) { ball.center.copy(things.get(S.id).obj.position); ball.center.y += 0.8; ball.radius = 1.8; if (!eye.intersectsSphere(ball) && !S.ending) continue; if (calm.matches && !S.ending) { act(S, 0); continue; } live = true; act(S, dt); }
-    if (fall(dt)) live = true; if (air || live) drift(dt); return live || air > 0;
+    if (fall(dt)) live = true; if (air || live) drift(dt); return turns.owed() || live || air > 0;
   }
   return { step, now: () => [...all.values()].map((S) => ({ id: S.id, item: S.item, own: S.own, owner: S.owner, with: S.with, left: S.left, butts: butts.map((b) => [...b.m.position.toArray(), b.y]), step: S.step?.n, t: S.t, tray: S.tray, held: S.held?.p.toArray(), at: S.held?.p.clone().applyQuaternion(things.get(S.id).obj.quaternion).add(things.get(S.id).obj.position).toArray() })), get air() { return air; }, has: (id) => all.has(id), puff(...a) { puff(...a); air = Math.max(1, air); }, clear() { for (const S of [...all.values()]) drop(S); } };
 }

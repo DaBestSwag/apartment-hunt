@@ -8,7 +8,8 @@ body.h3dmode main { padding-top: 12px; padding-bottom: 12px; }
 .h3-stage.hand canvas { cursor: grab; } .h3-stage.hand canvas:active { cursor: grabbing; } .h3-stage.over canvas { cursor: move; }
 .h3-top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; gap: 10px; pointer-events: none; }
 .h3-top > * { pointer-events: auto; }
-.h3-modes, .h3-top .h3-sw, .h3-rooms button { background: color-mix(in srgb, var(--card) 76%, transparent); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); box-shadow: 0 2px 12px rgba(0,0,0,.14); }
+/* No frosted glass on the small buttons over the room: the browser would blur the picture again behind each of them, for every picture. */
+.h3-modes, .h3-top .h3-sw, .h3-rooms button { background: color-mix(in srgb, var(--card) 92%, transparent); box-shadow: 0 2px 12px rgba(0,0,0,.14); }
 .h3-modes.seg { flex: 0 1 280px; min-width: 0; }
 .h3-modes .ind { background: var(--accent); }
 .h3-modes button { transition: color .2s, transform .12s var(--ease), opacity .2s; }
@@ -26,7 +27,7 @@ body.h3dmode main { padding-top: 12px; padding-bottom: 12px; }
 .h3-hint { position: absolute; left: 50%; top: 66px; max-width: calc(100% - 24px); padding: 7px 14px; border-radius: 999px; background: rgba(20,20,22,.72); color: #fff; font-size: 13px; text-align: center; opacity: 0; transform: translate(-50%, -6px); transition: opacity .3s var(--ease), transform .3s var(--ease); pointer-events: none; }
 .h3-hint.on { opacity: 1; transform: translate(-50%, 0); }
 .h3-tools { position: absolute; top: 64px; left: 12px; display: grid; gap: 8px; }
-.h3-tool { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 12px 0 11px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--card) 76%, transparent); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); box-shadow: 0 2px 12px rgba(0,0,0,.14); color: var(--text); font: 600 13px var(--font); cursor: pointer; transition: background-color .2s, color .2s, opacity .2s var(--ease), transform .12s var(--ease); }
+.h3-tool { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 12px 0 11px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--card) 92%, transparent); box-shadow: 0 2px 12px rgba(0,0,0,.14); color: var(--text); font: 600 13px var(--font); cursor: pointer; transition: background-color .2s, color .2s, opacity .2s var(--ease), transform .12s var(--ease); }
 .h3-tool span { flex: 1; text-align: left; } .h3-tool kbd { font: 600 11px var(--font); opacity: .55; }
 .h3-tool:active { transform: scale(.96); }
 .h3-tool[aria-pressed="true"] { background: var(--accent); color: #fff; }
@@ -175,7 +176,7 @@ body.viewonly .h3 { grid-template-columns: minmax(0, 1fr); height: calc(100vh - 
 body.h3dmode.h3walk .histbar, .h3.walking .h3-panel, .h3.walking .h3-fold-tab, .h3.walking [data-tool="select"], .h3.walking [data-tool="hand"], .h3.walking [data-tool="lamps"] { display: none; }
 .h3.walking { grid-template-columns: minmax(0, 1fr) 0px; column-gap: 0; }
 /* The little person you drag onto the floor */
-.h3-peg { position: absolute; z-index: 3; right: 12px; bottom: 64px; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--card) 86%, transparent); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); box-shadow: 0 2px 12px rgba(0,0,0,.18); color: #f0a020; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .14s var(--ease); }
+.h3-peg { position: absolute; z-index: 3; right: 12px; bottom: 64px; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--card) 92%, transparent); box-shadow: 0 2px 12px rgba(0,0,0,.18); color: #f0a020; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform .14s var(--ease); }
 .h3-peg b { display: grid; pointer-events: none; transition: transform .32s var(--ease); } .h3-peg:active { transform: scale(.96); }
 .h3-peg.held { z-index: 20; transform: none; -webkit-backdrop-filter: none; backdrop-filter: none; } .h3-peg.held b { transition: none; filter: drop-shadow(0 6px 6px rgba(0,0,0,.35)); } .h3-peg.no b { opacity: .5; }
 @media (min-width: 861px) { .h3-stage:has(.h3-sunbox.on) .h3-peg { bottom: 12px; } .h3-rooms { right: 64px; } .h3-peg { bottom: 12px; } }
@@ -192,19 +193,19 @@ body.h3dmode.h3walk .histbar, .h3.walking .h3-panel, .h3.walking .h3-fold-tab, .
 .h3-deg { display: block; flex: 1.15; min-width: 0; } .h3-deg input { width: 100%; } .h3-deg input:disabled { opacity: .45; cursor: default !important; }
 .h3-m.area rect { fill: #fff; stroke: rgba(10,60,120,.35); stroke-width: 1; } .h3-m.area text { fill: #14406f; font-size: 12px; } /* square feet */
 .h3-about { display: flex; gap: 8px; margin-right: auto; pointer-events: none !important; }
-.h3-addr { display: grid; grid-template-columns: auto 14px; column-gap: 8px; align-content: center; align-items: center; margin: 0; padding: 0 11px 0 14px; min-height: 44px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--card) 76%, transparent); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); box-shadow: 0 2px 12px rgba(0,0,0,.14); color: var(--text); font: 600 12.5px/1.35 var(--font); text-align: left; white-space: nowrap; cursor: pointer; pointer-events: auto; transition: background .18s var(--ease), transform .16s var(--ease); }
+.h3-addr { display: grid; grid-template-columns: auto 14px; column-gap: 8px; align-content: center; align-items: center; margin: 0; padding: 0 11px 0 14px; min-height: 44px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--card) 92%, transparent); box-shadow: 0 2px 12px rgba(0,0,0,.14); color: var(--text); font: 600 12.5px/1.35 var(--font); text-align: left; white-space: nowrap; cursor: pointer; pointer-events: auto; transition: background .18s var(--ease), transform .16s var(--ease); }
 .h3-addr[hidden] { display: none; } .h3-addr span { grid-column: 1; } .h3-addr svg { grid-area: 1 / 2 / span 2; opacity: .55; } .h3-addr:active { transform: scale(.97); } .h3-addr:disabled { cursor: default; transform: none; padding-right: 0; } .h3-addr:disabled svg { display: none; }
 body.h3dmode .histbar { transition: opacity .2s var(--ease); } body.h3dmode:has(.inq-card:not([hidden])) .histbar { opacity: 0; pointer-events: none; } /* undo and redo float above everything: out of the way of the card's Close */
 @media (min-width: 861px) and (max-width: 1260px) { .h3-about { flex-direction: column; align-items: flex-start; } } /* two rows of switches: under the square feet */
 .h3-vid { grid-template-columns: 16px auto; column-gap: 6px; padding: 0 14px 0 11px; } .h3-vid svg { grid-area: 1 / 1; opacity: 1; } .h3-vid span { grid-area: 1 / 2; }
 @media (hover: hover) { .h3-addr:not(:disabled):hover { background: var(--card); } }
-.h3-area { display: grid; align-content: center; margin: 0; padding: 0 14px; min-height: 44px; border-radius: 14px; background: color-mix(in srgb, var(--card) 76%, transparent); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); box-shadow: 0 2px 12px rgba(0,0,0,.14); color: var(--text); font: 600 12.5px/1.35 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.h3-area { display: grid; align-content: center; margin: 0; padding: 0 14px; min-height: 44px; border-radius: 14px; background: color-mix(in srgb, var(--card) 92%, transparent); box-shadow: 0 2px 12px rgba(0,0,0,.14); color: var(--text); font: 600 12.5px/1.35 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .h3-top { align-items: flex-start; } @media (min-width: 861px) and (max-width: 1560px) { .h3-about { position: absolute; left: 106px; top: 52px; } } /* no room in the row: under the views, beside the tools */
 .h3-m.gap { --mc: #0b7f86; } .h3-m.gap .l { stroke-dasharray: 5 4; }
 
 /* Versions of the room you are looking at, right above the rooms */
 .h3-vers { position: absolute; left: 124px; right: 64px; bottom: 62px; padding: 6px 0; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; pointer-events: none; } .h3-vers::-webkit-scrollbar { display: none; }
-.h3-vers button { pointer-events: auto; flex: none; max-width: 200px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: color-mix(in srgb, var(--card) 76%, transparent); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); box-shadow: 0 2px 12px rgba(0,0,0,.14); color: var(--text); font: 600 13px var(--font); cursor: pointer; transition: background-color .2s, color .2s, transform .12s var(--ease); }
+.h3-vers button { pointer-events: auto; flex: none; max-width: 200px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: color-mix(in srgb, var(--card) 92%, transparent); box-shadow: 0 2px 12px rgba(0,0,0,.14); color: var(--text); font: 600 13px var(--font); cursor: pointer; transition: background-color .2s, color .2s, transform .12s var(--ease); }
 .h3-vers button.on { background: var(--text); color: var(--card); } .h3-vers button:active { transform: scale(.97); }
 .h3.walking:not(.looking) .h3-vers, body.viewonly .h3-vers, .h3-stage:has(.h3-sunbox.on) .h3-vers { display: none; }
 
@@ -235,7 +236,7 @@ section.h3-hold { position: relative; } .h3-holdedge { position: absolute; z-ind
 .h3-seats [data-side="b"]::after { left: 8%; right: 8%; top: calc(100% + 3px); height: 22px; transform: translateY(-20px); } .h3-seats [data-side="l"]::after { top: 8%; bottom: 8%; left: calc(100% + 3px); width: 22px; transform: translateX(-20px); } .h3-seats [data-side="r"]::after { top: 8%; bottom: 8%; right: calc(100% + 3px); width: 22px; transform: translateX(20px); }
 .h3-seats [aria-pressed="true"] { background: var(--accent); color: #fff; } .h3-seats [aria-pressed="true"]::after { opacity: 1; transform: none; }
 /* Which floor is shown: a small column under the tools (on a phone, under the size) */
-.h3-floors { position: relative; display: grid; grid-auto-rows: 1fr; padding: 3px; border-radius: 14px; background: color-mix(in srgb, var(--card) 76%, transparent); -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%); box-shadow: 0 2px 12px rgba(0,0,0,.14); }
+.h3-floors { position: relative; display: grid; grid-auto-rows: 1fr; padding: 3px; border-radius: 14px; background: color-mix(in srgb, var(--card) 92%, transparent); box-shadow: 0 2px 12px rgba(0,0,0,.14); }
 .h3-floors span { position: absolute; left: 3px; right: 3px; top: 3px; height: calc((100% - 6px) / 3); border-radius: 11px; background: var(--accent); transform: translateY(calc(var(--i, 0) * 100%)); transition: transform .28s var(--ease); }
 .h3-floors button { position: relative; min-height: 34px; padding: 0 14px; border: 0; border-radius: 11px; background: none; color: var(--text); font: 600 13px var(--font); cursor: pointer; white-space: nowrap; transition: color .2s, transform .12s var(--ease); }
 .h3-floors button.on { color: #fff; } .h3-floors button:active { transform: scale(.96); } .h3-floors button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
