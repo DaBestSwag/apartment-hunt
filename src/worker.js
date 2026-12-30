@@ -252,6 +252,25 @@ async function photos(req, env, url) { // reference photos someone adds by hand,
   await env.STATE.put('photo:' + key, buf);
   return json({ id: key }, 201);
 }
+/* Walkthrough videos: GET /api/video/<id>. Put in KV by scripts/putVideo.mjs, cut into pieces ("video:<id>" = { size, piece }, "video:<id>:<n>"), so skipping around only reads what is watched. Safari won't play a video without byte ranges. */
+async function video(req, env, url) {
+  const id = url.pathname.slice('/api/video/'.length); if (!/^[a-f0-9]{24}$/.test(id)) return json({ error: 'not found' }, 404);
+  if (req.method !== 'GET' && req.method !== 'HEAD') return json({ error: 'method' }, 405);
+  const key = 'video:' + id, m = await env.STATE.get(key, { type: 'json', cacheTtl: 86400 }); if (!m) return json({ error: 'not found' }, 404);
+  const headers = { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' };
+  const r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || ''), part = !!r && !!(r[1] || r[2]); let from = 0, to = m.size - 1;
+  if (part) { if (r[1]) { from = +r[1]; if (r[2]) to = Math.min(to, +r[2]); } else from = Math.max(0, m.size - +r[2]); }
+  if (from > to) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${m.size}` } });
+  if (part) headers['content-range'] = `bytes ${from}-${to}/${m.size}`;
+  const status = part ? 206 : 200, len = to - from + 1; if (req.method === 'HEAD') return new Response(null, { status, headers: { ...headers, 'content-length': String(len) } });
+  let at = from; const out = new FixedLengthStream(len);
+  new ReadableStream({ async pull(c) {
+    if (at > to) return c.close();
+    const n = Math.floor(at / m.piece), b = await env.STATE.get(`${key}:${n}`, { type: 'arrayBuffer', cacheTtl: 86400 }); if (!b) throw new Error('missing piece');
+    const s = at - n * m.piece, e = Math.min(b.byteLength, s + to - at + 1); at += e - s; c.enqueue(new Uint8Array(b, s, e - s));
+  } }, { highWaterMark: 0 }).pipeTo(out.writable).catch(() => {}); // they closed it or skipped ahead
+  return new Response(out.readable, { status, headers });
+}
 async function lookups(req, env, url) {
   const queue = async () => ((await env.STATE.get('lk.queue', 'json')) || []).filter((q) => Date.now() - q.t < 120000); // a request nobody took in 2 minutes is dropped
   if (url.pathname === '/api/lookup-queue') {
@@ -321,6 +340,9 @@ export default {
     }
     if (url.pathname === '/api/photo' || url.pathname.startsWith('/api/photo/')) {
       try { return await photos(req, env, url); } catch { return json({ error: 'Cloudflare could not save the photo. Try again.' }, 503); }
+    }
+    if (url.pathname.startsWith('/api/video/')) {
+      try { return await video(req, env, url); } catch { return json({ error: 'storage' }, 503); }
     }
     if (url.pathname === '/api/feedback' || url.pathname.startsWith('/api/feedback/')) {
       try { return await feedback(req, env, url); } catch { return json({ error: 'Cloudflare could not save the note. Try again.' }, 503); }

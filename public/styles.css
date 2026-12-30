@@ -522,6 +522,10 @@ body.mapmode main { padding-bottom: 16px; }
 .pfoot .rm-btn:hover { color: #ff453a; }
 .pfoot .rm-btn:active { color: #ff453a; transform: scale(.94); }
 .pfoot .rm-btn + .fp-btn, .pfoot .rm-btn + .edit-btn { margin-left: 0; }
+/* A place's walkthrough video, as wide as the video is at the height there is */
+.viddlg { --vh: calc(100dvh - 24px - 66px); width: min(calc(100vw - 24px), 1100px, calc(var(--vh) * var(--ar, .75))); }
+.viddlg .fp-head { align-items: center; padding: 11px 11px 11px 20px; } .viddlg .fp-ht { min-width: 0; } .viddlg h2 { margin: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.viddlg video { display: block; width: 100%; aspect-ratio: var(--ar, .75); min-height: 0; background: #000; object-fit: contain; }
 .fpdlg { width: min(1100px, calc(100vw - 24px)); }
 .fpw { display: flex; flex-direction: column; width: 100%; min-height: 0; }
 .fp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 16px 8px 20px; }
@@ -606,6 +610,7 @@ body.mapmode main { padding-bottom: 16px; }
   .row h3, .row.has-fp h3 { padding-right: 0; }
   /* Floor plan dialog and gallery: floors stack top to bottom (renderPlan(..., true)) so the room labels stay readable at phone width */
   .fpdlg { width: 100%; }
+  .viddlg { width: 100%; } .viddlg video { height: min(calc(100vw / var(--ar, .75)), calc(var(--vvh, 100dvh) * .92 - 66px - env(safe-area-inset-bottom))); aspect-ratio: auto; margin-bottom: env(safe-area-inset-bottom); }
   .fp-stage { height: auto; min-height: 0; overflow: visible; }
   .fp-stage:has(.fp-img) { height: min(56dvh, 460px); overflow: auto; }
   .fp-stage > svg { height: auto; }

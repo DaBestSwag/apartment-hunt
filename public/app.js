@@ -1708,10 +1708,36 @@ const PLACES = {
   menahan: { t: '250 Menahan 3D', zpid: 467149310, load: () => import('./menahan-place.js').then((m) => [m.MENAHAN]), first: { tall: true, around: true } },
   stockholm: { t: '253 Stockholm 3D', zpid: 467292612, load: () => import('./stockholm-place.js').then((m) => [m.STOCKHOLM]), first: { tall: true, around: true } },
 }; // first: the switches that are on until you change them
+/* The walkthrough videos the 3D was checked against (zpid -> video, still, shape). The files are in Cloudflare KV, not in this repo: scripts/putVideo.mjs. */
+const VIDEOS = {
+  2105345224: { src: '/api/video/c3f09cdde00571d276111820', pic: '/api/photo/1da6517b13c009e4ca35a9c0', ar: 0.75 },
+  2079440126: { src: '/api/video/274a0341b4cd926b41195aed', pic: '/api/photo/b93c67f1788a9ec3e1adf0de', ar: 0.5625 },
+};
+const vidDlg = $('#vid-dlg'), vidEl = $('#vid-play');
+let vidClosing = false;
+function openVideo(z) {
+  const v = VIDEOS[z], l = [listings, bots, alls, removed].flat().find((x) => String(x.zpid) === String(z)); if (!v || vidDlg.open) return;
+  $('#vid-title').textContent = l ? l.address.split(',')[0] : 'Walkthrough video';
+  vidDlg.style.setProperty('--ar', v.ar);
+  if (vidEl.getAttribute('src') !== v.src) { vidEl.poster = v.pic; vidEl.src = v.src; } // the same video again: where you left it
+  vidDlg.showModal(); vidEl.play().catch(() => {});
+}
+function closeVideo() {
+  if (!vidDlg.open || vidClosing) return;
+  vidClosing = true; vidEl.pause(); vidDlg.classList.add('closing');
+  const done = (e) => { if (e.target !== vidDlg) return; vidDlg.removeEventListener('animationend', done); vidDlg.close(); vidDlg.classList.remove('closing'); vidClosing = false; };
+  vidDlg.addEventListener('animationend', done);
+}
+vidDlg.addEventListener('cancel', (e) => { e.preventDefault(); closeVideo(); });
+vidDlg.addEventListener('click', (e) => { if (e.target === vidDlg) closeVideo(); });
+vidDlg.addEventListener('keydown', (e) => e.stopPropagation()); // the 3D's own keys stay out of it
+$('#vid-close').addEventListener('click', closeVideo);
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-video]'); if (b) openVideo(b.dataset.video); });
 /* The apartment's full address beside its square feet in each 3D tab. Clicking it opens the listing's card there (not on the view-only link, which is for looking around). */
 function placeNames() {
   for (const [v, z] of [['h3d', 2105345224], ...Object.entries(PLACES).map(([k, p]) => [k, p.zpid])]) {
-    const b = $(`#view-${v} .h3-addr`); if (!b) continue;
+    const b = $(`#view-${v} .h3-addr`), vid = $(`#view-${v} .h3-vid`); if (!b) continue;
+    if (vid) { vid.hidden = !VIDEOS[z]; vid.dataset.video = z; }
     const l = [listings, bots, alls, removed].flat().find((x) => String(x.zpid) === String(z));
     b.hidden = !l; if (!l) continue;
     const [street, ...city] = l.address.split(/,\s*/), html = `<span>${esc(street)}</span>${city.length ? `<span>${esc(city.join(', '))}</span>` : ''}${chev('M9 5l7 7-7 7')}`;
