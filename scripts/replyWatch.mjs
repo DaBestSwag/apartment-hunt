@@ -6,8 +6,7 @@
 //
 // Sources (read only):
 //  - Gmail over IMAP, with the app password already in ~/texts-bot/config.json (not copied into this repo):
-//    subject `Re: <address> StreetEasy Inquiry From ...`. `FW:` copies and noreply@email.streeteasy.com are ignored.
-//    Zillow is skipped: no reliably recognisable Zillow reply mail exists (tour requests come back only as StreetEasy mail).
+//    subject `Re: <address> StreetEasy Inquiry From ...` or `Re: New Zillow Group Rentals Contact: <address>`. `FW:` copies and noreply@email.streeteasy.com are ignored.
 //    Evan's own replies in those threads come from Sent Mail (me: true), so both sides of the conversation show.
 //  - Texts: a copy of ~/texts-bot/texts.db. Only one-to-one iMessage chats whose number is NOT a saved contact (no name in
 //    `handles`), not short codes. A chat counts once one of its messages mentions a KV `inquired` address, or the number is
@@ -35,6 +34,16 @@ const KEEP = 800 // both sides of every chat now count; entries with a tour or o
 const MAX_TEXT = 2000
 const LABEL = 'Apt.ai'
 
+// Which place a reply is about, and the site it came through, from its subject
+const SUBJECTS = { or: [{ subject: 'StreetEasy Inquiry From' }, { subject: 'New Zillow Group Rentals Contact' }] }
+function about(subject) {
+  const s = String(subject || '').replace(/\s+/g, ' ').trim()
+  const se = /^Re:\s*(.+?)\s+StreetEasy Inquiry From/i.exec(s)
+  if (se) return { address: se[1].trim(), site: 'StreetEasy' }
+  const z = /^Re:\s*New Zillow Group Rentals Contact:\s*(.+?)\s*(?:\[[^\]]*\]\s*)?$/i.exec(s)
+  return z ? { address: z[1], site: 'Zillow' } : null
+}
+
 const iso = (d) => new Date(d).toISOString().replace(/\.\d{3}Z$/, 'Z')
 
 function kv(...args) {
@@ -57,6 +66,20 @@ const ADDR_SUF = { avenue: 'ave', av: 'ave', street: 'st', place: 'pl', road: 'r
 const addrKey = (a) => String(a || '').toLowerCase().split(',')[0].replace(/\b(apt|apartment|unit)\b\.?|#/g, ' # ').replace(/[^a-z0-9# ]/g, ' ')
   .split(/\s+/).filter(Boolean).map((w) => ADDR_SUF[w] || w).join(' ').replace(/ # /g, '#').replace(/#\s*$/, '')
 
+// The site is public: in Evan's own messages, lines about credit, income or guarantors (and what they wrap onto) are hidden before saving.
+const MONEY = /\bcredit\b|\bincome\b|\bsalary\b|\bguarantors?\b|\bearn(ed|ings)?\b|\bfreelance\b|\bbank statements?\b|\bssn\b|social security/i, HIDDEN = '(credit and income details hidden)'
+export function hidePrivate(text) {
+  const out = []
+  let on = false
+  for (const l of String(text || '').split('\n')) {
+    if (MONEY.test(l)) on = true
+    else if (on && (!l.trim() || /^\s*[-*•]/.test(l) || l.trim() === HIDDEN)) on = false
+    if (!on) out.push(l)
+    else if (out.at(-1) !== HIDDEN) out.push(HIDDEN)
+  }
+  return out.join('\n')
+}
+
 // The reply's own words: drop quoted original, signature and device footers.
 function cleanBody(raw) {
   const lines = String(raw || '').replace(/\r/g, '').split('\n')
@@ -71,7 +94,15 @@ function cleanBody(raw) {
     if (/^-- ?$/.test(l) || /^\s*Sent from my (iPhone|iPad|Android|Galaxy|phone)/i.test(l) || /^\s*Get Outlook for/i.test(l)) break
     out.push(l)
   }
-  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_TEXT)
+  return out.join('\n').replace(/\s*.{0,60} reacted via Gmail\s*(<[^>]*>)?/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_TEXT)
+}
+
+// Some mail (Apple Mail replies) has no plain-text copy: use the formatted one, up to where the signature or the quoted mail starts.
+function bodyOf(p, htmlToText) {
+  const own = cleanBody(p.text)
+  if (own || !p.html) return own
+  const html = p.html.split(/<br[^>]*id="[^"]*lineBreakAtBeginningOfSignature|<blockquote|<div[^>]*class="[^"]*gmail_quote/i)[0]
+  return cleanBody(htmlToText(html, { wordwrap: false, selectors: [{ selector: 'a', options: { ignoreHref: true } }, { selector: 'img', format: 'skip' }] }).replace(/\uFEFF/g, ''))
 }
 
 function displayName(parsedFrom) {
@@ -89,6 +120,7 @@ async function emailReplies() {
   const req = createRequire(join(TEXTS, 'package.json'))
   const { ImapFlow } = req('imapflow')
   const { simpleParser } = req('mailparser')
+  const { convert } = createRequire(req.resolve('mailparser'))('html-to-text')
   const client = new ImapFlow({ host: 'imap.gmail.com', port: 993, secure: true, logger: false, auth: { user: cfg.gmailUser, pass: cfg.gmailAppPassword.replace(/\s/g, '') } })
   client.on('error', (e) => console.error('imap error:', e.message))
   const found = []
@@ -97,18 +129,18 @@ async function emailReplies() {
     await client.mailboxOpen('INBOX', { readOnly: dry }) // writable only to add the Apt.ai label
     const since = new Date(Date.now() - WINDOW_DAYS * 864e5)
     const toLabel = [] // replies + StreetEasy "You Sent a Message About" confirmations get Gmail label Apt.ai (Evan, 2026-12-21)
-    const uids = await client.search({ subject: 'StreetEasy Inquiry From', since }, { uid: true })
+    const uids = await client.search({ ...SUBJECTS, since }, { uid: true })
     for (const uid of uids) {
       const m = await client.fetchOne(uid, { source: true, threadId: true }, { uid: true })
       const p = await simpleParser(m.source)
       const subj = (p.subject || '').replace(/\s+/g, ' ').trim()
-      const sm = /^Re:\s*(.+?)\s+StreetEasy Inquiry From/i.exec(subj)
+      const sm = about(subj)
       if (!sm) continue // FW: copies and anything else
       if (/noreply@email\.streeteasy\.com/i.test(p.from?.value?.[0]?.address || '')) continue
       toLabel.push(uid)
-      const text = cleanBody(p.text)
+      const text = bodyOf(p, convert)
       if (!text) continue
-      const e = { address: sm[1].trim(), from: displayName(p.from), date: iso(p.date || Date.now()), via: 'email', site: 'StreetEasy', text }
+      const e = { ...sm, from: displayName(p.from), date: iso(p.date || Date.now()), via: 'email', text }
       const addr = p.from?.value?.[0]?.address
       if (addr) e.contact = addr
       if (p.messageId) Object.defineProperty(e, 'draft', { value: { subject: subj, mid: p.messageId, refs: p.references || [] } }) // for scripts/replyDraft.mjs only; not enumerable, so never stored in KV
@@ -130,16 +162,16 @@ async function emailReplies() {
     // Evan's own replies in the same threads (Sent Mail), so the site shows both sides.
     const sent = (await client.list()).find((b) => b.specialUse === '\\Sent')?.path || '[Gmail]/Sent Mail'
     await client.mailboxOpen(sent, { readOnly: true })
-    const mine = await client.search({ subject: 'StreetEasy Inquiry From', since: new Date(Date.now() - WINDOW_DAYS * 864e5) }, { uid: true })
+    const mine = await client.search({ ...SUBJECTS, since: new Date(Date.now() - WINDOW_DAYS * 864e5) }, { uid: true })
     for (const uid of mine) {
       const m = await client.fetchOne(uid, { source: true, threadId: true }, { uid: true })
       const p = await simpleParser(m.source)
-      const sm = /^Re:\s*(.+?)\s+StreetEasy Inquiry From/i.exec((p.subject || '').replace(/\s+/g, ' ').trim())
+      const sm = about(p.subject)
       const to = p.to?.value?.[0]?.address
       if (!sm || !to || /streeteasy\.com$/i.test(to)) continue
-      const text = cleanBody(p.text)
+      const text = bodyOf(p, convert)
       if (!text) continue
-      const e = { address: sm[1].trim(), from: displayName({ value: [p.to.value[0]] }), contact: to, date: iso(p.date || Date.now()), via: 'email', site: 'StreetEasy', text, me: true }
+      const e = { ...sm, from: displayName({ value: [p.to.value[0]] }), contact: to, date: iso(p.date || Date.now()), via: 'email', text, me: true }
       if (m.threadId) e.link = `https://mail.google.com/mail/u/0/#all/${BigInt(m.threadId).toString(16).toLowerCase()}`
       found.push(e)
     }
@@ -225,7 +257,7 @@ function tourFromIcs(ics) {
 const textKey = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30) // curly vs straight quotes, spacing
 const digits = (s) => String(s || '').replace(/\D/g, '').slice(-10)
 // Texts match on number + minute + start of text (some were entered by hand with times rounded to the minute); emails on address + time + side.
-const dedupeKey = (e) => (e.via === 'text' ? `t|${digits(e.contact)}|${e.date.slice(0, 16)}|${textKey(e.text)}` : `${addrKey(e.address)}|${e.date}|${e.via}|${e.me ? 'me' : ''}`)
+const dedupeKey = (e) => (e.via === 'text' ? `t|${digits(e.contact)}|${e.date.slice(0, 16)}|${textKey(e.me ? hidePrivate(e.text) : e.text)}` : `${addrKey(e.address)}|${e.date}|${e.via}|${e.me ? 'me' : ''}`)
 
 // Places he messaged about that are not listings yet get added. A failure here never blocks the replies.
 await addInquired({ dry }).catch((e) => console.error(`${iso(Date.now())} adding inquired listings failed: ${e.message}`))
@@ -238,7 +270,7 @@ try {
   let filled = healed
   for (const e of fresh) {
     const old = byKey.get(dedupeKey(e))
-    if (!old) { byKey.set(dedupeKey(e), e); added.push(e); continue }
+    if (!old) { if (e.me) e.text = hidePrivate(e.text); byKey.set(dedupeKey(e), e); added.push(e); continue }
     for (const f of ['address', 'contact', 'link', 'tour']) if (e[f] && !old[f]) { old[f] = e[f]; filled++ } // only fill gaps, never overwrite hand-set fields
   }
   // Tour times agreed in the messages themselves (scripts/tourTalk.mjs), redone over every stored conversation each run
