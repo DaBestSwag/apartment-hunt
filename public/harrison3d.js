@@ -731,7 +731,8 @@ export function mount(root, api, apt = null) {
     } return best;
   }
   const WALL_Y = { projector: 80 }; // where the On the wall switch puts it
-  const inside = (x, z) => ROOMS.some((r) => inRoom(r, x, z)) || (apt ? HALLS.some((r) => inRoom({ r }, x, z)) : x > 0.8 && x < 3.8 && z > BACK && z < 13);
+  const inside = (x, z) => ROOMS.some((r) => inRoom(r, x, z)) || HALLS.some((r) => inRoom({ r }, x, z)) || (!apt && x > 0.8 && x < 3.8 && z > BACK && z < 13);
+  const NOOKS = [...HALLS.filter((r) => Math.min(r[2] - r[0], r[3] - r[1]) < 0.8), ...(apt ? [] : [[3.5, 9.66, 3.86, 11.06]])], nookOf = (x, z) => NOOKS.find((r) => inRoom({ r }, x, z)); // closets: too shallow to stand in, but things hang on their walls
   function wallAt(rays = ray, y) { // the wall under the pointer, seen from inside a room
     for (const h of rays.intersectObjects(wallsNow().filter((m) => !swing.some((s) => s.o.children[0] === m)), false)) { const n = h.face.normal; if (Math.abs(n.y) > 0.3 || !inside(h.point.x + n.x * 0.12, h.point.z + n.z * 0.12)) continue; return { far: h.distance, x: h.point.x, z: h.point.z, y: y ?? h.point.y, nx: n.x, nz: n.z }; }
     if (rays !== ray || tall()) return null; const g = onPlane(0); if (g && inside(g.x, g.z)) return null;
@@ -791,6 +792,8 @@ export function mount(root, api, apt = null) {
     if (o.m || o.r % 90 || o.y <= 0.4 || (o.s === 'projector' && !o.f)) return false; const a = (o.r * Math.PI) / 180, nx = Math.round(Math.sin(a)), nz = Math.round(Math.cos(a)), back = (o.d * INCH) / 2 + 0.004, base = baseOf(o), H = o.h * INCH;
     const pane = forWindow(o) && PANES.find((q) => q.n === nz && Math.abs(o.z - q.z) < 0.35 && o.x > q.a && o.x < q.b), X = o.x - nx * back, Z = pane ? pane.z : o.z - nz * back, solid = (x, y, z) => wallThere(x - nx * 0.03, y, z - nz * 0.03); if (!pane && !solid(X, base + o.y * INCH + H / 2, Z)) return false;
     const { origin: p, direction: d } = ray.ray, k = ((X - p.x) * nx + (Z - p.z) * nz) / (d.x * nx + d.z * nz), t = nearest([...ROOMS.filter((q) => q.id !== 'kitchen').map((q) => q.r), ...HALLS] /* the kitchen is part of the living room: no wall ends between them */, X + nx * 0.1, Z + nz * 0.1), [lo, hi] = nx ? [t[1], t[3]] : [t[0], t[2]], u = (nx ? p.z + d.z * k : p.x + d.x * k), y = p.y + d.y * k, half = (o.w * INCH) / 2, v0 = base + o.y * INCH + H / 2;
+    const seen = wallAt(), from = nookOf(X + nx * 0.1, Z + nz * 0.1), to = seen && nookOf(seen.x + seen.nx * 0.1, seen.z + seen.nz * 0.1); // into a closet, out of it, or from one closet wall to the next: the wall you point at, if it is long enough
+    if (seen && (to !== from || (to && (Math.round(seen.nx) !== nx || Math.round(seen.nz) !== nz))) && (!to || (Math.round(seen.nx) ? to[3] - to[1] : to[2] - to[0]) > o.w * INCH)) { hang(o, seen); o.y = Math.max(1, o.y); return true; }
     if (!(k > 0) || u < lo - 0.3 || u > hi + 0.3 || y > base + TOP + 0.3) { const w = wallAt(); if (w && (Math.round(w.nx) !== nx || Math.round(w.nz) !== nz || Math.abs((w.x - X) * nx + (w.z - Z) * nz) > 0.05)) { hang(o, w); o.y = Math.max(1, o.y); return true; } if (!(k > 0)) return true; }
     const U = hi - lo > 2 * half ? clamp(u, lo + half, hi - half) : (lo + hi) / 2, V = y < base ? v0 : clamp(y, base + H / 2 + INCH, Math.max(base + H / 2 + INCH, base + TOP - H / 2)), /* pointing at the floor: it keeps its height */ u0 = nx ? o.z : o.x, at = (q) => (nx ? [X, q] : [q, Z]);
     for (const [q, v] of [[U, V], [U, v0], [u0, V]]) { const [x, z] = at(q); if (!forWindow(o) && !solid(x, v, z)) continue; hang(o, { x, z, y: v, nx, nz }); o.y = Math.max(1, o.y); break; } return true; // over a doorway or window it waits at the edge
