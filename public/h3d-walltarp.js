@@ -24,22 +24,25 @@ const CLAMPS = 8; // on each side, 24 in all: 4 feet apart along the sides, 3.5 
 const FOLD = 0.06, DEEP = 0.07; // how far the top edge is folded over the fence; how far behind the line the cloth can sink where there is nothing
 
 function meshPic(phone, solid) { // solid: the plain tarp, the same cloth in a duller, closed green. Else knitted shade mesh: soft folds, a stitched hem with brass eyelets, and 70% cover, so the fence shows through a little
-  const S = phone ? 512 : 1024, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = S; g.setTransform(S / WIDE, 0, 0, -S / LONG, 0, S);
+  const S = phone ? 512 : 1024, c = document.createElement('canvas'), g = c.getContext('2d'), L = solid ? WIDE : 2 * WIDE /* a piece of the mesh is 20 ft long, the picture shows all of one */; c.width = (S * L) / WIDE; c.height = S; g.setTransform(S / WIDE, 0, 0, -S / LONG, 0, S);
   const box = (f, x0, y0, x1, y1) => { g.fillStyle = f; g.fillRect(x0, y0, x1 - x0, y1 - y0); };
-  box(solid ? '#3d5a42' : '#4a604b', 0, 0, WIDE, LONG);
-  for (let i = 0; i < 90; i++) { const x = rnd(0, WIDE), y = rnd(0, LONG), r = rnd(0.15, 0.5), light = rand() < 0.5; for (const X of [x - WIDE, x, x + WIDE]) { const f = g.createRadialGradient(X, y, 0, X, y, r); f.addColorStop(0, light ? 'rgba(112,132,112,.14)' : 'rgba(20,28,21,.15)'); f.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = f; g.fillRect(X - r, y - r, 2 * r, 2 * r); } }
+  box(solid ? '#3d5a42' : '#1d8572', 0, 0, L, LONG);
+  for (let i = 0; i < (solid ? 90 : 180); i++) { const x = rnd(0, L), y = rnd(0, LONG), r = rnd(0.15, 0.5), light = rand() < 0.5; for (const X of [x - L, x, x + L]) { const f = g.createRadialGradient(X, y, 0, X, y, r); f.addColorStop(0, light ? (solid ? 'rgba(112,132,112,.14)' : 'rgba(120,225,200,.16)') : solid ? 'rgba(20,28,21,.15)' : 'rgba(4,45,38,.2)'); f.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = f; g.fillRect(X - r, y - r, 2 * r, 2 * r); } }
   { // how it hangs: soft folds from top to bottom, deeper towards the ground, drawn small and stretched smooth
     const W = 128, H = 48, f = document.createElement('canvas'), q = f.getContext('2d'), im = q.createImageData(W, H), T = 2 * Math.PI, p = Array.from({ length: 5 }, () => rnd(0, T)); f.width = W; f.height = H;
     const high = (x, y) => { const a = x * T + 0.5 * Math.sin(y * 2.6 + p[0]) + 0.35 * Math.sin(x * T * 2 + y * 1.8 + p[1]); return 0.5 * Math.sin(3 * a + p[2]) + 0.32 * Math.sin(5 * a + p[3] + y) + 0.16 * Math.sin(11 * a + p[4]); };
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const y = j / H, d = (high((i + 1) / W, y) - high((i - 1) / W, y)) * 3.2 * (0.45 + 0.55 * y), k = 4 * (j * W + i), up = d > 0; im.data.set(up ? [165, 184, 165, Math.min(1, d) * 24] : [9, 15, 10, Math.min(1, -d) * 55], k); }
-    q.putImageData(im, 0, 0); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingQuality = 'high'; g.drawImage(f, 0, 0, S, S); g.restore();
+    q.putImageData(im, 0, 0); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingQuality = 'high'; for (let x = 0; x < c.width; x += S) g.drawImage(f, x, 0, S, S); g.restore();
   }
-  const px = WIDE / S; for (let x = 0; x < WIDE; x += px * 4) box('rgba(255,255,255,.03)', x, 0, x + px * 2, LONG); for (let y = 0; y < LONG; y += px * 4) box('rgba(0,0,0,.05)', 0, y, WIDE, y + px * 2); // the weave
-  if (!solid) { g.globalCompositeOperation = 'destination-in'; box('rgba(0,0,0,.8)', 0, 0, WIDE, LONG); g.globalCompositeOperation = 'source-over'; } // darker cloth lets more show than its 30% of holes: this is what it looks like from a few feet
-  const hole = (x, y) => { for (const [col, r] of [['rgba(14,22,15,.5)', 0.021], ['#b89a5c', 0.016], ['#141a15', 0.008]]) { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } };
-  for (const [y, q] of [[0, 0.05], [LONG - 0.05 - FOLD, LONG - 0.056 - FOLD]]) { box('rgba(178,194,178,.10)', 0, y, WIDE, y + 0.05); box('rgba(14,22,15,.45)', 0, q, WIDE, q + 0.006); } // hems
-  for (let x = 0.305; x < WIDE; x += 0.61) for (const y of [0.026, LONG - FOLD - 0.026]) hole(x, y);
-  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = phone ? 2 : 8; return t;
+  const px = WIDE / S; if (solid) { for (let x = 0; x < L; x += px * 4) box('rgba(255,255,255,.03)', x, 0, x + px * 2, LONG); for (let y = 0; y < LONG; y += px * 4) box('rgba(0,0,0,.05)', 0, y, L, y + px * 2); } // the weave
+  else { for (let x = 0; x < L; x += px * 5) { box('rgba(150,240,215,.2)', x, 0, x + px * 1.6, LONG); box('rgba(0,30,25,.28)', x + px * 2.6, 0, x + px * 4.2, LONG); } for (let y = 0; y < LONG; y += px * 6) box('rgba(0,30,25,.16)', 0, y, L, y + px * 1.5); } // knitted in upright ribs
+  if (!solid) { g.globalCompositeOperation = 'destination-in'; box('rgba(0,0,0,.8)', 0, 0, L, LONG); g.globalCompositeOperation = 'source-over'; } // darker cloth lets more show than its 30% of holes: this is what it looks like from a few feet
+  const hole = (x, y) => { for (const [col, r] of solid ? [['rgba(14,22,15,.5)', 0.021], ['#b89a5c', 0.016], ['#141a15', 0.008]] : [['rgba(0,0,0,.6)', 0.031], ['#e2b93f', 0.025], ['#141a15', 0.012]]) { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } };
+  if (solid) for (const [y, q] of [[0, 0.05], [LONG - 0.05 - FOLD, LONG - 0.056 - FOLD]]) { box('rgba(178,194,178,.10)', 0, y, L, y + 0.05); box('rgba(14,22,15,.45)', 0, q, L, q + 0.006); } // hems
+  else { const tape = (x0, y0, x1, y1) => { box('#17191a', x0, y0, x1, y1); }; tape(0, 0, L, 0.065); tape(0, LONG - FOLD - 0.065, L, LONG); tape(0, 0, 0.065, LONG); tape(L - 0.065, 0, L, LONG); // black tape round each piece
+    for (let y = 0.033; y < LONG - FOLD - 0.3; y += 0.61) for (const x of [0.033, L - 0.033]) hole(x, y); }
+  for (let x = 0.305; x < L; x += 0.61) for (const y of [0.033, LONG - FOLD - 0.033]) hole(x, y);
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.x = WIDE / L; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = phone ? 2 : 8; return t;
 }
 
 /* What a side of the fence is like behind the cloth, on a grid: how high it is at every u, and how far it sticks out at every (u, y). */
