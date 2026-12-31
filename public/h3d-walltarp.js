@@ -8,8 +8,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeWind, windSpot, windy } from './h3d-wind.js';
 
 export const WRAPS = { mesh: '70% mesh', camo: 'Camo net', ivy: 'Fake ivy', solid: 'Solid tarp' };
-export const COSTS = { mesh: '~$166', camo: '~$125', ivy: '~$352', solid: '~$209' }; // enough for all the walls (about 82 ft) from Amazon, Dec 2026. Evan picked the ivy roll: 8 of them at $43.99, Walmart's price for it (Amazon's could not be read). Mesh: 5 of Evan's 20 x 10 ft pieces at $33.24, Walmart's price
-export const LINKS = Object.fromEntries(Object.entries({ mesh: 'share-Green-Shade-Cloth-Grommets/dp/B010US59XE?th=1', camo: 'dp/B0822DMV3N', ivy: 'DOPGIB-Artificial-72-Backdrop-Greenery/dp/B0DM19R487', solid: 'Boen-Waterproof-Resistant-Reinforced-Grommets/dp/B0CGJJQ3KX' }).map(([k, p]) => [k, 'https://www.amazon.com/' + p]));
+export const COSTS = { mesh: '~$130', camo: '~$125', ivy: '~$352', solid: '~$209' }; // enough for all the walls (about 82 ft) from Amazon, Dec 2026. Evan picked the ivy roll: 8 of them at $43.99, Walmart's price for it (Amazon's could not be read). Mesh: 2 of Evan's 8 x 50 ft rolls at about $65, the price of its other colours (none shown for green)
+export const LINKS = Object.fromEntries(Object.entries({ mesh: 'Privacy-Windscreen-Bindings-Grommets-Included/dp/B08T1MM2XC?th=1', camo: 'dp/B0822DMV3N', ivy: 'DOPGIB-Artificial-72-Backdrop-Greenery/dp/B0DM19R487', solid: 'Boen-Waterproof-Resistant-Reinforced-Grommets/dp/B0CGJJQ3KX' }).map(([k, p]) => [k, 'https://www.amazon.com/' + p]));
 
 let seed = 97; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rnd = (a, b) => a + rand() * (b - a);
 const WIDE = 3.05, LONG = 2.44; // the piece one picture shows, 10 by 8 feet
