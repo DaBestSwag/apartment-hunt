@@ -1,0 +1,67 @@
+/* Wind on what hangs over 14 Harrison's fences: a small live simulation, not a recording.
+   Each side is a sheet that hangs from its top edge, on a grid of 64 by 12 points; every point has one number, how far the cloth is off the fence.
+   What moves it: its own weight pulls it straight (more towards the top, where it carries more), gusts travel along it and push or suck, the air slows it, and it can't go into the fence or through what stands in front of it.
+   The yard is behind the house and between two open lots, so the air comes down both sides from the street (+z to -z) in gusts, with little steady wind; the back gets what swirls round.
+   The picture reads the numbers from a small texture, so the big meshes themselves never change. Metres and seconds. */
+import * as THREE from 'three';
+
+const NU = 64, NY = 12, G = 9.8;
+export const windSpot = (side, u, y) => [(0.5 + u * (NU - 1)) / NU, (side * NY + 0.5 + y * (NY - 1)) / (3 * NY)]; // where in the texture: u and y from 0 to 1, y 1 at the top edge
+
+/* How each cover takes the wind. catches: how hard a gust pushes for its weight; slow: how fast the air stops it; tied: also held every so many points along the bottom and halfway; rustle: how far leaves shake (m) */
+const KIND = { mesh: { catches: 0.75, slow: 2.4, tied: 0, rustle: 0 }, camo: { catches: 0.55, slow: 3, tied: 0, rustle: 0.007 }, ivy: { catches: 0.3, slow: 4, tied: 5, rustle: 0.011 } };
+
+export function makeWind(sides) { // sides: { long, high, flow }: metres along it and up, and how the gusts travel along it (-1 or 1)
+  const n = NU * NY, h = sides.map(() => new Float32Array(n)), v = sides.map(() => new Float32Array(n)), room = sides.map(() => new Float32Array(n).fill(0.6)), half = new Uint16Array(NU * NY * 6);
+  const tex = new THREE.DataTexture(half, NU, NY * 3, THREE.RGFormat, THREE.HalfFloatType); tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
+  const uniforms = { windMap: { value: tex }, windT: { value: 0 }, windR: { value: 0 } }; let kind = KIND.mesh, t = Math.random() * 1000, left = 0, speed = 0;
+  const dice = Float32Array.from({ length: 1024 }, () => Math.random() * 2 - 1), noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b), d = (m, k) => dice[(m + k * 57) & 1023]; return (d(i, j) * (1 - p) + d(i + 1, j) * p) * (1 - q) + (d(i, j + 1) * (1 - p) + d(i + 1, j + 1) * p) * q; };
+  const push = new Float32Array(NU), tilt = new Float32Array(NU);
+  function tick(dt) {
+    t += dt; speed = Math.min(6, 1.9 + 1.1 * noise(t / 7, 3) + 5.2 * Math.max(0, noise(t / 3.1, 11) + 0.35 * noise(t / 0.9, 19)) ** 1.5); // m/s down in the yard: a light breeze, and a gust every few seconds
+    sides.forEach((s, k) => {
+      const H = h[k], W = v[k], R = room[k], dx = s.long / (NU - 1), dy = s.high / (NY - 1), q = (speed * (k === 2 ? 0.8 : 1)) ** 2 * 0.085 * kind.catches, side = 1.4 / (dx * dx) * 0.35, slow = Math.exp(-kind.slow * dt);
+      for (let i = 0; i < NU; i++) { const x = s.flow * i * dx - t * 2.6; push[i] = q * (0.22 + 1.25 * noise(x / 1.5, t * 0.45 + k * 31) + 0.6 * noise(x / 0.55, t * 0.9 + k * 17)); tilt[i] = 0.8 * q * noise(x / 1.1, t * 0.7 + 40 + k * 23); }
+      for (let i = 0; i < NU; i++) for (let j = 0; j < NY - 1; j++) { // the top row stays 0: clamped to the fence
+        const c = i * NY + j, a = H[c]; let f = (G * (j + 0.5) * (H[c + 1] - a)) / dy; if (j) f -= (G * (j - 0.5) * (a - H[c - 1])) / dy; // its weight: each strip carries what hangs below it
+        f += side * ((i ? H[c - NY] : a) + (i < NU - 1 ? H[c + NY] : a) - 2 * a) + push[i] + tilt[i] * (1 - (2 * j) / (NY - 1)); W[c] = (W[c] + f * dt) * slow;
+      }
+      for (let i = 0; i < NU; i++) for (let j = 0; j < NY - 1; j++) { const c = i * NY + j, held = kind.tied && i % kind.tied === 0 && (j === 0 || j === 6); let a = H[c] + W[c] * dt; if (held || a < 0) { a = 0; W[c] = 0; } else if (a > R[c]) { a = Math.max(R[c], H[c] - 0.6 * dt); W[c] = Math.min(0, W[c]); } H[c] = a; }
+    });
+  }
+  const free = () => { for (let k = 0; k < 3; k++) for (let i = 0; i < NU; i++) for (let j = 0; j < NY; j++) half[2 * ((k * NY + j) * NU + i) + 1] = THREE.DataUtils.toHalfFloat(Math.min(1, room[k][i * NY + j] / 0.06)); }; free(); // whether something hangs right on it there
+  return {
+    uniforms, now: () => ({ speed, most: h.map((a) => Math.max(...a)), lows: h.map((a) => Math.min(...a)), t }),
+    kind(k) { kind = KIND[k]; uniforms.windR.value = kind.rustle; },
+    /* What is in front of each side: [side, from, to along it, bottom, top (all 0 to 1), how far it is from the cloth] */
+    stand(list) { for (const r of room) r.fill(0.6); for (const [k, u0, u1, y0, y1, d] of list) for (let i = Math.max(0, Math.floor(u0 * (NU - 1))); i <= Math.min(NU - 1, Math.ceil(u1 * (NU - 1))); i++) for (let j = Math.max(0, Math.floor(y0 * (NY - 1))); j <= Math.min(NY - 1, Math.ceil(y1 * (NY - 1))); j++) room[k][i * NY + j] = Math.min(room[k][i * NY + j], d); free(); },
+    step(dt) { // always in steps of 1/60 s, so it moves the same on a slow phone
+      left = Math.min(0.1, left + dt); while (left >= 1 / 60) { tick(1 / 60); left -= 1 / 60; }
+      for (let k = 0; k < 3; k++) for (let i = 0; i < NU; i++) for (let j = 0; j < NY; j++) { const c = i * NY + j, o = 2 * ((k * NY + j) * NU + i); half[o] = THREE.DataUtils.toHalfFloat(h[k][c]); }
+      tex.needsUpdate = true; uniforms.windT.value = t % 1000;
+    },
+  };
+}
+
+/* Lets a material follow it. Needs the attribute `wind` on the geometry: where in the texture (2), which way is off the fence (+1, -1, 0: stays put), 1 for a fence along z (2 more for the leaves that stand out: they duck behind what hangs on the wall). */
+export function windy(m, uniforms) {
+  if (m.userData.windy) return; m.userData.windy = true;
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, uniforms);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+      attribute vec4 wind; uniform sampler2D windMap; uniform float windT, windR; float off(vec2 d) { return texture2D(windMap, wind.xy + d).r; }`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+      vec2 wd = vec2(1.0 / ${NU}.0, 0.0), we = vec2(0.0, 1.0 / ${NY * 3}.0); float wOn = abs(wind.z), wZ = mod(wind.w, 2.0), wFree = texture2D(windMap, wind.xy).g, wH = off(vec2(0.0)) * wOn;
+      float wU = (off(wd) - off(-wd)) * wOn * 3.4, wB = floor(wind.y * 3.0) / 3.0, wLo = max(wind.y - we.y, wB + 0.5 * we.y), wHi = min(wind.y + we.y, wB + ${(NY - 0.5).toFixed(1)} * we.y);
+      float wY = (texture2D(windMap, vec2(wind.x, wHi)).r - texture2D(windMap, vec2(wind.x, wLo)).r) * wOn * 2.7;
+      objectNormal = normalize(objectNormal - vec3(wZ > 0.5 ? 0.0 : wU, wY, wZ > 0.5 ? wU : 0.0));`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      float wK = windR * wOn * wFree * (0.35 + min(1.0, abs(wH) * 9.0)), wP = dot(position, vec3(23.0, 31.0, 27.0)); wH += wK * (0.6 + 0.4 * sin(wP + windT * 7.0) + 0.5 * sin(wP * 1.7 - windT * 11.0));
+      if (wind.w > 1.5) wH -= (1.0 - wFree) * 0.055;
+      if (wZ > 0.5) transformed.x += wind.z * wH; else transformed.z += wind.z * wH; transformed.y += 0.3 * wH * wH; // it swings, so it comes up a little
+      #ifdef USE_COLOR
+        vColor.rgb *= clamp(1.0 - 0.7 * wY + 0.55 * wU, 0.6, 1.4);
+      #endif`);
+  };
+  m.customProgramCacheKey = () => 'windy'; m.needsUpdate = true;
+}

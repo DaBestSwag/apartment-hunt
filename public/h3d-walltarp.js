@@ -1,23 +1,27 @@
-/* "Tarp walls" for 14 Harrison's backyard: green tarps hung over the old fences with spring clamps along the top.
+/* What covers the old fences of 14 Harrison's backyard: green 70% shade mesh or camo net, held by spring clamps along the top, or panels of fake ivy. One set of meshes; dress() puts another material on it. The wind in it is h3d-wind.js.
    The cloth is shaped by the pieces of fence behind it (h3d-yard.js): the top edge climbs to a post and drops to a broken board, with a dip between two clamps,
    and lower down it bulges over whatever sticks out and sinks in where a board is missing. All of that is within a few centimetres, so most of it is told by the shading.
    It stays just behind the line that wall things hang on, so string lights, a TV or anything else on a wall is in front.
    Metres; u runs along the fence, y is up from the yard's ground. The meshes come out of G like every wall piece, so they are cut low, fade and throw shadows with their fence. */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { makeWind, windSpot, windy } from './h3d-wind.js';
+
+export const WRAPS = { mesh: '70% mesh', camo: 'Camo net', ivy: 'Fake ivy' };
 
 let seed = 97; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rnd = (a, b) => a + rand() * (b - a);
-const WIDE = 3.05, LONG = 2.44; // one tarp, 10 by 8 feet
+const WIDE = 3.05, LONG = 2.44; // the piece one picture shows, 10 by 8 feet
 
 /* What the tarps cover up: these bits of fence would poke through or show above them */
 export const COVERED = new Set(['yvine', 'ydark', 'ytimber', 'ypipe', 'yrail']);
 
 const SIDES = [ // line: where wall things hang, the cloth stays behind it; out: behind the fence
-  { dir: 'z', line: 3.62, out: 3.705, u: [-13.02, -4.06] }, { dir: 'z', line: -3.85, out: -3.935, u: [-13.02, -4.06] }, { dir: 'x', line: -12.96, out: -13.045, u: [-3.9, 3.66] },
+  { k: 0, dir: 'z', line: 3.62, out: 3.705, u: [-13.02, -4.06] }, { k: 1, dir: 'z', line: -3.85, out: -3.935, u: [-13.02, -4.06] }, { k: 2, dir: 'x', line: -12.96, out: -13.045, u: [-3.9, 3.66] },
 ];
 const CLAMPS = 8; // on each side, 24 in all: 4 feet apart along the sides, 3.5 along the back
 const FOLD = 0.06, DEEP = 0.07; // how far the top edge is folded over the fence; how far behind the line the cloth can sink where there is nothing
 
-function cloth(phone) { // one tarp: woven plastic with the creases it was folded with, a stitched hem, brass eyelets, and the edge of the next one lying over it
+function meshPic(phone) { // knitted shade mesh: soft folds, a stitched hem with brass eyelets, and 70% cover, so the fence shows through a little
   const S = phone ? 512 : 1024, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = S; g.setTransform(S / WIDE, 0, 0, -S / LONG, 0, S);
   const box = (f, x0, y0, x1, y1) => { g.fillStyle = f; g.fillRect(x0, y0, x1 - x0, y1 - y0); };
   box('#4a604b', 0, 0, WIDE, LONG);
@@ -29,12 +33,10 @@ function cloth(phone) { // one tarp: woven plastic with the creases it was folde
     q.putImageData(im, 0, 0); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingQuality = 'high'; g.drawImage(f, 0, 0, S, S); g.restore();
   }
   const px = WIDE / S; for (let x = 0; x < WIDE; x += px * 4) box('rgba(255,255,255,.03)', x, 0, x + px * 2, LONG); for (let y = 0; y < LONG; y += px * 4) box('rgba(0,0,0,.05)', 0, y, WIDE, y + px * 2); // the weave
-  const crease = (x0, y0, x1, y1) => { const across = y0 === y1, k = rnd(0.15, 1); for (const [col, o] of [[`rgba(18,26,19,${0.26 * k})`, 0], [`rgba(168,186,168,${0.15 * k})`, 0.011]]) { g.strokeStyle = col; g.lineWidth = 0.009; g.beginPath(); g.moveTo(x0 + (across ? 0 : o), y0 + (across ? o : 0)); g.lineTo(x1 + (across ? 0 : o), y1 + (across ? o : 0)); g.stroke(); } };
-  for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) { if (i) crease(i * 0.61, j * 0.61, i * 0.61, (j + 1) * 0.61); if (j) crease(i * 0.61, j * 0.61, (i + 1) * 0.61, j * 0.61); }
+  g.globalCompositeOperation = 'destination-in'; box('rgba(0,0,0,.8)', 0, 0, WIDE, LONG); g.globalCompositeOperation = 'source-over'; // darker cloth lets more show than its 30% of holes: this is what it looks like from a few feet
   const hole = (x, y) => { for (const [col, r] of [['rgba(14,22,15,.5)', 0.021], ['#b89a5c', 0.016], ['#141a15', 0.008]]) { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } };
   for (const [y, q] of [[0, 0.05], [LONG - 0.05 - FOLD, LONG - 0.056 - FOLD]]) { box('rgba(178,194,178,.10)', 0, y, WIDE, y + 0.05); box('rgba(14,22,15,.45)', 0, q, WIDE, q + 0.006); } // hems
-  box('rgba(10,17,11,.5)', 0, 0, 0.03, LONG); box('rgba(178,194,178,.12)', 0.03, 0, 0.085, LONG); box('rgba(14,22,15,.35)', 0.085, 0, 0.091, LONG); // the edge that lies over, and the shadow beside it
-  for (let y = 0.028; y < LONG; y += 0.59) hole(0.058, y); for (let x = 0.305; x < WIDE; x += 0.61) for (const y of [0.026, LONG - FOLD - 0.026]) hole(x, y);
+  for (let x = 0.305; x < WIDE; x += 0.61) for (const y of [0.026, LONG - FOLD - 0.026]) hole(x, y);
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = phone ? 2 : 8; return t;
 }
 
@@ -71,7 +73,7 @@ function sheet(s, YARD, land, fine, cut) { // cut: only up to there, for the ove
     const w = u + 0.1 * Math.sin(u * 1.7 + ph[0]) + 0.05 * y * Math.sin(u * 0.8 + ph[1]), t = Math.min(1, v / 1.2); h += t * (0.02 * Math.sin((w * 6.283) / 1.13 + ph[2]) + 0.012 * Math.sin((w * 6.283) / 0.47 + ph[3]));
     return h + (most - T) * 0.09 * Math.exp(-y / 0.16) * Math.sin((y * 6.283) / 0.12 + 1.5 * Math.sin(u * 3.1));
   };
-  const pos = [], nor = [], uv = [], col = [], idx = []; let rows = 0, flip = null;
+  const pos = [], nor = [], uv = [], col = [], air = [], idx = []; let rows = 0, flip = null;
   const net = Array.from({ length: cols + 1 }, (_, i) => { const u = a + ((b - a) * i) / cols, T = top(u), end = cut == null ? T - 0.012 : Math.min(cut, T); return { u, T, l: Array.from({ length: down + 1 }, (_, j) => { const y = 0.015 + (end - 0.015) * (j / down) ** 0.9, r = land.sticks(u, y), f = fold(u, y, T); return { y, r, f, h: r + f }; }) }; }); // every point of the cloth against the fence: r is what the fence does to it, f its own folds
   for (let i = 0; i <= cols; i++) {
     const { u, T, l: here } = net[i], left = net[Math.max(0, i - 1)], right = net[Math.min(cols, i + 1)], l = []; // [height, how far from the line towards the back, which way is out of the cloth, how long the cloth is from its top edge]
@@ -82,11 +84,12 @@ function sheet(s, YARD, land, fine, cut) { // cut: only up to there, for the ove
       const c = s.line - inward * e, face = j <= down, lo = face && here[Math.max(0, j - 1)], hi = face && here[Math.min(down, j + 1)], tilt = (k) => { const dy = (hi[k] - lo[k]) / (hi.y - lo.y), p = left.l[j], q = right.l[j]; return [(q[k] - p[k] - dy * (q.y - p.y)) / (right.u - left.u), dy]; }; // how it leans along the fence and upwards
       const [su, sy] = face ? tilt('h') : [0, 0], [ru, ry] = face ? tilt('r') : [0, 0], m = Math.hypot(1, su, sy);
       pos.push(...(s.dir === 'z' ? [c, YARD + y, u] : [u, YARD + y, c])); const nc = face ? inward / m : inward * out, nu = face ? -su / m : 0, nv = face ? -sy / m : upw; nor.push(...(s.dir === 'z' ? [nc, nv, nu] : [nu, nv, nc]));
+      air.push(...windSpot(s.k, (u - a) / (b - a), Math.min(1, y / T)), face ? inward : 0, +(s.dir === 'z'));
       const light = face ? Math.min(1.5, Math.max(0.42, 1 - 1.4 * sy + 1.1 * su - 0.9 * ry + 1.2 * ru - 9 * (land.around(u, y) - here[j].r) - 0.2 * Math.exp(-y / 0.12))) : 1; col.push(light, light, light); uv.push(((u - a) / (b - a)) * n, 1 - arc / LONG);
       if (i < cols && j < rows - 1) { const p = i * rows + j, q = p + rows; flip ??= (s.dir === 'z') === inward < 0; idx.push(...(flip ? [p, p + 1, q, q, p + 1, q + 1] : [p, q, p + 1, q, q + 1, p + 1])); }
     });
   }
-  const g = new THREE.BufferGeometry(); for (const [k, v, w] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, w)); g.setIndex(idx); return g;
+  const g = new THREE.BufferGeometry(); for (const [k, v, w] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3], ['wind', air, 4]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, w)); g.setIndex(idx); return g;
 }
 
 /* A steel spring clamp with orange tips, biting down over the top edge: two crossed arms, jaws below, handles above. x is across the fence, towards the yard. */
@@ -98,10 +101,61 @@ function clamp(wide) {
   paint(new THREE.CylinderGeometry(0.0095, 0.0095, 0.036, 8).rotateX(Math.PI / 2).translate(0, 0.058, 0), '#6d7276'); return l;
 }
 
+/* Leaves cut out of one colour, as small pictures to stamp from */
+function stamps(n, size, draw) { return Array.from({ length: n }, (_, i) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = size; g.translate(size / 2, size / 2); g.scale(size / 2, size / 2); draw(g, i); return c; }); }
+const picture = (c, phone) => { const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = phone ? 2 : 8; return t; };
+const canvas = (S) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = S; g.setTransform(S / WIDE, 0, 0, S / LONG, 0, 0); return [c, g]; };
+const stamp = (g, p, x, y, r, turn, sink = 0) => { for (const X of x < r ? [x, x + WIDE] : x > WIDE - r ? [x, x - WIDE] : [x]) { g.save(); g.translate(X, y); g.rotate(turn); if (sink) { g.save(); g.rotate(-turn); g.translate(0, sink); g.rotate(turn); g.globalAlpha = 0.5; g.drawImage(p.shade, -r, -r, 2 * r, 2 * r); g.restore(); } g.drawImage(p, -r, -r, 2 * r, 2 * r); g.restore(); } };
+const shaded = (l) => l.map((p) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = p.width; g.drawImage(p, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#070b06'; g.fillRect(0, 0, c.width, c.height); p.shade = c; return p; });
+
+function camoPic(phone) { // plain green camo net: a cord grid with leaf-cut cloth on it, full of holes
+  const [c, g] = canvas(phone ? 1024 : 2048), GREENS = ['#4d5f3c', '#5f7148', '#3c4c30', '#6d7b52', '#46573a', '#33422a'];
+  g.strokeStyle = '#44523a'; g.lineWidth = 0.006; g.beginPath(); for (let i = 0; i <= 40; i++) { g.moveTo((i * WIDE) / 40, 0); g.lineTo((i * WIDE) / 40, LONG); } for (let y = 0; y < LONG; y += 0.076) { g.moveTo(0, y); g.lineTo(WIDE, y); } g.stroke();
+  const l = shaded(stamps(18, 128, (q, i) => { q.fillStyle = GREENS[i % 6]; for (let k = 0; k < 5; k++) { const a = (k / 5) * 6.283 + rnd(-0.4, 0.4), d = rnd(0.25, 0.5), r = rnd(0.22, 0.36); q.beginPath(); q.moveTo(0, 0); q.quadraticCurveTo(Math.cos(a - 0.7) * d * 1.3, Math.sin(a - 0.7) * d * 1.3, Math.cos(a) * (d + r), Math.sin(a) * (d + r)); q.quadraticCurveTo(Math.cos(a + 0.7) * d * 1.3, Math.sin(a + 0.7) * d * 1.3, 0, 0); q.fill(); } q.globalCompositeOperation = 'source-atop'; const f = q.createLinearGradient(0, -1, 0, 1); f.addColorStop(0, 'rgba(225,235,190,.2)'); f.addColorStop(1, 'rgba(8,12,6,.32)'); q.fillStyle = f; q.fillRect(-1, -1, 2, 2); }));
+  const tone = Array.from({ length: 40 }, () => [rnd(0, WIDE), rnd(0, LONG), Math.floor(rnd(0, 6))]); // patches of one green, like the printed cloth it is cut from
+  for (let i = 0; i < 2500; i++) { const x = rnd(0, WIDE), y = rnd(0, LONG); let best = 9, k = 0; for (const [a, b, m] of tone) { const e = Math.min(Math.abs(a - x), WIDE - Math.abs(a - x)), d = Math.hypot(e, b - y); if (d < best) { best = d; k = m; } } stamp(g, l[k + 6 * Math.floor(rnd(0, 3))], x, y, rnd(0.055, 0.1), rnd(0, 6.283), 0.012); }
+  return picture(c, phone);
+}
+
+const leaves = () => shaded(stamps(14, 128, (q, i) => { // ivy: five points around a stem
+  const hue = rnd(88, 112), sat = rnd(26, 40), l = rnd(23, 37), p = [[0, 0.62], [0.42, 0.72], [0.86, 0.34], [0.5, 0.06], [0.62, -0.42], [0.24, -0.4], [0, -0.92]]; q.fillStyle = `hsl(${hue} ${sat}% ${l}%)`; q.beginPath(); q.moveTo(...p[0]); const all = [...p.slice(1), ...p.slice(1, -1).reverse().map(([x, y]) => [-x, y]), p[0]]; for (let k = 0; k < all.length; k++) { const [x, y] = all[k]; if (k % 2) q.quadraticCurveTo(x * 1.06, y * 1.02, x, y); else q.lineTo(x, y); } q.fill();
+  q.globalCompositeOperation = 'source-atop'; const f = q.createLinearGradient(-0.7, -0.8, 0.6, 0.8); f.addColorStop(0, 'rgba(228,240,190,.26)'); f.addColorStop(0.5, 'rgba(0,0,0,0)'); f.addColorStop(1, 'rgba(4,10,3,.4)'); q.fillStyle = f; q.fillRect(-1, -1, 2, 2);
+  q.strokeStyle = `hsl(${hue - 12} 34% ${l + 19}% / .75)`; q.lineWidth = 0.045; q.beginPath(); for (const [x, y] of [[0, -0.8], [0.7, 0.3], [-0.7, 0.3], [0.5, -0.34], [-0.5, -0.34]]) { q.moveTo(0, 0.55); q.lineTo(x, y); } q.stroke();
+}));
+function ivyPic(phone) { // a panel of plastic ivy: leaves on leaves over a dark mesh
+  const [c, g] = canvas(phone ? 1024 : 2048), l = leaves(); g.fillStyle = '#18220f'; g.fillRect(0, 0, WIDE, LONG);
+  for (let i = 0; i < 4600; i++) { const deep = i < 1500; g.globalAlpha = 1; stamp(g, l[Math.floor(rnd(0, 14))], rnd(0, WIDE), rnd(0, LONG), rnd(0.038, 0.062), Math.PI + rnd(-0.9, 0.9), 0.014); if (i === 1500) { g.fillStyle = 'rgba(10,16,6,.42)'; g.fillRect(0, 0, WIDE, LONG); } if (deep) continue; }
+  return picture(c, phone);
+}
+function sprigPic(phone) { // four loose bunches, for the leaves that stand out
+  const S = phone ? 256 : 512, c = document.createElement('canvas'), g = c.getContext('2d'), l = leaves(); c.width = c.height = S; g.scale(S / 2, S / 2);
+  for (let k = 0; k < 4; k++) for (let i = 0; i < 13; i++) { const a = rnd(0, 6.283), d = 0.3 * Math.sqrt(rand()), r = 0.17, x = (k % 2) + 0.5 + Math.cos(a) * d, y = (k >> 1) + 0.5 + Math.sin(a) * d; g.save(); g.translate(x, y); g.rotate(Math.PI + rnd(-1, 1)); g.drawImage(l[Math.floor(rnd(0, 14))], -r, -r, 2 * r, 2 * r); g.restore(); }
+  return picture(c, phone);
+}
+function sprigs(s, YARD, land, phone, cut) { // bunches of leaves on small tilted cards: a ragged top edge, and some all over
+  const l = [], [a, b] = s.u, inward = Math.sign(s.line - s.out), put = (u, y, e, r, lean) => { const T = Math.max(0.5, land.high(u)), g = new THREE.PlaneGeometry(2 * r, 2 * r), k = Math.floor(rnd(0, 4)), uv = g.attributes.uv, n = uv.count, tone = rnd(0.78, 1.12); for (let i = 0; i < n; i++) uv.setXY(i, ((k % 2) + uv.getX(i)) / 2, ((k >> 1) + uv.getY(i)) / 2);
+    g.rotateZ(rnd(-0.5, 0.5)).rotateX(-lean + rnd(-0.12, 0.12)).rotateY(rnd(-0.22, 0.22)); g.rotateY(s.dir === 'z' ? (inward * Math.PI) / 2 : inward > 0 ? 0 : Math.PI); const c = s.line - inward * e; g.translate(s.dir === 'z' ? c : u, YARD + y, s.dir === 'z' ? u : c);
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(3 * n).fill(tone), 3)); const w = windSpot(s.k, (u - a) / (b - a), Math.min(1, y / T)); g.setAttribute('wind', new THREE.BufferAttribute(Float32Array.from({ length: 4 * n }, (_, i) => [...w, inward, 2 + (s.dir === 'z')][i % 4]), 4)); l.push(g); };
+  if (cut == null) for (let u = a + 0.06; u < b - 0.05; u += 0.085) put(u, land.high(u) + rnd(-0.05, 0.035), rnd(0.02, 0.07), rnd(0.09, 0.13), rnd(0, 0.5));
+  for (let i = 0; i < (phone ? 170 : 330); i++) { const u = rnd(a + 0.12, b - 0.12), y = rnd(0.12, land.high(u) - 0.1); if (cut == null || y < cut - 0.1) put(u, y, DEEP - land.sticks(u, y) + 0.012, rnd(0.08, 0.12), rnd(0.08, 0.34)); }
+  return mergeGeometries(l);
+}
+
+/* Hangs the meshes in G and gives back what changes them: dress(kind, materials) and the wind. */
 export function hangTarps({ M, mats, G, phone, YARD, low, named }, pieces) {
-  mats.ytarp = M({ map: cloth(phone), side: THREE.DoubleSide, vertexColors: true }); mats.yclamp = M({ vertexColors: true });
+  mats.ytarp = M({ side: THREE.DoubleSide, vertexColors: true }); mats.yleaf = M({ side: THREE.DoubleSide, vertexColors: true, alphaTest: 0.45 }); const pics = {}, pic = (k) => (pics[k] ||= { mesh: meshPic, camo: camoPic, ivy: ivyPic, sprig: sprigPic }[k](phone)), high = [];
+ mats.yclamp = M({ vertexColors: true });
   for (const s of SIDES) {
-    const land = survey(s, pieces), id = named(s.dir, s.line), inward = Math.sign(s.line - s.out); (G.full[`ytarp|${id}`] ||= []).push(sheet(s, YARD, land, !phone)); (G.low.ytarp ||= []).push(sheet(s, YARD, land, !phone, low));
+    const land = survey(s, pieces); high[s.k] = land.clamps.reduce((t, q) => t + q.y, 0) / land.clamps.length; land.high = (u) => { const l = land.clamps, i = Math.max(0, Math.min(l.length - 2, l.findIndex((q) => q.u > u) - 1)), p = l[i], q = l[i + 1], k = Math.min(1, Math.max(0, (u - p.u) / (q.u - p.u))); return u > q.u ? l.at(-1).y : p.y + (q.y - p.y) * k; }; const id = named(s.dir, s.line), inward = Math.sign(s.line - s.out); (G.full[`ytarp|${id}`] ||= []).push(sheet(s, YARD, land, !phone)); (G.low.ytarp ||= []).push(sheet(s, YARD, land, !phone, low)); (G.full[`yleaf|${id}`] ||= []).push(sprigs(s, YARD, land, phone)); (G.low.yleaf ||= []).push(sprigs(s, YARD, land, phone, low));
     for (const { u, y } of land.clamps) { const e = DEEP - land.sticks(u, y - 0.03), back = Math.abs(s.out - s.line), mid = s.line - inward * ((e + back) / 2), tilt = rnd(-0.09, 0.09); for (const g of clamp(back - e)) { g.rotateX(tilt); if (s.dir === 'x') g.rotateY(-Math.PI / 2); g.translate(s.dir === 'z' ? mid : u, YARD + y, s.dir === 'z' ? u : mid); (G.full[`yclamp|${id}`] ||= []).push(g); } }
   }
+  const wind = makeWind(SIDES.map((s) => ({ long: s.u[1] - s.u[0], high: high[s.k], flow: s.dir === 'z' ? -1 : 1 })));
+  return {
+    wind, dress(kind, cloths, leafy) { // the mesh lets the fence show through, so it is drawn see-through; the net has real holes
+      wind.kind(kind); for (const m of cloths) { windy(m, wind.uniforms); m.map = pic(kind); m.alphaTest = kind === 'camo' ? 0.5 : 0; m.userData.see = kind === 'mesh'; if (m.opacity === 1) m.transparent = m.userData.see; m.needsUpdate = true; }
+      if (kind === 'ivy') for (const m of leafy) { windy(m, wind.uniforms); m.map = pic('sprig'); m.needsUpdate = true; }
+    },
+    /* Things near a fence, as [corners on the floor, bottom, top] in metres above the yard: the cloth stays behind them */
+    stand(list) { const l = []; for (const [p, y0, y1] of list) for (const s of SIDES) { const z = s.dir === 'z', inward = Math.sign(s.line - s.out), d = Math.min(...p.map(([x, w]) => inward * ((z ? x : w) - s.line))), u = p.map(([x, w]) => ((z ? w : x) - s.u[0]) / (s.u[1] - s.u[0])); if (d < 0.6 && d > -0.2 && Math.max(...u) > 0 && Math.min(...u) < 1) l.push([s.k, Math.min(...u), Math.max(...u), y0 / high[s.k], y1 / high[s.k], Math.max(0, d - 0.015)]); } wind.stand(l); },
+  };
 }
