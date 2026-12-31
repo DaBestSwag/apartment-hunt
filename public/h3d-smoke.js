@@ -1,5 +1,6 @@
 /* People next to a bong, pipe or joint smoke it, and so does anyone (gremlins and teddy bears too) given one of their own to hold (`jo`), for the 14 Harrison 3D tab.
    Only the picture moves: nothing here is saved, and the objects stay where they were put. While someone holds an object, its own mesh is drawn in their hand, so clicking it still picks it. */
+import { seesAll } from './h3d-batch.js';
 import * as THREE from 'three';
 import { limbs, buildShape, coneAt, JOINT, BEASTS } from './h3d-furniture.js';
 
@@ -46,7 +47,7 @@ export function makeSmokers({ scene, items, things, seen, blocked, still, floor,
   const smoke = new THREE.Points(cloud, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { view, tone }, vertexShader: 'attribute vec3 look; varying float a; varying float ash; uniform float view; void main() { a = look.y; ash = look.z; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_PointSize = look.y > 0.0 ? clamp(look.x * view / -p.z, look.z > 0.5 ? 3.0 : 0.0, 400.0) : 0.0; gl_Position = projectionMatrix * p; }', fragmentShader: 'varying float a; varying float ash; uniform float tone; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; float k = 1.0 - smoothstep(ash > 0.5 ? 0.6 : 0.0, 1.0, r); if (a <= 0.0 || k <= 0.0) discard; gl_FragColor = vec4((ash > 0.5 ? vec3(0.74, 0.73, 0.71) : vec3(0.86, 0.88, 0.9)) * tone, k * a); }' }));
   smoke.frustumCulled = false; smoke.raycast = () => {}; smoke.visible = false; smoke.renderOrder = 6; scene.add(smoke); const butts = []; // smoked ends that were let go
   const puff = (at, dir, size, life, thick) => { Object.assign(puffs[next], { t: 0, life, size, thick, p: at.clone(), v: dir.clone(), floor: null }); next = (next + 1) % N; };
-  const ray = new THREE.Raycaster(), DOWN = V(0, -1, 0);
+  const ray = seesAll(new THREE.Raycaster()), DOWN = V(0, -1, 0);
   const under = (id, at) => { // what ash dropped here lands on: a table, a couch, or the floor
     ray.set(at, DOWN); let y = floor(id); for (const [k, t] of things) { const o = items()[k]; if (k === id || !o || !seen(k) || Math.hypot(t.obj.position.x - at.x, t.obj.position.z - at.z) > (o.w + o.d) * INCH) continue; const hit = ray.intersectObject(t.obj, true)[0]; if (hit) y = Math.max(y, hit.point.y); } return y;
   };
