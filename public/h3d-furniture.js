@@ -788,7 +788,7 @@ export function buildShape(shape, wIn, hIn, dIn, color, flip) {
   if (shape === 'onend' && STANDS.has(flip?.vs)) return buildShape(flip.vs === 'weightbench' ? 'flatbench' : flip.vs, hIn, wIn, dIn, color, flip.f).rotateZ(Math.PI / 2).translate((wIn * INCH) / 2, (hIn * INCH) / 2, 0);
   const p = painter();
   (Object.hasOwn(SHAPES, shape) ? SHAPES[shape] : SHAPES.box)(p, wIn * INCH, hIn * INCH, dIn * INCH, color, flip);
-  const g = p.done(); if (!Object.hasOwn(MORE.SHAPES, shape) || typeof flip === 'string') return g; // a string: only a part of it
+  const g = p.done(); if (!Object.hasOwn(MORE.SHAPES, shape) || shape === 'tvarm' /* its arm reaches out of its size */ || typeof flip === 'string') return g; // a string: only a part of it
   g.computeBoundingBox(); const { min: a, max: b } = g.boundingBox, k = [wIn, hIn, dIn].map((v, i) => (v * INCH) / Math.max(1e-4, b.getComponent(i) - a.getComponent(i))); // stretched the last bit, so it is exactly the size it says
   return g.translate(-(a.x + b.x) / 2, -a.y, -(a.z + b.z) / 2).scale(...k);
 }
