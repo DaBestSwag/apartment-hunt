@@ -87,8 +87,9 @@ export function yardFences({ M, mats, G, phone, YARD, low, named }) {
       for (let i = 0; i < 520; i++) { const u = rnd(a, b), k = Math.sin(u * 2.3) * Math.sin(u * 0.9 + 1); if (rand() > k + 0.45) continue; box(g, ['#5d4128', '#6f5232', '#4a3524'][i % 3], ...((y) => [u, y, u + rnd(0.012, 0.03), y + rnd(0.01, 0.022)])(0.27 + rnd(-1, 1) * rand() * 0.2)); } }) })),
   });
   /* A flat piece with any outline, standing at c across the fence. In the overview everything is cut at the same height. */
+  const pieces = []; // every piece, for the tarps that hang over them (h3d-walltarp.js)
   function plate(dir, m, c, t, p) {
-    const id = named(dir, c);
+    const id = named(dir, c); pieces.push({ dir, m, c, t, p });
     for (const g of ['low', 'full']) {
       if (g === 'low' && Math.min(...p.map((q) => q[1])) >= low) continue;
       const s = new THREE.Shape(p.map(([u, y]) => new THREE.Vector2(u, Y(g === 'low' ? Math.min(y, low) : y)))), b = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false, curveSegments: 1 }).translate(0, 0, -t / 2);
@@ -97,7 +98,7 @@ export function yardFences({ M, mats, G, phone, YARD, low, named }) {
     }
   }
   const bar = (dir, m, c, u0, y0, u1, y1, w, t = 0.03) => { const l = Math.hypot(u1 - u0, y1 - y0), a = ((y0 - y1) / l) * (w / 2), b = ((u1 - u0) / l) * (w / 2); plate(dir, m, c, t, [[u0 + a, y0 + b], [u0 - a, y0 - b], [u1 - a, y1 - b], [u1 + a, y1 + b]]); }; // a plank or post from one point to another
-  const pipe = (dir, m, c, u0, y0, u1, y1, r) => { for (const g of ['low', 'full']) { let k = 1; if (g === 'low') { if (Math.min(y0, y1) >= low) continue; if (y1 > low) k = (low - y0) / (y1 - y0); } const a = new THREE.Vector3(u0, Y(y0), 0), b = new THREE.Vector3(u0 + (u1 - u0) * k, Y(y0 + (y1 - y0) * k), 0), d = b.clone().sub(a), q = new THREE.CylinderGeometry(r, r, d.length(), 9).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, 0); if (dir === 'z') q.rotateY(-Math.PI / 2).translate(c, 0, 0); else q.translate(0, 0, c); (G[g][g === 'full' ? `${m}|${named(dir, c)}` : m] ||= []).push(q); } };
+  const pipe = (dir, m, c, u0, y0, u1, y1, r) => { const n = Math.hypot(u1 - u0, y1 - y0) / r, a = (y1 - y0) / n, b = (u1 - u0) / n; pieces.push({ dir, m, c, t: 2 * r, p: [[u0 + a, y0 - b], [u1 + a, y1 - b], [u1 - a, y1 + b], [u0 - a, y0 + b]] }); for (const g of ['low', 'full']) { let k = 1; if (g === 'low') { if (Math.min(y0, y1) >= low) continue; if (y1 > low) k = (low - y0) / (y1 - y0); } const a = new THREE.Vector3(u0, Y(y0), 0), b = new THREE.Vector3(u0 + (u1 - u0) * k, Y(y0 + (y1 - y0) * k), 0), d = b.clone().sub(a), q = new THREE.CylinderGeometry(r, r, d.length(), 9).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, 0); if (dir === 'z') q.rotateY(-Math.PI / 2).translate(c, 0, 0); else q.translate(0, 0, c); (G[g][g === 'full' ? `${m}|${named(dir, c)}` : m] ||= []).push(q); } };
   const torn = (u0, u1, y, deep, step = 0.09) => { const l = []; for (let u = u1; u > u0; u -= rnd(0.6, 1.3) * step) l.push([u, y - rand() ** 2 * deep]); l.push([u0, y - rand() * deep]); return l; }; // a broken top edge, right to left
 
   // right: the sheets end at slightly different heights under the top rail
@@ -125,4 +126,5 @@ export function yardFences({ M, mats, G, phone, YARD, low, named }) {
   bar('x', 'ytimber', -12.998, -3.9, 1.8, 0.55, 1.71, 0.085); bar('x', 'ydark', -12.998, 0.45, 1.86, 3.6, 1.9, 0.1); bar('x', 'ydark', -12.998, 0.55, 0.52, 3.55, 0.57, 0.08); bar('x', 'ytimber', -12.998, -3.9, 0.55, -2.1, 0.49, 0.08);
   for (const [u0, u1, h] of [[-3.82, -3.88, 2.36], [-1.66, -1.61, 2.2], [0.5, 0.53, 2.12], [3.44, 3.56, 2.32]]) bar('x', 'ytimber', -12.972, u0, 0, u1, h, 0.09, 0.024);
   bar('x', 'ydark', -12.972, -3.58, 0, -3.76, 2.1, 0.08, 0.024); bar('x', 'ytimber', -12.975, 3.36, 0.55, 3.12, 1.4, 0.05, 0.02); // props leaning on it
+  return pieces;
 }

@@ -220,7 +220,7 @@ export function mount(root, api, apt = null) {
   // fences, steps, cellar hatch
   const F = { t: 0.08, mat: 'plain', bottom: YARD, low: 1.35 };
   wall('z', 3.66, -13.05, BACK - 0.07, [], { ...F, top: YARD + 2.3 }); wall('x', -13.0, -3.94, 3.7, [], { ...F, top: YARD + 2.2 }); wall('z', -3.89, -13.05, BACK - 0.07, [], { ...F, top: YARD + 2.1 });
-  { const o = { M, mats, G, phone, YARD, low: F.low, named: (dir, c) => sides.find((q) => q.dir === dir && q.bottom === YARD && Math.abs(q.c - c) < 0.1).id }; yardFences(o); hangTarps(o); }
+  { const o = { M, mats, G, phone, YARD, low: F.low, named: (dir, c) => sides.find((q) => q.dir === dir && q.bottom === YARD && Math.abs(q.c - c) < 0.1).id }; hangTarps(o, yardFences(o)); }
   for (const [x, z, k, n, L] of [[3.6, -8.48, 0, 6, 8.94], [-3.83, -8.48, 0, 6, 8.94]]) for (let i = 0; i <= n; i++) { const t = clamp(-L / 2 + (i * L) / n, 0.03 - L / 2, L / 2 - 0.03), a = x + (k ? t : 0), b = z + (k ? 0 : t); put('low', 'ydark2', a - 0.02, YARD + 1, b - 0.02, a + 0.02, YARD + 2.05, b + 0.02); } // with the fences drawn low, posts still hold up the string lights
   put('base', 'conc', 2.35, YARD, -4.42, 3.3, -0.04, BACK - 0.05);
   for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) put('base', 'dark', 2.35, -0.23 - i * 0.2, -4.5 - i * 0.26 - k * 0.085, 3.3, -0.2 - i * 0.2, -4.43 - i * 0.26 - k * 0.085);
@@ -258,12 +258,12 @@ export function mount(root, api, apt = null) {
       s.to = to; const a = s.o.rotation.y; tween(s, 480, (k) => { s.o.rotation.y = a + (to - a) * k; wear(s); }, redrawShadow);
     }
   }
-  const groups = {}, cloths = [], covered = []; // Tarp walls: the green cloths, and the bits of fence that are away while they hang
+  const groups = {}, cloths = [], clips = [], covered = []; // Tarp walls: the green cloths, their clamps, and the bits of fence that are away while they hang
   for (const [g, by] of Object.entries(G)) {
     const o = groups[g] = new THREE.Group();
     for (const [m, all] of Object.entries(by)) for (const low of SPLIT == null ? [false] : [false, true]) {
       const list = SPLIT == null ? all : all.filter((x) => { x.computeBoundingBox(); return (x.boundingBox.min.x + x.boundingBox.max.x) / 2 > SPLIT === low; }); if (!list.length) continue;
-      const [mat, id] = m.split('|'), own = id && mat !== 'glass' ? mats[mat].clone() : mats[mat], mesh = new THREE.Mesh(mergeGeometries(list), own); mesh.userData.glass = mat === 'glass' || mat === 'see' || mat === 'yvine' || mat === 'ylink' /* full of holes: no solid shadow */; mesh.userData.x = low ? SPLIT + 1 : SPLIT - 1; mesh.material = mats[mat]; if (mat === 'ytarp') { mesh.geometry.computeBoundingBox(); cloths.push([mesh, mesh.geometry.boundingBox.max.y]); } else if (COVERED.has(mat)) covered.push(mesh); if (/^y/.test(mat)) mesh.raycast = () => {}; /* the look of a yard fence: the plain wall in it takes the clicks */ if (id && mat !== 'glass') { const q = sides.find((w) => w.id === id); q.mats.push(own); plainWalls(q).push([mesh, mats[mat], own]); mesh.userData.side = q; } list.forEach((x) => x.dispose());
+      const [mat, id] = m.split('|'), own = id && mat !== 'glass' ? mats[mat].clone() : mats[mat], mesh = new THREE.Mesh(mergeGeometries(list), own); mesh.userData.glass = mat === 'glass' || mat === 'see' || mat === 'yvine' || mat === 'ylink' /* full of holes: no solid shadow */; mesh.userData.x = low ? SPLIT + 1 : SPLIT - 1; mesh.material = mats[mat]; if (mat === 'ytarp') { mesh.geometry.computeBoundingBox(); cloths.push([mesh, mesh.geometry.boundingBox.max.y]); } else if (mat === 'yclamp') clips.push(mesh); else if (COVERED.has(mat)) covered.push(mesh); if (/^y/.test(mat)) mesh.raycast = () => {}; /* the look of a yard fence: the plain wall in it takes the clicks */ if (id && mat !== 'glass') { const q = sides.find((w) => w.id === id); q.mats.push(own); plainWalls(q).push([mesh, mats[mat], own]); mesh.userData.side = q; } list.forEach((x) => x.dispose());
       mesh.castShadow = !mesh.userData.glass && mat !== 'gap' && g !== 'ceil'; mesh.receiveShadow = mat !== 'glass'; mesh.matrixAutoUpdate = false; o.add(mesh);
     }
     scene.add(o);
@@ -1203,7 +1203,7 @@ export function mount(root, api, apt = null) {
     tween('walls', 600, (k) => { cut = a + (b - a) * k; groups.full.scale.y = cut; doorCut(d0 + (d1 - d0) * k); }, end);
   }
   let clothK = 0; // Tarp walls: 0 rolled up at the top of the fence, 1 all the way down
-  function unroll(k) { clothK = k; for (const [m, top] of cloths) { m.visible = k > 0; m.matrix.makeScale(1, Math.max(k, 0.001), 1).setPosition(0, top * (1 - k), 0); m.matrixWorldNeedsUpdate = true; } for (const m of covered) m.visible = k < 1; }
+  function unroll(k) { clothK = k; for (const [m, top] of cloths) { m.visible = k > 0; m.matrix.makeScale(1, Math.max(k, 0.001), 1).setPosition(0, top * (1 - k), 0); m.matrixWorldNeedsUpdate = true; } for (const m of clips) m.visible = k > 0; for (const m of covered) m.visible = k < 1; }
   function setWallTarp(v) { pref.wallTarp = v; savePref(); $('.h3-wtarp').setAttribute('aria-checked', v); const a = clothK, b = +v; tween('cloth', 550, (k) => unroll(a + (b - a) * k), redrawShadow); }
   if (cloths.length) unroll(+!!pref.wallTarp);
   function lockUi() { const on = VIEW ? pref.mode === 'walk' || !!trial : looking(); shell.classList.toggle('walking', on); shell.classList.toggle('looking', !VIEW && pref.mode === 'over'); if (keyed) document.body.classList.toggle('h3walk', on); shell.classList.toggle('trying', !!trial); for (const b of root.querySelectorAll('[data-dock="here"], [data-dock="add"]')) b.disabled = on; if (small.matches && on && stop) goStop(0); panelSize(); ui(); }
