@@ -1228,7 +1228,7 @@ export function mount(root, api, apt = null) {
     tween('walls', 600, (k) => { cut = a + (b - a) * k; groups.full.scale.y = cut; doorCut(d0 + (d1 - d0) * k); }, end);
   }
   let worn = '', clothK = 0; // worn: what the cloths look like now.   Tarp walls: 0 rolled up at the top of the fence, 1 all the way down
-  function unroll(k) { clothK = k; for (const [m, top] of [...cloths, ...leafy]) { m.visible = k > 0 && (m.material.alphaTest !== 0.45 || worn === 'ivy'); m.matrix.makeScale(1, Math.max(k, 0.001), 1).setPosition(0, top * (1 - k), 0); m.matrixWorldNeedsUpdate = true; } for (const m of clips) m.visible = k > 0 && worn !== 'ivy'; for (const m of covered) m.visible = k < 1; }
+  function unroll(k) { clothK = k; for (const [m, top] of [...cloths, ...leafy]) { m.visible = k > 0 && (m.material.alphaTest !== 0.45 || worn === 'ivy'); m.matrix.makeScale(1, Math.max(k, 0.001), 1).setPosition(0, top * (1 - k), 0); m.matrixWorldNeedsUpdate = true; } for (const m of clips) m.visible = k > 0; for (const m of covered) m.visible = k < 1; }
   function setWallTarp(v) { pref.wallTarp = v; savePref(); $('.h3-wtarp').setAttribute('aria-checked', v); hangCover(); }
   function nameKind(k) { $('.h3-wname b').textContent = WRAPS[k]; $('.h3-wname small').textContent = COSTS[k]; }
   function setWallKind(k) { pref.wallKind = k; nameKind(k); setWallTarp(true); } // picking one hangs it
