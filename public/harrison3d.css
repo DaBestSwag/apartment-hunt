@@ -167,6 +167,7 @@ body.viewonly .h3 { grid-template-columns: minmax(0, 1fr); height: calc(100vh - 
 /* the projector: the player sits behind the 3D picture and shows through a hole in it */
 .h3-show { position: absolute; inset: 0; isolation: isolate; /* keeps the players under the picture, whatever order they have among themselves */ overflow: hidden; pointer-events: none; background: #000; }
 .h3-show iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; visibility: hidden; background: #000; }
+.h3-stage.taptv { isolation: isolate; } .h3-stage.taptv > canvas { z-index: -1; } .taptv > .h3-show { background: none; } .taptv > .h3-show iframe:not(.tap) { opacity: 0; } .h3-show iframe.tap { pointer-events: auto; } /* a video that waits for a tap stands in front of the picture, under the buttons */
 .h3-shownote { margin: 6px 2px 10px; font-size: 13px; color: var(--muted); }
 .h3-plink { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; margin-top: 12px; } .h3-plink .btn { min-width: 76px; min-height: 44px; } .h3-plink .btn:disabled { opacity: 0.55; }
 .h3-yt { display: block; } .h3-yt span { display: block; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
