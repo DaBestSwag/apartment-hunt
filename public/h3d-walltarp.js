@@ -44,10 +44,10 @@ function meshPic(phone) { // knitted shade mesh: soft folds, a stitched hem with
 function survey(s, pieces) {
   const du = 0.03, dy = 0.04, [a, b] = s.u, nu = Math.ceil((b - a) / du) + 1, ny = 64, inward = Math.sign(s.line - s.out), mine = pieces.filter((q) => q.dir === s.dir && Math.abs(q.c - s.line) < 0.12 && q.m !== 'yvine');
   const spans = (p, u) => { const l = []; for (let i = 0; i < p.length; i++) { const [u0, y0] = p[i], [u1, y1] = p[(i + 1) % p.length]; if (u0 <= u !== u1 <= u) l.push(y0 + ((y1 - y0) * (u - u0)) / (u1 - u0)); } return l.sort((x, z) => x - z); }; // where a vertical line goes in and out of a piece
-  const high = new Float32Array(nu), board = new Float32Array(nu), out = new Float32Array(nu * ny), firm = new Float32Array(nu * ny); // board, firm: only the pieces that are still drawn behind the cloth
+  const shut = new Uint8Array(nu * ny), high = new Float32Array(nu), board = new Float32Array(nu), out = new Float32Array(nu * ny), firm = new Float32Array(nu * ny); // board, firm: only the pieces that are still drawn behind the cloth
   for (const q of mine) for (let i = 0; i < nu; i++) {
     const l = spans(q.p, a + i * du), stick = DEEP - inward * (s.line - q.c) + q.t / 2, seen = !COVERED.has(q.m);
-    for (let k = 0; k + 1 < l.length; k += 2) { high[i] = Math.max(high[i], l[k + 1]); if (seen) board[i] = Math.max(board[i], l[k + 1]); for (let j = Math.max(0, Math.floor(l[k] / dy)); j < ny && j * dy <= l[k + 1] + dy; j++) { const n = i * ny + j; out[n] = Math.max(out[n], stick); if (seen) firm[n] = Math.max(firm[n], stick); } }
+    for (let k = 0; k + 1 < l.length; k += 2) { high[i] = Math.max(high[i], l[k + 1]); if (seen) board[i] = Math.max(board[i], l[k + 1]); for (let j = Math.max(0, Math.floor(l[k] / dy)); j < ny && j * dy <= l[k + 1] + dy; j++) { const n = i * ny + j; out[n] = Math.max(out[n], stick); if (seen) firm[n] = Math.max(firm[n], stick); if (q.m !== 'ylink' && j * dy >= l[k]) shut[n] = 1; } }
   }
   const line = (f, r, how, step, len, start) => { const t = new Float32Array(f.length); for (let q = 0; q < f.length / len; q++) { const o = start(q); for (let i = 0; i < len; i++) { let v = 0, n = 0; for (let x = Math.max(0, i - r); x <= Math.min(len - 1, i + r); x++) { const w = f[o + x * step]; if (how) { if (w > v) v = w; } else { v += w; n++; } } t[o + i * step] = how ? v : v / n; } } return t; };
   const each = (f, r, how) => line(line(f, r, how, 1, ny, (q) => q * ny), r, how, ny, nu, (q) => q); // the highest ('max') or the average within r, first along y, then along u
@@ -58,7 +58,8 @@ function survey(s, pieces) {
   // the clamps, evenly spread, each on the highest bit of fence within reach
   const clamps = []; for (let k = 0, n = CLAMPS - 1; k <= n; k++) { let best = a + 0.05 + ((b - a - 0.1) * k) / n, y = 0; const mid = best; for (let u = Math.max(a + 0.04, mid - 0.2); u <= Math.min(b - 0.04, mid + 0.2); u += du) { const h = top(high, u) - 0.12 * Math.abs(u - mid); if (h > y) { y = h; best = u; } } if (!clamps.length || best - clamps.at(-1).u > 0.3) clamps.push({ u: best, y: top(high, best) + 0.006 }); }
   clamps.forEach((q, i) => { const n = clamps[i + 1]; if (n) q.sag = 0.008 + 0.055 * (n.u - q.u) + 0.12 * Math.abs(n.y - q.y) * rnd(0.6, 1); q.turn = rnd(0, 6.28); });
-  return { clamps, sticks: (u, y) => at(soft, u, y), around: (u, y) => at(wide, u, y), board: (u) => top(held, u) };
+  const open = (u, y) => { let n = 0, t = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const x = Math.round((u - a) / du) + i, z = Math.round(y / dy) + j; if (x >= 0 && x < nu && z >= 0 && z < ny) { t++; n += !shut[x * ny + z]; } } return t ? n / t : 0; }; // how much of the fence is missing around there: chain-link counts as air
+  return { open, clamps, sticks: (u, y) => at(soft, u, y), around: (u, y) => at(wide, u, y), board: (u) => top(held, u) };
 }
 
 function sheet(s, YARD, land, fine, cut) { // cut: only up to there, for the overview's low walls
@@ -143,13 +144,13 @@ function sprigs(s, YARD, land, phone, cut) { // bunches of leaves on small tilte
 
 /* Hangs the meshes in G and gives back what changes them: dress(kind, materials) and the wind. */
 export function hangTarps({ M, mats, G, phone, YARD, low, named }, pieces) {
-  mats.ytarp = M({ side: THREE.DoubleSide, vertexColors: true }); mats.yleaf = M({ side: THREE.DoubleSide, vertexColors: true, alphaTest: 0.45 }); const pics = {}, pic = (k) => (pics[k] ||= { mesh: meshPic, camo: camoPic, ivy: ivyPic, sprig: sprigPic }[k](phone)), high = [];
+  mats.ytarp = M({ side: THREE.DoubleSide, vertexColors: true }); mats.yleaf = M({ side: THREE.DoubleSide, vertexColors: true, alphaTest: 0.45 }); const pics = {}, lands = [], pic = (k) => (pics[k] ||= { mesh: meshPic, camo: camoPic, ivy: ivyPic, sprig: sprigPic }[k](phone)), high = [];
  mats.yclamp = M({ vertexColors: true });
   for (const s of SIDES) {
-    const land = survey(s, pieces); high[s.k] = land.clamps.reduce((t, q) => t + q.y, 0) / land.clamps.length; land.high = (u) => { const l = land.clamps, i = Math.max(0, Math.min(l.length - 2, l.findIndex((q) => q.u > u) - 1)), p = l[i], q = l[i + 1], k = Math.min(1, Math.max(0, (u - p.u) / (q.u - p.u))); return u > q.u ? l.at(-1).y : p.y + (q.y - p.y) * k; }; const id = named(s.dir, s.line), inward = Math.sign(s.line - s.out); (G.full[`ytarp|${id}`] ||= []).push(sheet(s, YARD, land, !phone)); (G.low.ytarp ||= []).push(sheet(s, YARD, land, !phone, low)); (G.full[`yleaf|${id}`] ||= []).push(sprigs(s, YARD, land, phone)); (G.low.yleaf ||= []).push(sprigs(s, YARD, land, phone, low));
+    const land = survey(s, pieces); lands[s.k] = land; high[s.k] = land.clamps.reduce((t, q) => t + q.y, 0) / land.clamps.length; land.high = (u) => { const l = land.clamps, i = Math.max(0, Math.min(l.length - 2, l.findIndex((q) => q.u > u) - 1)), p = l[i], q = l[i + 1], k = Math.min(1, Math.max(0, (u - p.u) / (q.u - p.u))); return u > q.u ? l.at(-1).y : p.y + (q.y - p.y) * k; }; const id = named(s.dir, s.line), inward = Math.sign(s.line - s.out); (G.full[`ytarp|${id}`] ||= []).push(sheet(s, YARD, land, !phone)); (G.low.ytarp ||= []).push(sheet(s, YARD, land, !phone, low)); (G.full[`yleaf|${id}`] ||= []).push(sprigs(s, YARD, land, phone)); (G.low.yleaf ||= []).push(sprigs(s, YARD, land, phone, low));
     for (const { u, y } of land.clamps) { const e = DEEP - land.sticks(u, y - 0.03), back = Math.abs(s.out - s.line), mid = s.line - inward * ((e + back) / 2), tilt = rnd(-0.09, 0.09); for (const g of clamp(back - e)) { g.rotateX(tilt); if (s.dir === 'x') g.rotateY(-Math.PI / 2); g.translate(s.dir === 'z' ? mid : u, YARD + y, s.dir === 'z' ? u : mid); (G.full[`yclamp|${id}`] ||= []).push(g); } }
   }
-  const wind = makeWind(SIDES.map((s) => ({ long: s.u[1] - s.u[0], high: high[s.k], flow: s.dir === 'z' ? -1 : 1 })));
+  const wind = makeWind(SIDES.map((s) => ({ long: s.u[1] - s.u[0], high: high[s.k], flow: s.dir === 'z' ? -1 : 1, open: (u, y) => { const U = s.u[0] + u * (s.u[1] - s.u[0]); return lands[s.k].open(U, y * (lands[s.k].high(U) - 0.12)); } })));
   return {
     wind, dress(kind, cloths, leafy) { // the mesh lets the fence show through, so it is drawn see-through; the net has real holes
       wind.kind(kind); for (const m of cloths) { windy(m, wind.uniforms); m.map = pic(kind); m.alphaTest = kind === 'camo' ? 0.5 : 0; m.userData.see = kind === 'mesh'; if (m.opacity === 1) m.transparent = m.userData.see; m.needsUpdate = true; }
