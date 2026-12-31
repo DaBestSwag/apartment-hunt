@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeWind, windSpot, windy } from './h3d-wind.js';
 
 export const WRAPS = { mesh: '70% mesh', camo: 'Camo net', ivy: 'Fake ivy' };
+export const COSTS = { mesh: '~$147', camo: '~$125', ivy: '~$396' }; // enough for all the walls (about 82 ft), cheapest found on Amazon, Dec 2026
 
 let seed = 97; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rnd = (a, b) => a + rand() * (b - a);
 const WIDE = 3.05, LONG = 2.44; // the piece one picture shows, 10 by 8 feet
