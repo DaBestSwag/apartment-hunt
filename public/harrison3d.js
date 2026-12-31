@@ -10,7 +10,7 @@ import { buildShape, ledFor, tubePlan, tubeAt, tubeLook, TUBE_GAP, TV_MOUNT, STA
 import { RECLINES, seatsOf, maskOf, mapOf } from './h3d-recliner.js';
 import { START, LOCKED } from './h3d-items.js';
 import { roomAt as whichRoom, intoRoom } from './h3d-fit.js';
-import { makeLamps, isLamp, unlit, dimmed, L as LAMP } from './h3d-lamps.js';
+import { makeLamps, isLamp, unlit, dimmed, L as LAMP, stripGlow } from './h3d-lamps.js';
 import { makeFire } from './h3d-fire.js';
 import { makeArcade } from './h3d-arcade.js';
 import { makeMusic } from './h3d-music.js';
@@ -446,7 +446,7 @@ export function mount(root, api, apt = null) {
     t.cloth?.free(); t.cloth = null; if (o.s === 'tarp' && !o.m) { tarps ||= makeTarps({ items: () => items, things, seen: (id) => shown(items[id]), base: baseOf, phone }); t.obj.clear(); t.obj.add((t.cloth = tarps.sheet(o))); t.hook = null; return; }
     let g = geoCache.get(key);
     if (!g || o.m) { g = buildShape(o.m ? 'box' : o.s, o.w, o.h, o.d, o.c, PERSON(o) ? [o.f, o.y, o] : howOf(o)); if ((o.lo || o.br) && isLamp(o)) { const q = o.lo ? unlit(g) : dimmed(g, o.br / 100); g.dispose(); g = q; } if (!o.m) { geoCache.set(key, g); if (geoCache.size > 300) { const k = geoCache.keys().next().value; geoCache.delete(k); } } }
-    const mesh = new THREE.Mesh(g, itemMat); mesh.castShadow = o.h > 1; mesh.receiveShadow = true; t.obj.clear(); t.obj.add(mesh); t.glass?.free(); t.glass = null; if (t.art) { for (const m of t.art) { m.geometry.dispose(); m.material.dispose(); } t.art = null; } if (isArt(o) && o.pic && !o.mu && !isFrame(o)) { t.art = hung(o); t.obj.add(...t.art); } if (!o.m && /mirror$/.test(o.s)) t.obj.add((t.glass = mirrorOf(o)));
+    const mesh = new THREE.Mesh(g, itemMat); mesh.castShadow = o.h > 1; mesh.receiveShadow = true; t.obj.clear(); t.obj.add(mesh); t.glass?.free(); t.glass = null; if (t.art) { for (const m of t.art) { m.geometry.dispose(); m.material.dispose(); } t.art = null; } if (isArt(o) && o.pic && !o.mu && !isFrame(o)) { t.art = hung(o); t.obj.add(...t.art); } if (o.s === 'hoop' && !o.m && !o.lo) { t.art = [stripGlow(o)]; t.obj.add(...t.art); } if (!o.m && /mirror$/.test(o.s)) t.obj.add((t.glass = mirrorOf(o)));
     t.hook = null; if (o.dr && !rodOf(o.dr) && !onGlass(o)) { // a flat steel hook over the top of the door
       const s = swing[Math.abs(o.dr) - 1], y0 = (o.y + o.h * 0.96) * INCH, up = Math.max(0.01, s.h - y0 + 0.012), z = (-o.d * INCH) / 2, g = new THREE.Group(), bar = (w, h, d, y, q) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d).translate(0, y, q), mats.pale); g.add(m); };
       bar(0.03, up, 0.004, up / 2, z + 0.002); bar(0.03, 0.004, 0.056, up, z - 0.024); bar(0.03, 0.05, 0.004, up - 0.025, z - 0.05); bar(0.03, 0.004, 0.05, 0.004, z + 0.025); g.position.y = o.h * 0.96 * INCH; g.visible = swing[0].o.scale.y > 0.95; t.obj.add(g); t.hook = g;

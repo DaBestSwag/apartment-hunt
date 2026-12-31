@@ -23,6 +23,15 @@ export function dimmed(g, k) { const out = g.clone(), a = out.attributes.color.a
 /* A fire is brighter and has a direction: the map only says what it can reach (its alpha), the drawing does the rest from uFire: the two nearest fires, x y z and strength. */
 export const L = { uLamp: { value: null }, uLampBox: { value: new THREE.Vector4() }, uLampOn: { value: 0 }, uFire: { value: [new THREE.Vector4(), new THREE.Vector4()] } };
 
+/* The light strip round a hoop's backboard shines by itself: one flat picture just in front of it, with the strip bright and a soft glow round it. Strongest when it is dark. */
+export function stripGlow(o) {
+  const I = 0.0254, w = o.w * I, h = o.h * I, lb = h * 0.8 - 0.12, bh = h - lb, R = 0.3, geo = new THREE.PlaneGeometry(w + 2 * R, bh + 2 * R).translate(0, lb + bh / 2, o.d * I * 0.02 + 0.034);
+  const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { on: L.uLampOn, k: { value: o.br ? 0.38 + (0.62 * o.br) / 100 : 1 }, c: { value: new THREE.Color(ledFor(o)) }, half2: { value: new THREE.Vector2(w / 2 - 0.012, bh / 2 - 0.012) }, mid: { value: lb + bh / 2 } },
+    vertexShader: 'uniform float mid; varying vec2 v; void main() { v = position.xy - vec2(0.0, mid); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform float on; uniform float k; uniform vec3 c; uniform vec2 half2; varying vec2 v; void main() { vec2 q = abs(v) - half2; float d = abs(length(max(q, 0.0)) + min(max(q.x, q.y), 0.0)), f = max(0.0, 1.0 - d / 0.28), core = 1.0 - smoothstep(0.006, 0.014, d); vec3 l = c * (0.4 * exp(-d * 22.0) + 0.2 * f * f) * f + (c + 0.08) * core; gl_FragColor = vec4(l * k * (0.06 + 1.4 * on * on), 1.0); \n#include <colorspace_fragment>\n }' }));
+  m.raycast = () => {}; m.renderOrder = 5; return m;
+}
+
 /* area: the part of the floor the map covers [x0, z0, x1, z1]; 14 Harrison's unless the place says otherwise */
 export function makeLamps(solids, [X0, Z0, X1, Z1] = [-4.2, -13.4, 4.2, 13.4]) {
   const NX = Math.ceil((X1 - X0) / S - 1e-6), NZ = Math.ceil((Z1 - Z0) / S - 1e-6), N = NX * NZ, box = new THREE.Vector4(X0, Z0, NX * S, NZ * S);
