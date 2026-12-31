@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeWind, windSpot, windy } from './h3d-wind.js';
 
 export const WRAPS = { mesh: '70% mesh', camo: 'Camo net', ivy: 'Fake ivy', solid: 'Solid tarp' };
-export const COSTS = { mesh: '~$147', camo: '~$125', ivy: '8 rolls', solid: '~$209' }; // enough for all the walls (about 82 ft) from Amazon, Dec 2026. Evan picked the ivy roll; its price could not be read
+export const COSTS = { mesh: '~$147', camo: '~$125', ivy: '~$352', solid: '~$209' }; // enough for all the walls (about 82 ft) from Amazon, Dec 2026. Evan picked the ivy roll: 8 of them at $43.99, Walmart's price for it (Amazon's could not be read)
 export const LINKS = Object.fromEntries(Object.entries({ mesh: 'share-Green-Shade-Cloth-Grommets/dp/B010US5OT8', camo: 'dp/B0822DMV3N', ivy: 'DOPGIB-Artificial-72-Backdrop-Greenery/dp/B0DM19R487', solid: 'Boen-Waterproof-Resistant-Reinforced-Grommets/dp/B0CGJJQ3KX' }).map(([k, p]) => [k, 'https://www.amazon.com/' + p]));
 
 let seed = 97; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rnd = (a, b) => a + rand() * (b - a);
