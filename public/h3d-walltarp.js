@@ -52,9 +52,10 @@ function survey(s, pieces) {
   const soft = each(each(each(out, 1, 'max'), 1), 2), hard = each(firm, 1, 'max'); for (let n = 0; n < soft.length; n++) soft[n] = Math.min(DEEP - 0.002, Math.max(soft[n], hard[n]) + 0.004);
   const wide = each(soft, 6), at = (f, u, y) => { const x = Math.min(nu - 1.001, Math.max(0, (u - a) / du)), z = Math.min(ny - 1.001, Math.max(0, y / dy)), i = x | 0, j = z | 0, p = x - i, q = z - j, n = i * ny + j; return (f[n] * (1 - q) + f[n + 1] * q) * (1 - p) + (f[n + ny] * (1 - q) + f[n + ny + 1] * q) * p; };
   const held = board.map((_, i) => Math.max(...board.subarray(Math.max(0, i - 2), i + 3))), top = (f, u) => f[Math.min(nu - 1, Math.max(0, Math.round((u - a) / du)))];
-  // clamps about two feet apart, each on the highest bit of fence within reach
+  // clamps about a foot apart: first every two feet on the highest bit of fence within reach, then one halfway between each two
   const clamps = []; for (let k = 0, n = Math.round((b - a) / 0.62); k <= n; k++) { let best = a + 0.05 + ((b - a - 0.1) * k) / n, y = 0; const mid = best; for (let u = Math.max(a + 0.04, mid - 0.2); u <= Math.min(b - 0.04, mid + 0.2); u += du) { const h = top(high, u) - 0.12 * Math.abs(u - mid); if (h > y) { y = h; best = u; } } if (!clamps.length || best - clamps.at(-1).u > 0.3) clamps.push({ u: best, y: top(high, best) + 0.006 }); }
-  clamps.forEach((q, i) => { const n = clamps[i + 1]; if (n) q.sag = 0.02 + 0.035 * (n.u - q.u) + 0.12 * Math.abs(n.y - q.y) * rnd(0.6, 1); q.turn = rnd(0, 6.28); });
+  for (let i = clamps.length - 1; i > 0; i--) { const u = (clamps[i - 1].u + clamps[i].u) / 2; clamps.splice(i, 0, { u, y: top(high, u) + 0.006 }); }
+  clamps.forEach((q, i) => { const n = clamps[i + 1]; if (n) q.sag = 0.008 + 0.055 * (n.u - q.u) + 0.12 * Math.abs(n.y - q.y) * rnd(0.6, 1); q.turn = rnd(0, 6.28); });
   return { clamps, sticks: (u, y) => at(soft, u, y), around: (u, y) => at(wide, u, y), board: (u) => top(held, u) };
 }
 
