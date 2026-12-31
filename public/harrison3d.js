@@ -543,7 +543,7 @@ export function mount(root, api, apt = null) {
     if (!best) { if (st.up) { o.y = st.y0; st.up = false; } return false; } Object.assign(o, mountOn(o, best)); st.up = true; return true;
   }
   function takeTv(id) { // a stand let go in front of a TV takes it off the wall
-    const p = items[id]; if (!CART(p) || tvOf(id)) return; let k = null, far = 0.65; for (const [n, o] of Object.entries(items)) { if (!TV(o) || o.b || !shown(o) || tied(n) || cartOf(n) || baseOf(o) !== baseOf(p)) continue; const g = Math.hypot(p.x - o.x, p.z - o.z); if (g < far) { far = g; k = n; } }
+    const p = items[id]; if (!CART(p) || tvOf(id)) return; let k = null, far = 0.65; for (const [n, o] of Object.entries(items)) { if (!TV(o) || o.b || !shown(o) || tied(n) || cartOf(n) || baseOf(o) !== baseOf(p) || (ARM(p) && Math.abs(((((o.r - p.r) % 360) + 540) % 360) - 180) > 1) /* a wall mount only takes a TV on its own wall */) continue; const g = Math.hypot(p.x - o.x, p.z - o.z); if (g < far) { far = g; k = n; } }
     if (!k) return; const from = poses(); if (!ARM(p)) { p.r = items[k].r; p[WIDE] = items[k].w; stayIn(p, true); } Object.assign(items[k], mountOn(items[k], p)); sync(); glide(from); later(k); api.toast(`${items[k].n} is on the ${ARM(p) ? 'mount' : 'stand'} now`, api.undo);
   }
   function hangNew(id, n) { // a new TV on this stand
@@ -1096,6 +1096,7 @@ export function mount(root, api, apt = null) {
       let q = Math.hypot(i - x, j - z) + (turn && !back ? 0.4 : 0); if (best && q >= best[0]) continue; Object.assign(o, { x: i, z: j, r: turn }); if (isSmall(o) && !rest(o, true) && !floor) continue;
       if (back) { const f = facing(o); if (!f || f.r !== turn) { if (WALLED.has(o.s)) continue; q += 1.5; } else if (WALLED.has(o.s) && /^[xz]-?[\d.]+$/.test(f.key)) { const k = f.key[0]; o[k] = +f.key.slice(1) + (f.r === 0 || f.r === 90 ? 1 : -1) * ((o.d * INCH) / 2 + 0.004); } else { snap(o); } if (best && q >= best[0]) continue; }
       if (WALLED.has(o.s) && pref.mode !== 'walk' && Math.sin((o.r * Math.PI) / 180) * (cam.position.x - o.x) + Math.cos((o.r * Math.PI) / 180) * (cam.position.z - o.z) < 0) q += 6; // a wall you can see the front of
+      if (ARM(o) && [-0.33, 0.33].some((u) => { const [px, pz] = spun(o, u, -(o.d * INCH) / 2 - 0.03), h = baseOf(o) + (o.y + o.h / 2) * INCH; return !solids.some((s) => px > s.x0 && px < s.x1 && pz > s.z0 && pz < s.z1 && h > s.y0 && h < s.y1); })) q += 5; // its whole plate on the wall, not over the sides of a narrow column
       if (best && q >= best[0]) continue; if (clash(id, true)) continue; const d = Math.hypot(o.w, o.d) * INCH; if (swing.some((s) => Math.hypot(o.x - s.x, o.z - s.z) < s.w + d / 2) && checkDoors().some((t) => t.id === id)) q += 4;
       if (pref.mode !== 'walk') { v3.set(o.x, baseOf(o) + (o.y + o.h * 0.6) * INCH, o.z); const far = v3.distanceTo(cam.position); ray.set(cam.position, v3.sub(cam.position).normalize()); const w = ray.intersectObjects(wallsNow(), false)[0]; if (w && w.distance < far - 0.05) q += 2; } // hidden behind a wall from here
       if (!best || q < best[0]) best = [q, o.x, o.z, turn];
