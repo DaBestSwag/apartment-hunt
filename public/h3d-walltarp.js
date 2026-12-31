@@ -7,8 +7,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeWind, windSpot, windy } from './h3d-wind.js';
 
-export const WRAPS = { mesh: '70% mesh', camo: 'Camo net', ivy: 'Fake ivy' };
-export const COSTS = { mesh: '~$147', camo: '~$125', ivy: '~$396' }; // enough for all the walls (about 82 ft), cheapest found on Amazon, Dec 2026
+export const WRAPS = { mesh: '70% mesh', camo: 'Camo net', ivy: 'Fake ivy', solid: 'Solid tarp' };
+export const COSTS = { mesh: '~$147', camo: '~$125', ivy: '8 rolls', solid: '~$209' }; // enough for all the walls (about 82 ft) from Amazon, Dec 2026. Evan picked the ivy roll; its price could not be read
+export const LINKS = Object.fromEntries(Object.entries({ mesh: 'share-Green-Shade-Cloth-Grommets/dp/B010US5OT8', camo: 'dp/B0822DMV3N', ivy: 'DOPGIB-Artificial-72-Backdrop-Greenery/dp/B0DM19R487', solid: 'Boen-Waterproof-Resistant-Reinforced-Grommets/dp/B0CGJJQ3KX' }).map(([k, p]) => [k, 'https://www.amazon.com/' + p]));
 
 let seed = 97; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rnd = (a, b) => a + rand() * (b - a);
 const WIDE = 3.05, LONG = 2.44; // the piece one picture shows, 10 by 8 feet
@@ -22,10 +23,10 @@ const SIDES = [ // line: where wall things hang, the cloth stays behind it; out:
 const CLAMPS = 8; // on each side, 24 in all: 4 feet apart along the sides, 3.5 along the back
 const FOLD = 0.06, DEEP = 0.07; // how far the top edge is folded over the fence; how far behind the line the cloth can sink where there is nothing
 
-function meshPic(phone) { // knitted shade mesh: soft folds, a stitched hem with brass eyelets, and 70% cover, so the fence shows through a little
+function meshPic(phone, solid) { // solid: the plain tarp, the same cloth in a duller, closed green. Else knitted shade mesh: soft folds, a stitched hem with brass eyelets, and 70% cover, so the fence shows through a little
   const S = phone ? 512 : 1024, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = S; g.setTransform(S / WIDE, 0, 0, -S / LONG, 0, S);
   const box = (f, x0, y0, x1, y1) => { g.fillStyle = f; g.fillRect(x0, y0, x1 - x0, y1 - y0); };
-  box('#4a604b', 0, 0, WIDE, LONG);
+  box(solid ? '#3d5a42' : '#4a604b', 0, 0, WIDE, LONG);
   for (let i = 0; i < 90; i++) { const x = rnd(0, WIDE), y = rnd(0, LONG), r = rnd(0.15, 0.5), light = rand() < 0.5; for (const X of [x - WIDE, x, x + WIDE]) { const f = g.createRadialGradient(X, y, 0, X, y, r); f.addColorStop(0, light ? 'rgba(112,132,112,.14)' : 'rgba(20,28,21,.15)'); f.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = f; g.fillRect(X - r, y - r, 2 * r, 2 * r); } }
   { // how it hangs: soft folds from top to bottom, deeper towards the ground, drawn small and stretched smooth
     const W = 128, H = 48, f = document.createElement('canvas'), q = f.getContext('2d'), im = q.createImageData(W, H), T = 2 * Math.PI, p = Array.from({ length: 5 }, () => rnd(0, T)); f.width = W; f.height = H;
@@ -34,7 +35,7 @@ function meshPic(phone) { // knitted shade mesh: soft folds, a stitched hem with
     q.putImageData(im, 0, 0); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingQuality = 'high'; g.drawImage(f, 0, 0, S, S); g.restore();
   }
   const px = WIDE / S; for (let x = 0; x < WIDE; x += px * 4) box('rgba(255,255,255,.03)', x, 0, x + px * 2, LONG); for (let y = 0; y < LONG; y += px * 4) box('rgba(0,0,0,.05)', 0, y, WIDE, y + px * 2); // the weave
-  g.globalCompositeOperation = 'destination-in'; box('rgba(0,0,0,.8)', 0, 0, WIDE, LONG); g.globalCompositeOperation = 'source-over'; // darker cloth lets more show than its 30% of holes: this is what it looks like from a few feet
+  if (!solid) { g.globalCompositeOperation = 'destination-in'; box('rgba(0,0,0,.8)', 0, 0, WIDE, LONG); g.globalCompositeOperation = 'source-over'; } // darker cloth lets more show than its 30% of holes: this is what it looks like from a few feet
   const hole = (x, y) => { for (const [col, r] of [['rgba(14,22,15,.5)', 0.021], ['#b89a5c', 0.016], ['#141a15', 0.008]]) { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } };
   for (const [y, q] of [[0, 0.05], [LONG - 0.05 - FOLD, LONG - 0.056 - FOLD]]) { box('rgba(178,194,178,.10)', 0, y, WIDE, y + 0.05); box('rgba(14,22,15,.45)', 0, q, WIDE, q + 0.006); } // hems
   for (let x = 0.305; x < WIDE; x += 0.61) for (const y of [0.026, LONG - FOLD - 0.026]) hole(x, y);
@@ -145,7 +146,7 @@ function sprigs(s, YARD, land, phone, cut) { // bunches of leaves on small tilte
 
 /* Hangs the meshes in G and gives back what changes them: dress(kind, materials) and the wind. */
 export function hangTarps({ M, mats, G, phone, YARD, low, named }, pieces) {
-  mats.ytarp = M({ side: THREE.DoubleSide, vertexColors: true }); mats.yleaf = M({ side: THREE.DoubleSide, vertexColors: true, alphaTest: 0.45 }); const pics = {}, lands = [], pic = (k) => (pics[k] ||= { mesh: meshPic, camo: camoPic, ivy: ivyPic, sprig: sprigPic }[k](phone)), high = [];
+  mats.ytarp = M({ side: THREE.DoubleSide, vertexColors: true }); mats.yleaf = M({ side: THREE.DoubleSide, vertexColors: true, alphaTest: 0.45 }); const pics = {}, lands = [], pic = (k) => (pics[k] ||= { mesh: meshPic, solid: (p) => meshPic(p, true), camo: camoPic, ivy: ivyPic, sprig: sprigPic }[k](phone)), high = [];
  mats.yclamp = M({ vertexColors: true });
   for (const s of SIDES) {
     const land = survey(s, pieces); lands[s.k] = land; high[s.k] = land.clamps.reduce((t, q) => t + q.y, 0) / land.clamps.length; land.high = (u) => { const l = land.clamps, i = Math.max(0, Math.min(l.length - 2, l.findIndex((q) => q.u > u) - 1)), p = l[i], q = l[i + 1], k = Math.min(1, Math.max(0, (u - p.u) / (q.u - p.u))); return u > q.u ? l.at(-1).y : p.y + (q.y - p.y) * k; }; const id = named(s.dir, s.line), inward = Math.sign(s.line - s.out); (G.full[`ytarp|${id}`] ||= []).push(sheet(s, YARD, land, !phone)); (G.low.ytarp ||= []).push(sheet(s, YARD, land, !phone, low)); (G.full[`yleaf|${id}`] ||= []).push(sprigs(s, YARD, land, phone)); (G.low.yleaf ||= []).push(sprigs(s, YARD, land, phone, low));

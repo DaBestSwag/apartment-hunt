@@ -14,6 +14,7 @@ export const windSpot = (side, u, y) => [(0.5 + u * (NU - 1)) / NU, (side * NY +
    catches: how hard a gust pushes for its weight; slow: how fast the air stops it; stiff: how much a point takes its neighbours along; wave: how long the gusts look on it (m); through: how much comes through an open bit of fence; tied: also held every so many points along the bottom and halfway; rustle: how far single leaves shake (m); hem: how far the bottom edge flaps (m) */
 const KIND = {
   mesh: { catches: 0.75, slow: 2, stiff: 0.5, wave: 1.7, through: 1, tied: 0, rustle: 0, hem: 0.022 },
+  solid: { catches: 1, slow: 1.8, stiff: 0.6, wave: 1.9, through: 1, tied: 0, rustle: 0, hem: 0.026 }, // no holes, so it catches the most
   camo: { catches: 0.42, slow: 3.4, stiff: 0.12, wave: 0.8, through: 0.45, tied: 0, rustle: 0.014, hem: 0 },
   ivy: { catches: 0.16, slow: 5, stiff: 1.2, wave: 1.5, through: 0.3, tied: 5, rustle: 0.02, hem: 0 },
 };
