@@ -1358,7 +1358,8 @@ export function mount(root, api, apt = null) {
   const DOORS = apt?.doorSizes || [['z', 1.0, 0.02, 0.88], ['x', BACK, 2.45, 3.19], ['x', -0.19, 1.28, 2.03], ['x', 7.56, 1.15, 1.98, 'opening '], ['z', 2.1, 8.0, 8.7], ['x', 9.57, 1.16, 1.93], ['z', 3.46, 9.78, 10.98, 'closet '], ['z', 0.9, -3.55, -2.05, 'closet ~']];
   const ftHalf = (m) => { const t = Math.round((m / INCH) * 2) / 2, f = Math.floor(t / 12), i = t - f * 12, n = Math.floor(i); return `${f ? f + '′ ' : ''}${n || i === n ? n : ''}${i === n ? '' : '½'}″`; };
   const ruled = (m) => { const t = Math.round((m / INCH) * 2) / 2; return ftHalf(m) + (t < 12 ? '' : ` · ${Math.floor(t)}${t % 1 ? '½' : ''}″`); }; // the ruler also says it all in inches: 2′ 3″ · 27″
-  const V = (x, y, z) => new THREE.Vector3(x, y, z), marksEl = $('.h3-marks'), drawn = new Map();
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), marksEl = $('.h3-marks'), drawn = new Map(), svgG = (to, cls = '', inner = '') => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); if (cls) g.setAttribute('class', cls); g.innerHTML = inner; to?.append(g); return g; };
+  const lineLayer = svgG(marksEl), tagLayer = svgG(marksEl); // every number sits above every line
   let ruler = false, rule = null, rules = [], ruleN = 0, dead = null;
   /* Square feet: of one room, and of all of it (what sqft.js should say) */
   const SQFT = (r) => (r[2] - r[0]) * (r[3] - r[1]) * 10.7639, own = (q) => apt || q.id !== 'hall'; // 14 Harrison's hallway is the building's
@@ -1408,24 +1409,41 @@ export function mount(root, api, apt = null) {
     const a = clamp((cam.position.distanceTo(ctl.target) / homeD - 0.6) / 0.18, 0, 1); for (const l of labels.children) { l.material.opacity = SPLIT != null && l.position.x > SPLIT ? a * lowNames : a; l.visible = l.material.opacity > 0.01 && !(apt && whole) && here(l.position.x); }
   }
   /* Each room's square feet: as near the middle of its floor as there is room beside the sizes and the names. It stays put while that spot is free. */
+  const openBand = () => { const [t0, b0] = small.matches ? resting(dockH || undefined) : [46, 46]; return [t0 + (flat.matches ? 10 : 24), lastH - b0 - 14]; }; // clear of the buttons
   const areaAt = new Map(), SPOTS = [0.5, 0.35, 0.65, 0.22, 0.78, 0.1, 0.9].flatMap((u, i, l) => l.map((v) => [u, v])).sort((a, b) => Math.hypot(a[0] - 0.5, a[1] - 0.5) - Math.hypot(b[0] - 0.5, b[1] - 0.5));
-  function placeAreas(list, seen, pills) {
-    const [t0, b0] = small.matches ? resting(dockH || undefined) : [46, 46], top = t0 + (flat.matches ? 10 : 24), low = lastH - b0 - 14; // clear of the buttons
+  function placeAreas(list, seen, pills, lines) {
+    const [top, low] = openBand();
     const put = (x, y, z) => { va.set(x, y, z).applyMatrix4(cam.matrixWorldInverse); return va.z > -0.08 ? null : px(va.applyMatrix4(cam.projectionMatrix)); };
     if (labels.visible) { const e = cam.matrixWorld.elements; for (const l of labels.children) if (l.visible) { const p = l.position, c = put(p.x, p.y, p.z), s = c && put(p.x + e[0] * 1.15, p.y + e[1] * 1.15, p.z + e[2] * 1.15); if (s) { const h = Math.hypot(s[0] - c[0], s[1] - c[1]); pills.push([c[0], c[1], h, h * 0.16, true]); } } }
     for (const [key, q, y, text] of list) {
       const half = (text.length * 6.6 + 14) / 2, [x0, z0, x1, z1] = q.r, spot = (i) => put(x0 + (x1 - x0) * SPOTS[i][0], y, z0 + (z1 - z0) * SPOTS[i][1]), free = (p, all = true) => p && p[0] > half + 4 && p[0] < lastW - half - 4 && p[1] > top && p[1] < low && !pills.some((o) => (all || !o[4]) && Math.abs(o[0] - p[0]) < o[2] + half + 2 && Math.abs(o[1] - p[1]) < o[3] + 12);
-      let i = areaAt.get(key) ?? 0, p = spot(i); if (!free(p)) { const l = SPOTS.map((_, k) => spot(k)); i = l.findIndex((o) => free(o)); if (i < 0 && free(p, false)) i = areaAt.get(key) ?? 0; if (i < 0) i = l.findIndex((o) => free(o, false)); /* crowded: over a name rather than not at all */ if (i < 0) continue; p = spot(i); areaAt.set(key, i); }
+      const clear = (p) => free(p) && !lines.some((q) => q.key !== key && crosses(q, p[0], p[1], half + 3, 13)); let i = areaAt.get(key) ?? 0, p = spot(i); if (!clear(p)) { const l = SPOTS.map((_, k) => spot(k)); i = l.findIndex((o) => clear(o)); if (i < 0 && free(p)) i = areaAt.get(key) ?? 0; if (i < 0) i = l.findIndex((o) => free(o)); if (i < 0 && free(p, false)) i = areaAt.get(key) ?? 0; if (i < 0) i = l.findIndex((o) => free(o, false)); /* crowded: over a name rather than not at all */ if (i < 0) continue; p = spot(i); areaAt.set(key, i); }
       const c = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => put(x, y, z)); if (c.every(Boolean) && pref.mode !== 'walk') { const w = Math.max(...c.map((v) => v[0])) - Math.min(...c.map((v) => v[0])), h = Math.max(...c.map((v) => v[1])) - Math.min(...c.map((v) => v[1])); if (Math.max(w, h) < 44) continue; } // too small on the screen to tell whose number it is
       seen.add(key); pills.push([p[0], p[1], half, 10]); let g = drawn.get(key);
-      if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'h3-m area'); g.dataset.key = key; g.innerHTML = '<g><rect rx="10" height="20" y="-10"/><text y="4.2" text-anchor="middle"></text></g>'; marksEl.append(g); drawn.set(key, g); }
+      if (!g) { g = svgG(tagLayer, 'h3-m area', '<g><rect rx="10" height="20" y="-10"/><text y="4.2" text-anchor="middle"></text></g>'); g.dataset.key = key; drawn.set(key, g); }
       const t = g.firstChild; if (t.lastChild.textContent !== text) { t.lastChild.textContent = text; t.firstChild.setAttribute('width', half * 2); t.firstChild.setAttribute('x', -half); } t.setAttribute('transform', `translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})`);
     }
+  }
+  const crosses = (q, x, y, hw, hh) => !!clip2(q.x0 - x + hw, q.y0 - y + hh, q.x1 - x + hw, q.y1 - y + hh, hw * 2, hh * 2); // does a line run under a label there?
+  /* Where a number goes: along its own line (a door warning: around its door), where it hides the least of the other numbers, line ends and lines. It stays put until somewhere else is clearly better, then slides there. */
+  const ALONG = [0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3].map((u) => [u, 0, 0]), AROUND = [0, 26, -26, 52, -52, 78, -78, 104, -104, 130, -130, 160, -160, 200, -200].flatMap((y) => [0, 90, -90, 180, -180].map((x) => [0, x, y]));
+  function settle(q, pills, lines) {
+    const { c, g, half, at } = q, now = performance.now(), k = 1 - Math.exp(-Math.min(200, now - (g.t || now)) / 70), [top, bottom] = openBand(), pos = (o) => { const u = clamp(at + o[0], 0.1, 0.9); return [clamp(c[0] + (c[2] - c[0]) * u + o[1], half + 4, lastW - half - 4), clamp(c[1] + (c[3] - c[1]) * u + o[2], 14, lastH - 14)]; };
+    const cost = (o) => {
+      const [x, y] = pos(o); let n = Math.abs(o[0]) * 12 + Math.hypot(o[1], o[2]) / 12 + (q.kind === 'warn' && (y < top || y > bottom) ? 60 : 0);
+      for (const p of pills) if (Math.abs(p[0] - x) < p[2] + half + 2 && Math.abs(p[1] - y) < p[3] + 12) n += p[4] ? 10 : 80;
+      for (const l of lines) { for (const [ex, ey] of [[l.x0, l.y0], [l.x1, l.y1]]) if (Math.abs(ex - x) < half + 5 && Math.abs(ey - y) < 16) n += l === q ? 6 : 14; if (l !== q && crosses(l, x, y, half + 1, 11)) n += 5; }
+      return n;
+    };
+    const spots = q.kind === 'warn' ? AROUND : ALONG; let best = spots[0], low = Infinity; for (const o of spots) { const n = cost(o); if (n < low - 1e-6) { low = n; best = o; } }
+    if (!g.spot || cost(g.spot) > low + 6) g.spot = best;
+    pills.push([...pos(g.spot), half, 11]); g.now ||= [...g.spot]; g.t = now; let off = 0; g.spot.forEach((v, i) => { const d = v - g.now[i]; if (Math.abs(d) < (i ? 0.5 : 0.004)) g.now[i] = v; else { g.now[i] += d * k; off = 1; } }); if (off) invalidate();
+    return pos(g.now);
   }
   function drawMarks() {
     const list = into || (apt && whole) /* its walls are in front of them */ ? [] : pref.dims ? sizeLines() : grip ? sizeLines().filter((l) => l[4] === 'obj') : [], go = moving(), mid = sel && items[sel] && onScreen(items[sel].x, baseOf(items[sel]) + yOf(items[sel]) * INCH, items[sel].z); if (go) list.splice(0, list.length, ...list.filter((l) => l[4] === 'obj' && !drag), ...gapLines()); for (const m of rule?.b ? [...rules, rule] : rules) list.push(['rule' + m.id, m.a, m.b, ruled(m.a.distanceTo(m.b)), 'rule']);
     for (const t of tight) { if (pref.hush[t.s.n] === t.id) continue; const y = (t.s.o.position.z < BACK - 0.1 ? YARD : 0) + 0.04, [x, z] = leafAt(t.s, t.deg, t.s.w, 0); list.push(['tight' + t.s.n, V(t.s.o.position.x, y, t.s.o.position.z), V(x, y, z), `${t.s.n} hits ${items[t.id]?.n || ''}  ✕`, 'warn']); }
-    const seen = new Set(), near = -0.08, taken = [], pills = [];
+    const seen = new Set(), near = -0.08, taken = [], pills = [], lines = [];
     for (const [key, a, b, text, kind] of list) {
       if (kind === 'area') continue;
       va.copy(a).applyMatrix4(cam.matrixWorldInverse); vb.copy(b).applyMatrix4(cam.matrixWorldInverse);
@@ -1434,19 +1452,22 @@ export function mount(root, api, apt = null) {
       const [x0, y0] = px(va.applyMatrix4(cam.projectionMatrix)), [x1, y1] = px(vb.applyMatrix4(cam.projectionMatrix)), c = clip2(x0, y0, x1, y1, lastW, lastH);
       if (!c || (kind !== 'rule' && kind !== 'warn' && kind !== 'gap' && Math.hypot(c[2] - c[0], c[3] - c[1]) < (kind === 'room' && !room && pref.mode !== 'walk' ? 64 : 24))) continue;
       seen.add(key); let g = drawn.get(key);
-      if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'h3-m ' + kind); g.dataset.key = key; g.innerHTML = '<path class="o"/><path class="l"/><circle r="3.5"/><circle r="3.5"/><g><rect rx="10" height="22" y="-11"/><text y="4.5" text-anchor="middle"></text></g>'; kind === 'gap' ? marksEl.prepend(g) : marksEl.append(g); drawn.set(key, g); }
-      const [o, l, c0, c1, t] = g.children, path = `M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}`; o.setAttribute('d', path); l.setAttribute('d', path);
+      if (!g) { g = svgG(null, 'h3-m ' + kind, '<path class="o"/><path class="l"/><circle r="3.5"/><circle r="3.5"/>'); g.tag = svgG(null, 'h3-m ' + kind, '<g><rect rx="10" height="22" y="-11"/><text y="4.5" text-anchor="middle"></text></g>'); g.dataset.key = g.tag.dataset.key = key; for (const [to, e] of [[lineLayer, g], [tagLayer, g.tag]]) kind === 'gap' ? to.prepend(e) : to.append(e); drawn.set(key, g); }
+      const [o, l, c0, c1] = g.children, t = g.tag.firstChild, path = `M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}`; o.setAttribute('d', path); l.setAttribute('d', path);
       c0.setAttribute('cx', x0); c0.setAttribute('cy', y0); c1.setAttribute('cx', x1); c1.setAttribute('cy', y1);
-      if (t.lastChild.textContent !== text) { t.lastChild.textContent = text; const w = text.length * 7.4 + 14; t.firstChild.setAttribute('width', w); t.firstChild.setAttribute('x', -w / 2); }
+      if (t.lastChild.textContent !== text) { t.lastChild.textContent = text; const w = Math.ceil(t.lastChild.getComputedTextLength() || text.length * 7.4) + 16; t.firstChild.setAttribute('width', w); t.firstChild.setAttribute('x', -w / 2); }
       const live = rule && key === 'rule' + rule.id; // while dragging, the number sits above the pointer so a finger doesn't cover it
-      const at = key === 'kitpart' && room ? 0.28 : 0.5; /* the kitchen's number stays off the outlets by the sink */ let tx = c[0] + (c[2] - c[0]) * at, ty = c[1] + (c[3] - c[1]) * at - (live ? 28 : 0); const half = +t.firstChild.getAttribute('width') / 2;
+      const row = { key, kind, c, g, t, x0, y0, x1, y1 }; lines.push(row); const at = key === 'kitpart' && room ? 0.28 : 0.5; /* the kitchen's number stays off the outlets by the sink */ let tx = c[0] + (c[2] - c[0]) * at, ty = c[1] + (c[3] - c[1]) * at - (live ? 28 : 0); const half = +t.firstChild.getAttribute('width') / 2; row.half = half; row.at = at; if (!live && kind !== 'obj' && kind !== 'gap') { row.free = true; continue; } // placed below, once every line is known
       if (kind === 'obj' && mid) { const dx = tx - mid[0], dy = ty - mid[1], l = Math.hypot(dx, dy) || 1, by = gripOut + 12 + (Math.abs(dx) / l) * half + (Math.abs(dy) / l) * 11; tx += (dx / l) * by; ty += (dy / l) * by; } // outside the box and its handles
       else if (kind === 'gap' && Math.hypot(c[2] - c[0], c[3] - c[1]) < half * 2 + 8) { const dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1; tx = x1 + (dx / l) * (half + 8); ty = y1 + (dy / l) * 18; } // too tight for its number: put it just past the end
       if (kind === 'gap') for (let i = 0; i < 4 && taken.some((q) => Math.abs(q[0] - tx) < q[2] + half + 2 && Math.abs(q[1] - ty) < 24); i++) ty += 25; /* never on top of the size you are changing */ if (kind === 'obj' || kind === 'gap') taken.push([tx, ty, half]);
       tx = clamp(tx, half + 4, lastW - half - 4); ty = clamp(ty, 14, lastH - 14); pills.push([tx, ty, half, 11]); t.setAttribute('transform', `translate(${tx.toFixed(1)} ${ty.toFixed(1)})`);
     }
-    placeAreas(list.filter((l) => l[4] === 'area'), seen, pills);
-    for (const [k, g] of drawn) if (!seen.has(k)) { drawn.delete(k); g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: EASE }).onfinish = () => g.remove(); }
+    const put = (q) => { const [x, y] = settle(q, pills, lines); q.t.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); };
+    for (const q of lines) if (q.free && q.kind !== 'warn') put(q);
+    placeAreas(list.filter((l) => l[4] === 'area'), seen, pills, lines);
+    for (const q of lines) if (q.free && q.kind === 'warn') put(q);
+    for (const [k, g] of drawn) if (!seen.has(k)) { drawn.delete(k); for (const e of [g, g.tag]) if (e) e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: EASE }).onfinish = () => e.remove(); }
   }
   marksEl.addEventListener('click', (e) => { // a door warning goes away when you click it, on this device, until that thing is moved clear of the door
     const k = e.target.closest('.h3-m.warn')?.dataset.key, t = k && tight.find((q) => 'tight' + q.s.n === k); if (!t) return; pref.hush[t.s.n] = t.id; savePref(); invalidate();
