@@ -1427,7 +1427,7 @@ export function mount(root, api, apt = null) {
   const crosses = (q, x, y, hw, hh) => !!clip2(q.x0 - x + hw, q.y0 - y + hh, q.x1 - x + hw, q.y1 - y + hh, hw * 2, hh * 2); // does a line run under a label there?
   /* Where a number goes: along its own line (a door warning: around its door), where it hides the least of the other numbers, line ends and lines. It stays put until somewhere else is clearly better, then slides there. */
   const ALONG = [0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3].map((u) => [u, 0, 0]), AROUND = [0, 26, -26, 52, -52, 78, -78, 104, -104, 130, -130, 160, -160, 200, -200].flatMap((y) => [0, 90, -90, 180, -180].map((x) => [0, x, y]));
-  function settle(q, pills, lines) {
+  function clearSpot(q, pills, lines) {
     const { c, g, half, at } = q, now = performance.now(), k = 1 - Math.exp(-Math.min(200, now - (g.t || now)) / 70), [top, bottom] = openBand(), pos = (o) => { const u = clamp(at + o[0], 0.1, 0.9); return [clamp(c[0] + (c[2] - c[0]) * u + o[1], half + 4, lastW - half - 4), clamp(c[1] + (c[3] - c[1]) * u + o[2], 14, lastH - 14)]; };
     const cost = (o) => {
       const [x, y] = pos(o); let n = Math.abs(o[0]) * 12 + Math.hypot(o[1], o[2]) / 12 + (q.kind === 'warn' && (y < top || y > bottom) ? 60 : 0);
@@ -1463,7 +1463,7 @@ export function mount(root, api, apt = null) {
       if (kind === 'gap') for (let i = 0; i < 4 && taken.some((q) => Math.abs(q[0] - tx) < q[2] + half + 2 && Math.abs(q[1] - ty) < 24); i++) ty += 25; /* never on top of the size you are changing */ if (kind === 'obj' || kind === 'gap') taken.push([tx, ty, half]);
       tx = clamp(tx, half + 4, lastW - half - 4); ty = clamp(ty, 14, lastH - 14); pills.push([tx, ty, half, 11]); t.setAttribute('transform', `translate(${tx.toFixed(1)} ${ty.toFixed(1)})`);
     }
-    const put = (q) => { const [x, y] = settle(q, pills, lines); q.t.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); };
+    const put = (q) => { const [x, y] = clearSpot(q, pills, lines); q.t.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); };
     for (const q of lines) if (q.free && q.kind !== 'warn') put(q);
     placeAreas(list.filter((l) => l[4] === 'area'), seen, pills, lines);
     for (const q of lines) if (q.free && q.kind === 'warn') put(q);
