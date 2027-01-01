@@ -315,7 +315,7 @@ export function mount(root, api) {
   }
   const added = ([id, v]) => {
     const o = read(v); if (!o) return null; const r = o.r === 'Y' || o.r === 'N' ? o.r : '?', t = o.t === 'screen' || o.t === 'mount' ? o.t : '', price = num(o.p), used = o.c === 'used';
-    const base = !t && o.like ? KNOWN.find((x) => x.id === o.like) : null, b = base?.spec || (base && SPEC[base.id]), mine = price ? [[price, 'Your link', 0, '', r]] : null, url = link(o.u);
+    const base = !t && o.like ? KNOWN.find((x) => x.id === o.like) : null, b = base?.spec || (base && SPEC[base.id]), mine = price ? [[price, 'Your link', base ? base.buy.length : 0, '', r]] : null, url = link(o.u);
     const pct = (x) => (num(x) ? [num(x) + '%', ''] : NONE), LT = { ansi: 'ANSI, maker’s number', iso: 'Not ANSI: maker’s ISO number', plain: 'Not stated if ANSI' };
     const al = { ...(o.ls && { shift: o.ls }), ...(o.zm && { zoom: o.zm }), ...(o.fz && { focus: o.fz }), ...(o.ks && { key: o.ks }) };
     const own = { id, al, own: 1, v, w: o.w, got: o.got, like: base?.id, ret: r, t, k: KINDS[o.k] ? o.k : 'long', nk: !KINDS[o.k], n: String(o.n || 'Projector'), y: num(o.y), p: price, pt: used ? 'Used' : 'New', d: num(o.d) ? [num(o.d)] : null, l: num(o.l), bulb: o.bulb, claim: 1, lt: LT[o.lk] || 'Added by hand',
@@ -325,7 +325,7 @@ export function mount(root, api) {
     // What was typed by hand wins over the list's figure.
     for (const k of ['r7', 'p3', 'con', 'res']) if (o[k]) spec[k] = own.spec[k];
     const typed = { ...(own.y && { y: own.y }), ...(own.d && { d: own.d }), ...(own.l && { l: own.l, claim: 1, lt: own.lt }), ...(o.bulb && { bulb: o.bulb }), al };
-    return { ...base, id, own: 1, v, w: o.w, got: o.got, like: base.id, t: '', k: KINDS[o.k] ? o.k : base.k, n: own.n, p: price || base.p, best: '', note: base.note, buy: [...own.buy, ...base.buy], src: base.src || [], spec, ...typed };
+    return { ...base, id, own: 1, v, w: o.w, got: o.got, like: base.id, t: '', k: KINDS[o.k] ? o.k : base.k, n: own.n, p: price || base.p, best: '', note: base.note, buy: [...base.buy, ...own.buy] /* prices point at their links by place in this list: yours goes last */, src: base.src || [], spec, ...typed };
   };
   const every = () => [...KNOWN, ...Object.entries(api.get()).filter(([k]) => k.startsWith('p:')).map(added).filter(Boolean)];
   const all = () => every().filter((p) => !p.t), gear = (k) => [...GEAR.filter((g) => g.k.includes(k)), ...every().filter((g) => g.t && (g.k === k || (g.nk && k === 'long')))].sort((a, b) => (a.t === 'mount') - (b.t === 'mount'));
@@ -502,7 +502,7 @@ export function mount(root, api) {
     try { const r = await fetch('/api/product', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: row?.u, specs: 1 }), signal: AbortSignal.timeout(25000) }); if (r.ok) res = await r.json(); } catch { /* blocked or offline: the list may still know the model */ }
     const now = read(api.get()[id]); busy.delete(id); if (!now?.w) return; // deleted meanwhile
     const next = filled(now, res, KNOWN);
-    api.save({ [id]: JSON.stringify(next) }); draw();
+    api.fill({ [id]: JSON.stringify(next) }); draw();
     if (next.p > MAX) api.toast('Over $1,000, so it’s under Ruled out');
   }
   const resume = () => { for (const [id, v] of Object.entries(api.get())) if (id.startsWith('p:') && read(v)?.w) fill(id); };

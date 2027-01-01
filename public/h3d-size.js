@@ -15,7 +15,7 @@ const SEP = '\\s*(?:x|,|by|/|\\||;)?\\s*';
 const unit = (u) => { u = (u || '').toLowerCase().replace('.', ''); return u.startsWith('in') ? 'in' : u === 'feet' ? 'ft' : u; };
 const key = (l) => { l = l.toLowerCase(); return l.startsWith('dia') ? 'o' : l === 'wide' ? 'w' : l === 'tall' ? 'h' : l[0]; };
 
-const TVCART = /(?:rolling|mobile|portable|wheeled|outdoor)\b.{0,30}\b(?:tvs?|television)\b.{0,12}\b(?:stand|cart|trolley|mount)|\b(?:tvs?|television) (?:cart|trolley)\b|\b(?:tvs?|television)\b.{0,12}\bstand\b.*\b(?:wheels|casters|rolling|mobile)\b/; // a TV stand on wheels: the inches in its name are the TVs it holds, not its own size
+const TVCART = /^(?!.*\bwall ?mount).*(?:(?:rolling|mobile|portable|wheeled)\b.{0,30}\b(?:tvs?|television)\b.{0,12}\b(?:stand|cart|trolley|mount)|outdoor\b.{0,30}\b(?:tvs?|television)\b.{0,12}\b(?:stand|cart|trolley))|\b(?:tvs?|television) (?:cart|trolley)\b|\b(?:tvs?|television)\b.{0,12}\bstand\b.*\b(?:wheels|casters|rolling|mobile)\b/; // a TV stand on wheels: the inches in its name are the TVs it holds, not its own size
 const TVARM = /^(?=.*\b(?:tvs?|television)\b)(?!.*\b(?:stand|cart|console|table)\b)(?=.*(?:\bwall ?mount(?!ed|able)|\b(?:swing|long|extension|articulating|full.?motion)\b.{0,30}\b(?:mount|arm|bracket)|\b(?:tvs?|television) (?:mount|bracket|arm)\b))/; // a TV wall mount: the inches in its name are the TVs it holds too
 /* TVs and projector screens are sold by the diagonal of the picture: '65 in tv' -> 65. soldDims turns that into the real size (16:9 picture plus the frame). */
 export const soldDims = (n, s = 'tv') => { const e = s === 'screen' ? [5, 5] : s === 'tvstandup' ? [0.5, 5.4] : [0.5, 0.9]; // a monitor also stands about 4.5 inches up on its foot

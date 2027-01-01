@@ -292,7 +292,7 @@ export function makeDoers({ items, things, seen, blocked, still, floor, lit, bus
   function drop(D) { roll(D, V()); const t = things.get(D.id); if (t) { t.obj.remove(D.rig); if (D.base.parent === t.obj && !busy(D.id)) D.base.visible = true; } D.rig.traverse((m) => { if (m.isMesh) m.geometry.dispose(); }); for (const g of [D.tool, D.gear, ...Object.values(D.props || {}).map((q) => q.m)]) if (g) { g.parent?.remove(g); g.traverse((m) => m.geometry?.dispose()); } leave(D); all.delete(D.id); }
   function leave(D) { const st = stages.get(D.item); if (st) { st.users.delete(D); if (D.b) { D.b.held = false; if (!D.b.air) D.b.m.position.copy(D.b.p); } } }
   const asked = new Map(), ask = (id) => { const D = all.get(id); if (!D) return true; if (['warm', 'sip', 'eat'].includes(D.k)) { asked.set(id, clock + 1.5); stop(D); } return false; };
-  function stop(D) { if (D.ending) return; D.ending = true; D.end = 0; leave(D); D.b = null; }
+  function stop(D) { if (D.ending) return; D.ending = true; D.end = 0; D.r = turnTo(D.r); /* the short way back */ leave(D); D.b = null; }
   function act(D, dt) {
     const { F, rig } = D; D.t += dt; if (D.ending) D.end += dt;
     const roams = D.k === 'pool' && D.here && !D.ending; if (D.k === 'pool' && D.ending && D.legs) steps(D, dt, F.S);

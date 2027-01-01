@@ -1699,7 +1699,7 @@ function openH3d() {
   el.innerHTML ||= '<p class="empty">Loading 3D…</p>';
   h3dP ||= import('./harrison3d.js').then((m) => {
     h3d = m.mount(el, {
-      viewOnly: VIEW_ONLY, store, scaled: (s) => side.scaled('h3d', s), same: (s) => side.same('h3d', s), viewed: (q) => viewStep('h3d', q), room: (k) => { alongside = side.go('h3d', k); }, lamps: (on) => side.lamps('h3d', on), area: areaText(areaOf(2105345224)), undo: () => undo(), toast: (msg, un) => toast(msg, un),
+      viewOnly: VIEW_ONLY, store, scaled: (s) => side.scaled('h3d', s), same: (s) => side.same('h3d', s), viewed: (q) => viewStep('h3d', q), room: (k) => { alongside = side.go('h3d', k); }, lamps: (on) => side.lamps('h3d', on), area: areaText(areaOf(2105345224)), undo: () => undo(true), toast: (msg, un) => toast(msg, un),
       get: () => edits.h3d || {},
       save: (patch) => { if (VIEW_ONLY) return; edits.h3d = { ...edits.h3d, ...patch }; store.set('edits', edits); },
       plans: () => edits.h3dplans || {},
@@ -1755,7 +1755,7 @@ function openEditor(id) {
   placeP[id] ||= Promise.all([import('./harrison3d.js'), PLACES[id].load()]).then(([m, [apt, read = (v) => v]]) => {
     placeOf[id] = m.mount(el, {
       area: areaText(areaOf(PLACES[id].zpid)), scaled: (s) => side.scaled(id, s), same: (s) => side.same(id, s), viewed: (q) => viewStep(id, q), room: (k) => { alongside = side.go(id, k); }, lamps: (on) => side.lamps(id, on),
-      viewOnly: VIEW_ONLY, store: { get: (k, d) => store.get(at + k, k === 'h3dview' && PLACES[id].first ? PLACES[id].first : d), set: (k, v) => store.set(at + k, v) }, undo: () => undo(), toast: (msg, un) => toast(msg, un),
+      viewOnly: VIEW_ONLY, store: { get: (k, d) => store.get(at + k, k === 'h3dview' && PLACES[id].first ? PLACES[id].first : d), set: (k, v) => store.set(at + k, v) }, undo: () => undo(true), toast: (msg, un) => toast(msg, un),
       get: () => read(edits[id] || {}), save: (patch) => { if (VIEW_ONLY) return; edits[id] = { ...edits[id], ...patch }; store.set('edits', edits); },
       plans: () => edits[plans] || {}, savePlan: (k, v) => { if (VIEW_ONLY) return; edits[plans] = { ...edits[plans], [k]: v }; store.set('edits', edits); },
     }, apt);
@@ -1789,7 +1789,8 @@ function openProjector() {
   const el = $('#view-projector'); el.innerHTML ||= '<p class="empty">Loading…</p>';
   projectorP ||= import('./projector.js').then((m) => {
     projector = m.mount(el, { store, toast: (msg, un) => toast(msg, un), undo: () => undo(), shut: (k) => collapsed[k], get: () => edits.projector || {},
-      save: (patch) => { if (VIEW_ONLY) return; edits.projector = { ...edits.projector, ...patch }; store.set('edits', edits); } });
+      save: (patch) => { if (VIEW_ONLY) return; edits.projector = { ...edits.projector, ...patch }; store.set('edits', edits); },
+      fill: (patch) => { if (VIEW_ONLY) return; edits.projector = { ...edits.projector, ...patch }; quiet(() => store.set('edits', edits)); } }); // specs found for a row you added: part of adding it, not a step of its own to undo
   }).catch((e) => { console.error(e); projectorP = null; el.innerHTML = '<p class="empty">This tab couldn\u2019t load. Check your connection, then open it again.</p>'; });
 }
 const VIEW_ONLY = new URLSearchParams(location.search).has('view'); // /14-harrison-3d?view: a link to share, only the 3D tab and nothing to edit (sync.js saves nothing either)
@@ -1848,6 +1849,7 @@ function showView(v, first = false, fromBack = false) {
     if (v === 'projector') openProjector();
     if (v === 'map') { const fresh = !map; ensureMap(); sheetInit(); if (fresh || mapStale) renderMap(); else { renderMini(); syncMarkers(); } layoutPills(); setTimeout(() => map.invalidateSize(), 0); }
     if (!first && want.length === 1 && (gone.length === 1 || !is3d(v))) next.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
+    histBtns(); // what can be undone differs between the 3D tabs and the rest
   };
   if (gone.length) {
     const fades = gone.map((s) => s.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: EASE })); fades[0].onfinish = () => { if (turn !== viewTurn) return; gone.forEach((s) => { s.hidden = true; }); enter(); };
@@ -2060,11 +2062,13 @@ function placeRow(i) {
   const opts = (name, l) => (l.length ? `<optgroup label="${name}">${l.sort((x, y) => x.localeCompare(y, undefined, { numeric: true })).map((a) => `<option value="${esc(a)}">${esc(a.split(',')[0])}</option>`).join('')}</optgroup>` : '');
   return `<label class="inq-offer inq-place"><span>Which place?</span><select data-place="${esc(i.id)}" aria-label="Which place is this chat about?"><option value="">Pick</option>${opts('On a street they named', near)}${opts('Other places you messaged', rest)}</select></label>`;
 }
+// Filing a chat under a place takes along what you put on its card (tour, notes, answers, sold), where that place has nothing yet. Gives back what undoes it.
 function setPlace(id, v) {
-  edits[id] = { ...edits[id], place: v };
-  store.set('edits', edits);
-  setReplies(repLast);
-  renderInq(true);
+  const k = addrKey(v), to = [...listings, ...bots, ...alls, ...allsGone, ...removed].find((l) => addrKey(l.address) === k)?.id || '~' + k, a = edits[id] || {}, b = edits[to] || {}, mine = { place: a.place ?? '' }, theirs = {};
+  for (const f of ['tour', 'vnote', 'vq', 'sold', 'rdDone', 'fuDone']) if (a[f] != null && a[f] !== '' && (b[f] == null || b[f] === '')) { mine[f] = a[f]; theirs[f] = b[f] ?? null; }
+  const put = (p, q) => { edits[id] = { ...edits[id], ...p }; if (Object.keys(q).length) edits[to] = { ...edits[to], ...q }; store.set('edits', edits); if (to[0] !== '~' && Object.keys(q).length) reapply(); else { setReplies(repLast); renderInq(true); } };
+  put({ ...Object.fromEntries(Object.keys(mine).map((f) => [f, null])), place: v }, Object.fromEntries(Object.keys(theirs).map((f) => [f, a[f]])));
+  return () => put(mine, theirs);
 }
 function setFuDone(id, v, k = 'fuDone') {
   const l = anyById(id);
@@ -2112,7 +2116,7 @@ function renderInq(animate = false) {
   if (animate) flip(list, build); else build();
 }
 addEventListener('resize', () => { if (prefs.view === 'inq') inqFit(); });
-$('#inq-list').addEventListener('change', (e) => { const pl = e.target.closest('[data-place]'); if (pl?.value) { const id = pl.dataset.place, a = pl.value; pl.blur(); setPlace(id, a); toast(`Moved to ${a.split(',')[0]}`, () => setPlace(id, '')); return; }
+$('#inq-list').addEventListener('change', (e) => { const pl = e.target.closest('[data-place]'); if (pl?.value) { const id = pl.dataset.place, a = pl.value; pl.blur(); const back = setPlace(id, a); toast(`Moved to ${a.split(',')[0]}`, back); return; }
   const i = e.target.closest('[data-tour]'); if (i) { i.blur(); setTour(i.dataset.tour, i.value); }
   const o = e.target.closest('[data-offer]'); if (o && TOUR_RE.test(o.value)) { offerEd[o.dataset.offer] = o.value; if (!TOUCH_PICK) { o.blur(); renderInq(true); } } });
 // Phone: the picker's check mark sets the tour, even with the suggested time left as it is (then only the closing is reported, no change).
@@ -3004,8 +3008,8 @@ let alongside = []; // where the other places were when a room picked in one too
 function viewStep(id, view) { undoStack.push({ id, view, also: alongside }); alongside = []; if (undoStack.length > 200) undoStack.splice(Math.max(0, undoStack.findIndex((s) => s.view)), 1); histBtns(); }
 const lookOnly = () => document.body.matches('.h3dmode.h3walk');
 const nextStep = (l) => l.findLastIndex((s) => (s.view ? shownPanes().includes(s.id) && !!place3d(s.id) : !lookOnly()));
-function histGo(from, to, msg) {
-  const i = nextStep(from); if (i < 0) return;
+function histGo(from, to, msg, saved) { // saved: the newest change to what is saved, whatever was looked at since
+  const i = saved ? from.findLastIndex((s) => !s.view) : nextStep(from); if (i < 0) return;
   const [step] = from.splice(i, 1);
   if (step.view) { usePlace(step.id); const p = place3d(step.id); const also = (step.also || []).filter((x) => shownPanes().includes(x.id) && place3d(x.id)); to.push({ id: step.id, view: p.view(), also: also.map((x) => ({ id: x.id, view: place3d(x.id).view() })) }); p.goView(step.view); for (const x of also) place3d(x.id).goView(x.view); histBtns(); return; }
   const back = {}, parse = (v) => { try { return JSON.parse(v) || {}; } catch { return {}; } };
@@ -3013,7 +3017,7 @@ function histGo(from, to, msg) {
   to.push(back);
   reapply(); histBtns(); toast(msg);
 }
-const undo = () => { h3d?.flush(); eachPlace((p) => p.flush()); queueMicrotask(() => histGo(undoStack, redoStack, 'Undone')); }; // after the step that flush just made is on the stack
+const undo = (saved) => { h3d?.flush(); eachPlace((p) => p.flush()); queueMicrotask(() => histGo(undoStack, redoStack, 'Undone', saved === true)); }; // after the step that flush just made is on the stack
 const redo = () => histGo(redoStack, undoStack, 'Redone');
 document.addEventListener('keydown', (e) => {
   if (!(e.metaKey || e.ctrlKey) || e.altKey) return;

@@ -30,7 +30,7 @@ export function makeWater({ items, things, seen, blocked, floor, on }) {
   function step(dt, cam) {
     const l = items(); let live = false, easing = false;
     for (const id in l) if (l[id].s === 'watertube' && !l[id].m && !all.has(id) && things.has(id)) all.set(id, { v: 0, real: +!l[id].rb, key: '', spot: '' });
-    if (!all.size) return false; eye.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const lit = [];
+    if (!all.size) { for (const u of L.uWet.value) u.w = 0; return false; } /* another place's ripples may still be in there */ eye.setFromProjectionMatrix(m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const lit = [];
     for (const [id, A] of all) {
       const o = l[id], obj = things.get(id)?.obj; if (!o || o.s !== 'watertube' || o.m || !obj) { A.p?.free(); all.delete(id); continue; }
       const key = [o.w, o.h, o.d].join(); if (A.key !== key) { A.p?.free(); A.p = parts(o); A.key = key; } if (A.p.g.parent !== obj) obj.add(A.p.g);

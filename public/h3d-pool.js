@@ -28,6 +28,7 @@ export function poolGame(P, make) { // P: poolPlan(o); make(n): a ball to look a
     G.rest = G.moving() ? 0 : G.rest + dt; if (G.again) { G.again -= dt; if (G.again <= 0) { G.again = 0; rack(); G.rest = 0; } }
     if (!players.includes(G.turn)) { G.turn = players[0]; G.shot = false; }
     if (G.shot && G.rest > 0.35) { G.shot = false; if (!G.potted || G.foul) G.turn = players[(players.indexOf(G.turn) + 1) % players.length]; if (!left().length) G.again = 0.6; }
+    if (!G.shot && !G.again && !G.moving() && !left().length) G.again = 0.6; /* the last ball went in as somebody left */
     if (cue.in > 0.4 && G.rest > 0.3) { let x = -P.X * 0.5, z = 0; for (let i = 0; i < 40 && taken(x, z, cue); i++) { x = rnd(-0.85, 0.2) * P.X; z = rnd(-0.8, 0.8) * P.Z; } Object.assign(cue, { x, z, in: 0, k: 0 }); G.rest = 0; } // it went down a pocket: back on the table
     balls.forEach(show);
   };

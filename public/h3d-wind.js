@@ -56,7 +56,7 @@ export function makeWind(sides) { // sides: { long, high, flow, open }: metres a
 export function windy(m, uniforms) {
   if (m.userData.windy) return; m.userData.windy = true;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uniforms);
+    THREE.Material.prototype.onBeforeCompile.call(m, s); Object.assign(s.uniforms, uniforms); // daylight and lamps first (h3d-sun.js)
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute vec4 wind; uniform sampler2D windMap; uniform float windT, windR, windH; float off(vec2 d) { return texture2D(windMap, wind.xy + d).r; }`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
