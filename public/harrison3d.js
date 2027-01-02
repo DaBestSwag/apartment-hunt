@@ -32,12 +32,12 @@ import { parseSize, parseLen, guessShape, readSold, soldDims, soldAs } from './h
 
 const YARD = -0.99, BACK = -3.93, TOP = 3.04, LOW = 1.1, EYE = 1.6, X0 = 1.14, Z0 = -3.88; // X0, Z0: where the X and Z numbers start (living room's plain wall, back wall)
 const CLOSET = [3.51, 11.1, 3.85, 12.19]; // Freddy's: inside it
-const ROOMS = [ // inner size x0,z0,x1,z1; at/look = where Walk puts you; parts: its open floor, when it isn't one rectangle (the main part first); span: the rectangle around all of it, when it is bigger than r
+const ROOMS = [ // inner size x0,z0,x1,z1; at/look = where Walk puts you; parts: its open floor, when a closet takes a bite out of the rectangle (the widest part first)
   { id: 'front', n: 'Freddy’s Room', r: [0.83, 9.62, 3.85, 12.95], parts: [[0.83, 9.62, 3.41, 12.95], [3.41, 12.29, 3.85, 12.95]], at: [1.55, 10.0], look: [2.75, 13] },
   { id: 'bath', n: 'Bathroom', r: [2.15, 7.61, 3.71, 9.52], at: [2.45, 8.45], look: [3.6, 8.75], est: 1 },
   { id: 'kitchen', n: 'Kitchen', r: [1.14, 3.9, 3.71, 7.51], at: [1.5, 3.7], look: [3.5, 6.3], nolab: 1 },
   { id: 'living', n: 'Living room + kitchen', r: [1.14, -0.14, 3.71, 7.51], at: [1.95, 4.0], look: [2.25, -0.2] },
-  { id: 'back', n: 'Evan’s Room', r: [1.05, -3.88, 3.71, -0.24], parts: [[1.05, -3.88, 3.71, -0.24], [0.31, -3.88, 1.05, -1.9]], span: [0.31, -3.88, 3.71, -0.24], at: [1.5, -0.55], look: [2.9, -3.9] },
+  { id: 'back', n: 'Evan’s Room', r: [1.05, -3.88, 3.71, -0.24], at: [1.5, -0.55], look: [2.9, -3.9] },
   { id: 'hall', n: 'Hallway', r: [-0.5, -1.79, 0.72, 12.95], at: [0.2, -1.2], look: [0.2, 6], est: 1 }, // the building's, outside the front door: neither the scan nor the video shows it, so its size is a guess
   { id: 'yard', n: 'Backyard', r: [-3.84, -12.95, 3.61, -3.98], at: [2.4, -6.6], look: [0.4, -12.5] },
 ];
@@ -54,7 +54,7 @@ const I = (d, s = 18) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fi
 const PIN = I('<path d="M12 17v5"/><path d="M8 3h8l-1 7 3 4H6l3-4z"/>', 16);
 
 /* Saved form of an object: a JSON string in the site's shared edits (one per object, so two devices editing different things never clash). 'x' = deleted. */
-const ROD = { dr: 9, x: -0.15, y: 1.5, z: -3.84, len: 1.11, at: [-3.74, -3.56, -3.48, -3.2, -2.98, -2.84] }; // the rod in Evan's Room closet, with the hangers on it. dr 9: hanging there
+const ROD = { dr: 9, x: 0.6, y: 1.6, z: -3.87, len: 1.585, at: [-3.68, -3.52, -3.44, -3.16, -2.78, -2.62] }; // the rod in Evan's Room closet, with the hangers on it. dr 9: hanging there
 const RODS = [{ ...ROD, turn: 0, half: 0.3, gap: 0.055 }, { dr: 10, x: 3.635, y: 1.63, z: 11.17, len: 0.97, at: [], turn: 50, half: 0.22, gap: 0.09 }], rodOf = (dr) => RODS.find((q) => q.dr === dr); // and the one in Freddy's: that closet is only 13 inches deep, so clothes hang at a slant there. turn: that slant, gap: how close two things can hang
 const SHADES = new Set(['curtains', 'blinds']), onGlass = (o) => SHADES.has(o.s) && !o.m && Math.abs(o.dr) === 1; // a curtain or blind on the yard door's window swings with the door
 const HOOKED = new Set(['jacket', 'hoodie']); // clothes that can also hang on a door
@@ -77,7 +77,7 @@ const pack = (o) => JSON.stringify(Object.fromEntries(Object.entries({ ...o, p: 
 
 /* root: the tab's section. api: { get() -> saved objects, save(patch) , toast(msg, undo), store } */
 /* The editor below works for any apartment that describes itself like this. Without a place it is 14 Harrison. A place (`apt` below) also brings: name, build (draws it), doors, doorNames, doorSizes, panes (windows), out / onSite / off (outdoors, where a drag may go, where you can't walk), split / drop / down (two floors: past x = split everything is the lower floor, kept drop metres to the side; it is shown down metres under the main floor, or by itself, see `here` and `stack`), ceilY, sun (what the sunlight needs to know, see h3d-sites.js), WAYS (doorways). */
-const HARRISON = { YARD, BACK, TOP, LOW, X0, Z0, ROOMS, OUTLETS, RODS, rodOf, START, LOCKED, whichRoom, intoRoom, HALLS: [[-0.5, -1.79, 0.94, 8.28], [0.83, 8.39, 2.05, 9.52], [1.14, 7.61, 2.05, 9.52], [-0.45, -3.85, 0.21, -2.72]] /* hallway (the building's, always first), inside hall, Evan's Room closet */, ALLR: [-3.94, -13.05, 3.95, 13.05] };
+const HARRISON = { YARD, BACK, TOP, LOW, X0, Z0, ROOMS, OUTLETS, RODS, rodOf, START, LOCKED, whichRoom, intoRoom, HALLS: [[-0.5, -1.79, 0.94, 8.28], [0.83, 8.39, 2.05, 9.52], [1.14, 7.61, 2.05, 9.52], [0.31, -3.88, 0.86, -2.27]] /* hallway (the building's, always first), inside hall, Evan's Room closet */, ALLR: [-3.94, -13.05, 3.95, 13.05] };
 export function mount(root, api, apt = null) {
   const { YARD, BACK, TOP, LOW, X0, Z0, ROOMS, OUTLETS, RODS, rodOf, START, LOCKED, whichRoom, intoRoom, HALLS, ALLR } = apt || HARRISON;
   const out = apt?.out || ((o, e = 0) => o.z < BACK - e), isOut = (q) => q.id === 'yard' || !!q.out; // outdoors: a thing, a room
@@ -183,7 +183,7 @@ export function mount(root, api, apt = null) {
   const W1 = [1.2, 1.87, 0.77, 2.56, 'win'], W2 = [2.84, 3.52, 0.75, 2.53, 'win'], WB = [1.0, 1.76, 0.65, 2.3, 'win'], DB = [2.45, 3.19, 0, 1.99, 'door'], DF = [1.16, 1.93, 0, 2.46, 'door'];
   if (apt) apt.build({ mats, M, tex, rand, G, put, wall, solids }); else { // 14 Harrison itself
   wall('z', 3.76, BACK - 0.05, 9.62); wall('z', 3.9, 9.52, 13.05);
-  wall('z', 0.26, BACK - 0.05, -1.8, [[-3.815, -2.9, 0, 2.05, 'door']]); wall('x', -1.85, 0.21, 1.05); wall('z', 1.0, -1.85, 1.0, [[0.02, 0.88, 0, 2.05, 'door']]); wall('x', 1.0, 0.95, 1.14); wall('z', 1.09, 1.0, 8.39); wall('x', 8.34, 0.73, 1.14); wall('z', 0.78, 8.34, 13.05);
+  wall('z', 0.26, BACK - 0.05, -1.8); wall('x', -1.85, 0.21, 1.05); wall('z', 1.0, -1.85, 1.0, [[0.02, 0.88, 0, 2.05, 'door']]); wall('x', 1.0, 0.95, 1.14); wall('z', 1.09, 1.0, 8.39); wall('x', 8.34, 0.73, 1.14); wall('z', 0.78, 8.34, 13.05);
   wall('x', -0.19, 1.0, 3.76, [[1.28, 2.03, 0, 2.3, 'door'], [2.2, 3.1, 2.32, 2.68, 'win']]);
   wall('x', 7.56, 2.05, 3.76); wall('z', 2.1, 7.61, 9.57, [[7.73, 8.34, 0, 2.46, 'door']]); // the way to the back hall is open from wall to wall, right up to the ceiling; the bathroom door opens out into it, back toward the kitchen
   wall('x', 9.57, 0.78, 3.9, [DF]); wall('x', 13.0, 0.73, 3.95, [W1, W2], { trim: 'creamt' });
@@ -194,13 +194,13 @@ export function mount(root, api, apt = null) {
   wall('z', 3.66, 4.73, 7.51);
   // Evan's Room, right of the closet: a boxed-out wall 14.5 inches deep, with a nook at the bottom of it. The scan caught only its side; how wide it is and the nook come from two video frames, measured against the bookcase standing next to it, so give or take 3 inches.
   wall('z', 3.5225, -1.79, -0.24, [[-1.4, -0.56, 0, 1.41]], { t: 0.365 });
-  /* Evan's Room closet. What the scan called closet space is open floor: eight video frames, lined up with the walls around them, show the closet's front wall 2'5" further back, and the scan has a wall there too. Its opening: about 3 ft wide and next to the back wall, from ten video frames sized by the window (the scan also has it at the back wall, but 4'2" wide, maybe with the frame). Give or take 3 inches.
-     The video never shows the top of its opening, nor the end toward the building's hallway, so those two are guesses. */
-  wall('z', -0.5, -3.91, -2.67); wall('x', -2.67, -0.55, 0.21); wall('x', -3.88, -0.55, 0.21, [], { t: 0.06 });
-  put('full', 'trim', -0.45, 1.585, -3.85, -0.17, 1.61, -2.72); put('full', 'trim', -0.45, 1.5, -3.85, -0.43, 1.585, -2.72); for (const z of [-3.85, -2.74]) put('full', 'trim', -0.43, 1.5, z, -0.17, 1.585, z + 0.02); // shelf and the strips it rests on
-  put('base', 'wood', -0.5, -0.06, -3.89, 0.21, 0, -2.67); put('ceil', 'wall', -0.55, 2.73, -3.9, 0.21, 2.78, -2.62);
+  // Evan's Room closet: one closet right beside the bed, by his word (the scan and the video could be read as an open nook with a closet behind it). About 5 ft long (5 ft 3, so what he keeps in it fits), which is a guess; its opening is about 3 ft, from the video. What is left up to the corner is solid.
+  wall('z', 0.9, -3.88, -1.85, [[-3.76, -2.845, 0, 2.05, 'door']], { t: 0.08, top: 2.75 }); wall('x', -2.085, 0.31, 0.86, [], { t: 0.37, top: 2.75 });
+  put('full', 'trim', 0.31, 1.72, -3.88, 0.74, 1.745, -2.27); put('full', 'trim', 0.725, 1.69, -3.88, 0.745, 1.745, -2.27); // shelf with a front lip
+  put('full', 'trim', 0.31, 1.63, -3.88, 0.33, 1.72, -2.27); for (const z of [-3.88, -2.29]) put('full', 'trim', 0.31, 1.63, z, 0.72, 1.72, z + 0.02); // the strips it rests on
+  put('base', 'trim', 0.31, 0, -3.88, 0.325, 0.11, -2.27); for (const z of [-3.88, -2.285]) put('base', 'trim', 0.31, 0, z, 0.86, 0.11, z + 0.015); put('base', 'trim', 0.86, 0.002, -3.76, 0.945, 0.014, -2.845); // baseboards and the strip across the opening
   const rod = (m, x, y, z, l, r2, dir) => { const g = new THREE.CylinderGeometry(r2, r2, l, 10); if (dir === 'z') g.rotateX(Math.PI / 2); else if (dir) g.rotateZ(dir); (G.base[m] ||= []).push(g.translate(x, y, z)); }; // also there when the overview cuts the walls: clothes hang on it
-  rod('bark', ROD.x, ROD.y, ROD.z + ROD.len / 2, ROD.len, 0.016, 'z'); for (const z of [-3.84, -2.73]) rod('bulb', ROD.x, ROD.y, z, 0.02, 0.035, 'z'); // rod and end cups
+  rod('bark', ROD.x, ROD.y, ROD.z + ROD.len / 2, ROD.len, 0.016, 'z'); for (const z of [-3.87, -2.28]) rod('bulb', ROD.x, ROD.y, z, 0.02, 0.035, 'z'); // rod and end cups
   for (const z of ROD.at) { rod('brass', ROD.x, ROD.y - 0.025, z, 0.07, 0.004); for (const s of [-1, 1]) rod('bark', ROD.x + s * 0.095, ROD.y - 0.1, z, 0.215, 0.007, s * 1.12); rod('bark', ROD.x, ROD.y - 0.145, z, 0.38, 0.005, Math.PI / 2); } // empty hangers
   put('full', 'trim', 3.51, 2.36, 11.1, 3.85, 2.4, 12.19); put('full', 'trim', 3.51, 1.73, 11.1, 3.84, 1.76, 12.19); put('base', 'dark', 3.62, 1.615, 11.1, 3.65, 1.645, 12.19); // its top, shelf and rod
   for (const g of ['low', 'full']) { put(g, 'trim', 3.53, 0.02, 11.13, 3.84, 0.55, 12.1); for (const [y0, y1, n] of [[0.05, 0.27, 2], [0.3, 0.52, 3]]) for (let i = 0; i < n; i++) put(g, 'linen', 3.52, y0, 11.15 + (i * 0.93) / n + 0.012, 3.535, y1, 11.15 + ((i + 1) * 0.93) / n - 0.012); } // the fabric drawers in it: three over two
@@ -700,12 +700,11 @@ export function mount(root, api, apt = null) {
     } o.r = r0; return false;
   }
   const onSite = apt?.onSite ? (x, z) => apt.onSite(SPLIT == null || pref.mode === 'walk' || pref.floor === 'both' ? x : pref.floor === 'bottom' ? Math.max(x, SPLIT + 0.01) : Math.min(x, SPLIT - 0.01), z) : ((x, z) => (z < BACK ? { x: clamp(x, -3.84, 3.61), z: Math.max(z, -12.95) } : { x: clamp(x, -0.48, 3.7), z: Math.min(z, 13) })); // dragged past a wall: stays inside the apartment or yard
-  const rectOf = (q, x, z) => (q.span && (x > q.r[0] || z < q.parts[1][3]) ? q.span : q.r); // the room to move in from there
   const nearest = (l, x, z) => { let b = null, q = Infinity; for (const t of l) { const g = Math.hypot(Math.max(t[0] - x, 0, x - t[2]), Math.max(t[1] - z, 0, z - t[3])); if (g < q) { q = g; b = t; } } return b; };
   const halves = (o) => { const c = corners(o[WIDE] > o.w ? { ...o, w: o[WIDE] } : o, 0), f = (i) => (Math.max(...c.map((q) => q[i])) - Math.min(...c.map((q) => q[i]))) / 2; return o.h <= 1 || o.s === 'lights' || o.s === 'hammock' ? [0, 0] : [f(0), f(1)]; };
-  const pokes = (o) => { if (o.s === 'tarp') return false; const [hx, hz] = halves(o), yard = out(o), r = ROOMS.filter((q) => q.id !== 'kitchen' && q.id !== 'hall' && isOut(q) === yard).map((q) => (q.span && o.z < q.parts[1][3] ? q.span : q.r)).find((r) => o.x >= r[0] && o.x <= r[2] && o.z >= r[1] && o.z <= r[3]); return !!r && (2 * hx + 0.008 >= r[2] - r[0] || 2 * hz + 0.008 >= r[3] - r[1]); }; // bigger than the room it stands in
+  const pokes = (o) => { if (o.s === 'tarp') return false; const [hx, hz] = halves(o), yard = out(o), q = ROOMS.find((q) => q.id !== 'kitchen' && q.id !== 'hall' && isOut(q) === yard && o.x >= q.r[0] && o.x <= q.r[2] && o.z >= q.r[1] && o.z <= q.r[3]); return !!q && (2 * hx + 0.008 >= q.r[2] - q.r[0] || 2 * hz + 0.008 >= q.r[3] - q.r[1]); }; // bigger than the room it stands in
   function stayIn(o, roam) { if (o.dr || o.di || inWindow(o)) return true; // walls are solid: slide it clear of them, and say whether all of it fits there. roam (a drop): too big for this room, it stays in the room you point at and pokes through the walls (from a hallway or closet: the nearest room it fits in)
-    const cloth = o.s === 'tarp' && !o.m, yard = cloth || out(o), [hx, hz] = halves(o), G = 0.004, l = [...ROOMS.filter((q) => q.id !== 'kitchen' && isOut(q) === yard).map((q) => rectOf(q, o.x, o.z)), ...(yard ? [] : HALLS)], poke = pokes(o), big = roam && !poke && l.filter((q) => q[2] - q[0] > 2 * (hx + G) && q[3] - q[1] > 2 * (hz + G)), t = nearest(big?.length ? big : l, o.x, o.z);
+    const cloth = o.s === 'tarp' && !o.m, yard = cloth || out(o), [hx, hz] = halves(o), G = 0.004, l = [...ROOMS.filter((q) => q.id !== 'kitchen' && isOut(q) === yard).map((q) => q.r), ...(yard ? [] : HALLS)], poke = pokes(o), big = roam && !poke && l.filter((q) => q[2] - q[0] > 2 * (hx + G) && q[3] - q[1] > 2 * (hz + G)), t = nearest(big?.length ? big : l, o.x, o.z);
     const fit = (v, a, b, h) => (b - a > 2 * h + 2 * G ? clamp(v, a + h + G, b - h - G) : poke ? clamp(v, b - h, a + h) : clamp(v, a, b)), inRect = () => o.x - hx > t[0] - 0.02 && o.x + hx < t[2] + 0.02 && o.z - hz > t[1] - 0.02 && o.z + hz < t[3] + 0.02; o.x = fit(o.x, t[0], t[2], hx); o.z = fit(o.z, t[1], t[3], hz); if (!hx) return true; if (cloth) return inRect(); // it lies over the steps and the hatch, so only the fences stop it
     const y0 = baseOf(o) + yOf(o) * INCH + 0.03, y1 = y0 + hOf(o) * INCH - 0.06, near = solids.filter((s) => s.y1 > y0 && s.y0 < y1), hit = () => { const A = areas(o); return near.find((s) => touch(A, [[[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]]])); };
     for (let i = 0; i < 4 && !poke; i++) { const s = hit(); if (!s) break; const l = [[s.x0 - hx - G, o.z], [s.x1 + hx + G, o.z], [o.x, s.z0 - hz - G], [o.x, s.z1 + hz + G]].filter(([x, z]) => x > t[0] && x < t[2] && z > t[1] && z < t[3]).sort((a, b) => Math.hypot(a[0] - o.x, a[1] - o.z) - Math.hypot(b[0] - o.x, b[1] - o.z))[0]; if (!l) break; [o.x, o.z] = l; }
@@ -825,7 +824,7 @@ export function mount(root, api, apt = null) {
   function alongWall(o) {
     if (o.m || o.r % 90 || o.y <= 0.4 || (o.s === 'projector' && !o.f)) return false; const a = (o.r * Math.PI) / 180, nx = Math.round(Math.sin(a)), nz = Math.round(Math.cos(a)), back = (o.d * INCH) / 2 + 0.004, base = baseOf(o), H = o.h * INCH;
     const pane = forWindow(o) && PANES.find((q) => q.n === nz && Math.abs(o.z - q.z) < 0.35 && o.x > q.a && o.x < q.b), X = o.x - nx * back, Z = pane ? pane.z : o.z - nz * back, solid = (x, y, z) => wallThere(x - nx * 0.03, y, z - nz * 0.03); if (!pane && !solid(X, base + o.y * INCH + H / 2, Z)) return false;
-    const { origin: p, direction: d } = ray.ray, k = ((X - p.x) * nx + (Z - p.z) * nz) / (d.x * nx + d.z * nz), t = nearest([...ROOMS.filter((q) => q.id !== 'kitchen').map((q) => rectOf(q, X + nx * 0.1, Z + nz * 0.1)), ...HALLS] /* the kitchen is part of the living room: no wall ends between them */, X + nx * 0.1, Z + nz * 0.1), [lo, hi] = nx ? [t[1], t[3]] : [t[0], t[2]], u = (nx ? p.z + d.z * k : p.x + d.x * k), y = p.y + d.y * k, half = (o.w * INCH) / 2, v0 = base + o.y * INCH + H / 2;
+    const { origin: p, direction: d } = ray.ray, k = ((X - p.x) * nx + (Z - p.z) * nz) / (d.x * nx + d.z * nz), t = nearest([...ROOMS.filter((q) => q.id !== 'kitchen').map((q) => q.r), ...HALLS] /* the kitchen is part of the living room: no wall ends between them */, X + nx * 0.1, Z + nz * 0.1), [lo, hi] = nx ? [t[1], t[3]] : [t[0], t[2]], u = (nx ? p.z + d.z * k : p.x + d.x * k), y = p.y + d.y * k, half = (o.w * INCH) / 2, v0 = base + o.y * INCH + H / 2;
     const seen = wallAt(), from = nookOf(X + nx * 0.1, Z + nz * 0.1), to = seen && nookOf(seen.x + seen.nx * 0.1, seen.z + seen.nz * 0.1); // into a closet, out of it, or from one closet wall to the next: the wall you point at, if it is long enough
     if (seen && (to !== from || (to && (Math.round(seen.nx) !== nx || Math.round(seen.nz) !== nz))) && (!to || (Math.round(seen.nx) ? to[3] - to[1] : to[2] - to[0]) > o.w * INCH)) { hang(o, seen); o.y = Math.max(1, o.y); return true; }
     if (!(k > 0) || u < lo - 0.3 || u > hi + 0.3 || y > base + TOP + 0.3) { const w = wallAt(); if (w && (Math.round(w.nx) !== nx || Math.round(w.nz) !== nz || Math.abs((w.x - X) * nx + (w.z - Z) * nz) > 0.05)) { hang(o, w); o.y = Math.max(1, o.y); return true; } if (!(k > 0)) return true; }
@@ -1102,11 +1101,11 @@ export function mount(root, api, apt = null) {
     if (n) { withSeats(id, n); return id; } if (isRippler(items[id]) && !('r' in o)) ripples().hang(id); if (o[ON] && Object.keys(items).length < 250) { delete items[id][ON]; const k = newId(), t = { ...o[ON], ...asNew(o[ON]), b: 0, ln: '', k: 0 }; items[k] = { ...t, ...mountOn(t, items[id]) }; later(k); } sync(); later(id); flush(); placed(id); return id;
   }
   const OUT = new Set([...KIND.out, 'grill', 'firepit', 'hammock', 'picnic', 'lounge', 'shed', 'hoop']);
-  const inRect = (r, x, z) => x > r[0] && x < r[2] && z > r[1] && z < r[3], inRoom = (r, x, z) => inRect(r.r, x, z) || (!!r.span && inRect(r.parts[1], x, z));
+  const inRoom = (r, x, z) => x > r.r[0] && x < r.r[2] && z > r.r[1] && z < r.r[3];
   function free(id, r, keep, pad = [0, 0], floor = false) { // nearest open spot in that room, facing the way that suits it and clear of the doors; otherwise it stays in the middle and says what it overlaps
-    const o = items[id], x = o.x, z = o.z, r0 = o.r, back = !keep && !pad[0] && (backed(o) || SEAT.has(o.s)) && !o.m; let best = null; o.w += pad[0]; o.d += pad[1]; const R = r.span || r.r;
-    for (const turn of keep ? [r0] : back ? [0, 90, 180, 270] : [0, 90]) for (let i = R[0] + 0.1; i < R[2]; i += 0.2) for (let j = R[1] + 0.1; j < R[3]; j += 0.2) {
-      let q = Math.hypot(i - x, j - z) + (turn && !back ? 0.4 : 0); if ((best && q >= best[0]) || (r.span && !inRoom(r, i, j))) continue; Object.assign(o, { x: i, z: j, r: turn }); if (isSmall(o) && !rest(o, true) && !floor) continue;
+    const o = items[id], x = o.x, z = o.z, r0 = o.r, back = !keep && !pad[0] && (backed(o) || SEAT.has(o.s)) && !o.m; let best = null; o.w += pad[0]; o.d += pad[1];
+    for (const turn of keep ? [r0] : back ? [0, 90, 180, 270] : [0, 90]) for (let i = r.r[0] + 0.1; i < r.r[2]; i += 0.2) for (let j = r.r[1] + 0.1; j < r.r[3]; j += 0.2) {
+      let q = Math.hypot(i - x, j - z) + (turn && !back ? 0.4 : 0); if (best && q >= best[0]) continue; Object.assign(o, { x: i, z: j, r: turn }); if (isSmall(o) && !rest(o, true) && !floor) continue;
       if (back) { const f = facing(o); if (!f || f.r !== turn) { if (WALLED.has(o.s)) continue; q += 1.5; } else if (WALLED.has(o.s) && /^[xz]-?[\d.]+$/.test(f.key)) { const k = f.key[0]; o[k] = +f.key.slice(1) + (f.r === 0 || f.r === 90 ? 1 : -1) * ((o.d * INCH) / 2 + 0.004); } else { snap(o); } if (best && q >= best[0]) continue; }
       if (WALLED.has(o.s) && pref.mode !== 'walk' && Math.sin((o.r * Math.PI) / 180) * (cam.position.x - o.x) + Math.cos((o.r * Math.PI) / 180) * (cam.position.z - o.z) < 0) q += 6; // a wall you can see the front of
       if (ARM(o) && [-0.33, 0.33].some((u) => { const [px, pz] = spun(o, u, -(o.d * INCH) / 2 - 0.03), h = baseOf(o) + (o.y + o.h / 2) * INCH; return !solids.some((s) => px > s.x0 && px < s.x1 && pz > s.z0 && pz < s.z1 && h > s.y0 && h < s.y1); })) q += 5; // its whole plate on the wall, not over the sides of a narrow column
@@ -1188,7 +1187,7 @@ export function mount(root, api, apt = null) {
   };
   const rect = ([a, b, c, d], y0 = 0, y1 = 1.2) => [[a, y0, b], [c, y0, b], [a, y0, d], [c, y0, d], [a, y1, b], [c, y1, b], [a, y1, d], [c, y1, d]];
   function overview(mode, r) {
-    const wide = cam.aspect > 1, top = mode === 'top', R = r ? r.span || r.r : apt?.floors?.[pref.floor] || ALLR;
+    const wide = cam.aspect > 1, top = mode === 'top', R = r ? r.r : apt?.floors?.[pref.floor] || ALLR;
     return shot(top ? (wide ? [-0.02, 1, 0] : [0, 1, 0.02]) : r ? (wide ? [-0.17, 1, 0] : [0, 1, 0.17]) /* one room: from above, almost a floor plan */ : wide ? [-1, 1.1, -0.1] : small.matches ? [-0.17, 1.45, 1] /* nearly end on, so the long side runs up the screen */ : [-0.42, 1.25, 1], (R[0] + R[2]) / 2, (R[1] + R[3]) / 2, rect(R, r?.id === 'yard' ? YARD : 0));
   }
   function fly(to, ms = 650) { // { p, t } or { p, yaw, pitch }
@@ -1341,7 +1340,7 @@ export function mount(root, api, apt = null) {
     if (!r && pref.mode === 'walk') setMode('over'); if (pref.mode === 'walk') fly(spot(r), 750); else fly(overview(room ? pref.mode : 'top', room)); verBar(); chip(); invalidate(); // All: straight from above, like a floor plan
   }
   /* The little person: dragged onto the floor, Walk starts right there. The ring shows where, the arrow which way you will look. */
-  const roomAt = (x, z, g = 0) => ROOMS.find((q) => (q.span ? q.parts : [q.r]).some((r) => x > r[0] - g && x < r[2] + g && z > r[1] - g && z < r[3] + g));
+  const roomAt = (x, z, g = 0) => ROOMS.find(({ r }) => x > r[0] - g && x < r[2] + g && z > r[1] - g && z < r[3] + g);
   const tallAt = (x, z) => Object.values(items).some((o) => { if (!shown(o) || ['lights', 'tarp', 'ceillight', 'pendant', 'watertube', 'rippler', 'umbrella'].includes(o.s) || (yOf(o) + hOf(o)) * INCH < 1.45 || yOf(o) * INCH > 1.75) return false; const a = (o.r * Math.PI) / 180, dx = x - o.x, dz = z - o.z; return Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) < (o.w * INCH) / 2 + 0.12 && Math.abs(dx * Math.sin(a) + dz * Math.cos(a)) < (o.d * INCH) / 2 + 0.12; });
   function standAt(x, z) { // the nearest open floor to there, looking the longest way
     if (!roomAt(x, z, 0.35)) return null; let at = null; for (const good of [(a, b) => !tallAt(a, b), () => true]) { for (let d = 0; d < 0.85 && !at; d += 0.12) for (let i = 0; i < (d ? 16 : 1) && !at; i++) { const a = x + Math.cos((i * Math.PI) / 8) * d, b = z + Math.sin((i * Math.PI) / 8) * d; if (roomAt(a, b) && !blocked(a, b) && good(a, b)) at = [a, b]; } if (at) break; } if (!at) return null;
@@ -1362,7 +1361,7 @@ export function mount(root, api, apt = null) {
   function hint() { const h = $('.h3-hint'); h.textContent = ruler ? (phone ? 'Drag between two points · a second finger turns the view' : 'Drag between two points to measure · Shift for any angle · Esc when done') : pref.hand ? (pref.mode === 'walk' ? 'Drag to look around' : 'Drag to slide the view · V to go back to selecting') : pref.mode === 'walk' ? (phone ? 'Drag to look · two fingers to slide · tap the floor to walk there' : 'Hold Shift and move the mouse to look, or drag · W A S D or click the floor to walk') : VIEW || pref.mode === 'over' ? (phone ? 'Drag to turn · pinch to zoom' : 'Drag to turn · Shift-drag to slide · scroll to zoom') : phone ? 'Drag to turn · two fingers to slide or zoom · tap an object to edit' : 'Drag to turn · Shift-drag to slide · drag furniture to move · Alt-drag to copy · Shift-click to pick several · Shift while dragging ignores walls and snapping'; h.classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.remove('on'), 4200); }
 
   /* ---------- Sizes and ruler: lines drawn over the picture, so they stay thin and sharp at any zoom ---------- */
-  const DOORS = apt?.doorSizes || [['z', 1.0, 0.02, 0.88], ['x', BACK, 2.45, 3.19], ['x', -0.19, 1.28, 2.03], ['x', 7.56, 1.14, 2.05, 'opening '], ['z', 2.1, 7.73, 8.34], ['x', 9.57, 1.16, 1.93], ['z', 3.46, 11.11, 12.1, 'closet '], ['z', 0.26, -3.815, -2.9, 'closet ~']];
+  const DOORS = apt?.doorSizes || [['z', 1.0, 0.02, 0.88], ['x', BACK, 2.45, 3.19], ['x', -0.19, 1.28, 2.03], ['x', 7.56, 1.14, 2.05, 'opening '], ['z', 2.1, 7.73, 8.34], ['x', 9.57, 1.16, 1.93], ['z', 3.46, 11.11, 12.1, 'closet '], ['z', 0.9, -3.76, -2.845, 'closet ~']];
   const ftHalf = (m) => { const t = Math.round((m / INCH) * 2) / 2, f = Math.floor(t / 12), i = t - f * 12, n = Math.floor(i); return `${f ? f + '′ ' : ''}${n || i === n ? n : ''}${i === n ? '' : '½'}″`; };
   const ruled = (m) => { const t = Math.round((m / INCH) * 2) / 2; return ftHalf(m) + (t < 12 ? '' : ` · ${Math.floor(t)}${t % 1 ? '½' : ''}″`); }; // the ruler also says it all in inches: 2′ 3″ · 27″
   const V = (x, y, z) => new THREE.Vector3(x, y, z), marksEl = $('.h3-marks'), drawn = new Map(), svgG = (to, cls = '', inner = '') => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); if (cls) g.setAttribute('class', cls); g.innerHTML = inner; to?.append(g); return g; };
@@ -1380,9 +1379,9 @@ export function mount(root, api, apt = null) {
     for (const q of walk ? main.filter((m) => inRoom(m, cam.position.x, cam.position.z)) : one && !main.includes(one) ? [...main, one] : main) { // every room, whichever one is picked
       const [x0, z0, x1, z1] = q.parts?.[0] || q.r, y = (q.id === 'yard' ? YARD : 0) + 0.02, about = q.est ? '~' : '', zw = q.id === 'back' ? -0.75 : z0 + 0.45;
       const tv = !apt && q.id === 'living', xw = tv ? x0 + 0.1 : x1 - 0.35, cut = tv && diningEnd(q); // living room + kitchen: the whole along the TV wall, its two parts along the sink wall
-      line(q.id + 'z', V(xw, y, z0), V(xw, y, z1), about); if (cut) { const xs = x1 - 0.1; line('livpart', V(xs, y, z0), V(xs, y, cut), 'living room '); line('kitpart', V(xs, y, cut), V(xs, y, z1), 'kitchen '); } line(q.id + 'x', V(x0, y, zw), V(x1, y, zw), about); if (q.span) line(q.id + 'w', V(q.span[0], y, q.parts[1][3] - 0.3), V(x1, y, q.parts[1][3] - 0.3), about); if (own(q)) list.push([q.id + 'a', q, y, `${about || (apt?.about ? '~' : '')}${Math.round((q.parts || [q.r]).reduce((n, r) => n + SQFT(r), 0))} sq ft`, 'area']);
+      line(q.id + 'z', V(xw, y, z0), V(xw, y, z1), about); if (cut) { const xs = x1 - 0.1; line('livpart', V(xs, y, z0), V(xs, y, cut), 'living room '); line('kitpart', V(xs, y, cut), V(xs, y, z1), 'kitchen '); } line(q.id + 'x', V(x0, y, zw), V(x1, y, zw), about); if (own(q)) list.push([q.id + 'a', q, y, `${about || (apt?.about ? '~' : '')}${Math.round((q.parts || [q.r]).reduce((n, r) => n + SQFT(r), 0))} sq ft`, 'area']);
       if (walk && q.id !== 'yard') { const z = q.look[1] < q.at[1] ? z0 + 0.06 : z1 - 0.06; line(q.id + 'y', V(x1 - 0.06, 0, z), V(x1 - 0.06, q.id === 'back' ? 2.73 : q.id === 'bath' ? 2.83 : TOP, z), about); }
-      if (walk || one) DOORS.forEach(([dir, c, a, b, pre = 'door '], i) => { const x = dir === 'x' ? (a + b) / 2 : c, z = dir === 'x' ? c : (a + b) / 2; if (x > (q.span || [x0])[0] - 0.25 && x < x1 + 0.25 && z > z0 - 0.25 && z < z1 + 0.25 && !list.some((l) => l[0] === 'door' + i)) line('door' + i, dir === 'x' ? V(a, 0.03, c) : V(c, 0.03, a), dir === 'x' ? V(b, 0.03, c) : V(c, 0.03, b), pre, 'door'); });
+      if (walk || one) DOORS.forEach(([dir, c, a, b, pre = 'door '], i) => { const x = dir === 'x' ? (a + b) / 2 : c, z = dir === 'x' ? c : (a + b) / 2; if (x > x0 - 0.25 && x < x1 + 0.25 && z > z0 - 0.25 && z < z1 + 0.25 && !list.some((l) => l[0] === 'door' + i)) line('door' + i, dir === 'x' ? V(a, 0.03, c) : V(c, 0.03, a), dir === 'x' ? V(b, 0.03, c) : V(c, 0.03, b), pre, 'door'); });
     }
     const o = sel && !burns?.on(sel) && (glides.get(scr()) || items[scr()]), size = (v) => `${rnd(v, 1)}″`;
     if (o) {
@@ -1562,7 +1561,7 @@ export function mount(root, api, apt = null) {
   let site = null, siteP = null; // what stands around another place: fetched the first time its sun is on
   function shine() { // put the sun where it is at the chosen time
     if (apt && !site) { siteP ||= apt.sun(TOP).then((s) => { site = s; if (pref.sun.on) setSun(true); }).catch(() => { siteP = null; if (pref.sun.on) setSun(false); api.toast('Could not load the sunlight. Try again in a moment.'); }); return; }
-    light ||= makeSun({ scene, sun, hemi, solids, walls: groups.full.children, ceil: groups.ceil.children, swing, rooms: [...ROOMS.filter((r) => !outside(r) && r.id !== 'hall').flatMap((r) => (r.span ? r.parts : [r.r])), ...HALLS, ...(apt?.WAYS || [])],
+    light ||= makeSun({ scene, sun, hemi, solids, walls: groups.full.children, ceil: groups.ceil.children, swing, rooms: [...ROOMS.filter((r) => !outside(r) && r.id !== 'hall').map((r) => r.r), ...HALLS, ...(apt?.WAYS || [])],
       ...(apt && { site, panes: PANES, things: objects, split: SPLIT, drop: apt.drop, down: apt.down, all: ALLR, top: TOP, ground: apt.ground, floor: () => (pref.mode === 'walk' ? 'both' : pref.floor) }) });
     tell(); light.set(moment(sunDay(), pref.sun.min)); sunBar.value = pref.sun.min; const t = oclock(pref.sun.min); $('.h3-suntime').textContent = t; sunBar.setAttribute('aria-valuetext', t);
     clearTimeout(sayT); if (performance.now() - said > 160) sunSay(); else sayT = setTimeout(sunSay, 170);
@@ -1967,7 +1966,7 @@ export function mount(root, api, apt = null) {
   const readPlan = (v) => { let p; try { p = JSON.parse(v); } catch { return null; } return p && typeof p === 'object' && p.items && typeof p.items === 'object' ? { n: String(p.n || 'Plan').slice(0, 60), room: ROOMS.some((r) => r.id === p.room) ? p.room : '', at: +p.at || 0, items: p.items, ...(p.on && typeof p.on === 'object' ? { on: p.on } : {}) } : null; };
   const plans = () => Object.entries(api.plans()).filter(([, v]) => typeof v === 'string').map(([id, v]) => [id, readPlan(v)]).filter(([, p]) => p);
   const roomName = (id) => ({ living: 'Living room + kitchen' })[id] || ROOMS.find((r) => r.id === id)?.n || 'Whole place';
-  const partOf = (id, o) => { if (!id) return true; const [a, b, c, d] = ROOMS.find((r) => r.id === id).r; return o.x > (id === 'back' && o.z < -1.85 ? -0.5 : a - 0.06) && o.x < c + 0.06 && o.z > b - 0.06 && o.z < d + 0.06; };
+  const partOf = (id, o) => { if (!id) return true; const [a, b, c, d] = ROOMS.find((r) => r.id === id).r; return o.x > (id === 'back' && o.z < -1.85 ? 0.2 : a - 0.06) && o.x < c + 0.06 && o.z > b - 0.06 && o.z < d + 0.06; };
   function planPic(p) { // seen from above, front of the building on the right
     const [a, b, c, d] = p.room ? ROOMS.find((r) => r.id === p.room).r : ALLR, m = 0.12, l = Object.values(p.items).map(unpack).filter((o) => o && !o.hz && !OVER(o)).sort((u, v) => u.y + u.h - v.y - v.h);
     return `<svg viewBox="${b - m} ${a - m} ${d - b + 2 * m} ${c - a + 2 * m}" aria-hidden="true">${(p.room ? [ROOMS.find((r) => r.id === p.room)] : ROOMS.filter((r) => r.id !== 'kitchen')).map(({ r }) => `<rect class="rm" x="${r[1]}" y="${r[0]}" width="${r[3] - r[1]}" height="${r[2] - r[0]}"/>`).join('')}${l.map((o) => `<rect x="${rnd((-o.d * INCH) / 2)}" y="${rnd((-o.w * INCH) / 2)}" width="${rnd(o.d * INCH)}" height="${rnd(o.w * INCH)}" rx=".05" fill="${esc(o.c)}" transform="translate(${rnd(o.z)} ${rnd(o.x)}) rotate(${-o.r})"/>`).join('')}</svg>`;

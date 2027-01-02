@@ -3,7 +3,7 @@ import { planArea } from './floorplan.js';
 
 /* Measured: worked out from the rooms of the 3D model (debug.area() in harrison3d.js gives the live numbers; keep these the same), or from the sizes printed on the listing's plan. ~: an estimate. */
 const KNOWN = {
-  2105345224: { in: 494, out: 719 }, // 14 Harrison
+  2105345224: { in: 480, out: 719 }, // 14 Harrison
   2079440126: { in: 857, out: 876, roughOut: true }, // 22 Starr: how far its deck goes on is a guess
   467149310: { in: 965, out: 337 }, // 248 Menahan
   467292612: { in: 590, out: 687, rough: true }, // 253 Stockholm
