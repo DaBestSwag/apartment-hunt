@@ -31,8 +31,9 @@ import { dayOn, makeSun, moment, now as clock, dayEnds, plain } from './h3d-sun.
 import { parseSize, parseLen, guessShape, readSold, soldDims, soldAs } from './h3d-size.js';
 
 const YARD = -0.99, BACK = -3.93, TOP = 3.04, LOW = 1.1, EYE = 1.6, X0 = 1.14, Z0 = -3.88; // X0, Z0: where the X and Z numbers start (living room's plain wall, back wall)
-const ROOMS = [ // inner size x0,z0,x1,z1; at/look = where Walk puts you
-  { id: 'front', n: 'Freddy’s Room', r: [0.83, 9.62, 3.85, 12.95], at: [1.55, 10.0], look: [2.75, 13] },
+const CLOSET = [3.51, 11.1, 3.85, 12.19]; // Freddy's: inside it
+const ROOMS = [ // inner size x0,z0,x1,z1; at/look = where Walk puts you; parts: its open floor, when a closet takes a bite out of the rectangle (the widest part first)
+  { id: 'front', n: 'Freddy’s Room', r: [0.83, 9.62, 3.85, 12.95], parts: [[0.83, 9.62, 3.41, 12.95], [3.41, 12.29, 3.85, 12.95]], at: [1.55, 10.0], look: [2.75, 13] },
   { id: 'bath', n: 'Bathroom', r: [2.15, 7.61, 3.71, 9.52], at: [2.45, 8.45], look: [3.6, 8.75], est: 1 },
   { id: 'kitchen', n: 'Kitchen', r: [1.14, 3.9, 3.71, 7.51], at: [1.5, 3.7], look: [3.5, 6.3], nolab: 1 },
   { id: 'living', n: 'Living room + kitchen', r: [1.14, -0.14, 3.71, 7.51], at: [1.95, 4.0], look: [2.25, -0.2] },
@@ -54,7 +55,7 @@ const PIN = I('<path d="M12 17v5"/><path d="M8 3h8l-1 7 3 4H6l3-4z"/>', 16);
 
 /* Saved form of an object: a JSON string in the site's shared edits (one per object, so two devices editing different things never clash). 'x' = deleted. */
 const ROD = { dr: 9, x: 0.6, y: 1.6, z: -3.87, len: 1.96, at: [-3.6, -3.45, -3.36, -3.1, -2.72, -2.6] }; // the rod in Evan's Room closet, with the hangers on it. dr 9: hanging there
-const RODS = [{ ...ROD, turn: 0, half: 0.3, gap: 0.055 }, { dr: 10, x: 3.635, y: 1.695, z: 9.84, len: 1.08, at: [], turn: 50, half: 0.22, gap: 0.09 }], rodOf = (dr) => RODS.find((q) => q.dr === dr); // and the one in Freddy's: that closet is only 13 inches deep, so clothes hang at a slant there. turn: that slant, gap: how close two things can hang
+const RODS = [{ ...ROD, turn: 0, half: 0.3, gap: 0.055 }, { dr: 10, x: 3.635, y: 1.63, z: 11.17, len: 0.97, at: [], turn: 50, half: 0.22, gap: 0.09 }], rodOf = (dr) => RODS.find((q) => q.dr === dr); // and the one in Freddy's: that closet is only 13 inches deep, so clothes hang at a slant there. turn: that slant, gap: how close two things can hang
 const SHADES = new Set(['curtains', 'blinds']), onGlass = (o) => SHADES.has(o.s) && !o.m && Math.abs(o.dr) === 1; // a curtain or blind on the yard door's window swings with the door
 const HOOKED = new Set(['jacket', 'hoodie']); // clothes that can also hang on a door
 function unpackFor(s, doors, rodOf) {
@@ -140,7 +141,7 @@ export function mount(root, api, apt = null) {
   let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const M = (o) => new THREE.MeshLambertMaterial(o);
   const mats = {
-    wall: M({ color: '#efece5' }), cream: M({ color: '#ebe5cb' }), trim: M({ color: '#fbfaf7' }), glass: M({ color: '#bfdcec', transparent: true, opacity: 0.35, depthWrite: false }), entry: M({ color: '#4b4f47' }), entryin: M({ color: '#5d6259' }), street: M({ color: '#2f4d3f' }), streetin: M({ color: '#3d614f' }), dark: M({ color: '#3a3836' }), conc: M({ color: '#9b9992' }),
+    wall: M({ color: '#efece5' }), cream: M({ color: '#ebe5cb' }), creamt: M({ color: '#dcd7b4' }), linen: M({ color: '#d8cdb9' }), trim: M({ color: '#fbfaf7' }), glass: M({ color: '#bfdcec', transparent: true, opacity: 0.35, depthWrite: false }), entry: M({ color: '#4b4f47' }), entryin: M({ color: '#5d6259' }), street: M({ color: '#2f4d3f' }), streetin: M({ color: '#3d614f' }), dark: M({ color: '#3a3836' }), conc: M({ color: '#9b9992' }),
     bark: M({ color: '#5a4a3d' }), hatch: M({ color: '#6d4a40' }), pane: M({ color: '#a9c6d6' }), pale: M({ color: '#c9cdd0' }), bulb: new THREE.MeshBasicMaterial({ color: '#fff1cf' }), brass: M({ color: '#c9a24b' }),
     wood: M({ map: tex(512, 0.72, 2.4, (g, s) => { for (let i = 0; i < 9; i++) for (let j = -1; j < 3; j++) { const w = s / 9, y = (j + (i * 0.37) % 1) * s * 0.5; g.fillStyle = `hsl(${25 + rand() * 6} ${46 + rand() * 8}% ${41 + rand() * 7}%)`; g.fillRect(i * w, y, w, s * 0.5); g.fillStyle = 'rgba(60,30,10,.35)'; g.fillRect(i * w, y, w, 2); g.fillRect(i * w, y, 1.5, s * 0.5); for (let k = 0; k < 5; k++) { g.fillStyle = `rgba(70,35,10,${rand() * 0.1})`; g.fillRect(i * w + rand() * w, y, 1.5, s * 0.5); } } }) }),
     leaves: M({ map: tex(512, 2.6, 2.6, (g, s) => { g.fillStyle = '#5f5a3c'; g.fillRect(0, 0, s, s); for (let i = 0; i < 2600; i++) { g.fillStyle = ['#a98d4c', '#8a6d3a', '#c0a862', '#6d6a3a', '#75572f', '#58602f'][i % 6]; g.save(); g.translate(rand() * s, rand() * s); g.rotate(rand() * 6.3); g.fillRect(-5, -2.5, 6 + rand() * 6, 3 + rand() * 3); g.restore(); } }) }),
@@ -159,19 +160,19 @@ export function mount(root, api, apt = null) {
     (G[g][g === 'full' && side ? m + '|' + side : m] ||= []).push(b);
   }
   /* A wall along x or z, a..b, at line c, with openings [from, to, bottom, top, kind]. Built twice: cut low for the overview, full height for walking. */
-  function wall(dir, c, a, b, holes = [], { t = 0.1, mat = 'wall', bottom = 0, top = TOP, solid = true, low = LOW } = {}) {
+  function wall(dir, c, a, b, holes = [], { t = 0.1, mat = 'wall', bottom = 0, top = TOP, solid = true, low = LOW, trim = 'trim' } = {}) {
     const one = (g, u0, u1, y0, y1, m = mat, h = t / 2) => { y1 = g === 'low' ? Math.min(y1, bottom + low) : y1; if (y1 > y0 && u1 > u0) dir === 'x' ? put(g, m, u0, y0, c - h, u1, y1, c + h) : put(g, m, c - h, y0, u0, c + h, y1, u1); };
     const keep = (u0, u1, y0, y1) => { if (solid && u1 > u0 && y1 > y0) solids.push(dir === 'x' ? { x0: u0, x1: u1, z0: c - t / 2, z1: c + t / 2, y0, y1 } : { x0: c - t / 2, x1: c + t / 2, z0: u0, z1: u1, y0, y1 }); };
-    const host = !solid && sides.find((q) => q.dir === dir && Math.abs(q.c - c) < 0.12 && Math.min(q.b, b) - Math.max(q.a, a) > 0.3); // tile, paint and siding fade with the wall they are on
-    if (host) side = host.id; else { side = 'w' + sides.length; sides.push({ id: side, dir, c, a, b, bottom, top, on: false, k: 1, mats: [] }); }
+    const host = !solid && sides.find((q) => q.dir === dir && Math.abs(q.c - c) < Math.max(0.12, q.t / 2 + 0.02) && Math.min(q.b, b) - Math.max(q.a, a) > 0.3); // tile, paint and siding fade with the wall they are on
+    if (host) side = host.id; else { side = 'w' + sides.length; sides.push({ id: side, dir, c, t, a, b, bottom, top, on: false, k: 1, mats: [] }); }
     let u = a;
     for (const [h0, h1, y0, y1, kind] of [...holes, [b, b, 0, 0]]) {
       for (const g of ['low', 'full']) {
         one(g, u, h0, bottom, top); one(g, h0, h1, bottom, y0); one(g, h0, h1, y1, top);
         if (kind) { // frame, and glass for windows
           const e = 0.05, hh = t / 2 + 0.015;
-          one(g, h0 - e, h0, y0, y1 + e, 'trim', hh); one(g, h1, h1 + e, y0, y1 + e, 'trim', hh); one(g, h0 - e, h1 + e, y1, y1 + e, 'trim', hh);
-          if (kind === 'win') { one(g, h0 - e, h1 + e, y0 - 0.04, y0, 'trim', hh + 0.03); one(g, h0, h1, y0, y1, 'glass', 0.006); if (y1 - y0 > 1) one(g, h0, h1, (y0 + y1) / 2 - 0.02, (y0 + y1) / 2 + 0.02, 'trim', 0.02); }
+          one(g, h0 - e, h0, y0, y1 + e, trim, hh); one(g, h1, h1 + e, y0, y1 + e, trim, hh); one(g, h0 - e, h1 + e, y1, y1 + e, trim, hh);
+          if (kind === 'win') { one(g, h0 - e, h1 + e, y0 - 0.04, y0, trim, hh + 0.03); one(g, h0, h1, y0, y1, 'glass', 0.006); if (y1 - y0 > 1) one(g, h0, h1, (y0 + y1) / 2 - 0.02, (y0 + y1) / 2 + 0.02, 'trim', 0.02); }
         }
       }
       keep(u, h0, bottom, top); keep(h0, h1, bottom, y0); keep(h0, h1, y1, top);
@@ -179,14 +180,16 @@ export function mount(root, api, apt = null) {
     }
     side = '';
   }
-  const W1 = [1.2, 1.87, 0.77, 2.56, 'win'], W2 = [2.87, 3.71, 0.75, 2.51, 'win'], WB = [1.0, 1.76, 0.65, 2.3, 'win'], DB = [2.45, 3.19, 0, 1.99, 'door'], DF = [1.16, 1.93, 0, 2.46, 'door'];
+  const W1 = [1.2, 1.87, 0.77, 2.56, 'win'], W2 = [2.84, 3.52, 0.75, 2.53, 'win'], WB = [1.0, 1.76, 0.65, 2.3, 'win'], DB = [2.45, 3.19, 0, 1.99, 'door'], DF = [1.16, 1.93, 0, 2.46, 'door'];
   if (apt) apt.build({ mats, M, tex, rand, G, put, wall, solids }); else { // 14 Harrison itself
   wall('z', 3.76, BACK - 0.05, 9.62); wall('z', 3.9, 9.52, 13.05);
   wall('z', 0.26, BACK - 0.05, -1.8); wall('x', -1.85, 0.21, 1.05); wall('z', 1.0, -1.85, 1.0, [[0.02, 0.88, 0, 2.05, 'door']]); wall('x', 1.0, 0.95, 1.14); wall('z', 1.09, 1.0, 8.39); wall('x', 8.34, 0.73, 1.14); wall('z', 0.78, 8.34, 13.05);
   wall('x', -0.19, 1.0, 3.76, [[1.28, 2.03, 0, 2.3, 'door'], [2.2, 3.1, 2.32, 2.68, 'win']]);
   wall('x', 7.56, 1.09, 3.76, [[1.15, 1.98, 0, 2.1, 'door']]); wall('z', 2.1, 7.56, 9.57, [[8.0, 8.7, 0, 2.05, 'door']]);
-  wall('x', 9.57, 0.78, 3.9, [DF]); wall('x', 13.0, 0.73, 3.95, [W1, W2]);
-  wall('z', 3.46, 9.62, 11.1, [[9.78, 10.98, 0, 2.05, 'door']], { top: 2.4 }); wall('x', 11.1, 3.41, 3.9, [], { top: 2.4 }); // double closet, open shelf above
+  wall('x', 9.57, 0.78, 3.9, [DF]); wall('x', 13.0, 0.73, 3.95, [W1, W2], { trim: 'creamt' });
+  /* Freddy's Room closet. The scan saw the closet through its open front (no doors) and took it for part of the room; a photo of the emptied room and four video frames, lined up with the walls around them, show where it is. Give or take 3 inches.
+     From the door: 4'10" of plain wall, the opening, then a 2 foot nook before the windows. What is behind the plain wall is not known, so it is solid. */
+  wall('z', 3.63, 9.62, 11.1, [], { t: 0.44 }); wall('z', 3.46, 11.1, 12.19, [[11.11, 12.1, 0, 2.05, 'door']], { top: 2.4, trim: 'creamt' }); wall('x', 12.24, 3.401, 3.9, [], { mat: 'cream' }); // no wall above 8': an open shelf up there, white inside
   // Kitchen: from the stove's left end to the bathroom the wall stands about 4 inches further out. The scan missed it; measured from three video frames, so give or take an inch.
   wall('z', 3.66, 4.73, 7.51);
   // Evan's Room, right of the closet: a boxed-out wall 14.5 inches deep, with a nook at the bottom of it. The scan caught only its side; how wide it is and the nook come from two video frames, measured against the bookcase standing next to it, so give or take 3 inches.
@@ -199,11 +202,13 @@ export function mount(root, api, apt = null) {
   const rod = (m, x, y, z, l, r2, dir) => { const g = new THREE.CylinderGeometry(r2, r2, l, 10); if (dir === 'z') g.rotateX(Math.PI / 2); else if (dir) g.rotateZ(dir); (G.base[m] ||= []).push(g.translate(x, y, z)); }; // also there when the overview cuts the walls: clothes hang on it
   rod('bark', ROD.x, ROD.y, ROD.z + ROD.len / 2, ROD.len, 0.016, 'z'); for (const z of [-3.87, -1.91]) rod('bulb', 0.6, 1.6, z, 0.02, 0.035, 'z'); put('full', 'bark', 0.59, 1.6, -2.9, 0.61, 1.72, -2.88); // rod, end cups, middle hanger
   for (const z of ROD.at) { rod('brass', 0.6, 1.575, z, 0.07, 0.004); for (const s of [-1, 1]) rod('bark', 0.6 + s * 0.095, 1.5, z, 0.215, 0.007, s * 1.12); rod('bark', 0.6, 1.455, z, 0.38, 0.005, Math.PI / 2); } // empty hangers
-  put('full', 'trim', 3.46, 2.36, 9.62, 3.85, 2.4, 11.1); for (const g of ['low', 'full']) put(g, 'trim', 3.51, 0.02, 9.64, 3.84, 0.5, 11.04);
-  put('full', 'trim', 3.51, 1.78, 9.64, 3.84, 1.81, 11.04); put('base', 'dark', 3.62, 1.68, 9.64, 3.65, 1.71, 11.04);
+  put('full', 'trim', 3.51, 2.36, 11.1, 3.85, 2.4, 12.19); put('full', 'trim', 3.51, 1.73, 11.1, 3.84, 1.76, 12.19); put('base', 'dark', 3.62, 1.615, 11.1, 3.65, 1.645, 12.19); // its top, shelf and rod
+  for (const g of ['low', 'full']) { put(g, 'trim', 3.53, 0.02, 11.13, 3.84, 0.55, 12.1); for (const [y0, y1, n] of [[0.05, 0.27, 2], [0.3, 0.52, 3]]) for (let i = 0; i < n; i++) put(g, 'linen', 3.52, y0, 11.15 + (i * 0.93) / n + 0.012, 3.535, y1, 11.15 + ((i + 1) * 0.93) / n - 0.012); } // the fabric drawers in it: three over two
+  for (const g of ['low', 'full']) { const h = g === 'low' ? LOW : TOP; (G[g].trim ||= []).push(new THREE.CylinderGeometry(0.026, 0.026, h, 12).translate(3.785, h / 2, 12.87)); } put('full', 'trim', 3.74, TOP - 0.04, 12.825, 3.83, TOP, 12.915); (G.full.trim ||= []).push(new THREE.CylinderGeometry(0.014, 0.014, 0.66, 10).rotateX(Math.PI / 2).translate(3.63, 2.42, 12.62)); // the nook: a pipe in the corner and a short rod up high
   // thin skins where a room isn't plain white: cream front bedroom, bathroom tile, siding outside, kitchen backsplash
   const skin = { t: 0.008, solid: false };
-  for (const a of [['x', 12.945, 0.83, 3.85, [W1, W2]], ['x', 9.625, 0.83, 3.41, [DF]], ['z', 0.835, 9.62, 12.95], ['z', 3.845, 11.15, 12.95], ['z', 3.405, 9.62, 11.15, [[9.78, 10.98, 0, 2.05]], 2.4]]) wall(a[0], a[1], a[2], a[3], (a[4] || []).map((h) => h.slice(0, 4)), { ...skin, mat: 'cream', top: a[5] || TOP });
+  for (const a of [['x', 12.945, 0.83, 3.85, [W1, W2]], ['x', 9.625, 0.83, 3.41, [DF]], ['z', 0.835, 9.62, 12.95], ['z', 3.845, 12.29, 12.95], ['z', 3.405, 9.62, 11.1], ['z', 3.405, 11.1, 12.19, [[11.11, 12.1, 0, 2.05]], 2.4]]) wall(a[0], a[1], a[2], a[3], (a[4] || []).map((h) => h.slice(0, 4)), { ...skin, mat: 'cream', top: a[5] || TOP });
+  wall('x', 12.186, 3.51, 3.85, [], { ...skin, mat: 'wall' }); // white inside the closet
   for (const a of [['z', 3.706, 7.61, 9.52], ['x', 9.516, 2.15, 3.71], ['x', 7.614, 2.15, 3.71], ['z', 2.154, 8.75, 9.52]]) wall(a[0], a[1], a[2], a[3], [], { ...skin, mat: 'tile', top: 2.1, bottom: 0.1 });
   wall('z', 3.606, 5.38, 6.6, [], { ...skin, mat: 'splash', bottom: 0.92, top: 1.65, low: 0.18 });
   wall('x', BACK, 0.21, 3.81, [WB, DB]);
@@ -760,7 +765,7 @@ export function mount(root, api, apt = null) {
   }
   const WALL_Y = { projector: 80 }; // where the On the wall switch puts it
   const inside = (x, z) => ROOMS.some((r) => inRoom(r, x, z)) || HALLS.some((r) => inRoom({ r }, x, z)) || (!apt && x > 0.8 && x < 3.8 && z > BACK && z < 13);
-  const NOOKS = [...HALLS.filter((r) => Math.min(r[2] - r[0], r[3] - r[1]) < 0.8), ...(apt ? [] : [[3.5, 9.66, 3.86, 11.06]])], nookOf = (x, z) => NOOKS.find((r) => inRoom({ r }, x, z)); // closets: too shallow to stand in, but things hang on their walls
+  const NOOKS = [...HALLS.filter((r) => Math.min(r[2] - r[0], r[3] - r[1]) < 0.8), ...(apt ? [] : [CLOSET])], nookOf = (x, z) => NOOKS.find((r) => inRoom({ r }, x, z)); // closets: too shallow to stand in, but things hang on their walls
   function wallAt(rays = ray, y) { // the wall under the pointer, seen from inside a room
     for (const h of rays.intersectObjects(wallsNow().filter((m) => !swing.some((s) => s.o.children[0] === m)), false)) { const n = h.face.normal; if (Math.abs(n.y) > 0.3 || !inside(h.point.x + n.x * 0.12, h.point.z + n.z * 0.12)) continue; return { far: h.distance, x: h.point.x, z: h.point.z, y: y ?? h.point.y, nx: n.x, nz: n.z }; }
     if (rays !== ray || tall()) return null; const g = onPlane(0); if (g && inside(g.x, g.z)) return null;
@@ -1356,7 +1361,7 @@ export function mount(root, api, apt = null) {
   function hint() { const h = $('.h3-hint'); h.textContent = ruler ? (phone ? 'Drag between two points · a second finger turns the view' : 'Drag between two points to measure · Shift for any angle · Esc when done') : pref.hand ? (pref.mode === 'walk' ? 'Drag to look around' : 'Drag to slide the view · V to go back to selecting') : pref.mode === 'walk' ? (phone ? 'Drag to look · two fingers to slide · tap the floor to walk there' : 'Hold Shift and move the mouse to look, or drag · W A S D or click the floor to walk') : VIEW || pref.mode === 'over' ? (phone ? 'Drag to turn · pinch to zoom' : 'Drag to turn · Shift-drag to slide · scroll to zoom') : phone ? 'Drag to turn · two fingers to slide or zoom · tap an object to edit' : 'Drag to turn · Shift-drag to slide · drag furniture to move · Alt-drag to copy · Shift-click to pick several · Shift while dragging ignores walls and snapping'; h.classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => h.classList.remove('on'), 4200); }
 
   /* ---------- Sizes and ruler: lines drawn over the picture, so they stay thin and sharp at any zoom ---------- */
-  const DOORS = apt?.doorSizes || [['z', 1.0, 0.02, 0.88], ['x', BACK, 2.45, 3.19], ['x', -0.19, 1.28, 2.03], ['x', 7.56, 1.15, 1.98, 'opening '], ['z', 2.1, 8.0, 8.7], ['x', 9.57, 1.16, 1.93], ['z', 3.46, 9.78, 10.98, 'closet '], ['z', 0.9, -3.55, -2.05, 'closet ~']];
+  const DOORS = apt?.doorSizes || [['z', 1.0, 0.02, 0.88], ['x', BACK, 2.45, 3.19], ['x', -0.19, 1.28, 2.03], ['x', 7.56, 1.15, 1.98, 'opening '], ['z', 2.1, 8.0, 8.7], ['x', 9.57, 1.16, 1.93], ['z', 3.46, 11.11, 12.1, 'closet '], ['z', 0.9, -3.55, -2.05, 'closet ~']];
   const ftHalf = (m) => { const t = Math.round((m / INCH) * 2) / 2, f = Math.floor(t / 12), i = t - f * 12, n = Math.floor(i); return `${f ? f + '′ ' : ''}${n || i === n ? n : ''}${i === n ? '' : '½'}″`; };
   const ruled = (m) => { const t = Math.round((m / INCH) * 2) / 2; return ftHalf(m) + (t < 12 ? '' : ` · ${Math.floor(t)}${t % 1 ? '½' : ''}″`); }; // the ruler also says it all in inches: 2′ 3″ · 27″
   const V = (x, y, z) => new THREE.Vector3(x, y, z), marksEl = $('.h3-marks'), drawn = new Map(), svgG = (to, cls = '', inner = '') => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); if (cls) g.setAttribute('class', cls); g.innerHTML = inner; to?.append(g); return g; };
@@ -1365,16 +1370,16 @@ export function mount(root, api, apt = null) {
   /* Square feet: of one room, and of all of it (what sqft.js should say) */
   const SQFT = (r) => (r[2] - r[0]) * (r[3] - r[1]) * 10.7639, own = (q) => apt || q.id !== 'hall'; // 14 Harrison's hallway is the building's
   const airy = (q) => isOut(q) || !!q.air; // a deck at the apartment's own level is outside too
-  const areaNow = () => { const all = (l) => { const c = (a, b) => [...new Set(l.flatMap((r) => [r[a], r[b]]))].sort((p, q) => p - q), xs = c(0, 2), zs = c(1, 3); let s = 0; for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) { const x = (xs[i] + xs[i - 1]) / 2, z = (zs[j] + zs[j - 1]) / 2; if (l.some((r) => x > r[0] && x < r[2] && z > r[1] && z < r[3])) s += SQFT([xs[i - 1], zs[j - 1], xs[i], zs[j]]); } return Math.round(s); }; return { in: all([...ROOMS.filter((q) => !airy(q) && own(q)).map((q) => q.r), ...(apt ? HALLS : HALLS.slice(1))]), out: all(ROOMS.filter(airy).map((q) => q.r)) }; };
+  const areaNow = () => { const all = (l) => { const c = (a, b) => [...new Set(l.flatMap((r) => [r[a], r[b]]))].sort((p, q) => p - q), xs = c(0, 2), zs = c(1, 3); let s = 0; for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++) { const x = (xs[i] + xs[i - 1]) / 2, z = (zs[j] + zs[j - 1]) / 2; if (l.some((r) => x > r[0] && x < r[2] && z > r[1] && z < r[3])) s += SQFT([xs[i - 1], zs[j - 1], xs[i], zs[j]]); } return Math.round(s); }; return { in: all([...ROOMS.filter((q) => !airy(q) && own(q)).flatMap((q) => q.parts || [q.r]), ...(apt ? HALLS : [...HALLS.slice(1), CLOSET])]), out: all(ROOMS.filter(airy).map((q) => q.r)) }; };
   /* Where the living room ends and the kitchen starts: the kitchen end of the dining table, wherever it stands. To a whole inch, so the two parts add up to the whole. */
   const diningEnd = (q) => { const [, z0, , z1] = q.r, l = Object.values(items).filter((o) => /^(table|round)$/.test(o.s) && /dining/i.test(o.n || '') && inRoom(q, o.x, o.z)), z = l.length ? Math.max(...l.flatMap((o) => corners(o, 0).map((p) => p[1]))) : ROOMS.find((r) => r.id === 'kitchen').r[1]; return clamp(z0 + Math.round((z - z0) / INCH) * INCH, z0 + 0.3, z1 - 0.3); };
   function sizeLines() { // [key, from, to, text, kind]
     const list = [], walk = pref.mode === 'walk', main = ROOMS.filter((q) => !q.nolab && here(q.r[0])), one = room && (room.id === 'kitchen' ? main.find((q) => q.id === 'living') : room);
     const line = (k, a, b, pre = '', kind = 'room') => list.push([k, a, b, pre + ft(a.distanceTo(b) / INCH), kind]);
     for (const q of walk ? main.filter((m) => inRoom(m, cam.position.x, cam.position.z)) : one && !main.includes(one) ? [...main, one] : main) { // every room, whichever one is picked
-      const [x0, z0, x1, z1] = q.r, y = (q.id === 'yard' ? YARD : 0) + 0.02, about = q.est ? '~' : '', zw = q.id === 'back' ? -0.75 : z0 + 0.45;
+      const [x0, z0, x1, z1] = q.parts?.[0] || q.r, y = (q.id === 'yard' ? YARD : 0) + 0.02, about = q.est ? '~' : '', zw = q.id === 'back' ? -0.75 : z0 + 0.45;
       const tv = !apt && q.id === 'living', xw = tv ? x0 + 0.1 : x1 - 0.35, cut = tv && diningEnd(q); // living room + kitchen: the whole along the TV wall, its two parts along the sink wall
-      line(q.id + 'z', V(xw, y, z0), V(xw, y, z1), about); if (cut) { const xs = x1 - 0.1; line('livpart', V(xs, y, z0), V(xs, y, cut), 'living room '); line('kitpart', V(xs, y, cut), V(xs, y, z1), 'kitchen '); } line(q.id + 'x', V(x0, y, zw), V(x1, y, zw), about); if (own(q)) list.push([q.id + 'a', q, y, `${about || (apt?.about ? '~' : '')}${Math.round(SQFT(q.r))} sq ft`, 'area']);
+      line(q.id + 'z', V(xw, y, z0), V(xw, y, z1), about); if (cut) { const xs = x1 - 0.1; line('livpart', V(xs, y, z0), V(xs, y, cut), 'living room '); line('kitpart', V(xs, y, cut), V(xs, y, z1), 'kitchen '); } line(q.id + 'x', V(x0, y, zw), V(x1, y, zw), about); if (own(q)) list.push([q.id + 'a', q, y, `${about || (apt?.about ? '~' : '')}${Math.round((q.parts || [q.r]).reduce((n, r) => n + SQFT(r), 0))} sq ft`, 'area']);
       if (walk && q.id !== 'yard') { const z = q.look[1] < q.at[1] ? z0 + 0.06 : z1 - 0.06; line(q.id + 'y', V(x1 - 0.06, 0, z), V(x1 - 0.06, q.id === 'back' ? 2.73 : q.id === 'bath' ? 2.83 : TOP, z), about); }
       if (walk || one) DOORS.forEach(([dir, c, a, b, pre = 'door '], i) => { const x = dir === 'x' ? (a + b) / 2 : c, z = dir === 'x' ? c : (a + b) / 2; if (x > x0 - 0.25 && x < x1 + 0.25 && z > z0 - 0.25 && z < z1 + 0.25 && !list.some((l) => l[0] === 'door' + i)) line('door' + i, dir === 'x' ? V(a, 0.03, c) : V(c, 0.03, a), dir === 'x' ? V(b, 0.03, c) : V(c, 0.03, b), pre, 'door'); });
     }
@@ -1953,7 +1958,7 @@ export function mount(root, api, apt = null) {
     queueMicrotask(picked); const p = small.matches, order = `<div class="h3-sort" role="group" aria-label="Sort">${[['room', 'Room'], ['name', 'Name'], ['size', 'Size']].map(([k, t]) => `<button type="button" data-sort="${k}" class="${pref.sort === k ? 'on' : ''}">${t}</button>`).join('')}</div>`; // phone: beside the heading, so more objects show
     el.innerHTML = (b.length ? section('add', 'Add', b.length, `<div class="h3-cards">${b.join('')}</div>`) : '')
       + (a.length ? (p ? `<div class="h3-here">${order}` : '') + section('here', p ? 'Here' : 'In the apartment', a.length, (p ? '' : order) + a.join('')) + (p ? '</div>' : '') : '') || (small.matches && pref.side === 'here' ? `<p class="h3-none">${query || pref.cat !== 'All' ? 'Nothing here matches.' : 'Nothing here yet.'}</p><button type="button" class="btn" data-dock="add">Look in Add</button>` : '<p class="h3-none">Nothing matches. Use “My size or link” to add your own.</p>');
-    body.querySelectorAll('.h3-cats button').forEach((c) => { const on = c.dataset.cat === pref.cat; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+    body.querySelectorAll('.h3-cats button').forEach((c) => { const on = c.dataset.cat === pref.cat; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); }); const cat = body.querySelector('.h3-catbox b'); if (cat) cat.textContent = pref.cat;
     if (fade) el.animate([{ opacity: 0.2, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: EASE }); pics();
   }
   /* Versions: different layouts of the whole place or of one room (chill backyard, party backyard), kept side by side. One of each is in use; what you change goes into it, saved when you switch away. */
@@ -2081,15 +2086,16 @@ export function mount(root, api, apt = null) {
     if (el.dataset.h === html) return; el.dataset.h = html; const at = new Map([...el.querySelectorAll('.h3-row')].map((r) => [r.dataset.hid, [r.offsetLeft, r.offsetTop]])); el.innerHTML = html; if (!ready || shut) return;
     [...el.querySelectorAll('.h3-row')].slice(0, 60).forEach((r) => { const a = at.get(r.dataset.hid), dx = a && a[0] - r.offsetLeft, dy = a && a[1] - r.offsetTop; if (!a) r.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: EASE }); else if (dx || dy) r.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 240, easing: EASE }); });
   }
+  const catFold = (l) => `<section class="h3-sec h3-catbox${pref.shut.cats === false ? '' : ' shut'}"><button type="button" class="h3-sh" data-shut="cats" aria-expanded="${pref.shut.cats === false}">${I('<path d="m6 9 6 6 6-6"/>', 16)}<span>Category</span><b></b></button><div class="h3-fold"><div><div class="h3-cats" role="group" aria-label="Category">${l.map((c) => `<button type="button" data-cat="${c}">${c}</button>`).join('')}</div></div></div></section>`; // closed until you open it
   function showList(dir = -1) {
     panel.dataset.view = 'list'; const top = listTop, p = small.matches, adding = p && pref.side === 'add', own = '<div class="h3-own"><button type="button" class="btn" data-act="own">+ My size or link</button><button type="button" class="btn" data-act="file">+ 3D file</button></div>'; panel.dataset.side = p ? pref.side : '';
     if (p) swap(`<input type="search" class="h3-find" placeholder="${adding ? 'Search things to add' : 'Search what is here'}" aria-label="Search objects" autocomplete="off" enterkeyhint="search" value="${esc(query)}">
-      <div class="h3-cats" role="group" aria-label="Filter">${['All', ...CATS].map((c) => `<button type="button" data-cat="${c}">${c}</button>`).join('')}</div>
+      ${catFold(['All', ...CATS])}
       ${adding ? own : '<div class="h3-plans"></div>'}<div class="h3-results"></div>${adding ? '' : `<p class="h3-tip">${PIN} keeps an object showing when Furnished is off.</p>
       <button type="button" class="btn h3-reset" data-act="reset">Reset everything to how it was</button>`}`, dir);
     if (p && !adding) body.querySelector('.h3-results').after(holdBox); // phone: the holding zone is the next row of this list
     if (!p) swap(`<div class="h3-head"><h2>Objects</h2></div><input type="search" class="h3-find" placeholder="Search objects" aria-label="Search objects" autocomplete="off" value="${esc(query)}">
-      <div class="h3-cats" role="group" aria-label="Filter">${['All', 'Here now', 'To add', ...CATS].map((c) => `<button type="button" data-cat="${c}">${c}</button>`).join('')}</div>
+      ${catFold(['All', 'Here now', 'To add', ...CATS])}
       ${own}
       <div class="h3-plans"></div><div class="h3-results"></div><p class="h3-tip">${PIN} keeps an object showing when Furnished is off.</p>
       <button type="button" class="btn h3-reset" data-act="reset">Reset everything to how it was</button>`, dir);
@@ -2459,7 +2465,7 @@ export function mount(root, api, apt = null) {
     else if (d.act === 'vest') { change(sel, { ve: items[sel].ve ? '' : 1 }, true); settleIn(sel); fields(); }
     else if (d.rise) liftMany(+d.rise);
     else if (d.turn) change(sel, { r: (items[sel].r + +d.turn + 360) % 360 }); else if (d.c || d.bc || d.hc) { change(sel, d.c ? { c: d.c } : d.bc ? { bc: d.bc } : { hc: d.hc }); if (items[sel].s === 'freddy') fields(); }
-    else if (d.cat) { pref.cat = d.cat; savePref(); results(); if (query && body.querySelector('.h3-none')) { query = ''; body.querySelector('.h3-find').value = ''; results(); } } /* nothing in this filter matches the search: show the filter itself */ else if (d.t) { const had = e.shiftKey ? chosen() : [], id = add(tpl(ALL[+d.t])); if (id && had.length) selectMany([...had, id], true); } // Shift: one more for every click, and all of them stay selected
+    else if (d.cat) { pref.cat = d.cat; const box = b.closest('.h3-catbox'); if (box) { box.classList.add('shut'); pref.shut.cats = true; box.querySelector('.h3-sh').setAttribute('aria-expanded', false); } savePref(); results(); if (query && body.querySelector('.h3-none')) { query = ''; body.querySelector('.h3-find').value = ''; results(); } } /* nothing in this filter matches the search: show the filter itself */ else if (d.t) { const had = e.shiftKey ? chosen() : [], id = add(tpl(ALL[+d.t])); if (id && had.length) selectMany([...had, id], true); } // Shift: one more for every click, and all of them stay selected
     else if (d.act) ({ zoom: () => { if (small.matches) focusOn(items[sel]); else zoomTo(items[sel]); }, fc: () => { tableSwitch(sel, 'fc'); b.setAttribute('aria-checked', !!items[sel]?.fc); }, sc: () => { tableSwitch(sel, 'sc'); b.setAttribute('aria-checked', !!items[sel]?.sc); }, drawers: () => slide(sel, items[sel].dw ? 0 : 2 ** drawersIn(items[sel]) - 1), savePlan: () => showPlan('', small.matches ? verRoom() : ''), more: () => goStop(stop === 1 ? 2 : 1), feedback: () => document.getElementById('fb-open')?.click(), done: () => (sel || group.size ? select(null) : showList()), back: () => showList(), own: () => showOwn(), file: () => file.click(), photo: () => { photoFile.dataset.art = ''; photoFile.click(); }, pic: () => { photoFile.dataset.art = 1; photoFile.click(); }, plink: () => linkPic(b), lookup: () => lookup(b), flip: () => change(sel, { f: items[sel].f ? 0 : 1 }), lineup: () => { const t = tableOf(sel); if (t) lineChairs(t); }, flag: () => flag(b), copy, copyMany: () => pasteMany(both(group).map((id) => items[id])), delMany: removeMany, del: () => remove(sel), hold: () => putAway([sel]), holdMany: () => putAway(group), holdAll: () => putAway(Object.keys(items).filter((k) => partOf(verRoom(), items[k])), room ? roomName(verRoom()) : 'the whole place'), backAll, reset,
       into: () => lookInto(sel), out: () => lookOut(), un: () => { const t = seatOf(sel); if (t) { unlockChairs(t); b.setAttribute('aria-checked', !!items[t].un); } }, keep: () => { const v = items[sel].k ? 0 : 1; b.setAttribute('aria-checked', !!v); if (!v && !pref.full) { pref.full = true; savePref(); $('.h3-full').setAttribute('aria-checked', true); } change(sel, { k: v }, true); } })[d.act]?.();
   });

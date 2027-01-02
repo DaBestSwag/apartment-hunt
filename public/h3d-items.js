@@ -20,6 +20,6 @@ export const START = {
   darkcab: D('Dark cabinet', 'wardrobe', 3.47, 3.4, 26, 18, 34, '#2c2a29', 270), island: D('Bar table', 'island', 3.0, 4.28, 50, 26, 36, '#c99c62'),
   tv: D('TV', 'tv', 1.18, 2.5, 43, 3, 25, '#111111', 90, { y: 50 }), palm: D('Palm', 'plant', 1.47, 1.45, 24, 24, 44, '#46683f'),
   bedfront: D('Twin bed', 'bed', 1.36, 11.7, 39, 78, 24, '#7f9a63', 180), sidecart: D('White cart', 'cart', 2.15, 11.9, 20, 15, 26, '#f4f4f2'), acfront: D('Portable AC', 'ac', 2.95, 12.45, 17, 14, 30, '#eceae5', 180),
-  rackfront: D('Clothes rack', 'rack', 3.62, 12.0, 40, 14, 62, '#d9d7d1', 270), tallplant: D('Tall plant', 'plant', 2.35, 9.95, 24, 24, 58, '#3f7a3a'),
+  rackfront: D('Clothes rack', 'rack', 3.6, 12.61, 24, 14, 62, '#d9d7d1', 270), tallplant: D('Tall plant', 'plant', 2.35, 9.95, 24, 24, 58, '#3f7a3a'),
 };
 export const LOCKED = new Set(['shed']); // part of the property: stays exactly where and how big the scan has it
