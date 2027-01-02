@@ -8,7 +8,7 @@ export const START = {
   kitchlight: D('Kitchen ceiling light', 'ceillight', 2.35, 5.9, 15, 15, 5, '#b9bec4', 0, { y: 114.6 }),
   toilet: D('Toilet', 'toilet', 3.36, 7.9, 16, 27, 31, '#f4f4f1', 270, { b: 1 }), vanity: D('Bathroom sink', 'vanity', 3.49, 8.5, 21, 17, 33, '#f1efe9', 270, { b: 1 }),
   tub: D('Bathtub', 'tub', 2.93, 9.17, 61, 27, 16, '#f6f6f4', 180, { b: 1 }), medcab: D('Mirror cabinet', 'mirror', 3.66, 8.5, 16, 4, 24, '#f3f1ec', 270, { b: 1, y: 50 }),
-  radfront: D('Radiator', 'radiator', 2.36, 12.83, 27, 8, 26, '#55585c', 180, { b: 1 }), radback: D('Radiator', 'radiator', 3.58, -3.42, 24, 8, 26, '#55585c', 270, { b: 1 }),
+  radfront: D('Radiator', 'radiator', 2.36, 12.83, 27, 8, 26, '#55585c', 180, { b: 1 }), radback: D('Radiator', 'radiator', 3.58, -3.42, 24, 8, 26, '#55585c', 270, { b: 1 }), radhall: D('Radiator', 'radiator', 1.22, 8.08, 7, 5, 20, '#2b2c2e', 90, { b: 1 }),
   shed: D('Shed', 'shed', 0.52, -11.85, 103, 74, 75, '#eceade', 0, { b: 1 }), ladder: D('Ladder', 'ladder', 3.52, -7.9, 150, 3, 17, '#b9bcbd', 270, { b: 1, y: 40 }),
   lightsr: D('String lights', 'lights', 3.565, -8.48, 352, 4, 18, '#ffc36a', 270, { y: 62 }), lightsl: D('String lights', 'lights', -3.795, -8.48, 352, 4, 18, '#ffc36a', 90, { y: 62 }),
   lightsb: D('String lights', 'lights', -0.115, -4.052, 294, 4, 18, '#ffc36a', 180, { y: 133 }), // on the house, above the windows
